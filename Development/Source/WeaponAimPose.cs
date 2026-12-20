@@ -1,0 +1,365 @@
+using System.Linq;
+using UnityEngine;
+
+namespace NOInfantry.Squads
+{
+    // The mesh and its hands follow the native muzzle. This class only writes visual transforms.
+    internal sealed class WeaponAimPose
+    {
+        private readonly Transform weapon, muzzle, leftGrip, rightGrip, sling, magazine, stock, shoulderPocket;
+        private readonly Transform primaryMuzzle, secondaryMuzzle;
+        private readonly Transform[] arms = new Transform[2], forearms = new Transform[2], hands = new Transform[2];
+        private readonly Transform root,head,spine;
+        private readonly Transform tubeHarness;
+        private readonly Quaternion torsoAxes;
+        private readonly float tubeHeight;
+        private readonly bool armoredIbis;
+        private readonly GloveFit gloves;
+        private readonly SkinnedMeshRenderer ibisWeaponRenderer;
+        private readonly Quaternion weaponAxes;
+        private readonly Vector3 weaponScale;
+        private readonly GameObject launcher;
+        private readonly Transform launcherLeft, launcherRight, launcherRest;
+        private float shoulderBlend;
+        private bool operatorStowed;
+        internal bool LauncherRaised=>shoulderBlend>.001f;
+        internal bool AtLauncherRest(bool holding)=>holding?shoulderBlend>=.999f:shoulderBlend<=.001f;
+        private GameObject flash;
+        private float flashAt = -100f;
+        private readonly bool heavyGun;
+        private bool ejectOnPose,secondaryShot;
+        private float flashSize;
+        private Quaternion flashBore;
+
+        internal WeaponAimPose(GameObject visual, Member member)
+        {
+            root = visual.transform;
+            heavyGun=member.Role==Role.MachineGun||member.Role==Role.Sniper;
+            gloves=visual.GetComponent<GloveFit>();
+            armoredIbis = root.Find("Ibis animated native body") != null;
+            if(armoredIbis)
+                ibisWeaponRenderer=visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .FirstOrDefault(renderer=>renderer.sharedMesh!=null&&renderer.sharedMesh.name.EndsWith("_IbisWeapons"));
+            var bones = visual.GetComponentsInChildren<Transform>(true);
+            head = bones.FirstOrDefault(t=>t.name=="Head");
+            spine=bones.FirstOrDefault(t=>t.name=="Spine");
+            torsoAxes=spine==null?Quaternion.identity:Quaternion.Inverse(spine.rotation)*root.rotation;
+            weapon = bones.FirstOrDefault(t=>t.name=="Weapon");
+            muzzle = bones.FirstOrDefault(t=>t.name=="MuzzleVisual");
+            leftGrip = bones.FirstOrDefault(t=>t.name=="Grip_L");
+            rightGrip = bones.FirstOrDefault(t=>t.name=="Grip_R");
+            sling = bones.FirstOrDefault(t=>t.name=="Sling");
+            magazine = bones.FirstOrDefault(t=>t.name=="Magazine");
+            stock = bones.FirstOrDefault(t=>t.name=="ButtStock");
+            shoulderPocket = bones.FirstOrDefault(t=>t.name=="ShoulderPocket");
+            var boreRear = bones.FirstOrDefault(t=>t.name=="BoreRear");
+            primaryMuzzle = NativeMuzzle(member.Weapon);
+            secondaryMuzzle = NativeMuzzle(member.Secondary);
+            if (weapon == null || muzzle == null || leftGrip == null || rightGrip == null) return;
+
+            if(member.Weapon.info.shortName=="7.62 DMR")DMRVisual.Add(weapon,muzzle,stock,root.up);
+            weaponScale=weapon.localScale;
+            var bore = boreRear==null ? root.forward : muzzle.position-boreRear.position;
+            weaponAxes = Quaternion.Inverse(Quaternion.LookRotation(bore,root.up))*weapon.rotation;
+            for (int i=0;i<2;i++)
+            {
+                string side = i==0 ? "L" : "R";
+                arms[i] = bones.FirstOrDefault(t=>t.name=="Arm_"+side);
+                forearms[i] = bones.FirstOrDefault(t=>t.name=="Forearm_"+side);
+                if (arms[i]==null || forearms[i]==null) continue;
+                hands[i] = bones.FirstOrDefault(t=>t.name=="Palm_"+side);
+            }
+            if (member.Secondary == null || member.Secondary is DemolitionWeapon) return;
+            string launcherName = InfantryProjectiles.IsLightRocket(member.Secondary.info)||LightGuidedLauncher.Is(member.Secondary) ? "LightRPG" :
+                member.Secondary is Gun ? "RPG" : member.Role==Role.Manpads ? "MANPADS" : "AT145";
+            launcher = member.Role==Role.Grenadier?ParatrooperKits.GrenadeVisual(root):SoldierAppearance.CreateLauncher(launcherName,root);
+            if (launcher==null) return;
+            if(member.Role==Role.Grenadier)launcher.AddComponent<LauncherScaleGuard>().Bind("Grenade");
+            launcherLeft = launcher.transform.Find("Grip_L");
+            launcherRight = launcher.transform.Find("Grip_R");
+            launcherRest = launcher.transform.Find("ShoulderRest");
+            tubeHeight=member.Role==Role.Grenadier?.401f:launcherName=="LightRPG"?.501f:
+                launcherName=="MANPADS"?.762f:launcherName=="AT145"?.701f:.61f;
+            // Keep the retainers on the pack. Their orientation and the tube share
+            // the animated chest frame when walking, crouching and going prone.
+            if(spine!=null)
+            {
+                var socket=ModelAssets.MeshObject("Pack launcher retainers",root,Vector3.zero,
+                    ModelAssets.Get("Launcher cradle v1",b=>
+                {
+                    b.Box(new Vector3(.033f,0,0),new Vector3(.036f,.34f,.09f),2);
+                    foreach(float y in new[]{-.136f,.12f})
+                    {
+                        b.Box(new Vector3(.018f,y,0),new Vector3(.081f,.042f,.158f),1);
+                        b.Box(new Vector3(-.017f,y,-.066f),new Vector3(.079f,.037f,.024f),0);
+                        b.Box(new Vector3(-.047f,y,-.07f),new Vector3(.022f,.033f,.025f),10);
+                    }
+                }));
+                tubeHarness=socket.transform;
+            }
+            CarryLauncher();
+        }
+
+        private static Transform NativeMuzzle(Weapon weapon)
+        {
+            var points = weapon is Gun ? F.Get<Transform[]>(weapon,"muzzles") :
+                weapon is MissileLauncher ? F.Get<Transform[]>(weapon,"launchTransforms") : null;
+            return points != null && points.Length>0 ? points[0] : null;
+        }
+
+        private Quaternion AimRotation(Transform native)
+        {
+            var forward = native.forward;
+            var up = Mathf.Abs(Vector3.Dot(forward,Vector3.up))>.96f ? root.forward : Vector3.up;
+            return Quaternion.LookRotation(forward,up);
+        }
+
+        internal bool CanCrouch()
+        {
+            return shoulderPocket!=null && stock!=null && primaryMuzzle!=null &&
+                Mathf.Abs(primaryMuzzle.forward.y)<.26f;
+        }
+
+        private static Vector3 MountedPosition(Transform item,Transform mount,Quaternion rotation,Vector3 contact)
+        {
+            return contact-rotation*(Quaternion.Inverse(item.rotation)*(mount.position-item.position));
+        }
+
+        private void CarryLauncher()
+        {
+            if (launcher==null)return;
+            var back=spine==null?root.rotation:spine.rotation*torsoAxes;
+            var p=spine==null?root.TransformPoint(Vector3.up):spine.position;
+            float side=shoulderPocket==null?1:Mathf.Sign(Vector3.Dot(shoulderPocket.position-p,back*Vector3.right));
+            var mount=p+back*new Vector3(-side*.177f,0,-.213f);
+            if(tubeHarness!=null)tubeHarness.SetPositionAndRotation(mount+back*Vector3.up*.218f,back);
+            launcher.transform.SetPositionAndRotation(mount+back*Vector3.up*tubeHeight,
+                back*Quaternion.Euler(-90f,0,-side*10f));
+        }
+
+        internal void Settle()
+        {
+            if(flash!=null)flash.SetActive(false);
+            if(launcher==null||spine==null)return;
+            CarryLauncher();
+            launcher.transform.SetParent(spine,true);
+            if(tubeHarness!=null)tubeHarness.SetParent(spine,true);
+        }
+
+        internal void Apply(bool aimPrimary,bool shoulder,bool reload,bool crew,bool forceShoulder,float kick,
+            bool activeLauncher,float speed,float reloadProgress,bool braceHand=false)
+        {
+            shoulderBlend = forceShoulder ? 1f : Mathf.MoveTowards(shoulderBlend,shoulder ? 1f : 0f,Time.deltaTime*7f);
+            float raised=Mathf.SmoothStep(0f,1f,shoulderBlend);
+            if (launcher != null)
+            {
+                CarryLauncher();
+                if (secondaryMuzzle!=null && shoulderBlend>0 && launcherRest!=null && shoulderPocket!=null)
+                {
+                    var view=launcher.transform;
+                    var rotation=activeLauncher?AimRotation(secondaryMuzzle):root.rotation;
+                    var contact=shoulderPocket.position+root.up*.028f+root.right*.049f+root.forward*.019f-(rotation*Vector3.forward)*kick;
+                    var launchPosition=MountedPosition(view,launcherRest,rotation,contact);
+                    view.position=Vector3.Lerp(view.position,launchPosition,raised);
+                    view.rotation=Quaternion.Slerp(view.rotation,rotation,raised);
+                }
+            }
+            if (weapon==null || muzzle==null) return;
+            weapon.localScale=crew ? Vector3.zero : weaponScale;
+            if (crew) {gloves?.Free();return;}
+
+            if (stock!=null && shoulderPocket!=null && !reload)
+            {
+                bool aimed=aimPrimary && primaryMuzzle!=null;
+                float moving=Mathf.InverseLerp(.25f,3.8f,speed);
+                var rotation=(aimed ? AimRotation(primaryMuzzle) :
+                    root.rotation*Quaternion.Euler(Mathf.Lerp(23f,33f,moving),-6f*moving,4f*moving))*weaponAxes;
+                var contact=shoulderPocket.position;
+                contact+=aimed ? -primaryMuzzle.forward*kick :
+                    root.forward*(armoredIbis ? .077f : .05f)-root.up*(armoredIbis ? .085f : .11f);
+                weapon.SetPositionAndRotation(MountedPosition(weapon,stock,rotation,contact),rotation);
+            }
+            // A carried rifle can pivot around the stock. A live shot always
+            // follows the native muzzle. Solve reach before the second arm.
+            if(!aimPrimary&&!reload&&raised<.01f)BringRailWithinReach();
+            var rifleLeft=leftGrip.position;
+            var rifleRight=rightGrip.position;
+            if (raised>0 && stock!=null && sling!=null)
+            {
+                float side=Mathf.Sign(root.InverseTransformPoint(sling.position).x);
+                var rotation=Quaternion.LookRotation(root.forward*.27f+root.right*(side*.3f)-root.up,root.forward)*weaponAxes;
+                var position=MountedPosition(weapon,stock,rotation,sling.position);
+                float stow=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.24f,.84f,shoulderBlend));
+                weapon.SetPositionAndRotation(Vector3.Lerp(weapon.position,position,stow),
+                    Quaternion.Slerp(weapon.rotation,rotation,stow));
+            }
+            bool useLauncher=launcherLeft!=null && launcherRight!=null;
+            float support=useLauncher ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.64f,shoulderBlend)) : 0f;
+            float trigger=useLauncher ? Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.24f,.88f,shoulderBlend)) : 0f;
+            float removal=0;
+            if (reload && magazine!=null)
+            {
+                float reach=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.04f,.25f,reloadProgress)) *
+                    (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.72f,.98f,reloadProgress)));
+                removal=reach;
+                rifleLeft=Vector3.Lerp(rifleLeft,magazine.position,reach);
+            }
+            // GoProne keys the off hand letting go to take body weight. Keep
+            // that arc until the hand is almost back around the fore-end.
+            bool bracing=braceHand&&!reload&&raised<.01f&&hands[0]!=null&&
+                (hands[0].position-leftGrip.position).sqrMagnitude>.034f*.034f;
+            if(!bracing)SolveHand(0,useLauncher ? Vector3.Lerp(rifleLeft,launcherLeft.position,support) : rifleLeft,
+                armoredIbis && !reload ? 1f-support : 0f);
+            SolveHand(1,useLauncher ? Vector3.Lerp(rifleRight,launcherRight.position,trigger) : rifleRight,
+                armoredIbis ? 1f-trigger : 0f);
+            var gripFrame=weapon.rotation*Quaternion.Inverse(weaponAxes);
+            if(bracing)gloves?.Brace(gripFrame);
+            else gloves?.Equipped(gripFrame,launcher==null?gripFrame:launcher.transform.rotation,support,trigger,removal);
+            var sight=activeLauncher?secondaryMuzzle:aimPrimary?primaryMuzzle:null;
+            if(head!=null&&sight!=null&&!reload)
+            {
+                var look=root.InverseTransformDirection(sight.forward);
+                float pitch=Mathf.Clamp(Mathf.Asin(look.y)*Mathf.Rad2Deg,-14f,22f);
+                float yaw=Mathf.Clamp(Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg,-24f,24f);
+                float glance=activeLauncher?raised:1f;
+                // Draw the eye in towards the stock instead of lifting the bore.
+                // Legacy animation samples each transform before the IK pass.
+                if(gloves!=null&&Vector3.Dot(root.up,head.position-shoulderPocket.position)<.13f)
+                {
+                    head.position+=((activeLauncher?.014f:.063f)*root.right+root.forward*.04f-root.up*(activeLauncher?0f:.028f))*glance;
+                    head.rotation=Quaternion.AngleAxis(-9f*glance,root.forward)*head.rotation;
+                }
+                head.rotation=Quaternion.AngleAxis(yaw*glance,root.up)*
+                    Quaternion.AngleAxis(-pitch*glance,root.right)*head.rotation;
+            }
+            if(ejectOnPose||flash!=null&&flash.activeSelf)
+            {
+                // Commit only after native aiming and the two weapon poses have
+                // finished, so the first frame cannot emit through the chest.
+                bool alternate=secondaryShot&&useLauncher&&raised>.5f;
+                Vector3 outlet=alternate?launcher.transform.position:muzzle.position;
+                if(flash!=null)flash.transform.position=outlet;
+                if(ejectOnPose)
+                {
+                    ejectOnPose=false;
+                    var port=rightGrip.position+flashBore*new Vector3(.039f,.069f,.067f);
+                    WeaponDischarge.Emit(outlet,port,flashBore,secondaryShot,heavyGun);
+                }
+            }
+        }
+
+        private void BringRailWithinReach()
+        {
+            if(stock==null||arms[0]==null||forearms[0]==null||hands[0]==null||leftGrip==null)return;
+            var shoulder=arms[0].position;
+            var origin=stock.position;
+            var toShoulder=shoulder-origin;
+            var toRail=leftGrip.position-origin;
+            float radius=toRail.magnitude,distance=toShoulder.magnitude;
+            if(distance<.01f||radius<.01f)return;
+            float reach=(forearms[0].position-shoulder).magnitude+
+                (hands[0].position-forearms[0].position).magnitude-.029f;
+            if(reach<.1f||(leftGrip.position-shoulder).sqrMagnitude<=reach*reach)return;
+            // Law of cosines on the two spheres centred on stock and shoulder.
+            // Retain a bend in the arm, even at the long end of the gun's reach.
+            float lower=(distance*distance+radius*radius-reach*reach)/(2*radius*distance);
+            float maxAngle=Mathf.Acos(Mathf.Clamp(lower,-1,1))*Mathf.Rad2Deg;
+            float drop=Mathf.Clamp(Vector3.Angle(toRail,toShoulder)-maxAngle,0,29f);
+            var axis=Vector3.Cross(toRail,toShoulder);
+            if(axis.sqrMagnitude<.000001f)return;
+            var rotation=Quaternion.AngleAxis(drop,axis)*weapon.rotation;
+            weapon.SetPositionAndRotation(MountedPosition(weapon,stock,rotation,origin),rotation);
+        }
+
+        private void SolveHand(int index,Vector3 grip,float tuck)
+        {
+            var arm=arms[index];
+            if (arm==null) return;
+            float sign=Mathf.Sign(root.InverseTransformPoint(arm.position).x);
+            // The off hand goes under the guard with a dropped elbow.
+            // Keep the butt seated even when the support arm is near full reach.
+            var pole=root.right*(sign*(index==0?.62f:.78f))-root.up*Mathf.Lerp(1f,index==0?1.66f:1.55f,tuck)-root.forward*.16f;
+            RopeGripPose.Solve(arm,forearms[index],hands[index],grip,pole);
+        }
+
+        internal void Sight(Transform controls,float yaw,float kick)
+        {
+            OperatorVisibility(true);
+            if(spine!=null)
+                spine.rotation=Quaternion.AngleAxis(7.5f-kick,controls.right)*spine.rotation;
+            if(head!=null)head.rotation=Quaternion.AngleAxis(yaw*.56f,controls.up)*
+                Quaternion.AngleAxis(16f,controls.right)*head.rotation;
+            for(int i=0;i<2;i++)if(hands[i]!=null)
+                SolveHand(i,PortableControls.Contact(controls,i),.88f);
+            gloves?.Handles(controls.rotation);
+        }
+
+        internal void OperatorVisibility(bool operating)
+        {
+            if(ibisWeaponRenderer!=null&&ibisWeaponRenderer.forceRenderingOff!=operating)
+                ibisWeaponRenderer.forceRenderingOff=operating;
+            if (launcher!=null && launcher.activeSelf==operating) launcher.SetActive(!operating);
+            if(tubeHarness!=null&&tubeHarness.gameObject.activeSelf==operating)tubeHarness.gameObject.SetActive(!operating);
+            if (!operating)
+            {
+                if(operatorStowed&&weapon!=null)weapon.localScale=weaponScale;
+                operatorStowed=false;
+                return;
+            }
+            operatorStowed=true;
+            // This is a skinning bone, so deactivating its GameObject cannot
+            // hide weapon geometry from the soldier's shared skinned mesh.
+            if (weapon!=null) weapon.localScale=Vector3.zero;
+            if (flash!=null) flash.SetActive(false);
+        }
+        internal void SlingPrimary()
+        {
+            if(weapon==null||stock==null||sling==null)return;
+            var rotation=Quaternion.LookRotation(root.forward*.25f+root.right*.25f-root.up,root.forward)*weaponAxes;
+            weapon.SetPositionAndRotation(MountedPosition(weapon,stock,rotation,sling.position),rotation);
+        }
+        internal void Carry(string action)
+        {
+            shoulderBlend=0;
+            CarryLauncher();
+            if(weapon==null||muzzle==null||leftGrip==null||rightGrip==null)return;
+            weapon.localScale=weaponScale;
+            if(action=="Freefall"||action=="Parachute"||action=="FastRope"||action=="BraceLand"||
+               action=="ProneDeath"||action=="Death"||action=="GoProne")
+            {
+                gloves?.Authored();return;
+            }
+            BringRailWithinReach();
+            SolveHand(0,leftGrip.position,1f);
+            SolveHand(1,rightGrip.position,1f);
+            gloves?.Authored();
+        }
+
+        internal void Shot(bool secondary)
+        {
+            var native=secondary?secondaryMuzzle:primaryMuzzle;
+            if(native==null||operatorStowed||weapon==null||muzzle==null||rightGrip==null)return;
+            flashAt=Time.time;
+            flashBore=AimRotation(native);
+            secondaryShot=secondary;
+            // Smoke and brass still use the final pose if a graphics preset
+            // has stripped the optional emissive muzzle flash shader.
+            ejectOnPose=true;
+            if(flash==null)flash=WeaponDischarge.Flash(root);
+            if(flash==null)return;
+            flashSize=(secondary?1.38f:heavyGun?1.12f:.77f)*(.83f+.34f*RecordingBank.Variation());
+            flash.transform.SetPositionAndRotation(native.position,flashBore*Quaternion.Euler(0,0,360*RecordingBank.Variation()));
+            flash.transform.localScale=Vector3.one*flashSize;
+            flash.SetActive(true);
+        }
+
+        internal void UpdateFlash()
+        {
+            if(Time.time-flashAt>.1f)ejectOnPose=false;
+            if(flash==null||!flash.activeSelf)return;
+            float age=(Time.time-flashAt)/(secondaryShot?.062f:.042f);
+            if(age>=1f){flash.SetActive(false);ejectOnPose=false;}
+            else flash.transform.localScale=Vector3.one*(flashSize*Mathf.Lerp(1f,.12f,age));
+        }
+    }
+}

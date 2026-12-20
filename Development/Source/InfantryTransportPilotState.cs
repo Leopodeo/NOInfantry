@@ -1,0 +1,929 @@
+using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using UnityEngine;
+
+namespace NOInfantry.Squads
+{
+    internal sealed class InfantryTransportPilotState : PilotBaseState
+    {
+        private readonly InfantrySortiePlan plan;
+        private Insertion method;
+        private GlobalPosition site;
+        private Vector3 runDirection;
+        private float hoverHeight, deadline, nextAssessment, nextAttempt, releasedAt, lastReject, nextDropReview;
+        private byte jumpMode;
+        private GlobalPosition approachOrigin;
+        private AIInsertionRelease.Solution dropPlan;
+        private bool fixedWing, approach, releaseStarted, finished, restoreHotDrop, previousHotDrop;
+        private int remaining;
+        private bool measuredOpenRamp;
+        private float streamHalfSpan;
+        private bool brakingLeg,passedBrake;
+        private GlobalPosition brakePoint;
+        private bool climbBeforeIngress;
+        private GlobalPosition climbCentre;
+        private float climbSide,climbRadius;
+        private float climbUntil,climbLimit,lastDanger;
+        private float sampleAt,previousHeight,attainable=float.PositiveInfinity;
+        private float settledFor;
+        private int initialLoad;
+
+        // Count fresh and returned teams alike. A non-jump passenger staying
+        // seated must not hold an aircraft over the LZ after the last jumper.
+        private int TotalLoad() => Transport.Fresh(aircraft).Length+Transport.Carried(aircraft).Length;
+        private int PendingLoad() => method!=Insertion.Parachute?TotalLoad():
+            Transport.Fresh(aircraft).Count(ParachuteKit.Available)+
+            Transport.Carried(aircraft).Count(ParachuteKit.Available);
+        private bool StandardWaiting() =>
+            Transport.Fresh(aircraft).Any(c=>ParachuteKit.Available(c)&&!Steerable(c))||
+            Transport.Carried(aircraft).Any(s=>ParachuteKit.Available(s)&&!ParachutePlan.Capable(s.Spec));
+
+        internal InfantryTransportPilotState(InfantrySortiePlan plan) => this.plan=plan;
+        internal Insertion Method => method;
+        internal bool ReleaseStarted => releaseStarted;
+        internal bool KeepAssignedTask => !finished;
+        internal void CancelForReplacement() => finished=true;
+        internal AIInsertionRelease.Solution DropPlan => dropPlan;
+
+        public override void EnterState(Pilot pilot)
+        {
+            Initialize(pilot);
+            this.pilot=pilot;
+            fixedWing=AIAircraftPolicy.FixedWing(aircraft);
+            plan.BeginTransit(aircraft);
+            method=plan.Method;
+            site=plan.Site;
+            remaining=PendingLoad();
+            initialLoad=TotalLoad();
+            settledFor=0f;
+            deadline=Time.time+Mathf.Clamp(95f+Flat(site-aircraft.transform.position.ToGlobalPosition()).magnitude/36f,95f,420f);
+            hoverHeight=plan.Interruptions>0?Mathf.Clamp(aircraft.radarAlt,22f,255f):60f;
+            runDirection=Flat(site-aircraft.transform.position.ToGlobalPosition()).normalized;
+            if(runDirection.sqrMagnitude<.5f)runDirection=Flat(aircraft.transform.forward).normalized;
+            stateDisplayName="Infantry transport Â· "+MethodName(method);
+            if(method==Insertion.Parachute)ConfigureJump();
+            Plugin.Log.LogInfo($"AI infantry sortie {aircraft.persistentID.Id}: {plan.Purpose}, {MethodName(method)}, {remaining} squads, goal offset={Flat(site-plan.Goal).magnitude:F0} m, interruptions={plan.Interruptions}.");
+        }
+
+        public override void UpdateState(Pilot pilot) {}
+
+        public override void FixedUpdateState(Pilot pilot)
+        {
+            if(finished||aircraft==null||aircraft.disabled||aircraft.Player!=null||aircraft.autopilot==null)return;
+            if(!releaseStarted&&(!AIAircraftPolicy.AllowsRelease(aircraft)||aircraft.GetFuelLevel()<.09f))
+            {
+                Finish(false,"release disabled or low fuel");
+                return;
+            }
+
+            if(method==Insertion.Parachute&&!dropPlan.Valid)
+            {Finish(false,"no reachable airborne release plan");return;}
+            var position=aircraft.transform.position.ToGlobalPosition();
+            var delta=Flat(site-position);
+            float distance=delta.magnitude;
+            bool cleared=releaseStarted&&!CabinOccupied();
+            if(method==Insertion.Ground)
+            {
+                bool settled=distance<28f&&Transport.GroundSafe(aircraft)&&
+                    Mathf.Abs(aircraft.rb.velocity.y)<.6f&&Flat(aircraft.rb.velocity).sqrMagnitude<1f;
+                settledFor=settled?settledFor+Time.fixedDeltaTime:0f;
+            }
+
+            if(releaseStarted)
+            {
+                if(cleared)remaining=PendingLoad();
+                if(cleared&&remaining==0){Finish(true,"troops clear of aircraft");return;}
+                if(cleared&&jumpMode!=0&&StandardWaiting())
+                {
+                    ConfigureJump(standardOnly:true);
+                    if(!dropPlan.Valid){Finish(true,"ordinary chute load retained without a release solution");return;}
+                    releaseStarted=false;
+                    deadline=Time.time+145f;
+                    return;
+                }
+                if(cleared&&Time.time-releasedAt>22f)
+                {
+                    bool anyDelivered=TotalLoad()<initialLoad;
+                    Finish(anyDelivered,"retained cargo was unable to leave safely");
+                    return;
+                }
+                if(!cleared&&Time.time-releasedAt>80f&&Time.time>=nextAssessment)
+                {
+                    nextAssessment=Time.time+3f;
+                    if(ReseatUnexited() && !CabinOccupied())
+                    {
+                        Finish(TotalLoad()<initialLoad,"blocked exit; intact squads retained aboard");
+                        return;
+                    }
+                    // A partially dismounted squad keeps its original identity.
+                    // Hold the safe posture until its remaining members clear.
+                    stateDisplayName="Infantry transport Â· waiting for blocked exit";
+                }
+            }
+            else if(Time.time<nextAssessment && plan.Interruptions>0 &&
+                missileWarningSystem!=null && missileWarningSystem.IsWarning())
+            {
+                // A short repeat alert can start and clear between the scheduled
+                // assessments. Require the full quiet window again before release.
+                plan.MayUnloadAt=Time.time+TransportPauseProgress.ClearForRelease;
+            }
+            else if(Time.time>=nextAssessment)
+            {
+                nextAssessment=Time.time+1.5f;
+                plan.SampleFuel(aircraft);
+                bool threatened=missileWarningSystem!=null&&missileWarningSystem.IsWarning();
+                if(threatened||Time.time>deadline||
+                    plan.Purpose==InfantrySortiePlan.Intent.Rescue&&!AIAircraftPolicy.ValidPilot(plan.Pilot,aircraft)||
+                    plan.Objective!=null&&plan.Objective.Status!=NuclearOption.SavedMission.ObjectiveStatus.Running)
+                {Finish(false,threatened?"approach cancelled by missile warning":"approach cancelled",threatened);return;}
+
+                if(method==Insertion.Parachute && jumpMode!=0 && Time.time>=nextDropReview)
+                {
+                    nextDropReview=Time.time+5f;
+                    ReviewDropPlan();
+                }
+
+                // Recheck an automatic ground destination while there is still
+                // time to change the approach. A late obstruction still gets the
+                // normal footprint check. Never spend the cargo on a failed plan.
+                plan.NoteApproach(aircraft);
+                float transitSpeed=Flat(aircraft.rb.velocity).magnitude;
+                float surveyRadius=Mathf.Max(700f,transitSpeed+transitSpeed*transitSpeed/10f);
+                if(AIAircraftPolicy.ProtectedArrival(aircraft,plan,transitSpeed,out var protectedSite,out var protectedMethod))
+                {
+                    plan.Diverted=true;
+                    SetAlternate(position,protectedSite,protectedMethod);
+                    delta=Flat(site-position);
+                    distance=delta.magnitude;
+                }
+                else if(AIAircraftPolicy.TryDivert(aircraft,plan,out var diversion))
+                {
+                    plan.Diverted=true;
+                    SetAlternate(position,diversion,Insertion.Ground);
+                    delta=Flat(site-position);
+                    distance=delta.magnitude;
+                }
+                else if(plan.CanRelocate&&!plan.Diverted&&method!=Insertion.Parachute&&plan.AlternateAttempts==0&&
+                    !AIAircraftPolicy.SiteSafe(aircraft,site.ToLocalPosition(),surveyRadius)&&TryAlternate(position))
+                {
+                    delta=Flat(site-position);
+                    distance=delta.magnitude;
+                }
+                bool unsafeSite=distance<250f&&((!plan.Authored||plan.AutomaticMode)&&!AIAircraftPolicy.SiteSafe(aircraft,site.ToLocalPosition())||
+                    method==Insertion.Ground&&!AIAircraftPolicy.GroundFootprint(aircraft,site.ToLocalPosition())||
+                    method==Insertion.Rope&&!AIAircraftPolicy.GroundFootprint(aircraft,site.ToLocalPosition(),true));
+                if(unsafeSite)
+                {
+                    if((plan.Authored&&!plan.AutomaticMode)||!TryAlternate(position)){Finish(false,"insertion area became unsafe");return;}
+                    delta=Flat(site-position);
+                    distance=delta.magnitude;
+                }
+            }
+            Fly(position,delta,distance);
+            // Do not reissue the first pass against the next group while
+            // the previous jumpers are still physically in the doorway.
+            if(remaining>0&&(!releaseStarted||cleared)&&Time.time>=nextAttempt && (releaseStarted ||
+                Time.time>=plan.MayUnloadAt && (missileWarningSystem==null||!missileWarningSystem.IsWarning())))
+            {
+                // Sample a moving pass frequently. Keep the existing retry interval for
+                // an actual release request so a refused exit cannot spam the station.
+                bool ready=Ready(position,distance);
+                nextAttempt=Time.time+(!ready&&method==Insertion.Parachute&&approach ? .1f : .75f);
+                if(ready) TryRelease();
+            }
+        }
+
+        private static bool Steerable(MountedUnit cargo) =>
+            ParachutePlan.Capable(cargo.definition.unitPrefab.GetComponent<Squad>().Spec);
+
+        private void ConfigureJump(bool standardOnly=false)
+        {
+            var cargo=Transport.Fresh(aircraft);
+            var retained=Transport.Carried(aircraft);
+            bool steerable=cargo.Any(Steerable)||retained.Any(s=>ParachutePlan.Capable(s.Spec));
+            jumpMode=standardOnly||!steerable?(byte)0:plan.Authored?plan.AuthoredJumpMode:(byte)2;
+            approachOrigin=aircraft.transform.position.ToGlobalPosition();
+            approach=false;
+            dropPlan=default;
+            float passengerCount=cargo.Where(c=>ParachuteKit.Available(c)&&(jumpMode==0||Steerable(c)))
+                .Sum(c=>c.definition.unitPrefab.GetComponent<Squad>().Members.Length)+
+                retained.Where(s=>ParachuteKit.Available(s)&&(jumpMode==0||ParachutePlan.Capable(s.Spec))).Sum(s=>s.AliveCount);
+            float cabinLag=DeploymentTempo.Duration(PrimroseCompatibility.Is(aircraft.definition)?.7f:
+                (Transport.IsIbis(aircraft.definition)?2.4f:3.1f)+
+                Mathf.Min(6f,passengerCount*.25f*Plugin.AirdropPairInterval.Value));
+            measuredOpenRamp=false;
+            float exitAft=0f;
+            streamHalfSpan=0f;
+            if(AIInsertionRelease.RampForecast(aircraft,cargo,jumpMode!=0,out float mean,out exitAft,out streamHalfSpan))
+                cabinLag=mean;
+            // After a warning, allow the full planner to choose a safer pass.
+            // Requiring an immediately reachable inbound line can force a return
+            // into the very contact that interrupted the flight.
+            if(!AIInsertionRelease.Plan(aircraft,approachOrigin,site,jumpMode,runDirection,cabinLag,out dropPlan,false,streamHalfSpan))
+                return;
+            if(exitAft>0f)dropPlan=AIInsertionRelease.WithRamp(dropPlan,cabinLag,exitAft);
+            ParachutePlan.Set(aircraft,jumpMode,jumpMode!=0,site);
+            float initialHeight=(approachOrigin-site).y;
+            deadline+=Mathf.Max(0f,dropPlan.Height-initialHeight)/(fixedWing?10f:4f);
+            nextDropReview=Time.time+5f;
+            lastDanger=sampleAt=Time.time;
+            previousHeight=initialHeight;
+            attainable=float.PositiveInfinity;
+            runDirection=dropPlan.Course;
+            PrepareClimb(approachOrigin);
+            Plugin.Log.LogInfo($"AI infantry {aircraft.persistentID.Id}: {ParachutePlan.Name(jumpMode)} release planned {ParaFlight.Horizontal(dropPlan.Drop-site).magnitude:F0} m from LZ at {dropPlan.Height:F0} m, risk {dropPlan.Risk:F1}, mean exit lead {dropPlan.LeadTime:F2}s, ramp aft {dropPlan.ExitAft:F1} m.");
+        }
+
+        private void ReviewDropPlan()
+        {
+            var here=aircraft.transform.position.ToGlobalPosition();
+            float height=(here-site).y;
+            if(!fixedWing&&Time.time-sampleAt>=24f)
+            {
+                float rate=(height-previousHeight)/(Time.time-sampleAt);
+                // Measure the loaded aircraft, including battle damage. A
+                // sustained level-off well short of plan calls for a reachable
+                // pass at the height already gained, never a blind low drop.
+                if(height>=AIInsertionRelease.MinimumHeight(jumpMode,800f)&&
+                    height<dropPlan.Height-120f&&rate<2.5f&&aircraft.rb.velocity.y<3f)
+                {
+                    attainable=Mathf.Min(attainable,height+Mathf.Clamp(rate*20f,-45f,35f));
+                    climbBeforeIngress=false;
+                }
+                previousHeight=height;
+                sampleAt=Time.time;
+            }
+            if(!AIInsertionRelease.Review(aircraft,here,jumpMode,dropPlan,streamHalfSpan,approach,ref lastDanger,attainable,out var candidate,out float risk))return;
+            float oldDepth=Flat(dropPlan.Drop-site).magnitude;
+            float nextDepth=Flat(candidate.Drop-site).magnitude;
+            Plugin.Log.LogInfo($"AI infantry {aircraft.persistentID.Id}: revised {ParachutePlan.Name(jumpMode)} pass {oldDepth:F0} to {nextDepth:F0} m, altitude {candidate.Height:F0}, current risk {risk:F2} to {candidate.Risk:F2}.");
+            deadline+=Mathf.Max(0f,candidate.Height-dropPlan.Height)/(fixedWing?10f:4f);
+            dropPlan=candidate;
+            runDirection=candidate.Course;
+            approach=false;
+            PrepareClimb(here);
+        }
+
+        // Preserve room for the run-in when a fresh report calls for more
+        // altitude. Forward flight sustains a climb much better than hovering.
+        // Turn onto a climbing arc on the approach side of the objective.
+        private void PrepareClimb(GlobalPosition position)
+        {
+            climbBeforeIngress=false;
+            if(fixedWing||jumpMode==0||!dropPlan.Defended||aircraft.radarAlt<5f||
+                !float.IsPositiveInfinity(attainable))return;
+            var delta=Flat(site-position);
+            float range=delta.magnitude;
+            float depth=Flat(dropPlan.Drop-site).magnitude;
+            float height=(position-site).y;
+            float travel=Mathf.Max(0f,range-depth-dropPlan.Cruise*dropPlan.LeadTime-850f);
+            float riseOnApproach=travel*.22f;
+            climbUntil=dropPlan.Height-riseOnApproach-55f;
+            if(climbUntil-height<240f||range<depth+350f)return;
+            var velocity=Flat(aircraft.rb.velocity);
+            var radial=-delta.normalized;
+            var tangent=Vector3.Cross(Vector3.up,radial);
+            float toward=Vector3.Dot(velocity,tangent);
+            if(Mathf.Abs(toward)<4f)toward=Vector3.Dot(tangent,Flat(dropPlan.Commit-position));
+            climbSide=toward<0f?1f:-1f;
+            climbRadius=Mathf.Clamp(dropPlan.Cruise*dropPlan.Cruise/4f,650f,1500f);
+            climbCentre=site-delta+radial*climbRadius;
+            climbLimit=Time.time+(climbUntil-height)/7f+15f;
+            climbBeforeIngress=true;
+        }
+
+        private bool StagingClimb(GlobalPosition position)
+        {
+            if(!climbBeforeIngress)return false;
+            if(Time.time>=climbLimit||(position-site).y>=climbUntil||aircraft.radarAlt<4f||releaseStarted)
+            {climbBeforeIngress=false;return false;}
+            var offset=Flat(position-climbCentre);
+            var heading=Quaternion.AngleAxis(climbSide*55f,Vector3.up)*offset.normalized;
+            // Keep the aim point ahead, not almost vertically above the nose.
+            // A steep aim vector makes the native rotor controller bleed off
+            // forward speed and hunt for altitude through repeated pitch cycles.
+            var aim=climbCentre+heading*climbRadius;
+            float climbHeight=Mathf.Min(dropPlan.Height,(position-site).y+Flat(aim-position).magnitude*.32f);
+            Forward(aim,climbHeight,dropPlan.Cruise);
+            return true;
+        }
+
+        private bool TryAlternate(GlobalPosition position)
+        {
+            if(plan.AlternateAttempts++>=2)return false;
+            var fresh=Transport.Fresh(aircraft);
+            if(!AIAircraftPolicy.PlanAt(aircraft,plan.Goal,plan.Purpose,fresh.All(ParachuteKit.Available),out var alternate)||
+                alternate.Method==method && Flat(alternate.Site-site).sqrMagnitude<9f||
+                !AircraftLandingZones.Compatible(aircraft,alternate.Method,fresh))return false;
+            if(plan.AutomaticMode&&alternate.Method==Insertion.Parachute)
+                plan.AuthoredJumpMode=fresh.Any(Steerable)?(byte)2:(byte)0;
+            SetAlternate(position,alternate.Site,alternate.Method);
+            return true;
+        }
+
+        private void SetAlternate(GlobalPosition position,GlobalPosition point,Insertion operation)
+        {
+            site=plan.Site=point;
+            method=plan.Method=operation;
+            remaining=PendingLoad();
+            runDirection=Flat(site-position).normalized;
+            if(runDirection.sqrMagnitude<.5f)runDirection=Flat(aircraft.transform.forward).normalized;
+            // Minor changes of site must not restart full-speed cruise.
+            // Retain the deceleration leg until close enough to turn on final.
+            if(plan.ShelteredApproach)
+            {
+                float remainingRange=Flat(site-position).magnitude;
+                float entrySpeed=Flat(aircraft.rb.velocity).magnitude;
+                // With a moderate entry speed, starting native hover 3 km
+                // out commands acceleration. Keep the existing braking leg
+                // until the desired speed is below actual approach speed.
+                float taper=Mathf.Clamp(entrySpeed*entrySpeed*.37f,950f,3400f);
+                approach|=remainingRange<Mathf.Max(taper,AIAircraftPolicy.BrakingRoom(entrySpeed));
+                if(approach)passedBrake=true;
+                else if(brakingLeg&&!passedBrake)
+                {
+                    float depth=Flat(plan.Goal-brakePoint).magnitude;
+                    brakePoint=site+runDirection*Mathf.Min(0f,Flat(plan.Goal-site).magnitude-depth);
+                }
+            }
+            else approach=false;
+            hoverHeight=plan.ShelteredApproach?Mathf.Clamp(aircraft.radarAlt,22f,72f):
+                Mathf.Clamp((position-site).y,15f,255f);
+            if(method==Insertion.Parachute)ConfigureJump();
+            stateDisplayName="Infantry transport Â· "+MethodName(method);
+            Plugin.Log.LogInfo($"AI infantry sortie {aircraft.persistentID.Id}: selected an alternate {MethodName(method)} site, {Flat(site-plan.Goal).magnitude:F0} m from the original goal.");
+        }
+
+        private bool ReseatUnexited()
+        {
+            bool recovered=false;
+            var id=aircraft.persistentID.Id;
+            foreach(var squad in Squad.Live)
+            {
+                if(squad==null||squad.CarrierId!=id||squad.Vehicle.disabled||squad.AliveCount==0)continue;
+                bool aboard=squad.Mode==SquadMode.Paradropping&&squad.Flight?.Waiting==squad.AliveCount||
+                    squad.Mode==SquadMode.Deploying&&squad.Deployment?.Inside(squad)==squad.AliveCount;
+                if(!aboard)continue;
+                int seat=Transport.ReturnSeat(aircraft,squad);
+                if(seat<0)continue;
+                squad.Deployment=null;
+                AIDeliveredInfantry.Cancel(squad);
+                squad.SetMode(SquadMode.Carried,id,seat);
+                recovered=true;
+            }
+            if(recovered)RecoveredCargo.Sync();
+            return recovered;
+        }
+        private float terrainDue,terrainMargin;
+        private float HoverClearance(GlobalPosition position,GlobalPosition point,float height)
+        {
+            // Hover already takes max(target elevation, ground underneath).
+            // Adding the difference a second time caused long climbs over
+            // ridges. Sample the lead-in as well to anticipate an uphill leg.
+            if(!plan.CanRelocate)return Mathf.Max(height,(position-point).y-aircraft.radarAlt+height);
+            float agl=Mathf.Max(0f,aircraft.radarAlt);
+            if(Time.time>=terrainDue)
+            {
+                terrainDue=Time.time+.35f;
+                terrainMargin=0f;
+                var origin=position.ToLocalPosition();
+                var velocity=Flat(aircraft.rb.velocity);
+                float horizontal=Flat(point-position).magnitude;
+                for(int i=1;i<=3;i++)
+                {
+                    var lead=origin+Vector3.ClampMagnitude(velocity*(1.55f*i),horizontal);
+                    if(Physics.Raycast(lead+Vector3.up*440f,Vector3.down,out var hit,agl+520f,PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))
+                        terrainMargin=Mathf.Max(terrainMargin,hit.point.y-(origin.y-agl));
+                }
+            }
+            // Never discount an upcoming slope. Subtract the excess height
+            // from a remote hilltop only while ample approach distance remains.
+            float elevation=Mathf.Max(0f,(point-position).y+agl);
+            if(Flat(point-position).sqrMagnitude<520f*520f)elevation=0f;
+            return Mathf.Max(-elevation+height+terrainMargin,height-120f);
+        }
+
+        private void Fly(GlobalPosition position,Vector3 delta,float distance)
+        {
+            if(method==Insertion.Parachute)
+            {
+                FlyReleasePass(position);
+                return;
+            }
+
+            if(method==Insertion.Ground&&distance<30f&&Transport.GroundSafe(aircraft))
+            {
+                Brake();
+                return;
+            }
+            // Reduce exposure on a contested approach. Native terrain following
+            // remains active. Leave room to slow down before the final descent.
+            float approachHeight=plan.ShelteredApproach?34f:
+                plan.CanRelocate?Mathf.Lerp(62f,95f,Mathf.InverseLerp(4600f,8000f,distance)):95f;
+            // The native hover controller needs more distance after a long,
+            // fast transit than after a short hop. Allow a second to react and
+            // model a 5 m/sÂ² slowdown. Latch approach so reducing speed cannot
+            // switch us straight back to cruise.
+            float speed=Flat(aircraft.rb.velocity).magnitude;
+            float approachRange=AIAircraftPolicy.BrakingRoom(speed);
+            if(plan.CanRelocate&&!passedBrake&&plan.Interruptions==0)
+            {
+                // A last-second change straight from full cruise to a nearby
+                // hover makes a loaded helicopter pitch up and climb in sight
+                // of the very guns it is trying to avoid. Taper speed toward
+                // a fixed approach point, with room to choose the final site.
+                float leg=Flat(plan.Goal-position).magnitude;
+                float margin=Mathf.Clamp(aircraft.GetAircraftParameters().maxSpeed*21f,1550f,2900f);
+                if(!brakingLeg&&speed>68f&&leg>margin+1200f&&leg<margin+approachRange*2.7f+1150f)
+                {
+                    brakePoint=plan.Goal+Flat(position-plan.Goal).normalized*margin;
+                    brakingLeg=true;
+                }
+                if(brakingLeg)
+                {
+                    var toBrake=Flat(brakePoint-position);
+                    float horizontal=toBrake.magnitude;
+                    // Hover slows with remaining range. Give it a fixed target
+                    // so switching between reports cannot generate a false
+                    // target velocity. Never fly through a closer diversion.
+                    if(horizontal>800f&&distance>horizontal-120f&&Vector3.Dot(toBrake,delta)>0f)
+                    {
+                        float vertical=HoverClearance(position,brakePoint,approachHeight);
+                        hoverHeight=Mathf.MoveTowards(hoverHeight,vertical,9f*Time.fixedDeltaTime);
+                        SetGear(false);
+                        aircraft.GetControlsFilter().SetAutoHover(true);
+                        aircraft.SetFlightAssist(false);
+                        controlInputs.brake=0f;
+                        aircraft.autopilot.Hover(brakePoint,hoverHeight,toBrake);
+                        return;
+                    }
+                    passedBrake=true;
+                    approach=true;
+                }
+            }
+            if(plan.CanRelocate)
+            {
+                // Leave braking room for a possible late report and a landing
+                // short of the objective. Native Hover tapers commanded speed
+                // with range. Engage it before full transit speed commits the
+                // aircraft to flying over a newly spotted gun.
+                // Include the distance needed to lose cruise speed before the
+                // pilot is forced to make a last-minute change of site.
+                float reserve=Mathf.Clamp(aircraft.GetAircraftParameters().maxSpeed*23f,1100f,3450f);
+                approachRange+=Mathf.Max(0f,reserve-Flat(site-plan.Goal).magnitude);
+            }
+            if(distance>approachRange&&!approach)
+            {
+                hoverHeight=approachHeight;
+                Forward(site,approachHeight);
+                return;
+            }
+
+            approach=true;
+            float target=method==Insertion.Rope?RopeHeight():-.65f;
+            // Keep clearance until the craft has arrested most horizontal motion.
+            if(distance>10f||speed>6f)target=Mathf.Max(22f,target);
+            // Starting the slowdown early must not start the final descent early.
+            if(distance>280f)
+            {
+                target=HoverClearance(position,site,approachHeight);
+            }
+            float rate=target>hoverHeight?14f:method==Insertion.Ground?4f:7f;
+            hoverHeight=Mathf.MoveTowards(hoverHeight,target,rate*Time.fixedDeltaTime);
+            SetGear(method==Insertion.Ground&&distance<=420f);
+            aircraft.GetControlsFilter().SetAutoHover(true);
+            aircraft.SetFlightAssist(false);
+            controlInputs.brake=0f;
+            var heading=distance>45f?delta:runDirection;
+            aircraft.autopilot.Hover(site,hoverHeight,heading);
+        }
+
+        private void FlyReleasePass(GlobalPosition position)
+        {
+            if(StagingClimb(position))return;
+            var course=dropPlan.Course;
+            var delta=Flat(dropPlan.Commit-position);
+            float along=Vector3.Dot(delta,course);
+            float cross=(delta-course*along).magnitude;
+            if(dropPlan.ExitAft>0f&&!releaseStarted)
+            {
+                // A long queue amplifies every difference between cruise and
+                // actual speed. Use the same moving intercept for the missed-pass
+                // gate and release so a slower approach can finish its run.
+                var flatVelocity=Flat(aircraft.rb.velocity);
+                if(Vector3.Dot(flatVelocity,course)>14f)
+                {
+                    var projected=jumpMode==0?AIInsertionRelease.StandardImpact(position,site,aircraft.rb.velocity,
+                        flatVelocity.normalized,dropPlan.LeadTime,Plugin.ChuteSpeed.Value,dropPlan.ExitAft):
+                        position+aircraft.rb.velocity*dropPlan.LeadTime-course*dropPlan.ExitAft;
+                    along=Vector3.Dot(Flat((jumpMode==0?site:dropPlan.Drop)-projected),course);
+                }
+            }
+            float height=(position-site).y;
+            float alignment=Vector3.Dot(Flat(aircraft.transform.forward).normalized,course);
+            float inboundDistance=fixedWing?1750f:850f;
+            var inbound=dropPlan.Commit-course*inboundDistance;
+
+            if(!releaseStarted)
+            {
+                if(along < -Mathf.Max(190f,dropPlan.Cruise*3.8f) ||
+                    along < 340f && height < dropPlan.Height-34f)
+                    approach=false;
+                else if(height>=dropPlan.Height-45f && along>30f &&
+                    (alignment>.72f&&cross<(fixedWing?310f:170f) ||
+                     Flat(inbound-position).sqrMagnitude<(fixedWing?460f*460f:240f*240f)))
+                    approach=true;
+            }
+            // The native ramp opens over several frames. Start it on the final
+            // run, before the manifest commits, so the first wave can walk out
+            // on schedule. A door request never consumes a cargo station.
+            if(approach&&!releaseStarted&&((!fixedWing&&jumpMode==0)||dropPlan.ExitAft>0f)&&alignment>.8f&&
+                DoorRouting.Mask(aircraft,DoorOperation.Air)==DoorRouting.Bit(0))
+            {
+                float speed=Vector3.Dot(aircraft.rb.velocity,course);
+                float untilExit=Vector3.Dot(Flat(dropPlan.Drop-position),course);
+                if(speed>14f&&untilExit>0f&&untilExit<speed*(dropPlan.LeadTime+4f))
+                {
+                    Transport.PrepareDropRamp(aircraft);
+                    if(!measuredOpenRamp&&DoorRouting.Ready(aircraft,0))
+                    {
+                        measuredOpenRamp=true;
+                        if(AIInsertionRelease.RampForecast(aircraft,Transport.Fresh(aircraft),jumpMode!=0,out float mean,out float aft,out streamHalfSpan))
+                        {
+                            dropPlan=AIInsertionRelease.WithRamp(dropPlan,mean,aft);
+                            Plugin.Log.LogInfo($"AI infantry {aircraft.persistentID.Id}: open ramp mean exit {mean:F2}s, aft {aft:F1} m.");
+                        }
+                    }
+                }
+            }
+            // After a turn the helicopter may still be beside the flight line.
+            // Aim closer until lined up instead of flying parallel to the drop.
+            float lead=fixedWing?2650f:1700f;
+            if(approach&&!fixedWing&&!releaseStarted&&along>0f)
+                lead=Mathf.Lerp(lead,520f,Mathf.InverseLerp(30f,145f,cross));
+            var aim=approach||releaseStarted?dropPlan.Drop+course*lead:inbound;
+            // The planned glide height is a minimum. A fixed-wing transport
+            // already above it must not dive through its own release window.
+            float flyHeight=dropPlan.Height;
+            if(!fixedWing&&jumpMode!=0&&!releaseStarted)
+            {
+                // A rotorcraft can turn around a fixed approach point forever
+                // without ever crossing the release ring. Once high enough,
+                // guide through the moving glide boundary, not back to a
+                // waypoint outside it. The actual jump still needs a clear path.
+                var toward=Flat(site-position);
+                float radius=Flat(site-dropPlan.Drop).magnitude;
+                // A close launch starts inside the release ring. Leave enough
+                // space to turn outbound and actually cross it on the return.
+                if(radius>inboundDistance&&toward.magnitude>radius*.85f&&
+                    height>=dropPlan.Height-90f&&toward.magnitude<radius+inboundDistance*2.5f)
+                {
+                    approach=true;
+                    var direction=toward.sqrMagnitude>1f?toward.normalized:course;
+                    aim=site-direction*Mathf.Max(0f,radius-lead);
+                }
+                if(radius>inboundDistance)
+                    flyHeight=Mathf.Min(jumpMode==2?Plugin.AIHelicopterHahoHeight.Value:5200f,flyHeight+60f);
+            }
+            if(jumpMode!=0&&plan.Interruptions>0)
+            {
+                // A shorter intercept after evasion has a lower *minimum*
+                // altitude. Retain the altitude already gained instead of
+                // commanding a dive through the approach during the quiet period.
+                float ceiling=jumpMode==2?Plugin.AIHelicopterHahoHeight.Value:fixedWing?6500f:5200f;
+                flyHeight=Mathf.Max(flyHeight,Mathf.Min((approachOrigin-site).y,ceiling));
+            }
+            else if(fixedWing&&jumpMode!=0&&approach)
+                flyHeight=Mathf.Max(flyHeight,Mathf.Min((approachOrigin-site).y,flyHeight+dropPlan.Cruise));
+            // Revised plans can reduce the required altitude by more than
+            // a kilometre in a single review. Treat that figure as a floor,
+            // including while the last part of the stream walks to its exit.
+            if(!fixedWing&&jumpMode!=0)
+            {
+                float vertical=aircraft.rb.velocity.y;
+                float floor=height-Mathf.Clamp(18f+Mathf.Min(0f,vertical)*3f,-40f,18f);
+                flyHeight=Mathf.Max(flyHeight,floor);
+            }
+            Forward(aim,flyHeight,dropPlan.Cruise);
+        }
+
+        private void Forward(GlobalPosition waypoint,float height,float plannedSpeed=0f)
+        {
+            aircraft.GetControlsFilter().SetAutoHover(false);
+            aircraft.SetFlightAssist(true);
+            SetGear(false);
+            controlInputs.brake=0f;
+            var aim=waypoint+Vector3.up*height;
+            if(aircraft.autopilot is AutopilotPlane)
+            {
+                float stableSpeed=plannedSpeed>0f?plannedSpeed:Mathf.Max(86f,aircraft.GetAircraftParameters().landingSpeed*1.5f);
+                float speed=aircraft.rb.velocity.magnitude;
+                bool slowPass=streamHalfSpan>1f&&aircraft.radarAlt>95f&&
+                    speed>aircraft.GetAircraftParameters().landingSpeed*1.25f&&
+                    aircraft.transform.up.y>.91f&&aircraft.rb.velocity.y<5f;
+                // Native air brakes open at idle. Retain normal throttle
+                // authority in a turn, climbing or close to the ground.
+                controlInputs.throttle=slowPass&&speed>stableSpeed*1.10f?0f:
+                    Mathf.Clamp(.65f+(stableSpeed-speed)*.027f,slowPass?.06f:.35f,1f);
+                // On the final glide run aim for the planned altitude above
+                // the LZ, not a local terrain-following waypoint. Keep native
+                // collision handling enabled throughout.
+                bool followTerrain=method!=Insertion.Parachute||jumpMode==0||!approach;
+                aircraft.autopilot.AutoAim(aim,true,false,false,.8f,38f,followTerrain,height,Vector3.zero);
+            }
+            else
+            {
+                float normalSpeed=Mathf.Clamp(aircraft.GetAircraftParameters().maxSpeed*.73f,34f,66f);
+                Vector3 feed=plannedSpeed>0f&&approach?runDirection*Mathf.Clamp(plannedSpeed-normalSpeed,0f,6f):Vector3.zero;
+                if(method==Insertion.Parachute&&jumpMode!=0)
+                {
+                    var current=aircraft.transform.position.ToGlobalPosition();
+                    float rise=Flat(aim-current).magnitude*.32f;
+                    height=Mathf.Min(height,(current-site).y+Mathf.Max(80f,rise));
+                    aim=waypoint+Vector3.up*height;
+                    // The native follow-terrain overload consumes radar height,
+                    // while the plan is relative to the landing site.
+                    height=Mathf.Max(95f,aircraft.radarAlt+(aim-current).y);
+                }
+                aircraft.autopilot.AutoAim(aim,height,feed,Vector3.zero,true);
+            }
+        }
+
+        private void SetGear(bool deployed)
+        {if(aircraft.gearDeployed!=deployed)aircraft.SetGear(deployed);}
+
+        private void Brake()
+        {
+            SetGear(true);
+            controlInputs.brake=1f;
+            controlInputs.throttle=0f;
+            controlInputs.pitch=controlInputs.yaw=controlInputs.roll=0f;
+        }
+
+        private bool Ready(GlobalPosition position,float distance)
+        {
+            switch(method)
+            {
+                case Insertion.Ground:
+                    return settledFor>=.65f&&distance<28f&&Transport.GroundSafe(aircraft);
+                case Insertion.Rope:
+                    return distance<12f&&FastRope.Validate(aircraft,out _);
+                case Insertion.Parachute:
+                    if(climbBeforeIngress||!AirDrop.Validate(aircraft,out _))return false;
+                    if(approach&&AIInsertionRelease.Ready(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan))return true;
+                    if(!fixedWing&&!releaseStarted&&jumpMode!=0&&
+                        AIInsertionRelease.TurningIntercept(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan))
+                    {
+                        approach=true;
+                        return true;
+                    }
+                    // During recovery, a valid direct glide can supersede an
+                    // obsolete pass. Ordinary parachutes keep their impact check.
+                    if(releaseStarted||jumpMode==0)return false;
+                    if(!fixedWing &&
+                        AIInsertionRelease.SafeGlide(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan,true))
+                        return true;
+                    return (plan.Interruptions>0||(!fixedWing&&approach&&!dropPlan.Defended)) &&
+                        AIInsertionRelease.SafeGlide(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan,false);
+                default:
+                    return false;
+            }
+        }
+
+        private static float RopeHeight() => (Plugin.FastRopeMinHeight.Value+Mathf.Min(Plugin.FastRopeMaxHeight.Value,25f))*.5f+2.2f;
+        private static Vector3 Flat(Vector3 value){value.y=0f;return value;}
+
+        private bool CabinOccupied()
+        {
+            var id=aircraft.persistentID.Id;
+            foreach(var squad in Squad.Live)
+                if(squad!=null&&squad.CarrierId==id&&!squad.Vehicle.disabled&&
+                    (squad.Mode==SquadMode.Deploying&&squad.Deployment!=null&&!squad.Deployment.AirframeClear||
+                    squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&(squad.Flight.Waiting>0||squad.Flight.Roping>0)))
+                    return true;
+            return false;
+        }
+
+        private void TryRelease()
+        {
+            int before=PendingLoad();
+            if(plan.Authored&&method==Insertion.Ground&&!restoreHotDrop)
+            {
+                previousHotDrop=Transport.HotDrop(aircraft);
+                Transport.SetHotDrop(aircraft.persistentID.Id,plan.HotDrop);
+                restoreHotDrop=true;
+            }
+            AIAircraftPolicy.ActiveRelease=aircraft;
+            string outcome;
+            try { outcome=InfantryManifest.Release(aircraft,method,method==Insertion.Parachute&&jumpMode!=0?ParachutePlan.Capable:null); }
+            finally { AIAircraftPolicy.ActiveRelease=null; }
+            remaining=PendingLoad();
+            if(remaining>=before)
+            {
+                if(Time.time>=lastReject)
+                {
+                    lastReject=Time.time+8f;
+                    Plugin.Log.LogInfo($"AI infantry sortie {aircraft.persistentID.Id}: release deferred. {outcome}");
+                }
+                return;
+            }
+            if(!releaseStarted)
+            {
+                releasedAt=Time.time;
+                if(method==Insertion.Parachute)
+                    Plugin.Log.LogInfo($"AI infantry aircraft {aircraft.persistentID.Id}: {ParachutePlan.Name(ParachutePlan.For(aircraft).Mode)} release at {(aircraft.GlobalPosition()-site).y:F0} m above LZ, horizontal distance {Flat(aircraft.GlobalPosition()-site).magnitude:F0} m, planned exit {Flat(dropPlan.Drop-site).magnitude:F0} m.");
+            }
+            releaseStarted=true;
+            stateDisplayName="Infantry transport Â· unloading";
+        }
+
+        internal void Assign(Squad squad) => AIDeliveredInfantry.Assign(squad,plan);
+
+        private void Finish(bool delivered,string reason,bool evade=false)
+        {
+            finished=true;
+            var info=F.Get<Pilot.FlightInfo>(pilot,"flightInfo");
+            if(delivered&&info!=null)
+            {
+                info.LastCargoDelivery=Time.timeSinceLevelLoad;
+                info.EnemyContact=true;
+                info.DeliveredCargo=true;
+            }
+            bool takeoff=!fixedWing&&aircraft.IsLanded();
+            AIAircraftPolicy.EndOrPause(aircraft,takeoff,delivered,evade,ref reason);
+            // The assignment is spent only after the actual handoff. A
+            // warning between steerable and conventional groups can resume it.
+            if(delivered&&plan.Authored)AircraftLandingZones.RememberRelease(aircraft);
+            int retained=TotalLoad();
+            Plugin.Log.LogInfo($"AI infantry sortie {aircraft.persistentID.Id}: {reason}; {retained} squads retained.");
+            PilotBaseState next=takeoff?(PilotBaseState)F.Get<AIHeloTakeoffState>(pilot,"AIHeloTakeoffState"):
+                fixedWing?(PilotBaseState)F.Get<AIPilotLandingState>(pilot,"AILandingState"):F.Get<AIHeloLandingState>(pilot,"AIHeloLandingState");
+            PilotBaseState combat=fixedWing?(PilotBaseState)F.Get<AIPilotCombatModes>(pilot,"AICombatState"):F.Get<AIHeloCombatState>(pilot,"AIHeloCombatState");
+            next=evade&&!takeoff?combat??next:next??combat;
+            if(next!=null)pilot.SwitchState(next);
+        }
+
+        public override void LeaveState()
+        {
+            if(aircraft!=null&&restoreHotDrop)
+            {Transport.SetHotDrop(aircraft.persistentID.Id,previousHotDrop);restoreHotDrop=false;}
+            if(aircraft!=null&&aircraft.Player==null&&aircraft.GetControlsFilter()!=null)
+                aircraft.GetControlsFilter().SetAutoHover(false);
+        }
+
+        private static string MethodName(Insertion operation) => operation==Insertion.Ground?"ground unload":
+            operation==Insertion.Rope?"fast rope":"parachute insertion";
+    }
+
+    internal static partial class AIAircraftPolicy
+    {
+        internal static Aircraft ActiveRelease;
+
+        internal static void RecordDelivery(Aircraft carrier,Squad squad)
+        {
+            if(ActiveRelease!=carrier||carrier.pilots==null)return;
+            foreach(var pilot in carrier.pilots)
+                if(pilot!=null&&F.Get<PilotBaseState>(pilot,"currentState") is InfantryTransportPilotState sortie)
+                {sortie.Assign(squad);return;}
+        }
+
+        [HarmonyPatch(typeof(AIHeloTransportState),"DeployCargo")]
+        private static class PreventSingleStationFire
+        {
+            private static bool Prefix(AIHeloTransportState __instance)
+            {
+                var carrier=F.Get<Aircraft>(__instance,"aircraft");
+                if(carrier==null||!carrier.IsServer||carrier.Player!=null)return true;
+                var cargo=Transport.Fresh(carrier);
+                if(cargo.Length==0)return true;
+                if(!UsesInfantry(carrier,cargo))
+                {
+                    var station=F.Get<WeaponStation>(__instance,"cargoWeaponStation");
+                    return station!=null&&station.Weapons.Any(w=>w is UnitCargo)&&
+                        !station.Weapons.Any(w=>w is MountedUnit fresh&&Catalog.Is(fresh.definition));
+                }
+                // Infantry delivery uses the managed manifest. Native transport
+                // still owns stock UnitCargo deliveries and their accounting.
+                return false;
+            }
+        }
+    }
+
+    internal static class AIDeliveredInfantry
+    {
+        // A ground or rope diversion can put the squad a considerable walk
+        // away from its task. Keep that leg through native reroutes, without
+        // converting it to a player command or blocking individual cover.
+        private sealed class Handoff
+        {
+            internal InfantrySortiePlan Plan;
+            internal uint Revision;
+            internal FactionHQ Faction;
+            internal GlobalPosition Destination;
+            internal bool Walking;
+            internal float NextSample,LastProgress,BestRange;
+        }
+        private static readonly ConditionalWeakTable<Squad,Handoff> goals=new ConditionalWeakTable<Squad,Handoff>();
+
+        internal static void Assign(Squad squad,InfantrySortiePlan plan)
+        {
+            if(squad==null||!squad.Server||plan==null)return;
+            goals.Remove(squad);
+            goals.Add(squad,new Handoff{Plan=plan,Revision=squad.GroundOrderRevision,Faction=squad.Vehicle.NetworkHQ});
+        }
+
+        internal static void Cancel(Squad squad)
+        {
+            if(squad==null||!goals.TryGetValue(squad,out var handoff))return;
+            if(handoff.Walking&&squad.HasPendingObjective&&squad.PendingObjective==handoff.Destination)
+                squad.HasPendingObjective=false;
+            goals.Remove(squad);
+        }
+
+        private static bool Superseded(Squad s,Handoff leg)
+        {
+            var task=leg.Plan;
+            return s.ManualDestination||s.HasPendingManualOrder||s.EditorHold||s.GroundPickupCarrier!=null||
+                s.GroundOrderRevision!=leg.Revision||s.Vehicle.NetworkHQ!=leg.Faction||EditorWaypoints.Owns(s)||
+                task.Objective!=null&&task.Objective.Status!=NuclearOption.SavedMission.ObjectiveStatus.Running||
+                !ReferenceEquals(task.Contact,null)&&(task.Contact==null||task.Contact.disabled||task.Contact.NetworkHQ==leg.Faction);
+        }
+
+        internal static bool KeepDestination(Squad s,GlobalPosition incoming)
+        {
+            if(!goals.TryGetValue(s,out var leg)||!leg.Walking)return false;
+            if(s.Mode!=SquadMode.Ground||!s.AutonomousObjectives||Superseded(s,leg))
+            {Cancel(s);return false;}
+            return ParaFlight.Horizontal(incoming-leg.Destination).sqrMagnitude>4f;
+        }
+
+        private static bool FootGoal(Squad s,Vector3 target,Vector3 inbound,out GlobalPosition result)
+        {
+            // Search the near side first when the exact marker is occupied.
+            // Keep the search bounded and do it once per delivery.
+            for(int i=0;i<17;i++)
+            {
+                float radius=i==0?0f:5f*(1<<((i-1)/4));
+                float angle=i==0?0f:(i-1)%4*90f;
+                var guess=target-Quaternion.AngleAxis(angle,Vector3.up)*inbound*radius;
+                float relief=3f+radius*.6f;
+                if(WalkSurface.GroundNear(guess,s.Vehicle,null,.04f,relief,relief+6f,out var foot)&&
+                   WalkSurface.Free(foot,s.Vehicle,null))
+                {result=foot.ToGlobalPosition();return true;}
+            }
+            result=default;
+            return false;
+        }
+
+        internal static void GroundReady(Squad squad)
+        {
+            if(!squad.Server||!goals.TryGetValue(squad,out var leg))return;
+            if(leg.Walking)
+            {
+                if(Time.time<leg.NextSample)return;
+                leg.NextSample=Time.time+1f;
+                var distance=ParaFlight.Horizontal(leg.Destination-squad.transform.position.ToGlobalPosition()).magnitude;
+                if(distance<leg.BestRange-4f){leg.BestRange=distance;leg.LastProgress=Time.time;}
+                if(distance<22f||!squad.AutonomousObjectives||Superseded(squad,leg)||Time.time-leg.LastProgress>90f)
+                    Cancel(squad);
+                return;
+            }
+            goals.Remove(squad);
+            var plan=leg.Plan;
+            if(Superseded(squad,leg))return;
+            if(plan.Purpose==InfantrySortiePlan.Intent.Rescue&&squad.Spec.Key=="SAR_TEAM")
+            {
+                NavigationPolicy.SetSquad(squad,true);
+                SFRescue.Set(squad,true);
+                SFRescue.SetFieldMode(squad,true,null);
+                return;
+            }
+
+            if(squad.Spec.HasMortar || squad.Spec.Key=="PARA_AA" || squad.Spec.Key=="MANPADS" || squad.Spec.Key=="RECON")
+            {
+                NavigationPolicy.Hold(squad);
+                if(squad.Spec.HasMortar) { squad.MortarAutomatic=true;MortarFireControl.OnDesignated(squad); }
+                return;
+            }
+            var toward=ParaFlight.Horizontal(plan.Goal.ToLocalPosition()-squad.transform.position);
+            var goal=plan.Goal.ToLocalPosition();
+            if(plan.Contact!=null)goal-=toward.normalized*Mathf.Min(170f,toward.magnitude);
+            if(toward.sqrMagnitude<20f*20f||!FootGoal(squad,goal,toward.normalized,out var foot))
+            {NavigationPolicy.SetSquad(squad,true);return;}
+            if(plan.CanRelocate&&ParaFlight.Horizontal(plan.Site-plan.Goal).sqrMagnitude>100f*100f)
+            {
+                leg.Walking=true;
+                leg.Destination=foot;
+                leg.LastProgress=Time.time;
+                leg.BestRange=toward.magnitude;
+                goals.Add(squad,leg);
+                NavigationPolicy.RememberObjective(squad,foot);
+            }
+            NavigationPolicy.SetSquad(squad,true);
+            if(!squad.ManualDestination&&!squad.Combat.WalkingToCover&&!EditorWaypoints.Owns(squad))
+                GroundMovement.SetDestination(squad,foot,false);
+        }
+    }
+}

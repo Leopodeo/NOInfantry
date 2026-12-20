@@ -1,0 +1,15 @@
+# Local game and test artifacts
+*.log
+.env
+.env.*
+/BepInEx/
+/work/
+
+# Generated development output
+**/bin/
+**/obj/
+**/Library/
+**/Temp/
+**/Logs/
+*.user
+*.pdb

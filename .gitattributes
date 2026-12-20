@@ -1,0 +1,2 @@
+# Keep development snapshot byte-identical to the verified source archive.
+Development/** -text

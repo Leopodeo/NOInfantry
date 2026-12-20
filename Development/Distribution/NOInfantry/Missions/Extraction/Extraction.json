@@ -1,0 +1,3161 @@
+{
+  "JsonVersion": 6,
+  "MapKey": {
+    "Type": "GameWorldPrefab",
+    "Path": "Terrain1"
+  },
+  "missionSettings": {
+    "description": "Fly an Ibis search-and-rescue mission out of South Boscali General Aviation. Recover four downed PALA pilots in friendly territory, then head to the front for two more. You can also recover downed BDF pilots along the way. Requires NOInfantry.",
+    "allowEventContent": false,
+    "Tags": [],
+    "playerMode": "SingleAndMultiplayer",
+    "allowRespawn": false,
+    "playerStartingRank": 0,
+    "rankMultiplier": 0.7285714,
+    "successfulSortieBonus": 0.25,
+    "nuclearEscalationThreshold": 6000.0,
+    "strategicEscalationThreshold": 6000.0,
+    "minRankTacticalWarhead": 0,
+    "minRankStrategicWarhead": 0,
+    "cameraStartPosition": {
+      "IsOverride": false,
+      "Value": {
+        "Position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "Rotation": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "w": 0.0
+        }
+      }
+    },
+    "missionRoads": {
+      "roads": []
+    },
+    "missionSeaLanes": {
+      "roads": []
+    },
+    "wrecksMaxNumber": 0,
+    "wrecksDecayTime": 0.0
+  },
+  "environment": {
+    "timeOfDay": 11.8285713,
+    "timeFactor": 0.0,
+    "weatherIntensity": 0.807142854,
+    "cloudAltitude": 1725.0,
+    "windSpeed": 3.78571415,
+    "windTurbulence": 0.160714284,
+    "windHeading": 259.460815,
+    "windRandomHeading": 180.0,
+    "moonPhase": 14.0
+  },
+  "aircraft": [
+    {
+      "type": "UtilityHelo1",
+      "faction": "Primeva",
+      "UniqueName": "P1",
+      "globalPosition": {
+        "x": -9532.145,
+        "y": 143.077515,
+        "z": -5483.45361
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.405092955,
+        "z": 0.0,
+        "w": 0.9142755
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "playerControlled": true,
+      "playerControlledPriority": 11,
+      "savedLoadout": {
+        "Selected": [
+          {
+            "Key": "RocketPod1_single"
+          },
+          {
+            "Key": "ECMPod1"
+          },
+          {
+            "Key": "Turret_12.7mm_door"
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": "LEO_INF_SAR_TEAM_CARGO_CHUTES"
+          },
+          {
+            "Key": "LEO_INF_CSAR_SF_CARGO_CHUTES"
+          },
+          {
+            "Key": "CargoHook"
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          }
+        ]
+      },
+      "livery": 0,
+      "liveryType": "Workshop",
+      "liveryName": "3576823415",
+      "fuel": 0.3,
+      "skill": 1.0,
+      "bravery": 0.5,
+      "startingSpeed": 0.0
+    },
+    {
+      "type": "UtilityHelo1",
+      "faction": "Primeva",
+      "UniqueName": "P2",
+      "globalPosition": {
+        "x": -9670.711,
+        "y": 143.2182,
+        "z": -5484.276
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.592644155,
+        "z": 0.0,
+        "w": -0.805464447
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "playerControlled": true,
+      "playerControlledPriority": 10,
+      "savedLoadout": {
+        "Selected": [
+          {
+            "Key": "ATGM1_quad"
+          },
+          {
+            "Key": "ATGM1_quad"
+          },
+          {
+            "Key": "Turret_40mm_grenade"
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": "LEO_INF_CSAR_SF_CARGO_CHUTES"
+          },
+          {
+            "Key": "LEO_INF_PARA_AA_CARGO"
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          },
+          {
+            "Key": ""
+          }
+        ]
+      },
+      "livery": 0,
+      "liveryType": "Workshop",
+      "liveryName": "3576823415",
+      "fuel": 0.335294127,
+      "skill": 1.0,
+      "bravery": 0.5,
+      "startingSpeed": 0.0
+    },
+    {
+      "type": "trainer",
+      "faction": "Primeva",
+      "UniqueName": "trainer",
+      "globalPosition": {
+        "x": -16417.0625,
+        "y": 831.1048,
+        "z": -101.435547
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.499134034,
+        "z": 0.0,
+        "w": 0.8665248
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "playerControlled": false,
+      "playerControlledPriority": 0,
+      "savedLoadout": {
+        "Selected": [
+          {
+            "Key": "gunpod_25mm_trainer"
+          },
+          {
+            "Key": "AGM_heavy_single"
+          },
+          {
+            "Key": "AGM1_single"
+          },
+          {
+            "Key": "AAM1_single"
+          },
+          {
+            "Key": "TailHook_Trainer"
+          }
+        ]
+      },
+      "livery": 2,
+      "liveryType": "Builtin",
+      "liveryName": "",
+      "fuel": 0.355882347,
+      "skill": 1.0,
+      "bravery": 0.5,
+      "startingSpeed": 384.0
+    }
+  ],
+  "vehicles": [
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade",
+      "globalPosition": {
+        "x": -9685.32,
+        "y": 141.786865,
+        "z": -5599.07861
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17062.5156,
+            "y": 78.02263,
+            "z": 907.6181
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade_1",
+      "globalPosition": {
+        "x": -9679.999,
+        "y": 141.788849,
+        "z": -5592.13428
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -22031.668,
+            "y": 21.6793213,
+            "z": 3149.82666
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade_2",
+      "globalPosition": {
+        "x": -9671.826,
+        "y": 141.765778,
+        "z": -5580.03467
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -22075.49,
+            "y": 17.6514778,
+            "z": 4511.678
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Truck2-MRAP",
+      "faction": "Primeva",
+      "UniqueName": "Truck2-MRAP",
+      "globalPosition": {
+        "x": -9700.665,
+        "y": 142.808853,
+        "z": -5623.46729
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17085.7734,
+            "y": 73.11055,
+            "z": 1077.66565
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Truck2-MRAP",
+      "faction": "Primeva",
+      "UniqueName": "Truck2-MRAP_1",
+      "globalPosition": {
+        "x": -9664.377,
+        "y": 142.746384,
+        "z": -5570.15869
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17039.33,
+            "y": 67.92247,
+            "z": 1115.35522
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Truck2-FT",
+      "faction": "Primeva",
+      "UniqueName": "Truck2-FT",
+      "globalPosition": {
+        "x": -9655.889,
+        "y": 142.155014,
+        "z": -5557.64063
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -16942.0859,
+            "y": 66.9280243,
+            "z": 953.3486
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Truck2-FC",
+      "faction": "Primeva",
+      "UniqueName": "Truck2-FC",
+      "globalPosition": {
+        "x": -9434.79,
+        "y": 141.560623,
+        "z": -5713.04248
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.92746985,
+        "z": 0.0,
+        "w": 0.373898
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -9384.308,
+            "y": 142.900711,
+            "z": -5559.66
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "SPAAG2",
+      "faction": "Primeva",
+      "UniqueName": "SPAAG2",
+      "globalPosition": {
+        "x": -9708.793,
+        "y": 142.386169,
+        "z": -5635.087
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -22001.0645,
+            "y": 17.0188026,
+            "z": 4085.19116
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Linebreaker_IFV",
+      "faction": "Primeva",
+      "UniqueName": "Linebreaker_IFV",
+      "globalPosition": {
+        "x": -9646.913,
+        "y": 142.11499,
+        "z": -5543.935
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -16428.4551,
+            "y": 129.609909,
+            "z": 1074.71045
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Linebreaker_IFV",
+      "faction": "Primeva",
+      "UniqueName": "Linebreaker_IFV_1",
+      "globalPosition": {
+        "x": -9636.753,
+        "y": 141.970276,
+        "z": -5529.59668
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17070.9922,
+            "y": 90.52159,
+            "z": 571.4395
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Linebreaker_IFV",
+      "faction": "Primeva",
+      "UniqueName": "Linebreaker_IFV_2",
+      "globalPosition": {
+        "x": -9627.928,
+        "y": 141.891174,
+        "z": -5515.617
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.288559765,
+        "z": 0.0,
+        "w": 0.9574619
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -16831.3828,
+            "y": 81.7175446,
+            "z": 624.947632
+          },
+          "objective": "Unit Spawn"
+        },
+        {
+          "position": {
+            "x": -25230.1055,
+            "y": 185.684219,
+            "z": 12356.69
+          },
+          "objective": "Frontline delivery wait"
+        }
+      ]
+    },
+    {
+      "type": "MBT1",
+      "faction": "Primeva",
+      "UniqueName": "MBT1",
+      "globalPosition": {
+        "x": -9619.876,
+        "y": 141.848328,
+        "z": -5498.959
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.239733756,
+        "z": 0.0,
+        "w": 0.9708387
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17106.6523,
+            "y": 69.45726,
+            "z": 1166.20313
+          },
+          "objective": "Unit Spawn"
+        },
+        {
+          "position": {
+            "x": -25312.123,
+            "y": 29.7323036,
+            "z": 14879.25
+          },
+          "objective": "Frontline delivery wait"
+        }
+      ]
+    },
+    {
+      "type": "LEO_INF_ENGINEER",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_ENGINEER",
+      "globalPosition": {
+        "x": -17130.5781,
+        "y": 74.05737,
+        "z": 946.725464
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "SPAAG2",
+      "faction": "Primeva",
+      "UniqueName": "SPAAG2_1",
+      "globalPosition": {
+        "x": -17091.8555,
+        "y": 76.60977,
+        "z": 977.5398
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_PARA_AT",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_PARA_AT",
+      "globalPosition": {
+        "x": -16949.6172,
+        "y": 64.7894,
+        "z": 1016.20508
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.6087614,
+        "z": 0.0,
+        "w": 0.7933533
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGVDozer1",
+      "faction": "Primeva",
+      "UniqueName": "UGVDozer1",
+      "globalPosition": {
+        "x": -9693.35449,
+        "y": 141.750031,
+        "z": -5610.746
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.258819044,
+        "z": 0.0,
+        "w": 0.9659258
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -17029.0313,
+            "y": 68.0141144,
+            "z": 1138.31665
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "LEO_INF_ASSAULT_SQUAD",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_ASSAULT_SQUAD",
+      "globalPosition": {
+        "x": -22338.1973,
+        "y": 20.34674,
+        "z": 3335.22559
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.923879564,
+        "z": 0.0,
+        "w": 0.382683456
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -25103.5215,
+            "y": 500.345581,
+            "z": 7120.775
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "LEO_INF_ENGINEER",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_ENGINEER_1",
+      "globalPosition": {
+        "x": -22281.3516,
+        "y": 20.334219,
+        "z": 3323.59033
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -20963.38,
+            "y": 171.82518,
+            "z": 7919.21826
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "Linebreaker_IFV",
+      "faction": "Primeva",
+      "UniqueName": "Linebreaker_IFV_3",
+      "globalPosition": {
+        "x": -21903.832,
+        "y": 21.3538456,
+        "z": 3184.67188
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -25364.29,
+            "y": 30.9195137,
+            "z": 14938.9883
+          },
+          "objective": "Frontline delivery wait"
+        }
+      ]
+    },
+    {
+      "type": "Linebreaker_APC",
+      "faction": "Primeva",
+      "UniqueName": "Linebreaker_APC",
+      "globalPosition": {
+        "x": -21906.0762,
+        "y": 21.35415,
+        "z": 3193.1438
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_PARA_AT",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_PARA_AT_1",
+      "globalPosition": {
+        "x": -24473.2852,
+        "y": 20.00991,
+        "z": 526.598267
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -23264.832,
+            "y": 153.135178,
+            "z": 1970.12866
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "LEO_INF_SNIPER_TEAM",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_SNIPER_TEAM",
+      "globalPosition": {
+        "x": -19160.3145,
+        "y": 544.17804,
+        "z": 4161.958
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM",
+      "globalPosition": {
+        "x": -21914.6426,
+        "y": 20.7532959,
+        "z": 3120.61963
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM_1",
+      "globalPosition": {
+        "x": -21822.959,
+        "y": 20.72998,
+        "z": 3170.61279
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM_2",
+      "globalPosition": {
+        "x": -24549.3086,
+        "y": 131.205139,
+        "z": 3111.84741
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_FIELD_BARRICADE",
+      "faction": "Primeva",
+      "UniqueName": "LEO_FIELD_BARRICADE",
+      "globalPosition": {
+        "x": -21953.35,
+        "y": 20.0667858,
+        "z": 3176.30542
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_FIELD_BARRICADE",
+      "faction": "Primeva",
+      "UniqueName": "LEO_FIELD_BARRICADE_1",
+      "globalPosition": {
+        "x": -21908.31,
+        "y": 20.0837536,
+        "z": 3199.91821
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_SNIPER_TEAM",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_SNIPER_TEAM_1",
+      "globalPosition": {
+        "x": -21953.1543,
+        "y": 20.3183632,
+        "z": 3170.471
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RIFLE_SQUAD",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_RIFLE_SQUAD",
+      "globalPosition": {
+        "x": -22336.5781,
+        "y": 15.0045662,
+        "z": 4797.64844
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_STANDARD_SQUAD",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_STANDARD_SQUAD",
+      "globalPosition": {
+        "x": -24482.6836,
+        "y": 140.471176,
+        "z": 4132.043
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RECON",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_RECON",
+      "globalPosition": {
+        "x": -25393.0215,
+        "y": 404.6426,
+        "z": 8957.472
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RECON",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_RECON_1",
+      "globalPosition": {
+        "x": -23751.8457,
+        "y": 310.375458,
+        "z": 11529.7363
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade_3",
+      "globalPosition": {
+        "x": -17021.7324,
+        "y": 66.72473,
+        "z": 1078.28845
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM_3",
+      "globalPosition": {
+        "x": -17048.47,
+        "y": 68.486084,
+        "z": 1048.30981
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_AT_SQUAD",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_AT_SQUAD",
+      "globalPosition": {
+        "x": -17027.498,
+        "y": 66.41238,
+        "z": 1101.32251
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_MANPADS",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_MANPADS",
+      "globalPosition": {
+        "x": -17045.9258,
+        "y": 66.75527,
+        "z": 1136.28113
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.1305262,
+        "z": 0.0,
+        "w": 0.9914449
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_MANPADS",
+      "faction": "Primeva",
+      "UniqueName": "LEO_INF_MANPADS_1",
+      "globalPosition": {
+        "x": -17305.123,
+        "y": 71.86965,
+        "z": 1024.9751
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_STANDARD_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_STANDARD_SQUAD_1",
+      "globalPosition": {
+        "x": -28185.3613,
+        "y": 128.339554,
+        "z": 14767.1387
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RIFLE_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_RIFLE_SQUAD_2",
+      "globalPosition": {
+        "x": -24510.0625,
+        "y": 85.953125,
+        "z": 15036.7275
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.7071068,
+        "z": 0.0,
+        "w": 0.7071068
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RIFLE_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_RIFLE_SQUAD_3",
+      "globalPosition": {
+        "x": -21777.5137,
+        "y": 78.87889,
+        "z": 15605.9307
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_STANDARD_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_STANDARD_SQUAD_2",
+      "globalPosition": {
+        "x": -21012.9355,
+        "y": 58.5024338,
+        "z": 15537.9551
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RIFLE_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_RIFLE_SQUAD_4",
+      "globalPosition": {
+        "x": -22304.7031,
+        "y": 17.8246765,
+        "z": 12520.1406
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_RECON",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_RECON_2",
+      "globalPosition": {
+        "x": -24687.8965,
+        "y": 60.2775726,
+        "z": 13276.752
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_GROUND_MORTAR",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_GROUND_MORTAR",
+      "globalPosition": {
+        "x": -22338.9883,
+        "y": 12.19458,
+        "z": 13554.1465
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "LEO_INF_ASSAULT_SQUAD",
+      "faction": "Boscali",
+      "UniqueName": "LEO_INF_ASSAULT_SQUAD_1",
+      "globalPosition": {
+        "x": -25695.74,
+        "y": 122.257462,
+        "z": 16259.7959
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade_4",
+      "globalPosition": {
+        "x": -21633.67,
+        "y": 14.9025879,
+        "z": 4160.23242
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_grenade",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_grenade_5",
+      "globalPosition": {
+        "x": -25338.584,
+        "y": 166.9762,
+        "z": 2914.56958
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM_4",
+      "globalPosition": {
+        "x": -21486.6328,
+        "y": 104.922241,
+        "z": 7720.55273
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    },
+    {
+      "type": "UGV1_SAM",
+      "faction": "Primeva",
+      "UniqueName": "UGV1_SAM_5",
+      "globalPosition": {
+        "x": -11170.5557,
+        "y": 99.1022949,
+        "z": -1903.30371
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.258819073,
+        "z": 0.0,
+        "w": 0.9659259
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": [
+        {
+          "position": {
+            "x": -22590.0156,
+            "y": 17.48212,
+            "z": 6110.825
+          },
+          "objective": "Unit Spawn"
+        }
+      ]
+    },
+    {
+      "type": "AFV8_SAM",
+      "faction": "Boscali",
+      "UniqueName": "AFV8_SAM",
+      "globalPosition": {
+        "x": -24873.5078,
+        "y": 155.461029,
+        "z": 17950.45
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.9914448,
+        "z": 0.0,
+        "w": -0.130526334
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "holdPosition": true,
+      "skill": 0.7,
+      "waypoints": []
+    }
+  ],
+  "ships": [],
+  "buildings": [
+    {
+      "type": "Helipad",
+      "faction": "Primeva",
+      "UniqueName": "Helipad",
+      "globalPosition": {
+        "x": -9671.615,
+        "y": 140.458862,
+        "z": -5484.76563
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.9693955,
+        "z": 0.0,
+        "w": -0.245504484
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "radarStation1",
+      "faction": "Neutral",
+      "UniqueName": "<MAP_UNIT>++radarStation1_4",
+      "globalPosition": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": true
+    },
+    {
+      "type": "Helipad",
+      "faction": "Primeva",
+      "UniqueName": "Helipad_1",
+      "globalPosition": {
+        "x": -17187.12,
+        "y": 72.50055,
+        "z": 955.0652
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "gabionBunker1",
+      "faction": "Primeva",
+      "UniqueName": "gabionBunker1",
+      "globalPosition": {
+        "x": -16958.8027,
+        "y": 67.7514,
+        "z": 980.3729
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "pillbox",
+      "faction": "Primeva",
+      "UniqueName": "pillbox",
+      "globalPosition": {
+        "x": -17036.16,
+        "y": 76.84009,
+        "z": 900.242554
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.130329445,
+        "z": 0.0,
+        "w": 0.991470754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "Emplacement1_ATGM",
+      "faction": "Primeva",
+      "UniqueName": "Emplacement1_ATGM",
+      "globalPosition": {
+        "x": -9574.622,
+        "y": 138.68248,
+        "z": -5440.2373
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.130329445,
+        "z": 0.0,
+        "w": 0.991470754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "Emplacement1_MANPADS",
+      "faction": "Primeva",
+      "UniqueName": "Emplacement1_MANPADS",
+      "globalPosition": {
+        "x": -9633.171,
+        "y": 139.240051,
+        "z": -5450.10059
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.130329445,
+        "z": 0.0,
+        "w": 0.991470754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "guardTower1",
+      "faction": "Boscali",
+      "UniqueName": "guardTower1",
+      "globalPosition": {
+        "x": -29041.7129,
+        "y": 226.67627,
+        "z": 13636.48
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.707107067,
+        "z": 0.0,
+        "w": 0.7071066
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    },
+    {
+      "type": "guardTower1",
+      "faction": "",
+      "UniqueName": "guardTower1_1",
+      "globalPosition": {
+        "x": -22531.9883,
+        "y": 20.85736,
+        "z": 12749.1113
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.707107067,
+        "z": 0.0,
+        "w": 0.7071066
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "capturable": false
+    }
+  ],
+  "scenery": [
+    {
+      "type": "ConcretePad1",
+      "faction": "",
+      "UniqueName": "ConcretePad1",
+      "globalPosition": {
+        "x": -17108.0273,
+        "y": 71.82468,
+        "z": 861.6454
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": true
+    },
+    {
+      "type": "ConcretePad1",
+      "faction": "",
+      "UniqueName": "ConcretePad1_1",
+      "globalPosition": {
+        "x": -9532.652,
+        "y": 138.236343,
+        "z": -5481.94336
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": true
+    },
+    {
+      "type": "Container1",
+      "faction": "",
+      "UniqueName": "Container1",
+      "globalPosition": {
+        "x": -9585.344,
+        "y": 141.03476,
+        "z": -5503.35
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": false
+    },
+    {
+      "type": "Container3",
+      "faction": "",
+      "UniqueName": "Container3",
+      "globalPosition": {
+        "x": -9586.179,
+        "y": 140.712128,
+        "z": -5498.5083
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": false
+    },
+    {
+      "type": "Container3",
+      "faction": "",
+      "UniqueName": "Container3_1",
+      "globalPosition": {
+        "x": -9585.647,
+        "y": 143.6196,
+        "z": -5503.87158
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": false
+    },
+    {
+      "type": "Container2",
+      "faction": "",
+      "UniqueName": "Container2",
+      "globalPosition": {
+        "x": -9586.793,
+        "y": 141.23642,
+        "z": -5505.55371
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": false
+    },
+    {
+      "type": "Container2",
+      "faction": "",
+      "UniqueName": "Container2_1",
+      "globalPosition": {
+        "x": -9595.39551,
+        "y": 141.307343,
+        "z": -5496.676
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.130329445,
+        "z": 0.0,
+        "w": 0.991470754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "indestructible": false
+    }
+  ],
+  "containers": [
+    {
+      "type": "FuelContainer1",
+      "faction": "Primeva",
+      "UniqueName": "FuelContainer1",
+      "globalPosition": {
+        "x": -17135.582,
+        "y": 75.3711853,
+        "z": 988.069458
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.6087614,
+        "z": 0.0,
+        "w": 0.7933533
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "MunitionsPallet2",
+      "faction": "Primeva",
+      "UniqueName": "MunitionsPallet2",
+      "globalPosition": {
+        "x": -17168.2578,
+        "y": 73.53369,
+        "z": 986.370239
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.382683456,
+        "z": 0.0,
+        "w": 0.9238795
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    }
+  ],
+  "missiles": [],
+  "pilots": [
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot 3",
+      "globalPosition": {
+        "x": -11351.0186,
+        "y": 77.40418,
+        "z": 630.411133
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.257885933,
+        "z": 0.0,
+        "w": 0.9661754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot 2",
+      "globalPosition": {
+        "x": -11335.543,
+        "y": 74.6283,
+        "z": 593.955139
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.257885933,
+        "z": 0.0,
+        "w": 0.9661754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot 1",
+      "globalPosition": {
+        "x": -13080.0791,
+        "y": 55.4007339,
+        "z": -2622.21777
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Boscali",
+      "UniqueName": "pilotDismounted_1",
+      "globalPosition": {
+        "x": -14400.124,
+        "y": 331.520447,
+        "z": -3313.74316
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Boscali",
+      "UniqueName": "pilotDismounted_2",
+      "globalPosition": {
+        "x": -14151.2764,
+        "y": 69.02521,
+        "z": 1695.22229
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Boscali",
+      "UniqueName": "pilotDismounted_3",
+      "globalPosition": {
+        "x": -14178.8389,
+        "y": 71.24527,
+        "z": 1697.07446
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot 4",
+      "globalPosition": {
+        "x": -16955.08,
+        "y": 265.358459,
+        "z": -2138.22
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "w": 1.0
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot in danger",
+      "globalPosition": {
+        "x": -28344.8535,
+        "y": 326.771576,
+        "z": 13431.8389
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": 0.382669419,
+        "z": 0.0,
+        "w": 0.923885345
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    },
+    {
+      "type": "pilotDismounted",
+      "faction": "Primeva",
+      "UniqueName": "Pilot and around hostiles",
+      "globalPosition": {
+        "x": -21705.332,
+        "y": 23.1060562,
+        "z": 14718.9795
+      },
+      "rotation": {
+        "x": 0.0,
+        "y": -0.130329445,
+        "z": 0.0,
+        "w": 0.991470754
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0.0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0.0
+      }
+    }
+  ],
+  "factions": [
+    {
+      "factionName": "Boscali",
+      "preventJoin": true,
+      "preventDonation": false,
+      "supplies": [],
+      "startingBalance": 0.0,
+      "playerJoinAllowance": 20.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 5.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 1,
+      "AIAircraftLimit": 6,
+      "reduceAIPerFriendlyPlayer": 1.0,
+      "addAIPerEnemyPlayer": 1.0,
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    },
+    {
+      "factionName": "Primeva",
+      "preventJoin": false,
+      "preventDonation": false,
+      "supplies": [],
+      "startingBalance": 0.0,
+      "playerJoinAllowance": 20.0,
+      "playerTaxRate": 0.2,
+      "regularIncome": 5.0,
+      "excessFundsDistributePercent": 0.25,
+      "killReward": 1.0,
+      "airSkillMultiplier": 1.0,
+      "surfaceSkillMultiplier": 1.0,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 1,
+      "AIAircraftLimit": 6,
+      "reduceAIPerFriendlyPlayer": 1.0,
+      "addAIPerEnemyPlayer": 1.0,
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "Rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "airbases": [
+    {
+      "IsOverride": true,
+      "faction": "None",
+      "UniqueName": "Dustbowl Highway Strip",
+      "DisplayName": "Dustbowl Highway Strip",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 746.0,
+      "Center": {
+        "x": 13326.0,
+        "y": 146.120026,
+        "z": -7450.0
+      },
+      "SelectionPosition": {
+        "x": 13351.44,
+        "y": 145.872009,
+        "z": -7709.05
+      },
+      "Tower": "",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Boscali",
+      "UniqueName": "Maris Airport",
+      "DisplayName": "Maris Airport",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1473.0,
+      "Center": {
+        "x": 13045.3,
+        "y": 136.400757,
+        "z": 19568.5
+      },
+      "SelectionPosition": {
+        "x": 12654.53,
+        "y": 137.221832,
+        "z": 19062.91
+      },
+      "Tower": "<MAP_UNIT>++controlTower1_1",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Boscali",
+      "UniqueName": "K92 Highway Strip",
+      "DisplayName": "K92 Highway Strip",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 746.0,
+      "Center": {
+        "x": 18756.0,
+        "y": 136.159943,
+        "z": 12406.0
+      },
+      "SelectionPosition": {
+        "x": 18943.8867,
+        "y": 132.814972,
+        "z": 12574.958
+      },
+      "Tower": "",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Primeva",
+      "UniqueName": "South Boscali General Aviation",
+      "DisplayName": "South Boscali General Aviation",
+      "Disabled": false,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 900.0,
+      "Center": {
+        "x": -9895.2,
+        "y": 136.6,
+        "z": -6309.6
+      },
+      "SelectionPosition": {
+        "x": -10265.02,
+        "y": 136.43,
+        "z": -6532.09
+      },
+      "Tower": "",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Primeva",
+      "UniqueName": "Vigil Cay Naval Airbase",
+      "DisplayName": "Vigil Cay Naval Airbase",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1332.0,
+      "Center": {
+        "x": -33994.5,
+        "y": 18.3999939,
+        "z": -12111.0
+      },
+      "SelectionPosition": {
+        "x": -34213.5664,
+        "y": 19.985,
+        "z": -12459.1035
+      },
+      "Tower": "<MAP_UNIT>++controlTower1_4",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Primeva",
+      "UniqueName": "Agrapol Airbase",
+      "DisplayName": "Agrapol Airbase",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1463.0,
+      "Center": {
+        "x": -1131.0,
+        "y": 137.6,
+        "z": -26845.0
+      },
+      "SelectionPosition": {
+        "x": -1024.9,
+        "y": 139.414,
+        "z": -27258.9
+      },
+      "Tower": "<MAP_UNIT>++controlTower1_2",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Primeva",
+      "UniqueName": "Sandrift Airbase",
+      "DisplayName": "Sandrift Airbase",
+      "Disabled": true,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 975.0,
+      "Center": {
+        "x": 27807.69,
+        "y": 135.47345,
+        "z": -18910.1543
+      },
+      "SelectionPosition": {
+        "x": 27574.4785,
+        "y": 135.432465,
+        "z": -19351.6035
+      },
+      "Tower": "<MAP_UNIT>++controlTower1_3",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    },
+    {
+      "IsOverride": true,
+      "faction": "Boscali",
+      "UniqueName": "North Boscali Airbase",
+      "DisplayName": "North Boscali Airbase",
+      "Disabled": false,
+      "Capturable": false,
+      "CaptureDefense": 10.0,
+      "CaptureRange": 1561.0,
+      "Center": {
+        "x": -18632.0,
+        "y": 138.76001,
+        "z": 32049.0
+      },
+      "SelectionPosition": {
+        "x": -18550.0,
+        "y": 137.057,
+        "z": 32192.7
+      },
+      "Tower": "<MAP_UNIT>++controlTower1",
+      "VerticalLandingPoints": [],
+      "ServicePoints": [],
+      "roads": {
+        "roads": []
+      },
+      "runways": []
+    }
+  ],
+  "objectives": [
+    {
+      "Type": "None",
+      "UniqueName": "Mission Start",
+      "Faction": "",
+      "DisplayName": "Mission Start",
+      "Hidden": true,
+      "Outcomes": [
+        "PALA",
+        "BDF",
+        "Auxillary"
+      ]
+    },
+    {
+      "Type": "WaitSeconds",
+      "UniqueName": "Brief1",
+      "Faction": "",
+      "DisplayName": "Search-and-rescue briefing",
+      "Hidden": true,
+      "Outcomes": [
+        "Brief1"
+      ],
+      "seconds": 3.0
+    },
+    {
+      "Type": "WaitSeconds",
+      "UniqueName": "Brief2",
+      "Faction": "",
+      "DisplayName": "Rescue team deployment",
+      "Hidden": true,
+      "Outcomes": [
+        "Brief2"
+      ],
+      "seconds": 52.0
+    },
+    {
+      "Type": "WaitSeconds",
+      "UniqueName": "Brief3",
+      "Faction": "",
+      "DisplayName": "Pilot signals",
+      "Hidden": true,
+      "Outcomes": [
+        "Brief3"
+      ],
+      "seconds": 85.0
+    },
+    {
+      "Type": "ReachWaypoints",
+      "UniqueName": "Captrue BDF Pilots",
+      "Faction": "Primeva",
+      "DisplayName": "Check BDF pilot sites (optional)",
+      "Hidden": true,
+      "Outcomes": [
+        "BDF pilots in safe"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "completeOnEnterRange": true,
+      "waypoints": [
+        {
+          "Position": {
+            "x": -14406.3965,
+            "y": 288.137878,
+            "z": -3296.30127
+          },
+          "Range": 60.0
+        },
+        {
+          "Position": {
+            "x": -14150.335,
+            "y": 36.2503052,
+            "z": 1699.96558
+          },
+          "Range": 60.0
+        }
+      ]
+    },
+    {
+      "Type": "DestroyUnits",
+      "UniqueName": "Rescue pilots in safe zone",
+      "Faction": "Primeva",
+      "DisplayName": "Rescue all four PALA pilots",
+      "Hidden": false,
+      "Outcomes": [
+        "Safe zone pilots rescured",
+        "Start delivery from safe zone to airbase"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "targetUnits": [
+        "Pilot 1",
+        "Pilot 2",
+        "Pilot 3",
+        "Pilot 4"
+      ]
+    },
+    {
+      "Type": "ReachWaypoints",
+      "UniqueName": "Delivery pilots to airbase",
+      "Faction": "Primeva",
+      "DisplayName": "Return to South Boscali",
+      "Hidden": false,
+      "Outcomes": [
+        "Safety zone reached",
+        "Start for next phase"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "completeOnEnterRange": true,
+      "waypoints": [
+        {
+          "Position": {
+            "x": -9601.428,
+            "y": 140.236328,
+            "z": -5483.865
+          },
+          "Range": 18.0
+        }
+      ]
+    },
+    {
+      "Type": "WaitSeconds",
+      "UniqueName": "Frontline delivery wait",
+      "Faction": "",
+      "DisplayName": "Frontline briefing delay",
+      "Hidden": true,
+      "Outcomes": [
+        "Pilot spawn",
+        "Frontline pilot rescue advice",
+        "Go next phase"
+      ],
+      "seconds": 7.0
+    },
+    {
+      "Type": "ReachWaypoints",
+      "UniqueName": "Goodluck",
+      "Faction": "Primeva",
+      "DisplayName": "Enter the frontline support area",
+      "Hidden": true,
+      "Outcomes": [
+        "Goodluck message",
+        "Help spawn"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "completeOnEnterRange": true,
+      "waypoints": [
+        {
+          "Position": {
+            "x": -18452.6484,
+            "y": 551.4741,
+            "z": 843.157349
+          },
+          "Range": 6666.0
+        }
+      ]
+    },
+    {
+      "Type": "DestroyUnits",
+      "UniqueName": "Rescue pilot near frontline",
+      "Faction": "Primeva",
+      "DisplayName": "Rescue the pilot near the front",
+      "Hidden": false,
+      "Outcomes": [
+        "Pilot info"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "targetUnits": [
+        "Pilot in danger"
+      ]
+    },
+    {
+      "Type": "DestroyUnits",
+      "UniqueName": "Rescue pilot who under hunt",
+      "Faction": "Primeva",
+      "DisplayName": "Rescue the pilot near hostile units",
+      "Hidden": false,
+      "Outcomes": [
+        "Pilot danger mesg"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "targetUnits": [
+        "Pilot and around hostiles"
+      ]
+    },
+    {
+      "Type": "CompleteOtherObjective",
+      "UniqueName": "Rescue both",
+      "Faction": "Primeva",
+      "DisplayName": "Reach both frontline pilots",
+      "Hidden": true,
+      "Outcomes": [
+        "Both rescured ",
+        "Go RTB"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "targetObjectives": [
+        "Rescue pilot who under hunt",
+        "Rescue pilot near frontline"
+      ]
+    },
+    {
+      "Type": "ReachWaypoints",
+      "UniqueName": "RTB",
+      "Faction": "Primeva",
+      "DisplayName": "Return to South Boscali to finish",
+      "Hidden": false,
+      "Outcomes": [
+        "Good result",
+        "Good workgg"
+      ],
+      "completeOrder": "CompleteAll",
+      "completeSomePercent": 0.0,
+      "completeOnEnterRange": true,
+      "waypoints": [
+        {
+          "Position": {
+            "x": -9601.428,
+            "y": 140.236328,
+            "z": -5483.865
+          },
+          "Range": 18.0
+        }
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "Type": "StartObjective",
+      "UniqueName": "BDF",
+      "objectivesToStart": []
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "PALA",
+      "objectivesToStart": [
+        "Captrue BDF Pilots",
+        "Rescue pilots in safe zone"
+      ]
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "Auxillary",
+      "objectivesToStart": [
+        "Brief1",
+        "Brief2",
+        "Brief3"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Brief1",
+      "Message": "[Operations] Four PALA pilots are down in friendly territory. Recover them and bring them back to South Boscali. Hand over any passengers at a friendly airfield to log their rescue. Recover any BDF pilots you find if you have room.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Brief2",
+      "Message": "[Operations] Parachute-equipped rescue teams can deploy from the air. For teams without parachutes, land to deploy them or fast-rope from a low, steady hover over clear ground. For a ground pickup, land near the pilot and give them time to board. Press 7 to pick up your squads before leaving.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Brief3",
+      "Message": "[Operations] Watch for signal flares and smoke near the search areas. BDF pilots may signal from unmarked locations.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "BDF pilots in safe",
+      "Message": "[Operations] You've checked both BDF search areas. Recover any survivors you can.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Safe zone pilots rescured",
+      "Message": "[Operations] All four PALA rescues are logged. Return to the marked apron at South Boscali.\nPickup your Squads with 7",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "Start delivery from safe zone to airbase",
+      "objectivesToStart": [
+        "Delivery pilots to airbase"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Safety zone reached",
+      "Message": "[Operations] You're back at South Boscali. Set down at the marked apron and stand by for the next briefing.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "Start for next phase",
+      "objectivesToStart": [
+        "Frontline delivery wait"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Frontline pilot rescue advice",
+      "Message": "[Operations] Two more pilots are down near the front. Both locations are marked. Bring a combat search-and-rescue team aboard before you head out. Hand over passengers at a friendly airfield to log their rescue.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "Go next phase",
+      "objectivesToStart": [
+        "Goodluck",
+        "Rescue pilot near frontline",
+        "Rescue pilot who under hunt",
+        "Rescue both"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Goodluck message",
+      "Message": "[Infantry] You're in the search area. Good luck.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Pilot info",
+      "Message": "[Operations] Rescue logged for the pilot near the front.\nPickup your Squads with 7",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Pilot danger mesg",
+      "Message": "[Operations] Rescue logged for the pilot near the hostile units.\nPickup your Squads with 7",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "SpawnUnit",
+      "UniqueName": "Pilot spawn",
+      "UnitsToSpawn": [
+        "Pilot and around hostiles",
+        "Pilot in danger"
+      ]
+    },
+    {
+      "Type": "SpawnUnit",
+      "UniqueName": "Help spawn",
+      "UnitsToSpawn": [
+        "trainer"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Both rescured ",
+      "Message": "[Operations] Both frontline rescues are logged. Return to the marked apron at South Boscali.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "StartObjective",
+      "UniqueName": "Go RTB",
+      "objectivesToStart": [
+        "RTB"
+      ]
+    },
+    {
+      "Type": "ShowMessage",
+      "UniqueName": "Good result",
+      "Message": "[Operations] Welcome back. Set down at the apron. Good work out there.",
+      "PlaySound": true,
+      "ObjectiveFactionOnly": false
+    },
+    {
+      "Type": "EndGame",
+      "UniqueName": "Good workgg",
+      "endType": "Victory",
+      "endDelay": 20.0
+    }
+  ]
+}

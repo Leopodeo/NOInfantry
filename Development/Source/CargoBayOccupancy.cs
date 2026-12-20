@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NuclearOption.SavedMission;
+using UnityEngine;
+
+namespace NOInfantry.Squads
+{
+    // Conservative classification of the stock FRONT / REAR cargo-bay selectors.
+    // Synthetic infantry hardpoints do not represent physical cargo bays.
+    // Unknown native cargo remains incompatible rather than guessing its location.
+    internal static class CargoBayOccupancy
+    {
+        [Flags] internal enum Bays { None=0, Front=1, Rear=2, Unknown=4 }
+        internal static bool Native(HardpointSet set,WeaponMount mount)
+        {
+            if(set==null||mount==null||Catalog.InfantryMount(mount)||CargoConfiguration.Extra(set)||MercatorCompatibility.DropBay(set))return false;
+            // A stock cargo-bay mount may be ammunition or a missile option,
+            // not necessarily a MountedUnit. Its physical BAY is what matters.
+            string label=(set.name??"").ToLowerInvariant();
+            return label.Contains("cargo")||label.Contains("bay")||mount.Cargo||mount.Troops;
+        }
+        internal static bool Native(HardpointSet set,Loadout.Mount mount) =>
+            (mount.MountType!=MountType.Cargo || mount.CargoLoad?.CarriedUnits?.Count>0) &&
+            Native(set,mount.WeaponMount);
+
+        internal static bool Native(WeaponSelector row)
+        {
+            var set=F.Get<HardpointSet>(row,"hardpointSet");
+            var mount=row.GetValue();
+            if(!Native(set,mount))return false;
+            if(!mount.Cargo)return true;
+            return row.TryGetUnitCargo(out var container)&&container.GetAmmoLoaded()>0;
+        }
+
+        internal static Bays Bay(HardpointSet set)
+        {
+            if(CargoConfiguration.Extra(set)||MercatorCompatibility.DropBay(set))return Bays.None;
+            if(MercatorCompatibility.MainBay(set))return Bays.Front|Bays.Rear;
+            // Verified installed Ibis/Tarantula native anchors. Whole-bay
+            // selectors reserve BOTH halves, including non-MountedUnit weapons.
+            if(set.hardpoints!=null)foreach(var h in set.hardpoints){if(h.transform==null)continue;
+                string anchor=h.transform.name;
+                if(anchor=="cargoBayMount_F"||anchor=="cargoBayFrontMount")return Bays.Front;
+                if(anchor=="cargoBayMount_R"||anchor=="cargoBayRearMount")return Bays.Rear;
+                if(anchor=="cargoBayMount")return Bays.Front|Bays.Rear;
+            }
+            // A real but unrecognized anchor is not made safe by a plausible
+            // label. Name-only test descriptors have no physical hardpoints.
+            if(set.hardpoints!=null&&set.hardpoints.Count>0)return Bays.Unknown;
+            string name=(set.name??"").ToLowerInvariant();
+            if(name.IndexOf("cargo",StringComparison.Ordinal)<0&&name.IndexOf("bay",StringComparison.Ordinal)<0)return Bays.Unknown;
+            bool front=name.IndexOf("front",StringComparison.Ordinal)>=0;
+            bool rear=name.IndexOf("rear",StringComparison.Ordinal)>=0;
+            if(front==rear)return Bays.Unknown;
+            return front?Bays.Front:Bays.Rear;
+        }
+        internal static Bays ForSelection(IEnumerable<KeyValuePair<HardpointSet,WeaponMount>> rows)
+        {
+            Bays bays=Bays.None;
+            if(rows==null)return bays;
+            foreach(var row in rows)if(Native(row.Key,row.Value))bays|=Bay(row.Key);
+            return bays;
+        }
+        internal static Bays ForLoadout(Aircraft a){return ForLoadout(a,a==null?null:a.loadout);}
+        internal static Bays ForLoadout(Aircraft a,Loadout selected)
+        {return NativeLoadout(a,selected)|FieldCabin.Reserved(a);}
+        internal static Bays NativeLoadout(Aircraft a,Loadout selected)
+        {
+            if(a==null||selected==null||a.weaponManager==null)return Bays.None;
+            var sets=a.weaponManager.hardpointSets;
+            if(sets==null)return Bays.None;
+            Bays bays=Bays.None;
+            for(int i=0;i<Math.Min(sets.Length,selected.mounts.Count);i++)
+                if(Native(sets[i],selected.mounts[i]))bays|=Bay(sets[i]);
+            return bays;
+        }
+        internal static bool Supported(Bays bays)
+        {return (bays&Bays.Unknown)==0&&bays!=(Bays.Front|Bays.Rear);}
+        internal static int MaxInfantry(Aircraft a,Bays bays)
+        {
+            int full=CargoConfiguration.Limit(a);
+            var arranged=FieldCabin.Passengers(a);
+            if(arranged!=null)return Mathf.Min(full,arranged.Count);
+            if(bays==Bays.None)return full;
+            return Supported(bays)&&!(bays==Bays.Rear&&DoorRouting.RearRampOnly(a.definition))?Mathf.Min(full/2,SeatMap(a,bays).Length):0;
+        }
+        // Seat index 0 begins at the back of the cabin; using the upper half
+        // for front-only infantry avoids visually placing them in rear cargo.
+        internal static int FirstSeat(Aircraft a,Bays bays)
+        {return 0;}
+        private static readonly Dictionary<AircraftDefinition,int[][]> seatMaps=new Dictionary<AircraftDefinition,int[][]>();
+        private static int[] SeatMap(Aircraft a,Bays bays){
+            int[][] maps;if(!seatMaps.TryGetValue(a.definition,out maps)){
+                var layout=Cabin.For(a);float middle=Boundary(a);
+                maps=new[]{Enumerable.Range(0,layout.PackedSeats).Where(i=>layout.Seat(i).z<middle-.15f).ToArray(),Enumerable.Range(0,layout.PackedSeats).Where(i=>layout.Seat(i).z>middle+.15f).ToArray()};seatMaps[a.definition]=maps;
+            }return maps[bays==Bays.Front?0:1];
+        }
+        internal static float Boundary(Aircraft a){
+            float front=0,rear=0;bool f=false,r=false;
+            foreach(var set in a.weaponManager.hardpointSets.Where(h=>!CargoConfiguration.Extra(h)))foreach(var h in set.hardpoints){if(h.transform==null)continue;var n=h.transform.name;float z=a.transform.InverseTransformPoint(h.transform.position).z;if(n=="cargoBayMount_F"||n=="cargoBayFrontMount"){front=z;f=true;}if(n=="cargoBayMount_R"||n=="cargoBayRearMount"){rear=z;r=true;}}
+            return f&&r?(front+rear)*.5f:(Cabin.For(a).Front+Cabin.For(a).Rear)*.5f;
+        }
+        internal static bool TryPhysicalSeat(Aircraft a,int slot,out int seat)
+        {
+            seat=0;
+            if(a==null||slot<0)return false;
+            var bays=ForLoadout(a);
+            if(bays==Bays.None)
+            {
+                if(slot>=Cabin.For(a).PackedSeats)return false;
+                seat=slot;return true;
+            }
+            if(slot>=MaxInfantry(a,bays))return false;
+            seat=SeatMap(a,bays)[slot];return true;
+        }
+
+        internal static int PhysicalSeat(Aircraft a,int slot){var bays=ForLoadout(a);if(bays==Bays.None)return slot;var map=SeatMap(a,bays);if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");return map[slot];}
+        internal static int Doors(Aircraft a)
+        {
+            if(a==null)return 7;
+            if(FieldCabin.BlocksTroopRamp(a))return 0;
+            var bays=FieldCabin.HasLoad(a)||FieldCabin.RampBusy(a)?ForLoadout(a):NativeLoadout(a,a.loadout);
+            if(FieldCabin.HasLoad(a))return FieldCabin.Passengers(a)?.Count>0?6:0;
+            if(bays==Bays.Front)return 1; // free rear half: rear ramp
+            if(bays==Bays.Rear)return DoorRouting.RearRampOnly(a.definition)?0:6; // free front: side doors
+            if(!Supported(bays))return 0;
+            return 7;
+        }
+        internal static string Description(Bays bays)
+        {
+            if(bays==Bays.None)return "Full infantry cabin";
+            if(bays==Bays.Front)return "Front native cargo: rear-half infantry, ramp only";
+            if(bays==Bays.Rear)return "Rear native cargo: front-half infantry, side doors only (if supported)";
+            return "Cannot mix: both bays occupied or unrecognized native cargo selector";
+        }
+    }
+}
