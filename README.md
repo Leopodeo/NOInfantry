@@ -15,6 +15,10 @@
 **Requirements:** Nuclear Option 0.35, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 **Included:** AMMDD (Automatic Modded Mission Dependency Downloader) 0.6.11 is bundled inside the NOInfantry folder and discovered by BepInEx. It requires no additional download. [Complete source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Complete-Source.zip) · [Bundled AMMDD source and installation notes](Development/BundledAMMDD/). Mission dependency authors should use the [mod-only ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Playtest.zip) because the complete package also contains a separate plugin and restart helper.
 
+**Standalone companion mods:** [AMMDD 0.6.11](https://github.com/Leopodeo/NOInfantry/releases/tag/ammdd-v0.6.11) ([source](Development/BundledAMMDD/)) and [NO Editor Tools 0.8.9](https://github.com/Leopodeo/NOInfantry/releases/tag/noeditortools-v0.8.9) ([source](Development/NOEditorTools/)). Both are AI-assisted compatibility playtests. AMMDD is already included with NOInfantry Complete; standalone installation is only needed without that bundle.
+
+**NOMM:** [Registry submission](https://github.com/KopterBuzz/NOMNOM/pull/686) is pending review. Use the direct downloads until the registry lists the mods.
+
 NOInfantry adds functional infantry squads, aircraft and ground transport, individual soldiers, command interfaces and tools for mission creators. The mod is actively developed and available for early-access testing.
 
 **AI disclosure:** AI was used under my direction to develop the mod, including its codebase, custom 3D models, animations and UI.
