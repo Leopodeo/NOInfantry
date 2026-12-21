@@ -8,6 +8,8 @@
 
 **An infantry and combined-arms expansion for Nuclear Option.** Early Access for Nuclear Option 0.35.
 
+**Three missions included:** Population, Extraction and Operation Broomstick (work in progress). They install automatically with NOInfantry on startup; no separate Workshop subscription or mission download is needed.
+
 **[Download NOInfantry 0.9.1](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.1/NOInfantry-0.9.1-Complete.zip)** · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.1) · [Source code](Development/) · [Discord](https://discord.gg/nkkTasDyQF)
 
 **Requirements:** Nuclear Option 0.35, BepInEx 5, [Blueprinter 2.2.0](https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.2.0).
