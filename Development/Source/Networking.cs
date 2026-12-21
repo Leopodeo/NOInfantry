@@ -84,7 +84,11 @@ namespace NOInfantry.Squads
                 else member.Weapon.ammo=Loaded[i];
                 if(member.Secondary!=null&&Secondary!=null)ShortAT.Restore(member.Secondary,Secondary[i]);
             }
-            s.RefreshCasualties(false);s.Deployment=Deployment;s.Boarding=Boarding;
+            s.RefreshCasualties(false);
+            if(s.Mode==SquadMode.Deploying&&Mode==SquadMode.Deploying&&s.CarrierId==Carrier&&Deployment!=null)
+                Deployment.AdoptRemotePresentation(s.Deployment);
+            else if(s.Deployment!=null)s.Deployment.CancelPresentation();
+            s.Deployment=Deployment;s.Boarding=Boarding;
             if(Mode==SquadMode.Paradropping&&Flight!=null)
             {if(s.Flight==null)s.Flight=Flight;else s.Flight.CopyFrom(Flight);}
             if(Mode==SquadMode.ExternalLift&&External!=null)

@@ -162,11 +162,22 @@ namespace NOInfantry.Squads
         private int lastSeatBase=int.MinValue;
         private FieldPassengerLayout lastFieldLayout;
         private bool hasRendered;private float lastReadiness=-1;
+        private readonly CabinPreviewOwnership previewOwnership=new CabinPreviewOwnership();
+        private float nextHandoffCheck;
+        private void OnEnable(){previewOwnership.Reset();nextHandoffCheck=0;hasRendered=false;}
         private void LateUpdate(){Ensure();}
+        // Disable only untransferred cargo-preview rigs, never the adopted squad rigs.
+        private void HidePreviews()
+        {
+            if(views!=null)foreach(var view in views)if(view!=null&&view.activeSelf)view.SetActive(false);
+            hasRendered=false;
+        }
         internal void Ensure(bool force=false)
         {
             if(cargo==null)cargo=GetComponent<MountedUnit>();
-            if(cargo==null||cargo.definition==null||cargo.ammo<=0&&!force)return;
+            if(cargo==null||cargo.definition==null){HidePreviews();return;}
+            if(!force&&(cargo.ammo<=0||F.Get<bool>(cargo,"fired")))
+            {previewOwnership.Visible(false,false);nextHandoffCheck=0;HidePreviews();return;}
             carrier=cargo.attachedUnit as Aircraft;if(carrier==null)return;
             CabinPhysics.Fresh(cargo);
             if(PrimroseCompatibility.Is(carrier.definition)){PrimroseCompatibility.PayloadView(cargo);return;}
@@ -178,7 +189,22 @@ namespace NOInfantry.Squads
                 SeatBase=CargoBayOccupancy.FirstSeat(carrier,CargoBayOccupancy.ForLoadout(carrier));
                 for(int i=0;i<found;i++)SeatBase+=Motorbikes.Spaces(fresh[i].definition.unitPrefab.GetComponent<Squad>().Spec);
             }
+            // On a remote aircraft, the native spent-cargo packet and the squad
+            // snapshot may arrive out of order. An exact carrier, seat, and team
+            // match means the real dismounting squad owns the presentation now.
+            if(!force&&!carrier.IsServer)
+            {
+                bool realPassenger=false;
+                if(Time.unscaledTime>=nextHandoffCheck)
+                {
+                    nextHandoffCheck=Time.unscaledTime+.1f;
+                    realPassenger=Squad.Live.Any(s=>s!=null&&s.Vehicle!=null&&s.Mode==SquadMode.Deploying&&
+                        s.CarrierId==carrier.persistentID.Id&&s.SeatOffset==SeatBase&&s.Spec.Key==spec.Key);
+                }
+                if(!previewOwnership.Visible(true,realPassenger)){HidePreviews();return;}
+            }
             if(views==null){views=new GameObject[spec.Members.Length];animations=new Animation[views.Length];}
+            else foreach(var view in views)if(view!=null&&!view.activeSelf)view.SetActive(true);
             float readiness=TransportReadiness.Progress(carrier);
             var layoutThisFrame=FieldCabin.Passengers(carrier);
             bool seatsChanged=layoutThisFrame!=lastFieldLayout;

@@ -23,10 +23,19 @@ namespace NOInfantry.Squads
             // that used to cap the slot count at eight.
             int minimumTeam=Catalog.Specs.Min(spec=>spec.Members.Length);
             int seats=Transport.Capacity(a);
-            int requested=Mathf.Max(customSeed==null?8:customSlots,
-                Mathf.CeilToInt((float)seats/minimumTeam));
-            int nativeRoom=Mathf.Max(0,TransportLoadoutBounds.Limit-manager.hardpointSets.Length);
-            int desired=Mathf.Min(requested,nativeRoom);
+            // Capacity settings still govern valid passengers, but cannot govern
+            // the number of serialized slots: the game replaces an otherwise
+            // valid incoming loadout if its count differs from the local definition.
+            int schemaSeats=customSeed!=null?CargoSlotLayout.KarMaximum:
+                PrimroseCompatibility.Is(definition)?CargoSlotLayout.PrimroseMaximum:
+                ChimeraCompatibility.Is(definition)?CargoSlotLayout.ChimeraMaximum:
+                MercatorCompatibility.Is(definition)?CargoSlotLayout.MercatorMaximum:
+                definition.unitName.IndexOf("Tarantula",StringComparison.OrdinalIgnoreCase)>=0?
+                    CargoSlotLayout.TarantulaMaximum:CargoSlotLayout.IbisMaximum;
+            int minimumSlots=customSeed==null?8:customSlots;
+            int requested=CargoSlotLayout.Count(schemaSeats,minimumTeam,minimumSlots,0,int.MaxValue);
+            int desired=CargoSlotLayout.Count(schemaSeats,minimumTeam,minimumSlots,
+                manager.hardpointSets.Length,TransportLoadoutBounds.Limit);
             if(requested>desired)
                 Plugin.Log.LogWarning(definition.unitName+": "+desired+" of "+requested+" infantry slots fit in the native loadout.");
             if(desired==0)return false;
@@ -67,7 +76,7 @@ namespace NOInfantry.Squads
                 sets.Add(new HardpointSet{name=SlotPrefix+(i+1).ToString("D2"),hardpoints=new List<Hardpoint>{point},weaponOptions=options,precludingHardpointSets=new List<byte>()});
             }
             manager.hardpointSets=sets.ToArray();
-            Plugin.Log.LogInfo(definition.unitName+": added "+desired+" infantry cargo selections for "+Transport.Capacity(a)+" configured seats (smallest squad "+minimumTeam+").");
+            Plugin.Log.LogInfo(definition.unitName+": added "+desired+" fixed infantry cargo slots (schema capacity "+schemaSeats+", local capacity "+seats+", smallest squad "+minimumTeam+").");
             return true;
         }
         internal static int Seats(Loadout loadout)

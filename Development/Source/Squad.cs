@@ -107,6 +107,7 @@ namespace NOInfantry.Squads
         internal MemberNavigation.State[] MemberMotion;
         internal MemberNavigation.Trail WalkTrail;
         internal WalkerClearance RootEscape;
+        internal float NextBlockedSurfaceDiagnostic;
         internal float NextRootSupportCheck;
         internal float NextMemberPathRequest;
         internal bool EditorHold,EditorRoutePaused;internal bool HasGroundPose;internal GlobalPosition GroundRoot;internal Quaternion GroundRootRotation;internal float NextPoseDiagnostic;

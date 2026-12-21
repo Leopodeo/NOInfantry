@@ -25,9 +25,26 @@ namespace NOInfantry.Squads
             if(aircraft==null||!Transport.Supported(aircraft.definition))return;
             var presets=(IDictionary)AccessTools.Field(typeof(GameManager),"aircraftCustomization").GetValue(null);
             var preset=presets?[aircraft.definition];
-            if(preset!=null)MoveLegacySelections(aircraft,F.Get<Loadout>(preset,"loadout"));
+            if(preset!=null)
+            {
+                var loadout=F.Get<Loadout>(preset,"loadout");
+                MoveLegacySelections(aircraft,loadout);
+                NormalizeSavedCargoSlots(aircraft,loadout);
+            }
         }
 
+        // A preset saved before fixed cargo slots may have fewer trailing rows.
+        // Add only empty synthetic rows; never move or replace a native selection.
+        internal static void NormalizeSavedCargoSlots(Aircraft aircraft,Loadout loadout)
+        {
+            if(aircraft==null||loadout==null)return;
+            var sets=aircraft.weaponManager.hardpointSets;
+            var mounts=loadout.WeaponSlots();
+            if(mounts.Count>=sets.Length)return;
+            for(int i=mounts.Count;i<sets.Length;i++)
+                if(!CargoConfiguration.Extra(sets[i]))return;
+            while(mounts.Count<sets.Length)mounts.Add(null);
+        }
         internal static void MoveLegacySelections(Aircraft aircraft,Loadout loadout)
         {
             if(loadout==null)return;

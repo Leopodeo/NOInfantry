@@ -63,6 +63,16 @@ namespace NOInfantry.Squads
                     SpawnManifest.CommitBeforeFly(menu);
                     Check(!F.Get<bool>(attached,"pending"),"Fly did not commit staged cargo");
                     var request=(Loadout)AccessTools.Method(typeof(LoadoutSelector),"GenerateLoadoutFromDropdowns").Invoke(loadout,null);
+                    // Emulate an older 0.9.1 Ibis preset with 17 slots.
+                    var legacy=request.Clone();
+                    int slotCount=legacy.mounts.Count;
+                    Check(slotCount>17,"Ibis did not get fixed schema");
+                    legacy.mounts.RemoveRange(17,slotCount-17);
+                    string original=SpawnManifest.Describe(legacy);
+                    NativeInfantryCargoOptions.NormalizeSavedCargoSlots(prefab,legacy);
+                    Check(legacy.mounts.Count==slotCount&&SpawnManifest.Describe(legacy)==original,
+                        "Old preset selections were not preserved while padding trailing cargo slots");
+                    File.AppendAllText(output,"PASS: existing 17-slot preset migrated without changing occupied slots.\n");
                     string manifest=SpawnManifest.Describe(request);
                     File.AppendAllText(output,manifest+"\n");
                     Check(CargoConfiguration.Seats(request)==Transport.Capacity(prefab)&&request.mounts.Count(m=>m.WeaponMount==SupplyGlideStore.PylonMount)==2,"Mixed request lost content");

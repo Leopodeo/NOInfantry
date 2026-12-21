@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.1";
+        public const string Version = "0.9.4";
         public const string VisualsVersion = "0.8.35";
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -229,12 +229,12 @@ namespace NOInfantry.Squads
                 "Total missiles for a fresh paratrooper MANPADS operator.",new AcceptableValueRange<int>(1,20),true,20);
             ParaCharges = Setting(paraAmmo,"DemolitionCharges",5,"Demolition charges per specialist",
                 "Total charges for a fresh demolition specialist. Set to zero to disable charges.",new AcceptableValueRange<int>(0,20),true,10);
-            TarantulaSeats = Setting("Transport","TarantulaSeats",50,"Tarantula seats","Includes fresh infantry cargo. Lowering the limit does not eject existing passengers.",new AcceptableValueRange<int>(6,60),false,100);
-            PrimroseSeats = Setting("Transport","PrimrosePayloadCapacity",40,"P220 airborne payload capacity","Optional P220 Primrose internal-bay airborne infantry payloads only. No ground unload, pickup or fast-rope. Native bay weapons conflict with payloads.",new AcceptableValueRange<int>(2,40),false,88);
-            MercatorSeats = Setting("Transport","MercatorSeats",120,"C-75 Mercator seats","Passenger limit for the C-75 main hold. Four seats per row when the hold is wide enough. Restart after changing.",new AcceptableValueRange<int>(8,120),false,89);
-            ChimeraSeats = Setting("Transport","ChimeraSeats",60,"MC-260 Chimera seats","Optional Aryx aircraft: fresh and returning infantry share native cargo selections and the rear ramp.",new AcceptableValueRange<int>(8,64),false,89);
+            TarantulaSeats = Setting("Transport","TarantulaSeats",50,"Tarantula seats","Includes fresh infantry cargo. Lowering the limit does not eject existing passengers.",new AcceptableValueRange<int>(6,CargoSlotLayout.TarantulaMaximum),false,100);
+            PrimroseSeats = Setting("Transport","PrimrosePayloadCapacity",40,"P220 airborne payload capacity","Optional P220 Primrose internal-bay airborne infantry payloads only. No ground unload, pickup or fast-rope. Native bay weapons conflict with payloads.",new AcceptableValueRange<int>(2,CargoSlotLayout.PrimroseMaximum),false,88);
+            MercatorSeats = Setting("Transport","MercatorSeats",120,"C-75 Mercator seats","Passenger limit for the C-75 main hold. Four seats per row when the hold is wide enough. Restart after changing.",new AcceptableValueRange<int>(8,CargoSlotLayout.MercatorMaximum),false,89);
+            ChimeraSeats = Setting("Transport","ChimeraSeats",60,"MC-260 Chimera seats","Optional Aryx aircraft: fresh and returning infantry share native cargo selections and the rear ramp.",new AcceptableValueRange<int>(8,CargoSlotLayout.ChimeraMaximum),false,89);
             GuidedMortarShells = Setting("Weapons","GuidedMortarShells",true,"Native guided mortar shells","Use the current game's native guided artillery-shell system, scaled for infantry mortars. Visible projectile units use native targeting, interception and damage. Disable to retain legacy ballistic BulletSim shells. Restart required.",null,true);
-            IbisSeats = Setting("Transport","IbisSeats",20,"Ibis seats","Includes loaded and recovered soldiers.",new AcceptableValueRange<int>(6,90),false,90);
+            IbisSeats = Setting("Transport","IbisSeats",20,"Ibis seats","Includes loaded and recovered soldiers.",new AcceptableValueRange<int>(6,CargoSlotLayout.IbisMaximum),false,90);
             var cargoDefaults = Config.Bind("Compatibility","TransportDefaults0828",false,"One-time upgrade of the 56-seat Mercator default.");
             if(!cargoDefaults.Value)
             {

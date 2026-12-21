@@ -32,6 +32,14 @@ namespace NOInfantry.Squads
                 var prefab=Object.Instantiate(FieldEmplacements.Definition.unitPrefab,Catalog.Templates.transform,false);prefab.name=d.name;d.unitPrefab=prefab;prefab.GetComponent<NetworkIdentity>().PrefabHash=1280298250+kind;var v=prefab.GetComponent<GroundVehicle>();v.definition=d;
                 var field=prefab.GetComponent<FieldWeapon>();Object.DestroyImmediate(field);
                 foreach(var turret in prefab.GetComponentsInChildren<Turret>(true))Object.DestroyImmediate(turret.gameObject);
+                // A cloned initializer may retain serialized particle references from removed child objects.
+                // Prune null and out-of-template references before Unity invokes Start on templates or network clones.
+                foreach(var initializer in prefab.GetComponentsInChildren<SetGlobalParticles>(true))
+                {
+                    var original=F.Get<System.Collections.Generic.List<ParticleSystem>>(initializer,"systems");
+                    var valid=StructureVisualLifecycle.Retain(original,ps=>ps!=null&&ps.transform.IsChildOf(prefab.transform));
+                    F.Set(initializer,"systems",valid);
+                }
                 foreach(var renderer in prefab.GetComponentsInChildren<Renderer>(true))renderer.enabled=false;
                 foreach(var collider in prefab.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(collider);
                 var body=prefab.GetComponentsInChildren<UnitPart>(true).First(p=>p.rb!=null);body.mass=d.mass;F.Set(body,"baseMass",d.mass);body.rb.mass=d.mass;body.rb.isKinematic=false;body.rb.useGravity=false;body.rb.constraints=RigidbodyConstraints.FreezeAll;Catalog.CleanPart(body,d.damageTolerance);
@@ -104,7 +112,7 @@ namespace NOInfantry.Squads
         }
 
         internal static Unit Spawn(int kind,FactionHQ hq,Vector3 at,Quaternion rotation)
-        {var v=Spawner.i.SpawnVehicle(Definitions[kind].unitPrefab,at.ToGlobalPosition(),rotation,Vector3.zero,hq,"Engineer structure",1,true,null);v.HQ.Value=hq;UnitRegistry.persistentUnitLookup[v.persistentID]=new PersistentUnit(v,v.persistentID);return v;}
+        {var v=Spawner.i.SpawnVehicle(Definitions[kind].unitPrefab,at.ToGlobalPosition(),rotation,Vector3.zero,hq,StructureVisualLifecycle.NextName(kind,name=>UnitRegistry.allUnits.Any(u=>u!=null&&u.UniqueName==name)),1,true,null);v.HQ.Value=hq;UnitRegistry.persistentUnitLookup[v.persistentID]=new PersistentUnit(v,v.persistentID);return v;}
     }
     internal sealed class FieldStructure:MonoBehaviour
     {

@@ -1,18 +1,18 @@
-# NO Infantry 0.9.1
+# NO Infantry 0.9.4
 
-This release candidate updates the infantry cargo selection handoff for Nuclear Option 0.35 and includes Population, Extraction and Operation Broomstick (work in progress), plus AMMDD 0.6.11. Remote multiplayer validation is pending. The supported playtester package uses BepInEx 5 and Blueprinter 2.2.0.
+This private release candidate includes the multiplayer cargo handoff and slot fix verified in 0.9.2, plus dismount and passenger visual fixes pending live retest in 0.9.4. Population, Extraction and Operation Broomstick (work in progress), plus AMMDD 0.6.11, remain included. The supported playtester package uses BepInEx 5 and Blueprinter 2.2.0.
 
 ## Install the playtester ZIP
 
-1. Close the game. Keep your existing `BepInEx/config/leo.no.infantry.cfg` and move your previous `NOInfantry` folder outside the game. Do not merge 0.9.1 over the old folder. Blueprinter can still load a leftover NOInfantryVisuals_0.8.31.nobp or an old mod-manager copy.
+1. Close the game. Keep your existing `BepInEx/config/leo.no.infantry.cfg` and move your previous `NOInfantry` folder outside the game. Do not merge 0.9.4 over the old folder. Blueprinter can still load a leftover NOInfantryVisuals_0.8.31.nobp or an old mod-manager copy.
 2. Extract the playtester ZIP into `BepInEx/plugins`. It contains a single folder called `NOInfantry`. Remove any second copy installed under a mod manager before starting.
 3. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp` and an `Audio` folder with 82 Ogg files and the recording credits. The DLL requires the matching visual and audio assets. Keep one visual pack.
-4. Start the game. Check `BepInEx/LogOutput.log` for NO Infantry 0.9.1 and Blueprinter loading the 0.8.35 visual pack.
+4. Start the game. Check `BepInEx/LogOutput.log` for NO Infantry 0.9.4 and Blueprinter loading the 0.8.35 visual pack.
 5. For the fitted native uniform, keep Ibis body and head models enabled. In **F1 → Audio** adjust gunfire, reflections, boots and equipment. Switch off recorded weapon reports if you prefer the original game sounds.
 
 Keep your current settings. This update reuses the existing art and recordings and includes the three approved mission folders and bundled AMMDD. On startup the mod installs missing bundled missions into the game local Missions directory without replacing any existing player copy. It contains no personal settings, test switches, other local missions, BepInEx, Blueprinter or game assemblies. See Distribution/NOInfantry/INSTALL_MISSIONS.md and GAME_ATTRIBUTION.md.
 
-[0.9.1 cargo changes](PATCH_NOTES_0.9.1.md) | [Bundled missions and installer](PATCH_NOTES_0.9.md) | [Audio and Mercator capacity](PATCH_NOTES_0.8.38.md) | [Mercator internal cargo](PATCH_NOTES_0.8.37.md) | [0.8.36 changes and tests](PATCH_NOTES_0.8.36.md) | [0.8.35 cabin fixes](PATCH_NOTES_0.8.35.md)
+[0.9.4 changes and verification](PATCH_NOTES_0.9.4.md) | [0.9.1 cargo changes](PATCH_NOTES_0.9.1.md) | [Bundled missions and installer](PATCH_NOTES_0.9.md) | [Audio and Mercator capacity](PATCH_NOTES_0.8.38.md) | [Mercator internal cargo](PATCH_NOTES_0.8.37.md) | [0.8.36 changes and tests](PATCH_NOTES_0.8.36.md) | [0.8.35 cabin fixes](PATCH_NOTES_0.8.35.md)
 
 ## Start here
 

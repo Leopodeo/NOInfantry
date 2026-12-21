@@ -33,6 +33,21 @@ namespace NOInfantry.Squads
             if(LocalFeet==null)LocalFeet=new Vector3?[s.Members.Length];
             LocalFeet[i]=local;
         }
+        // Network snapshots arrive at 10 Hz. Preserve only client-owned visual
+        // interpolation state; the host remains authoritative for every path/time.
+        internal void AdoptRemotePresentation(Dismount previous)
+        {
+            if(previous==null||previous.BatchId!=BatchId||previous.GroundCarrier!=GroundCarrier||previous.Portal!=Portal)
+            {if(previous!=null)previous.CancelPresentation();return;}
+            walks=previous.walks;
+            LocalFeet=previous.LocalFeet;
+            nextDoorRefresh=previous.nextDoorRefresh;
+            prepRanks=previous.prepRanks;heldDoors=previous.heldDoors;
+        }
+        internal void CancelPresentation()
+        {
+            if(walks!=null)for(int i=0;i<walks.Length;i++)walks[i].Cancel();
+        }
         private int[] prepRanks;
         internal float[] TurnSeconds;
         internal const float DefaultDoorDelay=.15f;
@@ -270,7 +285,14 @@ namespace NOInfantry.Squads
             }
             for(int i=0;i<squad.Members.Length;i++)
             {
-                var m=squad.Members[i];Visibility(m,!hiddenCabin);m.Hitbox.enabled=false;if(m.Model.Dead||prepRanks[i]<0)continue;
+                var m=squad.Members[i];Visibility(m,!hiddenCabin);m.Hitbox.enabled=false;if(m.Model.Dead)continue;
+                if(!squad.Server&&prepRanks[i]<0&&CabinStarts!=null)
+                {
+                    m.Part.transform.localPosition=CabinStarts[i];
+                    SoldierModel.Animate(m.Model,0,0,false,false);
+                    continue;
+                }
+                if(prepRanks[i]<0)continue;
                 float stand=PreparationStand(i),walk=Mathf.Max(0,Time.time-Started-prepRanks[i]*.35f-DeploymentTempo.Duration(.8f)-.8f)*Speed;
                 float side=Vector3.Dot(CabinStarts[i]-Entry,PathRight)<0?-1:1;var rear=Exit-Entry;rear.y=0;rear=rear.sqrMagnitude>.01f?rear.normalized:-Vector3.forward;var threshold=Entry-rear*.65f;Vector3 direction;
                 m.Part.transform.localPosition=Cabin.Walk(CabinStarts[i],threshold,PathRight,walk,out direction);direction.y=0;
@@ -302,17 +324,26 @@ namespace NOInfantry.Squads
                 Vector3 edge;if(RampSupport.TryExit(s.transform.TransformPoint(Entry),s.transform.TransformPoint(Exit),out edge))
                 {var local=s.transform.InverseTransformPoint(edge);Exit.y=local.y;}
             }
-            if(!s.Server&&!AirframeClear&&Time.time>=nextDoorRefresh)
+            if(!s.Server&&!AirframeClear&&!GroundCarrier)
             {
                 Unit remoteUnit;
                 if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out remoteUnit))
                 {
                     var remoteCarrier=remoteUnit as Aircraft;
-                    // The lower AeroPart follows native physics replication; animate the upper door locally.
-                    if(remoteCarrier!=null&&Portal!=0)IbisDoors.Hold(remoteCarrier,Portal);
-                    if(remoteCarrier!=null&&Portal==0)foreach(var door in RampDoors(remoteCarrier))if(!(door is CargoRamp))door.OpenDoor(3f);
+                    if(remoteCarrier!=null&&Portal==0&&GameManager.IsLocalAircraft(remoteCarrier))
+                    {
+                        // The owning client must unlatch and hold its own physical AeroPart.
+                        // A remote observer still follows normal native replication.
+                        if(heldDoors==null)heldDoors=RampDoors(remoteCarrier).Where(d=>d is CargoRamp).ToArray();
+                        Transport.HoldDeploymentDoors(heldDoors);
+                    }
+                    if(remoteCarrier!=null&&Time.time>=nextDoorRefresh)
+                    {
+                        if(Portal!=0)IbisDoors.Hold(remoteCarrier,Portal);
+                        else foreach(var door in RampDoors(remoteCarrier))if(!(door is CargoRamp))door.OpenDoor(3f);
+                        nextDoorRefresh=Time.time+1;
+                    }
                 }
-                nextDoorRefresh=Time.time+1;
             }
             if(GroundCarrier&&!AirframeClear)GroundTransportHatch.Hold(s.CarrierId,s.transform.TransformPoint(Exit));
             if(s.Server&&GroundCarrier&&!GroundTransport.CheckDismount(s,this))return;
@@ -353,6 +384,15 @@ namespace NOInfantry.Squads
             for(int i=0;i<s.Members.Length;i++)
             {
                 var m=s.Members[i];if(m.Model.Dead)continue;
+                // A sealed batch can briefly transmit an unassigned member. Keep
+                // that passenger in its own seat, not stacked at the ramp entrance.
+                if(!s.Server&&ReleaseTimes[i]<0&&CabinStarts!=null)
+                {
+                    Visibility(m,!hiddenCabin&&!GroundCarrier);m.Hitbox.enabled=false;
+                    m.Part.transform.localPosition=CabinStarts[i];
+                    if(animate)SoldierModel.Animate(m.Model,0,0,false,false);
+                    complete=false;continue;
+                }
                 float distance=Distance(i);
                 bool visible=hiddenCabin?Outside(i):!GroundCarrier||Time.time>=ReleaseTimes[i];
                 Visibility(m,visible);

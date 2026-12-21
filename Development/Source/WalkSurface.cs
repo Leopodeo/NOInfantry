@@ -190,6 +190,37 @@ namespace NOInfantry.Squads
             Vector3 supported;
             return Step(from,to,owner,carrier,offset,out supported)&&Mathf.Abs(supported.y-to.y)<.4f;
         }
+        // Read-only snapshot of a stranded character's immediate physical support.
+        // Called only on blocked-route diagnostics, not used by path planning.
+        internal static string DescribeBlockedSurface(Vector3 foot,Unit owner,float offset)
+        {
+            int count=Physics.RaycastNonAlloc(foot+Vector3.up*4.5f,Vector3.down,supportHits,9f,Mask,QueryTriggerInteraction.Ignore);
+            int nearbySurfaces=0,terrainHits=0;
+            float closestDelta=float.PositiveInfinity,closestNormal=0f;
+            for(int i=0;i<count;i++)
+            {
+                var hit=supportHits[i];
+                if(hit.collider==null||Ignore(hit.collider,owner,null))continue;
+                nearbySurfaces++;
+                if(hit.collider is TerrainCollider)terrainHits++;
+                float delta=hit.point.y+offset-foot.y;
+                if(Mathf.Abs(delta)<Mathf.Abs(closestDelta)){closestDelta=delta;closestNormal=hit.normal.y;}
+            }
+            bool supported=GroundNear(foot,owner,null,offset,.7f,.6f,out var floor,true);
+            bool clear=Free(foot,owner,null);
+            int open=0;
+            for(int i=0;i<8;i++)
+            {
+                var probe=foot+Quaternion.Euler(0,i*45f,0)*Vector3.forward*.3f;
+                if(Step(foot,probe,owner,null,offset,out _))open++;
+            }
+            return "local="+foot.ToString("F2")+" global="+foot.ToGlobalPosition()+
+                " nearby_surface_hits="+nearbySurfaces+" terrain_hits="+terrainHits+
+                " cast_saturated="+(count>=supportHits.Length)+" nearest_support_delta_m="+closestDelta.ToString("F2")+
+                " nearest_normal_y="+closestNormal.ToString("F3")+" local_sea_y="+Datum.LocalSeaY.ToString("F2")+
+                " close_support="+supported+" close_support_delta_m="+(supported?(floor.y-foot.y).ToString("F2"):"n/a")+
+                " standing_clear="+clear+" clear_short_steps="+open+"/8";
+        }
         internal static bool Step(Vector3 from,Vector3 guess,Unit owner,Unit carrier,float offset,out Vector3 point)
         {
             point=from;

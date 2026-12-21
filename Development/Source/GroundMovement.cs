@@ -116,6 +116,14 @@ namespace NOInfantry.Squads
             // Retry at a low cadence to avoid path-finding spikes in big battles.
             s.BlockedRetryAt=Time.time+(s.RouteRecoveries<3?4f:16f+s.Vehicle.persistentID.Id%11);
             s.BlockedGeometry=RouteObstacleStamp.Read(s.transform.position,s.Vehicle);
+            // Throttled physical diagnostic only; it cannot change the path or order.
+            if(Time.time>=s.NextBlockedSurfaceDiagnostic)
+            {
+                s.NextBlockedSurfaceDiagnostic=Time.time+20f;
+                try { InfantryDiagnostics.Event("walk_surface_blocked",s,
+                    WalkSurface.DescribeBlockedSurface(s.transform.position,s.Vehicle,Plugin.GroundHeight.Value)); }
+                catch(Exception ex){Plugin.Log.LogWarning("Walk surface diagnostic failed: "+ex.Message);}
+            }
             Plugin.Log.LogWarning("Infantry stopped at a safe blocked-route position: "+reason+" ("+s.Spec.Name+"). Manual priority is retained.");
             InfantryDiagnostics.Event("route_blocked",s,reason+
                 " at="+s.transform.position.ToString("F1")+
