@@ -12,7 +12,7 @@
 
 **[Download NOInfantry 0.9.4](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Complete.zip)** · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.4) · [Source code](Development/) · [Discord](https://discord.gg/nkkTasDyQF)
 
-**Requirements:** Nuclear Option 0.35, BepInEx 5, [Blueprinter 2.2.0](https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.2.0).
+**Requirements:** Nuclear Option 0.35, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 **Included:** AMMDD (Automatic Modded Mission Dependency Downloader) 0.6.11 is bundled inside the NOInfantry folder and discovered by BepInEx. It requires no additional download. [Complete source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Complete-Source.zip) · [Bundled AMMDD source and installation notes](Development/BundledAMMDD/). Mission dependency authors should use the [mod-only ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Playtest.zip) because the complete package also contains a separate plugin and restart helper.
 
 NOInfantry adds functional infantry squads, aircraft and ground transport, individual soldiers, command interfaces and tools for mission creators. The mod is actively developed and available for early-access testing.
@@ -70,7 +70,7 @@ The current 0.9.4 development source, custom assets, build documentation and tes
 
 ## Installation
 
-**Requirements:** Nuclear Option 0.35, BepInEx 5, [Blueprinter 2.2.0](https://github.com/nikkorap/NOBlueprinter-Releases/releases/tag/2.2.0).
+**Requirements:** Nuclear Option 0.35, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
 2. Download the [current 0.9.4 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.4/NOInfantry-0.9.4-Complete.zip) from the release assets, not the automatically generated source archive.
