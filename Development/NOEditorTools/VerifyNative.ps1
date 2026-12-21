@@ -1,0 +1,21 @@
+$ErrorActionPreference='Stop'
+$root='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option'
+[Reflection.Assembly]::LoadFrom("$root\BepInEx\core\Mono.Cecil.dll")|Out-Null
+$game="$root\NuclearOption_Data\Managed\Assembly-CSharp.dll"
+$actual=(Get-FileHash $game).Hash
+if($actual -ne '716C1218C0DE83DA54AED06AE0A4919E8BBAD53916B88112AF3E221C90EB73F6'){throw "Unexpected game build $actual"}
+$a=[Mono.Cecil.AssemblyDefinition]::ReadAssembly($game)
+$mod=[Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $PSScriptRoot 'NOEditorTools.dll'))
+$script:n=0
+function Check($name,$value){if(!$value){throw "FAIL $name"};$script:n++;"PASS $name"}
+function T($name){ @($a.MainModule.Types|Where-Object Name -eq $name)[0] }
+function Hook($type,$name,$count){$m=@((T $type).Methods|Where-Object Name -eq $name);Check "$type.$name unique/$count args" ($m.Count -eq 1 -and $m[0].Parameters.Count -eq $count)}
+foreach($s in @('ObjectiveEditorV2.ShowObjectiveList.0','ObjectiveEditorV2.ShowOutcomeList.0','DialogueBox.Show.4','MissionManager.StopMission.0','MissionManager.UnloadMission.0','SavedOutcome.CreateSaved.2','SavedOutcome.Create.1','NewPanelBase`1.Start.0','NewPanelBase`1.Create.0','Outcome.ToUIString.1','EditOutcomePanel.SetOutcome.3','GraphNode.Setup.2','SavedObjective.CreateSavedObjective.2','SavedObjective.Create.1','Objective.ToUIString.1','EditObjectivePanel.SetObjective.2','CarriedUnit.Initialize.3','CarriedUnit.Deploy.0','Spawner.SpawnUnit.6','MissionManager.SetMission.2','WaitTimeObjective.OnStart.0','WaitTimeObjective.UpdateAndCheck.0','WaitTimeObjective.get_CompletePercent.0','WaitTimeObjective.ReceiveNetworkData.1','WaitTimeObjective.DrawData.1','WaitTimeObjective.DuplicateFrom.1','WaitTimeObjective.AddPins.1','EditObjectivePanel.DrawData.0','Objective.DuplicateFrom.1','UnitPanel.OnTargetsChanged.0','UnitCopyPaste.CopyPaste.4','MissionRunner.OnMissionStart.0','MissionRunner.StartObjective.2','MissionRunner.CompleteObjective.1','MissionRunner.StopObjective.1','NetworkManagerNuclearOption.OnServerStarted.0','NetworkManagerNuclearOption.ClientStarted.0','Unit.InitializeUnit.0','Unit.LinkSavedUnit.1','NewObjectivePanel.CreateItem.1','NewOutcomePanel.CreateItem.1','FloatDataField.UpdateFields.1','FloatDataField.Text_OnValueChanged.1')){ $bits=$s.Split('.');Hook $bits[0] $bits[1] ([int]$bits[2]) }
+foreach($type in $a.MainModule.Types){foreach($method in @($type.Methods|Where-Object Name -eq 'AttachOrDetachSlingHook')) {Check "$($type.Name).AttachOrDetachSlingHook cargo signature" ($method.Parameters.Count -eq 2 -and $method.Parameters[0].ParameterType.Name -eq 'Aircraft' -and $method.Parameters[1].ParameterType.Name -eq 'Boolean')}}
+$w=T 'WaitTimeObjective';$f=@($w.Fields|Where-Object Name -eq 'startTime');Check 'Wait timer startTime float' ($f.Count -eq 1 -and $f[0].FieldType.FullName -eq 'System.Single')
+$dupe=@($w.Methods|Where-Object Name -eq 'DuplicateFrom')[0];Check 'DuplicateFrom input Objective' ($dupe.Parameters[0].ParameterType.Name -eq 'Objective')
+$contract=@((T 'NewtonsoftHelper').NestedTypes|Where-Object Name -eq 'FieldsOnlyContractResolver')[0];$m=@($contract.Methods|Where-Object Name -eq 'CreateProperties');Check 'JSON contract resolver CreateProperties signature' ($m.Count -eq 1 -and $m[0].Parameters.Count -eq 2)
+$obj=T 'Objective';$callbacks=@($obj.Methods|Where-Object {$_.Name.StartsWith('<Complete>') -and $_.ReturnType.Name -eq 'Void' -and $_.Parameters.Count -eq 1 -and $_.Parameters[0].ParameterType.Name -eq 'Outcome'});Check 'Unique native outcome completion callback' ($callbacks.Count -eq 1);$calls=@($callbacks[0].Body.Instructions|Where-Object {$_.OpCode.Code -eq [Mono.Cecil.Cil.Code]::Callvirt -and $_.Operand.DeclaringType.Name -eq 'Outcome' -and $_.Operand.Name -eq 'Complete'});Check 'Callback IL invokes Outcome.Complete exactly once' ($calls.Count -eq 1)
+$mounted=@($mod.MainModule.GetTypeReferences()|Where-Object Name -eq 'MountedCargo');Check 'No obsolete MountedCargo type reference' ($mounted.Count -eq 0)
+$plugin=$mod.MainModule.Types|Where-Object Name -eq 'Plugin';$version=@($plugin.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'BepInPlugin'})[0].ConstructorArguments[2].Value;Check 'Compiled BepInEx version 0.8.9' ($version -eq '0.8.9')
+"$n native metadata/IL checks passed. Assembly SHA256: $actual"

@@ -1,0 +1,1 @@
+namespace NOEditorTools.Transport; internal static class MoveUnitMarker { internal static bool ShowPickup(bool aboard, bool atDestination) => !aboard && !atDestination; }
