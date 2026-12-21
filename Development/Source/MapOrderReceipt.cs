@@ -13,12 +13,16 @@ namespace NOInfantry.Squads
         internal const byte RequestKind=41, ReceiptKind=42;
         internal const byte ClearFire=21;
         private const byte SupplyPoint=26, ClearSupplyPoint=27, ReleaseSupply=28, ReleaseSupplyAtContact=29;
-        internal const byte EmbarkTransport=22,DismountTransport=23,AutoDismountOn=24,AutoDismountOff=25;
+        internal const byte EmbarkTransport=22,DismountTransport=23,AutoDismountOn=24,AutoDismountOff=25,EmbarkAircraft=30;
 
         internal static byte[] BoardTransport(uint id,uint carrier,uint[] squads)
         {
             var payload=Ground(id,EmbarkTransport,squads);
             return payload.Concat(BitConverter.GetBytes(carrier)).ToArray();
+        }
+        internal static byte[] BoardAircraft(uint id,uint carrier,uint[] squads)
+        {
+            return Ground(id,EmbarkAircraft,squads).Concat(BitConverter.GetBytes(carrier)).ToArray();
         }
         private const int MaxCrews=128;
         private static uint sequence;
@@ -129,6 +133,15 @@ namespace NOInfantry.Squads
                 if(count<1||count>MaxCrews||bytes.Length!=20+4*count)return result;
                 result.Requested=count;
                 result.Text=MapRoutes.Apply(player,bytes.Skip(5).ToArray(),out result.Accepted);
+                return result;
+            }
+            if(action==EmbarkAircraft)
+            {
+                if(bytes.Length<14||bytes[5]==0||bytes[5]>MaxCrews||bytes.Length!=10+4*bytes[5])return result;
+                var squads=new System.Collections.Generic.HashSet<uint>();
+                for(int offset=6;offset<bytes.Length-4;offset+=4)squads.Add(BitConverter.ToUInt32(bytes,offset));
+                result.Requested=squads.Count;
+                result.Text=AircraftBoardingOrder.Apply(player,BitConverter.ToUInt32(bytes,bytes.Length-4),squads,out result.Accepted);
                 return result;
             }
             if(action>=EmbarkTransport&&action<=AutoDismountOff)

@@ -164,13 +164,14 @@ namespace NOInfantry.Squads
                 launcherPrefabs[name]=prefab;
             }
             var view=UnityEngine.Object.Instantiate(prefab,parent,false);
+            foreach(var renderer in view.GetComponentsInChildren<Renderer>(true))renderer.sharedMaterials=renderer.sharedMaterials.Select(ArtSurface.Authored).ToArray();
             view.AddComponent<LauncherScaleGuard>().Bind(name);return view;
         }
         private static readonly Dictionary<Role,Mesh> headlessMeshes=new Dictionary<Role,Mesh>();
         private static readonly Dictionary<Role,Mesh> weaponMeshes=new Dictionary<Role,Mesh>();
         private static readonly Dictionary<Role,Mesh> trimMeshes=new Dictionary<Role,Mesh>();
         private static readonly Dictionary<Role,Mesh> kitMeshes=new Dictionary<Role,Mesh>();
-        internal static GameObject CreateVisual(Role role,Transform parent)
+        internal static GameObject CreateVisual(Role role,Transform parent,InfantryFactionLook faction=InfantryFactionLook.Unknown,bool special=false)
         {
             var prefab=Prefab(role);
             if(prefab==null)return null;
@@ -184,7 +185,7 @@ namespace NOInfantry.Squads
                     kitMeshes[role]=kit=BundleAsset<Mesh>("/"+role+"_IbisKit.asset");
                 if(!trimMeshes.TryGetValue(role,out var trim))
                     trimMeshes[role]=trim=BundleAsset<Mesh>("/"+role+"_IbisTrim.asset");
-                if(IbisBodyRig.TryAttach(visual,weapons,kit,trim))return visual;
+                if(IbisBodyRig.TryAttach(visual,weapons,kit,trim)){GarmentRefinement.Apply(visual);FactionUniform.Apply(visual,faction,special);return visual;}
             }
             if(Plugin.IbisHeadModels?.Value==true)
             {
@@ -193,7 +194,7 @@ namespace NOInfantry.Squads
                     headlessMeshes[role]=mesh=BundleAsset<Mesh>("/"+role+"_IbisHeadless.asset");
                 IbisHeadAssets.TryAttach(visual,mesh);
             }
-            return visual;
+            GarmentRefinement.Apply(visual);FactionUniform.Apply(visual,faction,special);return visual;
         }
         private WeaponAimPose weaponPose;private SpottingScopePose spotterPose;
         private AnimationState movingLauncher;
@@ -208,7 +209,7 @@ namespace NOInfantry.Squads
             var crew=Emplacements.CrewServed(squad,member)?member.Model.Tripod.GetComponentsInChildren<Renderer>(true):new Renderer[0];
             originals=member.Model.Details.Where(g=>g!=null).SelectMany(g=>g.GetComponentsInChildren<Renderer>(true)).Distinct().Where(r=>!distant.Contains(r)&&!crew.Contains(r)).ToArray();
             Motorbikes.Adopt(value,squad,member);
-            visual=value;visual.name="Blueprinter soldier visual";visual.transform.SetParent(transform,false);
+            visual=value;FactionUniform.Apply(visual,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));visual.name="Blueprinter soldier visual";visual.transform.SetParent(transform,false);
             visual.transform.localPosition=Vector3.zero;visual.transform.localRotation=Quaternion.identity;visual.transform.localScale=Vector3.one;
             animation=visual.GetComponentInChildren<Animation>();
             if(animation!=null)animation.cullingType=AnimationCullingType.BasedOnRenderers;
@@ -551,7 +552,7 @@ namespace NOInfantry.Squads
             if(visual==null&&Time.unscaledTime>=nextLookup)
             {
                 nextLookup=Time.unscaledTime+2;
-                var view=CreateVisual(PrecisionWeapons.Embedded(member)?Role.Rifle:member.Role,transform);
+                var view=CreateVisual(PrecisionWeapons.Embedded(member)?Role.Rifle:member.Role,transform,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));
                 if(view!=null)
                 {
                     Adopt(view);
@@ -563,6 +564,7 @@ namespace NOInfantry.Squads
             Vector3 displacement=VisualDisplacement(index);
             float turn=Mathf.DeltaAngle(previousYaw,transform.eulerAngles.y);previousYaw=transform.eulerAngles.y;
             if(visual==null)return;
+            FactionUniform.Apply(visual,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));
             // Recovered members keep their live ground LODGroup aboard.
             // Its long-distance impostor is a standing rifleman, never seated.
             // Keep the close passenger rig and restore the distant LOD on exit.

@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.4";
+        public const string Version = "0.9.9";
         public const string VisualsVersion = "0.8.35";
         internal static Plugin Instance;
         internal static ManualLogSource Log;

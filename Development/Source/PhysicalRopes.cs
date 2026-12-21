@@ -139,8 +139,7 @@ namespace NOInfantry.Squads
                 line.useWorldSpace=true;line.positionCount=PhysicalRopes.Count;line.startWidth=line.endWidth=PhysicalRopes.Radius*2;line.numCapVertices=4;line.numCornerVertices=3;line.textureMode=LineTextureMode.Tile;
                 if(material==null)
                 {
-                    material=new Material(Shader.Find("Sprites/Default")??Shader.Find("Unlit/Texture"));var texture=new Texture2D(16,32,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Repeat};var pixels=new Color[512];
-                    for(int y=0;y<32;y++)for(int x=0;x<16;x++)pixels[y*16+x]=Color.Lerp(new Color(.025f,.027f,.028f),new Color(.11f,.115f,.12f),.5f+.5f*Mathf.Cos((x/16f+y/8f)*Mathf.PI*2));texture.SetPixels(pixels);texture.Apply();material.mainTexture=texture;
+                    material=new Material(Shader.Find("Sprites/Default")??Shader.Find("Unlit/Texture")){name="NOInfantry braided rope", mainTexture=ArtSurface.Rope(),color=new Color(.18f,.18f,.18f,1)};
                 }
                 line.sharedMaterial=material;line.enabled=false;
                 Vector3 portal;if(DoorRouting.Frame(carrier,Portals[side],out portal))

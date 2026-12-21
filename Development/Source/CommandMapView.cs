@@ -63,7 +63,7 @@ namespace NOInfantry.Squads
         internal Func<uint,bool> Recent;
         internal Func<bool> CapturePoint;
         internal Func<bool> CanChooseLandingZone;
-        internal Func<Unit,bool> PreferredOrderTarget;
+        internal Func<Unit,bool> PreferredOrderTarget; internal Func<Unit,bool> PreferredBoardingTarget;
         internal RectTransform Viewport;
         internal Vector2 Center;
         internal float Zoom=1;
@@ -254,6 +254,7 @@ namespace NOInfantry.Squads
                 foreach(var id in hq.factionUnits){Unit unit;if(id.TryGetUnit(out unit)&&unit!=null&&unit.HQ.Value==hq)Add(unit,hq);}
                 // The native fixture/late host can briefly precede faction-unit registration.
                 foreach(var squad in Squad.Live)if(squad!=null&&squad.Vehicle.HQ.Value==hq)Add(squad.Vehicle,hq);
+                if(GameManager.GetLocalPlayer<NuclearOption.Networking.Player>(out var pilot)&&pilot?.Aircraft!=null&&pilot.Aircraft.HQ.Value==hq)Add(pilot.Aircraft,hq);
                 foreach(var pair in hq.trackingDatabase)
                 {Unit unit;if(pair.Value!=null&&pair.Value.TryGetUnit(out unit)&&unit!=null)Add(unit,hq,unit.HQ.Value==hq?null:pair.Value);}
             }
@@ -418,7 +419,10 @@ namespace NOInfantry.Squads
                     if(friendly!=0){Select?.Invoke(friendly,Additive);return;}
                 }
             }
-            uint near=PreferredOrderTarget==null?0:Near(p,m=>m.Unit!=null&&PreferredOrderTarget(m.Unit));
+            uint near=e.button==PointerEventData.InputButton.Right&&PreferredBoardingTarget!=null&&
+                !Input.GetKey(KeyCode.LeftShift)&&!Input.GetKey(KeyCode.RightShift)
+                ? Near(p,m=>m.Unit!=null&&PreferredBoardingTarget(m.Unit)):0;
+            if(near==0)near=PreferredOrderTarget==null?0:Near(p,m=>m.Unit!=null&&PreferredOrderTarget(m.Unit));
             if(near==0)near=Near(p,m=>true);
             Click?.Invoke(Unproject(p),(int)e.button,near);
         }

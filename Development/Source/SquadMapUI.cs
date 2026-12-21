@@ -43,7 +43,7 @@ namespace NOInfantry.Squads
             commandMap.Click=MapClick;
             commandMap.CapturePoint=()=>planningDrop||mapTool!=MapTool.None||buildChoices!=null&&buildChoices.activeSelf;
             commandMap.CanChooseLandingZone=()=>mapTool==MapTool.None||mapTool==MapTool.LandingZone;
-            commandMap.PreferredOrderTarget=PreferOrderTarget;
+            commandMap.PreferredOrderTarget=PreferOrderTarget; commandMap.PreferredBoardingTarget=PreferAircraftBoardingTarget;
             mapHelp=Ink(panel,"",15,MutedTone);
             NativeCargoView.Place(mapHelp.rectTransform,24,-823,-402,-853);
             sidebarTitle=factory.Text(panel,"ON BOARD",17);NativeCargoView.Place(sidebarTitle.rectTransform,1040,-155,-24,-182);
@@ -184,7 +184,7 @@ namespace NOInfantry.Squads
             if(pointerDrones)return "Right-click a unit to strike or ground to patrol. Shift + right-click sets a fly-by waypoint.";
             return selected.Count+freshSelected.Count==0
                 ?"Click to select, Ctrl-click to toggle, or drag a box. Right-drag pans and scrolling zooms."
-                :"Right-click ground to move. Shift + right-click queues squad waypoints. Ctrl-click changes the selection.";
+                :"Right-click ground to move or your aircraft to board. Shift + right-click queues waypoints.";
         }
 
         private void MapClick(GlobalPosition point,int button,uint near)
@@ -211,6 +211,7 @@ namespace NOInfantry.Squads
             if(button==1)
             {
                 bool waypoint=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+                if(!waypoint&&TryAircraftBoardingOrder(player,near)){Refresh();return;}
                 RightClickOrder(player.HQ,point,near,waypoint);
                 Refresh();
             }

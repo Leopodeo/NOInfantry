@@ -12,7 +12,8 @@ namespace NOInfantry.Squads
         {
             get{if(strike!=null)return strike;var texture=new Texture2D(32,32,TextureFormat.RGBA32,false);var pixels=new Color[1024];for(int y=0;y<32;y++)for(int x=0;x<32;x++)pixels[y*32+x]=Mathf.Abs(x-y)<2||Mathf.Abs(x+y-31)<2?Color.white:Color.clear;texture.SetPixels(pixels);texture.Apply();strike=Sprite.Create(texture,new Rect(0,0,32,32),Vector2.one*.5f,32);return strike;}
         }
-        internal static Material Material;
+        internal static Material Material;private static Material clothMaterial;private static Color[] equipmentPalette;
+        internal static Material FabricMaterial {get{Init();if(!clothMaterial){var tex=EquipmentFinish.Build(equipmentPalette,false,true);clothMaterial=new Material(Material){name="NOInfantry canopy woven cloth",mainTexture=tex};if(clothMaterial.HasProperty("_BaseMap"))clothMaterial.SetTexture("_BaseMap",tex);ArtSurface.Equipment(clothMaterial,true);}return clothMaterial;}}
         internal static Sprite Icon, CargoIcon;
         internal static Sprite[] CargoIcons=new Sprite[Catalog.Specs.Length];
         internal static Sprite CargoFor(int index){Init();return index>=0&&index<CargoIcons.Length?CargoIcons[index]:CargoIcon;}
@@ -26,11 +27,11 @@ namespace NOInfantry.Squads
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Unlit/Texture");
             if (shader == null) throw new Exception("No infantry model shader found.");
             Color[] palette = { new Color(.28f,.34f,.25f), new Color(.18f,.23f,.18f), new Color(.08f,.10f,.11f), new Color(.63f,.46f,.34f), new Color(.1f,.22f,.27f), new Color(.38f,.43f,.32f), new Color(.65f,.7f,.61f), new Color(.25f,.38f,.49f), new Color(.8f,.65f,.3f), new Color(.92f,.8f,.38f), new Color(.52f,.55f,.45f), new Color(.26f,.19f,.15f), new Color(.46f,.33f,.23f), new Color(.76f,.62f,.49f), Color.white, Color.black };
-            var texture=EquipmentFinish.Build(palette);
+            equipmentPalette=palette;var texture=EquipmentFinish.Build(palette);
             Material = new Material(shader) { name = "NO Infantry shared atlas", enableInstancing = true, mainTexture = texture, color = Color.white };
             if (Material.HasProperty("_BaseMap")) Material.SetTexture("_BaseMap", texture);
             if (Material.HasProperty("_BaseColor")) Material.SetColor("_BaseColor", Color.white);
-            if (Material.HasProperty("_Smoothness")) Material.SetFloat("_Smoothness", .15f);
+            ArtSurface.Equipment(Material);
             var iconTexture = new Texture2D(64,64,TextureFormat.RGBA32,false); var pixels = new Color[4096];
             for (int y=0;y<64;y++) for(int x=0;x<64;x++)
             {
@@ -196,6 +197,19 @@ namespace NOInfantry.Squads
             int[] faces={0,2,3,1,4,5,7,6,0,4,6,2,1,3,7,5,2,6,7,3,0,1,5,4};
             for(int i=0;i<faces.Length;i+=4){Tri(c[faces[i]],c[faces[i+1]],c[faces[i+2]],color);Tri(c[faces[i]],c[faces[i+2]],c[faces[i+3]],color);}
         }
+        // Presentation-only chamfered box, used for authored civilian/transport props and field storage.
+        internal void BevelBox(Vector3 center,Vector3 size,int color,float bevel)
+        {
+            var half=size*.5f;float b=Mathf.Min(bevel,Mathf.Min(half.x,Mathf.Min(half.y,half.z))*.70f);if(b<.0001f){Box(center,size,color);return;}
+            var inner=half-Vector3.one*b;
+            Vector3 P(int primary,int primarySign,int i,int si,int j,int sj){var q=Vector3.zero;q[primary]=half[primary]*primarySign;q[i]=inner[i]*si;q[j]=inner[j]*sj;return center+q;}
+            Vector3 N(int axis,int sign){var n=Vector3.zero;n[axis]=sign;return n;}
+            void Q(Vector3 a,Vector3 c,Vector3 d,Vector3 e,Vector3 outward){if(Vector3.Dot(Vector3.Cross(c-a,d-a),outward)>0)Quad(a,c,d,e,color);else Quad(e,d,c,a,color);}
+            void T(Vector3 a,Vector3 c,Vector3 d,Vector3 outward){if(Vector3.Dot(Vector3.Cross(c-a,d-a),outward)>0)Tri(a,c,d,color);else Tri(a,d,c,color);}
+            for(int i=0;i<3;i++){int j=(i+1)%3,k=(i+2)%3;foreach(int si in new[]{-1,1})Q(P(i,si,j,-1,k,-1),P(i,si,j,1,k,-1),P(i,si,j,1,k,1),P(i,si,j,-1,k,1),N(i,si));}
+            for(int i=0;i<3;i++)for(int j=i+1;j<3;j++){int k=3-i-j;foreach(int a in new[]{-1,1})foreach(int c in new[]{-1,1})Q(P(i,a,j,c,k,-1),P(i,a,j,c,k,1),P(j,c,i,a,k,1),P(j,c,i,a,k,-1),N(i,a)+N(j,c));}
+            foreach(int x in new[]{-1,1})foreach(int y in new[]{-1,1})foreach(int z in new[]{-1,1})T(P(0,x,1,y,2,z),P(1,y,0,x,2,z),P(2,z,0,x,1,y),new Vector3(x,y,z));
+        }
         internal void Cylinder(Vector3 a,Vector3 b,float radius,int color,int segments=16)
         {
             var axis=(b-a).normalized;var first=Vector3.Cross(axis,Mathf.Abs(axis.y)>.9f?Vector3.right:Vector3.up).normalized;var second=Vector3.Cross(axis,first);
@@ -227,7 +241,7 @@ namespace NOInfantry.Squads
         }
         private static Vector3 Sphere(float p,float t){return new Vector3(Mathf.Cos(p)*Mathf.Cos(t),Mathf.Sin(p),Mathf.Cos(p)*Mathf.Sin(t));}
         internal Mesh Finish(string name)
-        { var mesh=new Mesh{name="NOInfantry_"+name};mesh.SetVertices(vertices);mesh.SetUVs(0,uvs);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh; }
+        { var mesh=new Mesh{name="NOInfantry_"+name};mesh.SetVertices(vertices);mesh.SetUVs(0,uvs);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();mesh.RecalculateBounds();ArtSurface.SmoothMesh(mesh);return mesh; }
     }
 
     [Serializable]

@@ -74,16 +74,19 @@ namespace NOInfantry.Squads
         {
             foreach(float z in new[]{-.48f,0,.48f})
                 mesh.Box(new Vector3(0,.055f,z),new Vector3(1.72f,.17f,.15f),11);
-            mesh.Box(new Vector3(0,.17f,0),new Vector3(1.76f,.10f,1.32f),12);
+            for(int i=0;i<6;i++)mesh.BevelBox(new Vector3(-.732f+i*.293f,.17f,0),new Vector3(.280f,.10f,1.32f),12,.008f);
             for(int x=-1;x<=1;x++)for(int z=0;z<2;z++)
             {
                 var at=new Vector3(x*.55f,.42f,z*.57f-.285f);
-                mesh.Box(at,new Vector3(.48f,.39f,.49f),(x+z)%2==0?0:1);
-                mesh.Box(at+Vector3.up*.20f,new Vector3(.49f,.064f,.50f),5);
+                mesh.BevelBox(at,new Vector3(.48f,.39f,.49f),(x+z)%2==0?0:1,.018f);
+                mesh.BevelBox(at+Vector3.up*.20f,new Vector3(.49f,.064f,.50f),5,.010f);
+                foreach(float rib in new[]{-.15f,0f,.15f})mesh.BevelBox(at+new Vector3(rib,.234f,0),new Vector3(.026f,.009f,.38f),1,.003f);
+                foreach(float side in new[]{-.246f,.246f}){mesh.Beam(at+new Vector3(side,-.045f,-.15f),at+new Vector3(side,-.045f,.15f),.011f,1);mesh.BevelBox(at+new Vector3(side,.047f,0),new Vector3(.010f,.060f,.12f),2,.004f);}
                 foreach(float edge in new[]{-.19f,.19f})
                     mesh.Box(at+new Vector3(edge,.03f,.252f),new Vector3(.027f,.25f,.019f),2);
-                mesh.Box(at+new Vector3(0,.11f,.254f),new Vector3(.13f,.064f,.020f),7);
-                mesh.Box(at+new Vector3(0,-.057f,.252f),new Vector3(.19f,.057f,.010f),8);
+                mesh.BevelBox(at+new Vector3(0,.11f,.254f),new Vector3(.13f,.064f,.020f),2,.006f);mesh.Box(at+new Vector3(0,.11f,.266f),new Vector3(.088f,.024f,.003f),10);
+                mesh.BevelBox(at+new Vector3(0,-.057f,.252f),new Vector3(.19f,.057f,.010f),8,.003f);
+                for(int j=0;j<3;j++)mesh.Box(at+new Vector3(-.043f+j*.043f,-.057f,.259f),new Vector3(.027f,.009f,.003f),2);
             }
             foreach(float x in new[]{-.47f,.47f})
             {
@@ -98,14 +101,14 @@ namespace NOInfantry.Squads
             for(int section=0;section<4;section++)
             {
                 float x=(section-1.5f)*1.08f;
-                mesh.Box(new Vector3(x,.55f,0),new Vector3(1.055f,.81f,.65f),13);
-                mesh.Box(new Vector3(x,.96f,0),new Vector3(1.067f,.10f,.71f),10);
+                mesh.BevelBox(new Vector3(x,.55f,0),new Vector3(1.055f,.81f,.65f),13,.043f);
+                mesh.BevelBox(new Vector3(x,.96f,0),new Vector3(1.067f,.10f,.71f),10,.015f);
                 foreach(float side in new[]{-.331f,.331f})
                 {
                     for(int j=0;j<5;j++)
-                        mesh.Box(new Vector3(x-.43f+j*.216f,.56f,side),new Vector3(.017f,.75f,.014f),11);
+                        mesh.Cylinder(new Vector3(x-.43f+j*.216f,.185f,side),new Vector3(x-.43f+j*.216f,.935f,side),.0085f,6,6);
                     for(int j=0;j<3;j++)
-                        mesh.Box(new Vector3(x,.30f+j*.24f,side),new Vector3(1.049f,.017f,.016f),11);
+                        mesh.Cylinder(new Vector3(x-.5245f,.30f+j*.24f,side),new Vector3(x+.5245f,.30f+j*.24f,side),.0085f,6,6);
                 }
                 mesh.Box(new Vector3(x,.92f,.36f),new Vector3(.27f,.048f,.018f),8);
             }

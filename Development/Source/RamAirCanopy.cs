@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
             var root=new GameObject("Paratrooper ram-air canopy");
             root.transform.SetParent(soldier,false);
             root.transform.localPosition=new Vector3(0,5.8f,-.2f);
-            ModelAssets.MeshObject("Parafoil fabric",root.transform,Vector3.zero,ModelAssets.Get("parafoil028",BuildFabric));
+            ModelAssets.MeshObject("Parafoil fabric",root.transform,Vector3.zero,ModelAssets.Get("parafoil028",BuildFabric)).sharedMaterial=ModelAssets.FabricMaterial;
             root.AddComponent<RamAirSuspension>();
             return root;
         }
@@ -35,11 +35,11 @@ namespace NOInfantry.Squads
 
         private static void BuildFabric(MeshBuild mesh)
         {
-            for(int i=0;i<Cells*2;i++)
+            for(int i=0;i<Cells*4;i++)
             {
-                float x=-1f+i/(float)Cells;
-                float next=x+1f/Cells;
-                int topColor=i/2==0||i/2==8?1:i/2==4?10:0;
+                float x=-1f+i/(Cells*2f);
+                float next=x+1f/(Cells*2f);
+                int topColor=i/4==0||i/4==8?1:i/4==4?10:0;
                 for(int slice=0;slice<chord.Length-1;slice++)
                 {
                     mesh.Quad(Skin(x,slice,true),Skin(next,slice,true),

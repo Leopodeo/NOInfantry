@@ -59,6 +59,46 @@ namespace NOInfantry.Squads
             var unit=Spawner.i.SpawnVehicle(Catalog.Definitions[index].unitPrefab,position.ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,"Command map fixture",1,true,null);
             unit.HQ.Value=hq;Register(unit);var s=unit.GetComponent<Squad>();s.Initialize();NavigationPolicy.Hold(s);return s;
         }
+        private static async UniTask F7BoardingFixture(Player player,FactionHQ own,float y)
+        {
+            var def=Encyclopedia.i.aircraft.First(a=>a.unitName.Contains("Ibis"));
+            var loadout=new Loadout();foreach(var set in def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets)loadout.WeaponSlots().Add(null);
+            var a=Spawner.i.SpawnAircraft(null,def.unitPrefab,loadout,1,default(LiveryKey),new Vector3(0,y+2.5f,0).ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,null,"F7 boarding fixture",1,1);
+            a.HQ.Value=own;TransportOverhaulChecks.Register(a);DoorRouting.Set(a,DoorOperation.Pickup,1);
+            AccessTools.Property(typeof(Player),"Aircraft").SetValue(player,a,null);
+            await UniTask.Delay(200);TransportOverhaulChecks.Landed(a);
+            Check(Transport.GroundSafe(a),"Fixture Ibis is not ready for ground boarding");
+            var first=Spawn(6,new Vector3(-15,y+.2f,-32),own);var second=Spawn(6,new Vector3(18,y+.2f,-32),own);
+            var distant=Spawn(6,new Vector3(0,y+.2f,-420),own);
+            var outsideOwner=Spawn(6,new Vector3(40,y+.2f,-30),own);outsideOwner.CommandOwner=player.SteamID+1;
+            var id=first.Vehicle.persistentID.Id;var aid=a.persistentID.Id;
+            Check(MapOrderReceipt.Apply(player,MapOrderReceipt.BoardAircraft(1,aid+999,new[]{id})).Accepted==0,"Foreign airframe order accepted");
+            Check(MapOrderReceipt.Apply(player,MapOrderReceipt.BoardAircraft(2,aid,new[]{outsideOwner.Vehicle.persistentID.Id})).Accepted==0,"Other owner accepted");
+            Check(MapOrderReceipt.Apply(player,MapOrderReceipt.BoardAircraft(3,aid,new[]{distant.Vehicle.persistentID.Id})).Accepted==1,"Remote F7 boarding order rejected");
+            Check(distant.F7PickupAircraft==a&&distant.HasDestination&&distant.Mode==SquadMode.Ground,"Distant squad did not receive normal walking approach");
+            NavigationPolicy.Hold(distant);AircraftBoardingOrder.Tick(distant);
+            Check(distant.F7PickupAircraft==null,"Manual hold failed to cancel remote boarding");
+            var invalid=MapOrderReceipt.BoardAircraft(4,aid,new[]{id});Check(MapOrderReceipt.Apply(player,invalid.Take(invalid.Length-1).ToArray()).Accepted==0,"Truncated packet accepted");
+            Record("PASS: wrong aircraft, other owner, malformed order rejected; remote order accepted and manual Hold cancelled.");
+            var f7go=new GameObject("F7 boarding fixture");var f7=f7go.AddComponent<SquadCommandUI>();f7.enabled=false;
+            AccessTools.Method(typeof(SquadCommandUI),"Build").Invoke(f7,null);AccessTools.Method(typeof(SquadCommandUI),"Refresh").Invoke(f7,null);
+            F.Get<GameObject>(f7,"canvas").SetActive(true);Canvas.ForceUpdateCanvases();
+            var map=F.Get<CommandMapView>(f7,"commandMap");map.Fit();map.Center=Vector2.zero;map.Zoom=128;map.Refresh(own);Canvas.ForceUpdateCanvases();
+            var click=Pointer(map,CommandMapView.Position(first.Vehicle),PointerEventData.InputButton.Left);map.OnPointerDown(click);map.OnPointerClick(click);
+            var selected=F.Get<HashSet<uint>>(f7,"selected");Check(selected.SetEquals(new[]{id}),"F7 left click did not select only the intended squad");
+            var before=first.Members[0].Part.transform.position;
+            var board=Pointer(map,CommandMapView.Position(a),PointerEventData.InputButton.Right);map.OnPointerDown(board);map.OnPointerClick(board);
+            Check(first.Mode==SquadMode.Boarding&&first.CarrierId==aid,"F7 right-click did not start physical boarding: "+F.Get<string>(f7,"mapOrderFeedback"));
+            Check(second.Mode==SquadMode.Ground&&distant.Mode==SquadMode.Ground&&outsideOwner.Mode==SquadMode.Ground,"Unselected or unauthorized squad picked up");
+            Check(Transport.SeatsUsed(a)==first.AliveCount,"Incorrect seat reservation");
+            Check(MapOrderReceipt.Apply(player,MapOrderReceipt.BoardAircraft(5,aid,new[]{id})).Accepted==0,"Duplicate boarding accepted");
+            Record("PASS: real F7 pointer callbacks selected one team, right-clicked own aircraft, received host order, reserved seats only for selected team; repeated order rejected.");
+            float start=Time.time;bool moved=false,inside=false;
+            while(first.Mode==SquadMode.Boarding&&Time.time-start<85f){TransportOverhaulChecks.Landed(a);moved|=Vector3.Distance(before,first.Members[0].Part.transform.position)>1f;inside|=first.Boarding?.Phases.Any(p=>p>=2)==true;await UniTask.Yield();}
+            Check(first.Mode==SquadMode.Carried&&first.CarrierId==aid&&moved&&inside,"Selected squad failed to physically walk in: "+first.Mode+" moved="+moved+" inside="+inside);
+            Check(first.Vehicle.persistentID.Id==id&&second.Mode==SquadMode.Ground&&Transport.Carried(a).Contains(first),"Squad identity, unselected state, or cargo registry changed");
+            Record("PASS: selected original squad physically walked through the entrance and reached Carried; nearby unselected squad stayed outside.");
+        }
         private static PointerEventData Pointer(CommandMapView map,GlobalPosition point,PointerEventData.InputButton button)
         {
             Vector2 local=map.Project(point);var screen=RectTransformUtility.WorldToScreenPoint(null,map.Viewport.TransformPoint(new Vector3(local.x,local.y,0)));
@@ -122,6 +162,7 @@ namespace NOInfantry.Squads
                 if(Environment.GetCommandLineArgs().Contains("--infantry-perf060")){await PerformanceProbe060.Run(mission);return;}
                 float y=Environment.GetCommandLineArgs().Contains("--infantry-top-low")?600f:6000f;
                 var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.layer=PhysicsLayers.Statics;floor.transform.position=new Vector3(0,y-.25f,0);floor.transform.localScale=new Vector3(1800,.5f,1800);Physics.SyncTransforms();
+                if(Environment.GetCommandLineArgs().Contains("--infantry-f7board098")){await F7BoardingFixture(player,own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-motion031")||
                     Environment.GetCommandLineArgs().Contains("--infantry-stills031"))
                 {
@@ -200,6 +241,8 @@ namespace NOInfantry.Squads
                 {floor.GetComponent<Renderer>().enabled=false;await IbisBodyChecks718.Run(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-ibis-calibrate718"))
                 {floor.GetComponent<Renderer>().enabled=false;IbisBodyCalibration718.Run(y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-art097")){floor.GetComponent<Renderer>().enabled=false;await ArtFinishChecks097.Run(y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-faction095")){floor.GetComponent<Renderer>().enabled=false;await FactionVisualChecks095.Run(y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-ibis-visual717"))
                 {floor.GetComponent<Renderer>().enabled=false;await IbisVisualChecks717.Run(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-grenade716"))

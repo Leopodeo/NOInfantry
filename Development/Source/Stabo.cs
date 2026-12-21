@@ -374,12 +374,12 @@ namespace NOInfantry.Squads
             {
                 var shader = Shader.Find("Sprites/Default");
                 if (shader == null) return null;
-                cableMaterial = new Material(shader) { name = "STABO line" };
+                cableMaterial = new Material(shader) { name = "STABO braided line",mainTexture=ArtSurface.Rope() };
             }
             var cable = new GameObject("STABO extraction line");
             cable.transform.SetParent(owner, false);
             var line = cable.AddComponent<LineRenderer>();
-            line.positionCount = 2;
+            line.positionCount = 2;line.textureMode=LineTextureMode.Tile;
             line.sharedMaterial = cableMaterial;
             line.widthMultiplier = .045f;
             line.startColor = line.endColor = new Color(.072f, .069f, .06f, 1f);

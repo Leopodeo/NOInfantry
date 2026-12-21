@@ -40,6 +40,10 @@ namespace NOInfantry.Squads
         internal Embark Boarding;
         internal MapBuilding ShelterBuilding;
         internal uint GroundOrderRevision;
+        internal Aircraft F7PickupAircraft;
+        internal uint F7PickupRevision;
+        internal GlobalPosition F7PickupAnchor;
+        internal float F7PickupRetry;
         internal GroundVehicle GroundPickupCarrier;
         internal UrbanWindowFire ShelterWindows;
         internal bool CombatShelter;
@@ -534,6 +538,8 @@ namespace NOInfantry.Squads
                 if(fullStep)GroundPose.Apply(this,"fixed-step entry");
                 NavigationProfiling.End("Ground pose and idle combat budget",upkeep);
                 if(!fullStep)return;
+                AircraftBoardingOrder.Tick(this);
+                if(Mode!=SquadMode.Ground)return;
                 NavigationPolicy.ResumePending(this);
                 if(UrbanShelter.Tick(this))return;
                 if(UrbanShelter.IsApproaching(this))takingCover=true;

@@ -81,7 +81,7 @@ namespace NOInfantry.Squads
             for(int i=0;i<8;i++)
             {
                 int j=(i+1)%8;
-                int paint=ring==0?1:i>=2&&i<=4?12:i%2==0?3:13;
+                int paint=ring==0?1:12;
                 b.Quad(Section(j,z[ring],w[ring],h[ring]),Section(i,z[ring],w[ring],h[ring]),
                     Section(i,z[ring+1],w[ring+1],h[ring+1]),Section(j,z[ring+1],w[ring+1],h[ring+1]),paint);
             }
@@ -154,9 +154,9 @@ namespace NOInfantry.Squads
 
         internal static Transform Canopy(Transform parent)
         {
-            return Part("Supply cargo parachute",parent,Vector3.zero,"Grasshopper stitched cargo canopy",b=>
+            var fabric=Part("Supply cargo parachute",parent,Vector3.zero,"Grasshopper stitched cargo canopy",b=>
             {
-                const int panels=24, rings=5;
+                const int panels=36, rings=8;
                 Vector3 Sample(int i,int r)
                 {
                     float angle=i*2f*Mathf.PI/panels;
@@ -170,12 +170,12 @@ namespace NOInfantry.Squads
                 {
                     var a=Sample(i,r);var c=Sample(i+1,r+1);
                     var next=Sample(i+1,r);var low=Sample(i,r+1);
-                    int fabric=i/3%2==0?9:13;
+                    int fabric=i/4%2==0?9:13;
                     b.Quad(a,next,c,low,fabric);
                     b.Quad(low,c,next,a,fabric);
-                    if(i%3==0)b.Cylinder(a+Vector3.up*.012f,low+Vector3.up*.012f,.009f,12,4);
+                    if(i%4==0)b.Cylinder(a+Vector3.up*.008f,low+Vector3.up*.008f,.006f,12,6);
                 }
-            });
+            });fabric.GetComponent<MeshRenderer>().sharedMaterial=ModelAssets.FabricMaterial;return fabric;
         }
 
         internal void Stowed(float distance)

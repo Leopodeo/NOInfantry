@@ -15,8 +15,8 @@ namespace NOInfantry.Squads
             Mudguard(mesh,front,.368f,.111f,-67f,56f);
             Mudguard(mesh,rear,.365f,.141f,-82f,40f);
 
-            mesh.Ellipsoid(new Vector3(0,.744f,-.21f),new Vector3(.151f,.057f,.322f),Dark,18,6);
-            mesh.Ellipsoid(new Vector3(0,.683f,.20f),new Vector3(.164f,.13f,.319f),Green,20,9);
+            mesh.Ellipsoid(new Vector3(0,.744f,-.21f),new Vector3(.151f,.057f,.322f),Dark,32,12);
+            mesh.Ellipsoid(new Vector3(0,.683f,.20f),new Vector3(.164f,.13f,.319f),Green,32,16);
             mesh.Cylinder(new Vector3(0,.802f,.26f),new Vector3(0,.821f,.26f),.045f,Dark,14);
             mesh.Box(new Vector3(0,.461f,.025f),new Vector3(.278f,.255f,.383f),Gray,Quaternion.Euler(-8f,0,0));
             mesh.Box(new Vector3(0,.332f,.047f),new Vector3(.268f,.046f,.36f),Olive,Quaternion.Euler(-6f,0,0));
@@ -47,8 +47,8 @@ namespace NOInfantry.Squads
             mesh.Beam(new Vector3(-.12f,.942f,.504f),new Vector3(.12f,.942f,.504f),.036f,Dark);
             mesh.Box(new Vector3(0,.956f,.532f),new Vector3(.181f,.082f,.103f),Dark,Quaternion.Euler(17f,0,0));
             mesh.Box(new Vector3(0,1.002f,.53f),new Vector3(.11f,.013f,.065f),Glass,Quaternion.Euler(17f,0,0));
-            mesh.Box(new Vector3(0,.855f,.597f),new Vector3(.193f,.133f,.128f),Olive,Quaternion.Euler(9f,0,0));
-            mesh.Box(new Vector3(0,.844f,.665f),new Vector3(.149f,.058f,.013f),White,Quaternion.Euler(9f,0,0));
+            mesh.BevelBox(new Vector3(0,.855f,.597f),new Vector3(.193f,.133f,.128f),Olive,.012f);
+            mesh.BevelBox(new Vector3(0,.844f,.665f),new Vector3(.149f,.058f,.013f),White,.003f);
             mesh.Box(new Vector3(0,.665f,-.826f),new Vector3(.138f,.047f,.05f),Red);
             mesh.Cylinder(new Vector3(.19f,.49f,-.26f),new Vector3(.19f,.531f,-.714f),.052f,Dark,18);
             EquipmentGeometry.Ring(mesh,new Vector3(.19f,.528f,-.697f),new Vector3(.19f,.536f,-.749f),.054f,.032f,Gray,Dark,16);
@@ -89,10 +89,10 @@ namespace NOInfantry.Squads
                 }
                 b.Beam(new Vector3(s*.286f,1.066f,.549f),new Vector3(s*.39f,1.074f,.525f),.016f,Metal);
             }
-            b.Cylinder(new Vector3(-.202f,.816f,-.644f),new Vector3(.202f,.816f,-.644f),.095f,Green,13);
+            b.Cylinder(new Vector3(-.202f,.816f,-.644f),new Vector3(.202f,.816f,-.644f),.095f,Green,26);
             foreach(float x in new[]{-.136f,.136f})
             {
-                b.Cylinder(new Vector3(x-.016f,.816f,-.644f),new Vector3(x+.016f,.816f,-.644f),.099f,Olive,13);
+                b.Cylinder(new Vector3(x-.016f,.816f,-.644f),new Vector3(x+.016f,.816f,-.644f),.099f,Olive,26);
                 b.Box(new Vector3(x,.916f,-.644f),new Vector3(.043f,.017f,.062f),Dark);
                 b.Box(new Vector3(x,.925f,-.644f),new Vector3(.021f,.005f,.036f),Gray);
             }
@@ -100,7 +100,7 @@ namespace NOInfantry.Squads
 
         private static void Mudguard(MeshBuild mesh,Vector3 wheel,float radius,float halfWidth,float from,float to)
         {
-            const int pieces=10;
+            const int pieces=24;
             for(int i=0;i<pieces;i++)
             {
                 var a=Arc(wheel,radius,Mathf.Lerp(from,to,i/(float)pieces));

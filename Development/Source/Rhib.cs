@@ -167,21 +167,20 @@ namespace NOInfantry.Squads
                 var vertices=new Vector3[n]; var normals=new Vector3[n];
                 for(int i=0;i<n;i++) { vertices[i]=ReadVector(r); normals[i]=ReadVector(r); }
                 mesh=new Mesh { name="SF-08", vertices=vertices, normals=normals, subMeshCount=groups };
-                var shader=Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
+                var shader=Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Sprites/Default");
+                var uv=new Vector2[n];for(int i=0;i<n;i++){var pt=vertices[i];var norm=normals[i];var axis=Mathf.Abs(norm.x)>Mathf.Abs(norm.y)&&Mathf.Abs(norm.x)>Mathf.Abs(norm.z)?0:Mathf.Abs(norm.y)>Mathf.Abs(norm.z)?1:2;uv[i]=new Vector2(axis==0?pt.z:pt.x,axis==1?pt.z:pt.y)*1.5f;}mesh.uv=uv;var materialGroup=new int[n];
                 paint=new Material[groups];
                 for(int g=0;g<groups;g++)
                 {
                     var color=ReadVector(r);
                     var mat=new Material(shader);
-                    mat.color=new Color(color.x,color.y,color.z,1).gamma;
-                    mat.SetFloat("_Metallic",r.ReadSingle());
-                    mat.SetFloat("_Glossiness",r.ReadSingle());
+                    float originalMetal=r.ReadSingle(),originalGloss=r.ReadSingle();ArtSurface.Boat(mat,g,new Color(color.x,color.y,color.z,1).gamma,originalMetal,originalGloss);
                     paint[g]=mat;
                     var indices=new int[r.ReadInt32()];
-                    for(int i=0;i<indices.Length;i++) indices[i]=r.ReadUInt16();
+                    for(int i=0;i<indices.Length;i++){indices[i]=r.ReadUInt16();materialGroup[indices[i]]=g;}
                     mesh.SetTriangles(indices,g,false);
                 }
-                mesh.RecalculateBounds();
+                mesh.RecalculateBounds();ArtSurface.SmoothMesh(mesh,materialGroup);
             }
         }
         static void MakeModel(Transform parent,bool mounted)
@@ -197,12 +196,12 @@ namespace NOInfantry.Squads
         internal static void SeatCrew(Transform root)
         {
             var model=root.Find("SF08");
-            if (!model || model.Find("Crew")) return;
-            var crew=new GameObject("Crew").transform; crew.SetParent(model,false);
+            if (!model) return; var oldCrew=model.Find("Crew"); if(oldCrew){foreach(Transform child in oldCrew)FactionUniform.Apply(child.gameObject,FactionUniform.For(root.GetComponentInParent<Unit>() ?? root.GetComponentInParent<MountedUnit>()?.attachedUnit),true);return;}
+            var crew=new GameObject("Crew").transform; crew.SetParent(model,false);crew.gameObject.AddComponent<CrewFactionRefresh>().Root=root;
             var roles=Team.unitPrefab.GetComponent<Squad>().Spec.Members;
             for(int i=0;i<seats.Length;i++)
             {
-                var body=SoldierAppearance.CreateVisual(roles[i],crew);
+                var body=SoldierAppearance.CreateVisual(roles[i],crew,FactionUniform.For(root.GetComponentInParent<Unit>() ?? root.GetComponentInParent<MountedUnit>()?.attachedUnit),true);
                 if (!body) continue;
                 body.transform.localPosition=seats[i]-Vector3.up*.90f;
                 body.transform.localRotation=Quaternion.identity;

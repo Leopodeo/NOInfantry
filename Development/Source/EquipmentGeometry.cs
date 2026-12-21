@@ -28,9 +28,9 @@ namespace NOInfantry.Squads
             int rubber=2,sidewall=15,metal=motorcycle?10:1,hub=2;
             float rim=radius*(motorcycle?.71f:.58f);
             float shoulder=radius*.94f;
-            Ring(mesh,center+Vector3.left*halfWidth,center+Vector3.right*halfWidth,shoulder,rim,rubber,sidewall,24);
-            Ring(mesh,center+Vector3.left*halfWidth*.76f,center+Vector3.right*halfWidth*.76f,radius*.98f,rim,sidewall,rubber,24);
-            Ring(mesh,center+Vector3.left*halfWidth*1.01f,center+Vector3.right*halfWidth*1.01f,rim,rim*.85f,metal,hub,20);
+            Ring(mesh,center+Vector3.left*halfWidth,center+Vector3.right*halfWidth,shoulder,rim,rubber,sidewall,motorcycle?40:24);
+            Ring(mesh,center+Vector3.left*halfWidth*.76f,center+Vector3.right*halfWidth*.76f,radius*.98f,rim,sidewall,rubber,motorcycle?40:24);
+            Ring(mesh,center+Vector3.left*halfWidth*1.01f,center+Vector3.right*halfWidth*1.01f,rim,rim*.85f,metal,hub,motorcycle?32:20);
             mesh.Cylinder(center+Vector3.left*halfWidth*1.25f,center+Vector3.right*halfWidth*1.25f,radius*.21f,hub,16);
             mesh.Cylinder(center+Vector3.left*halfWidth*1.3f,center+Vector3.right*halfWidth*1.3f,radius*.12f,metal,12);
             if(!motorcycle)

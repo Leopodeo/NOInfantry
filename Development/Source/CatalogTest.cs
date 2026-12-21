@@ -22,9 +22,11 @@ namespace NOInfantry.Squads
             }
         }
         private static bool nativeAssetsLoaded;
+        private static bool VisualFixtureName(ref string rawName,ref string safeName){rawName=safeName="Visual inspection";return false;}
         internal static async Cysharp.Threading.Tasks.UniTask LoadNativeAssets()
         {
             if(nativeAssetsLoaded)return;
+            if(Environment.GetCommandLineArgs().Contains("--infantry-faction095")){var method=AccessTools.Method(typeof(StringHelper),"GetSanitizeSteamName");if(method!=null)testHarmony.Patch(method,prefix:new HarmonyMethod(typeof(CatalogTest),nameof(VisualFixtureName)));}
             var loader=AccessTools.TypeByName("NuclearOption.SceneLoading.MainMenuResourceLoader");
             AccessTools.Method(loader,"StartupInit").Invoke(null,null);
             AccessTools.Method(loader,"StartLoad").Invoke(null,null);

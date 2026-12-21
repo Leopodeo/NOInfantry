@@ -208,6 +208,7 @@ namespace NOInfantry.Squads
             float readiness=TransportReadiness.Progress(carrier);
             var layoutThisFrame=FieldCabin.Passengers(carrier);
             bool seatsChanged=layoutThisFrame!=lastFieldLayout;
+            foreach(var view in views)if(view!=null)FactionUniform.Apply(view,FactionUniform.For(carrier),FactionUniform.Special(spec));
             if(!force&&hasRendered&&!seatsChanged&&Mathf.Abs(lastReadiness-readiness)<.0001f&&SeatBase==lastSeatBase&&
                 (carrier.transform.position-lastCarrierPosition).sqrMagnitude<.000001f&&
                 Quaternion.Angle(carrier.transform.rotation,lastCarrierRotation)<.02f&&
@@ -217,7 +218,7 @@ namespace NOInfantry.Squads
             {
                 if(views[i]==null)
                 {
-                    views[i]=SoldierAppearance.CreateVisual(spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i],transform);
+                    views[i]=SoldierAppearance.CreateVisual(spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i],transform,FactionUniform.For(carrier),FactionUniform.Special(spec));
                     if(views[i]==null)continue;
                     if(Motorbikes.Is(spec))Motorbikes.Preview(views[i]);
                     animations[i]=views[i].GetComponentInChildren<Animation>();
