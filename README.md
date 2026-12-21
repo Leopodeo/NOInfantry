@@ -60,7 +60,7 @@ NOInfantry adds functional infantry squads, aircraft and ground transport, indiv
 
 ### Built-in missions
 
-NOInfantry 0.9 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
+NOInfantry 0.9 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. Operation Broomstick is included as a work-in-progress mission. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
 
 ## Source code
 
@@ -82,7 +82,7 @@ KAR 1.1.2 is optional. NOInfantry adds infantry cargo to supported KAR AFV8 and 
 
 ## Early-access testing and feedback
 
-The previous 0.8.38 build passed focused offline tests, including the 120-passenger Mercator spawn, saving and restoring 60 teams, and loading all 82 audio clips. 0.9 adds the mission installer and bundles Population and Extraction. The installer passed 28 file-installation checks, including successful copying and preservation of existing player missions. Fresh in-game mission-menu verification remains pending. The new sound mix still needs player feedback. Live multiplayer, unrestricted long missions and all third-party vehicles are not fully verified. Prefer single-player when trying a feature for the first time.
+The previous 0.8.38 build passed focused offline tests, including the 120-passenger Mercator spawn, saving and restoring 60 teams, and loading all 82 audio clips. 0.9 Complete includes Population, Extraction and Operation Broomstick (work in progress), plus AMMDD 0.6.11. The exact Complete package passed 18 mission-installation checks, including fresh installation, repeat installation and preservation of an edited local mission. AMMDD passed 72 manifest/editor tests and 48 package checks. Native in-game mission-menu verification and the AMMDD restart flow for this exact bundle remain pending. The new sound mix still needs player feedback. Live multiplayer, unrestricted long missions and all third-party vehicles are not fully verified. Prefer single-player when trying a feature for the first time.
 
 Report bugs in the [Discord](https://discord.gg/nkkTasDyQF), including the exact game and mod versions, mission, aircraft or squad, steps to reproduce, and the relevant BepInEx log. Say whether it happened in solo or multiplayer.
 
