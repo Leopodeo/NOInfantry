@@ -413,7 +413,8 @@ namespace NOInfantry.Squads
             }
             if(view.Root.activeSelf&&Input.GetKeyDown(KeyCode.Escape)){CommitChanges();view.Root.SetActive(false);}
         }
-        private void CommitChanges()
+        internal void CommitPendingForSpawn() { if(pending)CommitChanges(); }
+        internal void CommitChanges()
         {
             MenuFlightSafety.ArmFireRelease();
             if(!pending||Aircraft==null)return;

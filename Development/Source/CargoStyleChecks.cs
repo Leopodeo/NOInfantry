@@ -47,6 +47,33 @@ namespace NOInfantry.Squads
                 integrated.Entry.onClick.Invoke();Check(integrated.Root.activeSelf,"Native loadout entry failed to open.");
                 var nativeRows=F.Get<System.Collections.Generic.List<WeaponSelector>>(loadout,"weaponSelectors");
                 await CargoPicture(integrated,"cargo-"+aircraftName+".png");
+                if(aircraftName=="Ibis"&&Environment.GetCommandLineArgs().Contains("--infantry-mp1"))
+                {
+                    foreach(var row in nativeRows)row.SetValue(null);
+                    var pylons=nativeRows.Where(row=>F.Get<HardpointSet>(row,"hardpointSet").weaponOptions.Contains(SupplyGlideStore.PylonMount)).ToArray();
+                    Check(pylons.Length==2,"Expected two Ibis Grasshopper pylons");
+                    foreach(var row in pylons)row.SetValue(SupplyGlideStore.PylonMount);
+                    attached.SyncLoadedManifest();
+                    int team=Array.FindIndex(Catalog.Specs,spec=>spec.Members.Length==2);
+                    attached.ChangeSquad(team,1,true);
+                    Check(F.Get<bool>(attached,"pending"),"Expected uncommitted cargo edits");
+                    var menu=nativeInstance.GetComponentInChildren<AircraftSelectionMenu>(true);
+                    Check(menu!=null&&F.Get<LoadoutSelector>(menu,"loadoutSelector")==loadout,"Native Fly menu selector missing");
+                    // Use the same handler called before the actual Fly coroutine.
+                    SpawnManifest.CommitBeforeFly(menu);
+                    Check(!F.Get<bool>(attached,"pending"),"Fly did not commit staged cargo");
+                    var request=(Loadout)AccessTools.Method(typeof(LoadoutSelector),"GenerateLoadoutFromDropdowns").Invoke(loadout,null);
+                    string manifest=SpawnManifest.Describe(request);
+                    File.AppendAllText(output,manifest+"\n");
+                    Check(CargoConfiguration.Seats(request)==Transport.Capacity(prefab)&&request.mounts.Count(m=>m.WeaponMount==SupplyGlideStore.PylonMount)==2,"Mixed request lost content");
+                    using(var w=Mirage.Serialization.NetworkWriterPool.GetWriter()){
+                        LoadoutWriters.WriteLoadout(w,request);
+                        using(var reader=Mirage.Serialization.NetworkReaderPool.GetReader(w.ToArraySegment(),null))
+                            Check(request.SameManifest(LoadoutWriters.ReadLoadout(reader)),"Mixed request changed in transit");
+                    }
+                    File.AppendAllText(output,"PASS: full Ibis infantry and both Grasshoppers round-trip.\n");
+                    return;
+                }
                 var front=nativeRows.First(row=>(CargoBayOccupancy.Bay(F.Get<HardpointSet>(row,"hardpointSet"))&CargoBayOccupancy.Bays.Front)!=0);
                 var stock=BayTestMount(front);front.SetValue(stock);
                 var extra=nativeRows.First(row=>CargoConfiguration.Extra(F.Get<HardpointSet>(row,"hardpointSet")));extra.SetValue(Catalog.CargoMounts[4]);F.Get<int[]>(attached,"counts")[4]=1;

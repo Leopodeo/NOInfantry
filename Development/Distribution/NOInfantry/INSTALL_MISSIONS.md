@@ -1,4 +1,4 @@
-# NOInfantry 0.9 — bundled missions and installation
+# NOInfantry 0.9.1 — bundled missions and installation
 
 Requirements: Nuclear Option 0.35, BepInEx 5, Blueprinter 2.2.0.
 
@@ -10,7 +10,7 @@ Requirements: Nuclear Option 0.35, BepInEx 5, Blueprinter 2.2.0.
 
 The installer copies only the native mission folder's same-name JSON and meta.json. It rejects folders containing extra files or subdirectories; existing mission folders/files are never overwritten, even if modified or incomplete. It does not install other mods or execute bundled files. The three missions are included. AMMDD is bundled as a separate plugin; see BUNDLED_AMMDD.md.
 
-Check BepInEx/LogOutput.log for the NO Infantry 0.9.0 startup and bundled mission installation or skip messages. The existing configuration is preserved. If an install fails, report the relevant log and game version.
+Check BepInEx/LogOutput.log for the NO Infantry 0.9.1 startup and bundled mission installation or skip messages. The existing configuration is preserved. If an install fails, report the relevant log and game version.
 
 Game attribution and disclaimer: GAME_ATTRIBUTION.md.
 Audio attribution and licenses: Audio/CREDITS.md.
