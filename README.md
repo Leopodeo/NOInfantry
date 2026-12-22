@@ -55,7 +55,7 @@ NOInfantry adds functional infantry squads, aircraft and ground transport, indiv
 
 ### Command, logistics and mission creation
 
-- Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. In 0.9.9, select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding (early-access preview; in-game verification pending).
+- Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. In 0.9.9, select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding (focused native boarding test passed; full-distance traversal and live multiplayer remain unverified).
 - Field engineering, supported emplacement crews, supply delivery and the Grasshopper supply glider.
 - Place infantry squads directly in the mission editor, configure starting waypoints and supported aircraft deployment modes, and build missions around the infantry gameplay.
 - Loadout and command UI integrates with the game where supported; the 0.8.38 Mercator cargo picker saves and restores up to 60 two-person teams.
@@ -67,6 +67,147 @@ NOInfantry adds functional infantry squads, aircraft and ground transport, indiv
 ### Built-in missions
 
 NOInfantry 0.9.9 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. Operation Broomstick is included as a work-in-progress mission. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
+
+## Player guide
+
+NOInfantry is an extension of Nuclear Option's normal aircraft, map, loadout and mission systems. You are still a pilot or commander in the game; you do not switch to a first-person infantry character. Squads are AI-controlled game units with individual visible soldiers, a roster, personnel counts and transport state. A squad can start on the ground, be loaded into a compatible aircraft or vehicle, deploy, move around the map and board again. Recovering a group does not create a replacement squad: surviving soldiers and the group's identity are retained.
+
+### Start here: transport a squad for the first time
+
+1. Open a single-player mission (one of the bundled missions or a sandbox with a friendly airfield) and choose a faction.
+2. Select a compatible transport such as the UH-90 Ibis. Open its aircraft customization/loadout screen, then select **INF CARGO**.
+3. Pick one infantry squad using the cargo picker. Watch the seat counter. Choose parachutes only if you intend to use an airdrop.
+4. Save the loadout and spawn the aircraft. Press **F6** to see the passengers, free seats, and aircraft-specific deployment controls.
+5. For a first flight, use **Ground unload** after landing and stopping on suitable ground. The soldiers physically exit the aircraft.
+6. Press **F7** or open the game's tactical map and select its **INF** tab. Select the deployed squad and give it a ground destination. The same squad now appears in the deployed roster.
+7. Bring the aircraft back onto suitable ground and stop. Use the pickup control, or select the squad in F7 and right-click your own aircraft to order it to walk aboard. Check F6 to confirm the passengers have returned.
+
+The interface is aware of vehicle type, current cargo, flight state, available seats, squad ownership and deployment conditions. A button can be unavailable because that action does not make sense in the current state; this does not automatically mean the mod failed to load.
+
+### Choosing your passengers: INF CARGO
+
+![Example of the infantry loadout picker](images/mercator-loadout.jpg)
+
+The loadout picker is where you decide what the aircraft carries **before spawning**. It is not the tactical-map INF tab.
+
+- Choose a category on the left: Infantry, Ground squads, Weapon teams, Support, Recon & rescue, Airborne, or Loaded. The exact choices depend on the aircraft and its available cargo space.
+- Use + and - to add or remove a squad type. Shift-click + fills available capacity; Shift-click - clears that type.
+- The **CHUTES** control equips eligible squads for parachute delivery. Its count tells you how many of that type have chutes; Shift-click toggles all of that type where offered. Not every team supports every kind of deployment.
+- The header shows squads, personnel, spaces used and free space. Space cost may exceed headcount where a squad carries additional equipment.
+- The **Loaded** category shows only selected cargo. **Reset Infantry** clears the configuration and **Undo Reset** reverses that reset if still available.
+- Supported aircraft can also display an **Emplacements** page for compatible equipment. Internal carry and sling-load options depend on the aircraft.
+- Press **Done** or Esc to close. The cargo choices save when you close the picker.
+
+Some ordinary aircraft stores use the same available cargo space as infantry. An aircraft that has room in one configuration may offer fewer seats in another. The displayed capacity is authoritative for that particular loadout.
+
+### F6: aircraft transport controls
+
+**F6** opens Infantry / Transport. Think of it as the quick aircraft-side control panel: it answers who is aboard, how much room is left, which doors are usable, and how the cargo can enter or leave. It also offers a faction-wide navigation policy when applicable. It is not the full map or the cargo purchase screen.
+
+| Control | What it does in the game |
+| --- | --- |
+| Auto deploy | Requests an appropriate available deployment mode for the current transport state. |
+| Pick up (default 7) | Requests pickup of eligible nearby friendly squads when the aircraft has seats and usable access. |
+| Ground unload | Lets eligible squads leave a grounded, stopped aircraft. |
+| Airdrop | Releases only eligible parachute-equipped squads. The displayed number is the eligible count, not necessarily every squad aboard. |
+| Fast rope | Requests rope deployment from a suitable low hover on compatible aircraft. |
+| Ready troops / Seat troops | Prepares troops for departure, or returns them to their seats. |
+| Jump mode / Mark LZ on map / Clear LZ | Choose the available parachute mode and manage the aircraft's landing-zone plan. |
+| Airdrop formation | Cycle the available exit patterns, depending on ramp layout and aircraft type. |
+| Open ramp / Close ramp / Side doors | Manually control supported troop-access points. |
+| Ground / Airdrop / Rope / Pickup exit choices | In Advanced mode, select available door/exit preferences for each operation. |
+| STABO / Return pilots at base | Supported personnel recovery and transport options; these appear only in suitable contexts. |
+| Squad orders | Opens the detailed F7 workspace for individual squads. |
+| Advanced / Simple UI | Changes the number of visible controls without changing the underlying cargo. |
+| Hold all squads / Follow objectives | Changes the faction navigation policy; individual map orders take priority. |
+
+The default shortcut for Auto Deploy is Left Alt + 7. These and the F6/F7 shortcuts can be changed through the mod configuration. The menu shows unavailable controls or explains what the aircraft is waiting for. In multiplayer, some shared settings are host-only.
+
+**Boarding and disembarkation:** wait for the animations. A route to the aircraft or an order accepted by the game is not the same as a soldier already seating inside. F6's on-board count updates when personnel have boarded; F7 shows deployed or approaching squads separately. Recovered squads retain their surviving personnel.
+
+![Troops prepared in the aircraft cabin](images/troop-cabin.jpg)
+
+### F7: dedicated infantry command map
+
+![The NOInfantry command map](02-f7-command-map.png)
+
+**F7** opens a standalone command workspace. Use it when you want to coordinate individual squads, plan multiple destinations, manage cargo separately, or see a searchable roster.
+
+- The map shows friendly squads, routes, transports and other compatible game units. The roster distinguishes **Available units** from **On board**.
+- Click a map icon or list row to select; Ctrl-click toggles units in the selection. Drag a selection box for multiple units. Right-drag pans the map and scrolling zooms it.
+- Filter the roster with All, Infantry or Equipment. Search by squad name or #ID. **Select All** or **Select Shown** applies to the particular list/filter, and **Clear Selection** removes the selection.
+- **Frame Selected** centers the map on your selection; **List View / Map View** switches the workspace presentation. **Advanced / Simple UI** controls the visible detail.
+- The right-hand inspector changes with your selection. It shows the selected squad name and ID, remaining soldiers, current state and available orders. It also displays a combined summary if several groups are selected.
+
+| Routine map control | Result |
+| --- | --- |
+| Right-click valid ground with friendly squads selected | Order the selected squads to that destination. |
+| Shift + right-click valid ground | Append another waypoint rather than replacing the route. |
+| Hold position | Stop selected squads' movement and hold their current position. |
+| Follow objectives | Return the selected squads to normal objective-following behavior where supported. |
+| Right-click your grounded transport aircraft with deployed squads selected | Request walk-in boarding for those squads. They approach the aircraft before physical pickup begins. |
+| Select on-board squads, then Deploy selected | Request deployment for only the selected passengers. Use Deployment Options to choose an eligible mode. |
+| Add landing zone | Save a map landing zone on suitable terrain. |
+| Native Map / Close | Return to the regular game map or close the command view. |
+
+Map orders can be pending until the host confirms them. Read the receipt; if the request was rejected or unconfirmed, check the selected unit, destination and vehicle state instead of repeatedly issuing it. A squad that is already boarding, airborne, unloading or aboard a carrier has different eligible actions than a deployed ground squad.
+
+### The INF tab: controls inside Nuclear Option's own map
+
+Open the normal in-game tactical map and click **INF** on the map's display. The INF tab integrates the infantry workflow into the native map, so you can keep using the normal game map instead of opening a separate F7 workspace.
+
+| INF page | Purpose |
+| --- | --- |
+| Orders | Inspect selected friendly squads, move them, add waypoints, hold, return to objective following, or request boarding of a compatible ground vehicle. |
+| Roster | Search friendly units by name or #ID, select/deselect them and locate them on the map. The roster also offers an Open F7 Command Map button. |
+| Aircraft / Transport | See capacity, pickup and deployment controls, troop readiness, available doors, jump modes and landing-zone controls. |
+| Cargo & landing zones | Select specific passengers, deploy only those selected, assign or clear individual landing zones, use the aircraft's default LZ, and manage saved landing zones. |
+| Support | Context-dependent specialist options for compatible engineering, pilot rescue, logistics and equipment. Diagnostics can export a log or record a short performance trace if requested. |
+
+To use the map tab, select the unit first, then choose the corresponding control. For example, select a squad, choose **Move To**, and click valid ground. **Add Waypoint** appends the next destination. To board a ground carrier, select a compatible deployed team, choose **Board APC / IFV**, and select an available friendly carrier. The INF panel shows an order confirmation or a reason why it cannot apply.
+
+The INF tab, F6 and F7 work with the same game state. You can load squads in the cargo picker, deploy from F6, use the native map INF tab to manage them, and find the same squad in F7. It is not necessary to use all three screens every time. F6 is best for quick transport actions, F7 for a separate larger command workspace, and INF for working from the base game's map.
+
+### Airborne deployment and landing zones (LZs)
+
+An LZ is a **landing zone**, saved as a point on the in-game map. A parachute-equipped ordinary squad and a dedicated steerable parachute team may have different available jump modes.
+
+- From F6, choose a supported jump mode and **Mark LZ on map** to set the aircraft's default plan. Read the map prompt: Ctrl + left-click clear land to mark the new point, and the configurable LZ shortcut (middle mouse by default) can mark/remove a native marker.
+- From the INF tab, open Aircraft > Cargo and airdrop plan. Select the team(s), then **Pick team LZ**, use a saved active LZ, or **Use aircraft** to return them to the shared default.
+- In F7, **Plan Airdrop** shows supported steerable squads and their assigned destination. Save an LZ, select the teams, and assign that LZ to the selection. **Drop selected** or **Drop plan** requests the appropriate currently available release.
+
+The UI distinguishes having parachutes equipped from having an assigned LZ. Assigning a location does not automatically release a group, and changing a plan does not retroactively change the plan of troops already released. Do not expect every squad type or transport to offer the same options.
+
+![Parachute descent in the game](images/canopy-formation.jpg)
+
+### Ground vehicles, engineers, logistics and rescue
+
+- **Ground transport:** supported APCs and IFVs have infantry capacity and dismount orders. Select the carrier to inspect or dismount cargo; select the infantry to request boarding again. Compatible KAR vehicles can use the integration when installed.
+- **Engineers:** select an available engineering squad and open the context-dependent Build menu in INF or F7. The menu lists available projects, supply costs, build time and state; choose a supported item and follow the in-game placement prompt. Construction completes through the squad's game behavior, not by instantly spawning an arbitrary unit.
+- **Logistics:** compatible transports carry supply equipment, including the Grasshopper glider. The INF map's **Mark Supply Drop** and **Clear Drop Point** options appear with the relevant store. The aircraft cargo interface reports available supplies separately from people.
+- **Personnel rescue:** compatible teams and aircraft expose pilot recovery, boarding, handover and external recovery options when conditions allow. The F6 manifest shows rescued pilots aboard, and the return option appears at an appropriate friendly base.
+
+| Ground transport | Field construction |
+| --- | --- |
+| ![Infantry leaving an APC](images/apc-dismount.jpg) | ![Engineering equipment in game](images/construction.jpg) |
+
+### Creating your own missions
+
+The mod adds supported infantry and equipment types to the mission editor. Select their unit entries, assign a faction and initial location, and use the game's existing objective and waypoint tools. Compatible aircraft can have infantry cargo configured through their loadout screen. Airborne teams and supported editor options can use landing-zone plans.
+
+If your mission needs custom objectives from NO Editor Tools or custom audio, declare the actual dependency in your mission configuration. Bundled AMMDD handles required game-mod and audio dependencies; its restart helper restarts Nuclear Option when new files need to be loaded. AMMDD is not a second copy of the infantry mod itself. Keep your mission authoring version and each player's required mod versions consistent.
+
+### Multiplayer and troubleshooting
+
+NOInfantry is early access. Use matching compatible game and mod versions for everyone in a modded session. Some commands depend on faction, player ownership and host confirmation, and not every transport or multiplayer combination has been live-tested.
+
+- If you see no INF CARGO option, first check whether the aircraft/loadout supports it and whether the plugin and visual pack loaded.
+- If the loadout is full, remove some cargo before adding another squad. If a ramp or exit is blocked, read the transport state and verify that the aircraft is stopped on the ground for ordinary unloading/boarding.
+- If the command view won't open, check the configured shortcut and conflicting mod shortcuts. Try closing and reopening the view.
+- If a marker or model disappears, include the exact mission, map, aircraft, unit and action in a bug report. A screenshot or short recording can help.
+- Use F1 Configuration Manager if it is installed to review NOInfantry's options and Audio settings. Avoid changing shared host settings independently in multiplayer.
+
+For an issue, share the exact game and NOInfantry versions, your mod list, reproduction steps and the BepInEx LogOutput.log in the Discord support channel. Export Log in F6 or INF Diagnostics can provide extra information. Do not send unrelated private files.
 
 ## Source code
 
@@ -88,7 +229,7 @@ KAR 1.1.2 is optional. NOInfantry adds infantry cargo to supported KAR AFV8 and 
 
 ## Early-access testing and feedback
 
-0.9.9 retains the three missions, AMMDD 0.6.11 and previous transport fixes. Versions 0.9.5–0.9.7 were visually checked in isolated Nuclear Option runs. The 0.9.9 DLL compiled successfully; the new F7 remote boarding behavior still needs native in-game and multiplayer testing. See [0.9.9 changes and verification](Development/PATCH_NOTES_0.9.9.md).
+0.9.9 retains the three missions, AMMDD 0.6.11 and previous transport fixes. Versions 0.9.5–0.9.7 were visually checked in isolated Nuclear Option runs. The 0.9.9 DLL compiled successfully; focused native F7 boarding checks passed; full-distance traversal and live multiplayer remain unverified. See [0.9.9 changes and verification](Development/PATCH_NOTES_0.9.9.md).
 
 Report bugs in the [Discord](https://discord.gg/nkkTasDyQF), including the exact game and mod versions, mission, aircraft or squad, steps to reproduce, and the relevant BepInEx log. Say whether it happened in solo or multiplayer.
 
