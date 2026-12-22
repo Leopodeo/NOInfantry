@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using HarmonyLib;
 using NuclearOption.MissionEditorScripts;
 using NuclearOption.SavedMission;
@@ -13,6 +14,7 @@ namespace NOInfantry.Squads
         private static AircraftOptions inspector;
         private static SavedAircraft selected, picking;
         private static DynamicMap picker;
+        private static int pickerOpenedFrame=-1;
         private static RectTransform row;
         private static Button place, clear;
         private static TMP_Dropdown mode;
@@ -99,17 +101,38 @@ namespace NOInfantry.Squads
             element.minHeight=height;element.preferredHeight=height;
         }
 
+        private static void ClearEditorDrag()
+        {
+            var selection=UnitSelection.i;
+            if(selection!=null)AccessTools.Method(typeof(UnitSelection),"ClearDrag")?.Invoke(selection,null);
+        }
+
         private static void OpenPicker()
         {
             var map=DynamicMap.i;
-            if(selected==null||map==null)return;
+            if(selected==null||map==null||GameManager.gameState!=GameState.Editor)return;
+            ClearEditorDrag(); // Cancel an unfinished world drag without changing the saved selection.
             picker=map;
             picking=selected;
+            pickerOpenedFrame=Time.frameCount;
             map.Maximize();
             if(!DynamicMap.mapMaximized){ClosePicker();return;}
-            map.SetMapTarget(Get(picking)?.Point??picking.Unit.GlobalPosition());
-            AccessTools.Method(typeof(DynamicMap),"JumptoTarget").Invoke(map,null);
+            var point=Get(picking)?.Point??(picking.Unit!=null?picking.Unit.GlobalPosition():picking.globalPosition);
+            CenterPicker(map,point);
             DrawPicker();
+        }
+
+        internal static void CenterPicker(DynamicMap map,GlobalPosition point)
+        {
+            // DynamicMap.Update skips MapControls while its native pan is active.
+            // JumptoTarget uses Time.deltaTime, which is zero in a paused editor.
+            // Complete the native move immediately, then let its own clamp/position code run.
+            map.SetMapTarget(point);
+            var target=F.Get<Vector3>(map,"mapTarget");
+            var offset=new Vector2(target.x,target.z)-F.Get<Vector2>(map,"stationaryOffset");
+            F.Set(map,"positionOffset",offset);
+            AccessTools.Method(typeof(DynamicMap),"JumptoTarget")?.Invoke(map,null);
+            F.Set(map,"isJumping",false);
         }
 
         private static void DrawPicker()
@@ -123,7 +146,7 @@ namespace NOInfantry.Squads
                 rect.anchorMin=new Vector2(0f,0f);rect.anchorMax=new Vector2(1f,0f);
                 rect.pivot=new Vector2(.5f,0f);rect.sizeDelta=new Vector2(-20f,54f);
                 rect.anchoredPosition=new Vector2(0f,10f);
-                instruction.text="SET INFANTRY LZ   ·   MIDDLE-CLICK TO PLACE   ·   ESC TO CANCEL";
+                instruction.text="SET INFANTRY LZ | LEFT OR MIDDLE-CLICK TO PLACE | ESC TO CANCEL";
             }
             var order=Get(picking);
             var image=F.Get<GameObject>(picker,"mapImage");
@@ -153,7 +176,7 @@ namespace NOInfantry.Squads
             if(picking==null)return false;
             if(!Surface(point,out var supported)||!SetPoint(picking,supported))
             {
-                if(instruction!=null)instruction.text="CHOOSE A WALKABLE SURFACE   ·   MIDDLE-CLICK TO PLACE   ·   ESC TO CANCEL";
+                if(instruction!=null)instruction.text="CHOOSE A WALKABLE SURFACE | LEFT OR MIDDLE-CLICK | ESC TO CANCEL";
                 return false;
             }
             var map=picker;
@@ -165,7 +188,8 @@ namespace NOInfantry.Squads
 
         private static void ClosePicker()
         {
-            picker=null;picking=null;
+            picker=null;picking=null;pickerOpenedFrame=-1;
+            if(GameManager.gameState==GameState.Editor)ClearEditorDrag();
             if(instruction!=null)Object.Destroy(instruction.gameObject);
             if(marker!=null)Object.Destroy(marker.gameObject);
             instruction=null;marker=null;
@@ -182,22 +206,51 @@ namespace NOInfantry.Squads
             }
         }
 
+        // Run before other map tools. The opening button click is not an LZ selection.
         [HarmonyPatch(typeof(DynamicMap),"MapControls")]
         private static class PickPoint
         {
-            [HarmonyPriority(Priority.First)]
+            [HarmonyPriority(Priority.First+100)]
             private static bool Prefix(DynamicMap __instance)
             {
                 if(picker!=__instance||picking==null)return true;
-                if(GameManager.gameState!=GameState.Editor){ClosePicker();return true;}
+                if(GameManager.gameState!=GameState.Editor||!DynamicMap.mapMaximized){ClosePicker();return true;}
                 if(Input.GetKeyDown(KeyCode.Escape))
                 {ClosePicker();__instance.Minimize();return false;}
-                if(!Input.GetMouseButtonDown(2))return true;
+                if(Time.frameCount==pickerOpenedFrame)return true;
+                if(!Input.GetMouseButtonDown(0)&&!Input.GetMouseButtonDown(2))return true;
                 if(__instance.TryGetCursorCoordinates(out var point))CommitPicker(point);
                 return false;
             }
             private static void Postfix(DynamicMap __instance)
             {if(picker==__instance&&picking!=null)DrawPicker();}
+        }
+
+        // The native box-select loop only checks the SavedUnit wrapper, not its
+        // Unity scene object. An uninstantiated/deleted unit leaves the editor
+        // stuck retrying the same drag every frame after an exception.
+        // Remove stale entries from the temporary selection cache ONLY, never
+        // from the mission's saved-unit list.
+        [HarmonyPatch(typeof(UnitSelection),"CollectUnitsInBox")]
+        private static class PruneStaleSelectionCache
+        {
+            private static void Prefix(UnitSelection __instance)
+            {
+                var cache=F.Get<List<SavedUnit>>(__instance,"savedUnitCache");
+                cache?.RemoveAll(unit=>unit==null||unit.Unit==null);
+            }
+        }
+
+        [HarmonyPatch(typeof(UnitSelection),"EndBoxSelect")]
+        private static class CancelBoxWithoutCamera
+        {
+            private static bool Prefix(UnitSelection __instance)
+            {
+                var manager=CameraStateManager.i;
+                if(manager!=null&&F.Get<Camera>(manager,"mainCamera")!=null)return true;
+                AccessTools.Method(typeof(UnitSelection),"ClearDrag")?.Invoke(__instance,null);
+                return false;
+            }
         }
 
         [HarmonyPatch(typeof(DynamicMap),"SelectFromMap")]

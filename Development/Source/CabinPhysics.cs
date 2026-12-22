@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
         private sealed class Shape{internal Collider Value;internal bool Enabled;}
         private sealed class Link{internal Joint Value;internal Rigidbody Connected;}
         private readonly List<Body> bodies=new List<Body>();private readonly List<Shape> shapes=new List<Shape>();private readonly List<Link> links=new List<Link>();
-        private readonly HashSet<int> known=new HashSet<int>();private float nextScan;private bool active,hard;
+        private readonly HashSet<int> known=new HashSet<int>();private float nextScan;private bool active,hard,scanned;
         private Squad squad;private Aircraft collisionCarrier;private readonly List<Collider> carrierShapes=new List<Collider>();private readonly List<Collider[]> ignored=new List<Collider[]>();private readonly HashSet<long> pairs=new HashSet<long>();
         internal static void Enter(Squad s){var p=s.GetComponent<CabinPhysics>()??s.gameObject.AddComponent<CabinPhysics>();p.squad=s;p.active=true;p.hard=true;p.Ensure(true);}
         internal static void Transition(Squad s){var p=s.GetComponent<CabinPhysics>()??s.gameObject.AddComponent<CabinPhysics>();p.squad=s;p.active=true;p.hard=false;p.Ensure(true);}
@@ -28,7 +28,10 @@ namespace NOInfantry.Squads
         {
             if(force||Time.unscaledTime>=nextScan)
             {
-                nextScan=Time.unscaledTime+.5f;
+                // First refresh no later than the old half-second cadence.
+                // Distribute recurring hierarchy allocations across frames instead of
+                // scanning every cargo object on the same physics tick.
+                nextScan=Time.unscaledTime+(scanned?.5f:.15f+.35f*((GetInstanceID()&31)/31f));scanned=true;
                 foreach(var body in GetComponentsInChildren<Rigidbody>(true))if(Owned(body)&&known.Add(body.GetInstanceID()))
                     bodies.Add(new Body{Value=body,Kinematic=body.isKinematic,Gravity=body.useGravity,Collisions=body.detectCollisions});
                 foreach(var shape in GetComponentsInChildren<Collider>(true))if(Owned(shape)&&known.Add(shape.GetInstanceID()))shapes.Add(new Shape{Value=shape,Enabled=shape.enabled});
@@ -82,7 +85,7 @@ namespace NOInfantry.Squads
             // that would pull an unloaded squad back into its former transport.
             foreach(var link in links)if(link.Value!=null&&link.Connected!=null)
             {if(Owned(link.Connected))link.Value.connectedBody=link.Connected;else Destroy(link.Value);}
-            bodies.Clear();shapes.Clear();links.Clear();known.Clear();carrierShapes.Clear();collisionCarrier=null;
+            bodies.Clear();shapes.Clear();links.Clear();known.Clear();carrierShapes.Clear();collisionCarrier=null;scanned=false;
         }
         [HarmonyPatch(typeof(MountedUnit),"AttachToHardpoint")]
         private static class FreshAttachment

@@ -7,10 +7,13 @@ namespace NOInfantry.Squads
     internal static partial class UrbanShelter
     {
         private const float NearbyEntryRange = 14f;
+        private const float IdleEntryRange = 100f;
         private const float ManualEntryRange = 20f;
         private const float FacadeEngagementBonus = 7f;
         private const float ShelterQuietTime = 6f;
         private static readonly Collider[] nearbyShells = new Collider[96];
+        // Expanded passive range should not allocate an overlap array in ordinary city searches.
+        private static readonly Collider[] idleShells = new Collider[512];
         private static readonly float[] facadeShifts = { 0f, -1.6f, 1.6f, -3f, 3f };
 
 
@@ -203,14 +206,14 @@ namespace NOInfantry.Squads
 
         internal static bool TryTakeIdleCover(Squad squad, bool arrived=false)
         {
-            if (squad.Combat.UnderFire||squad.Combat.CoverFeet!=null||IsApproaching(squad)||squad.ShelterSlots!=null||!Plugin.AutoUrbanShelter.Value || !MissionManager.IsRunning || (!arrived && !squad.SettledIdle) ||
+            if (squad.Combat.UnderFire||squad.Combat.CoverFeet!=null||IsApproaching(squad)||squad.ShelterSlots!=null||!Plugin.AutoUrbanShelter.Value || !MissionManager.IsRunning || (!arrived && !squad.ShelterIdleReady) ||
                 squad.EditorHold || squad.Spec.HasMortar || SupportTeams.Engineer(squad.Spec) ||
                 Busy(squad) || (!arrived && Time.time < squad.NextShelterSearch)) return false;
             squad.NextShelterSearch = Time.time + 4f + squad.Vehicle.persistentID.Id % 7 * .2f;
             foreach (var member in squad.Members)
                 if (FieldOperators.Detached(member) || Emplacements.CrewServed(squad, member)) return false;
 
-            if (!TryFind(squad.transform.position, squad.Members.Length, out var building, out var positions, out var windows, squad))
+            if (!TryFind(squad.transform.position, squad.Members.Length, out var building, out var positions, out var windows, squad, IdleEntryRange, idleSearch:true))
                 return false;
             if (FacadeDistance(squad, windows) > NearbyEntryRange)
             {
@@ -295,7 +298,7 @@ namespace NOInfantry.Squads
             => TryFind(outside, count, out selected, out positions, out _);
 
         private static bool TryFind(Vector3 outside, int count, out MapBuilding selected, out Vector3[] positions,
-            out UrbanWindowLine windows, Squad mover=null,float range=InfantryCombat.SearchRange,bool nearbyOnly=false,Unit threat=null)
+            out UrbanWindowLine windows, Squad mover=null,float range=InfantryCombat.SearchRange,bool nearbyOnly=false,Unit threat=null,bool idleSearch=false)
         {
             selected = null;
             positions = null;
@@ -304,7 +307,8 @@ namespace NOInfantry.Squads
             if(threat is not GroundVehicle||threat.disabled||mover==null||threat.HQ.Value==null||
                 threat.HQ.Value==mover.Vehicle.HQ.Value)threat=null;
             var origin = outside + Vector3.up * 1.10f;
-            var found = nearbyShells;
+            var buffer = idleSearch ? idleShells : nearbyShells;
+            var found = buffer;
             int hits = Physics.OverlapSphereNonAlloc(origin, range, found, PhysicsLayers.StaticsMask, QueryTriggerInteraction.Ignore);
             if (hits == found.Length)
             {
@@ -317,11 +321,11 @@ namespace NOInfantry.Squads
                 var shell = found[i];
                 if (shell == null || shell is TerrainCollider) continue;
                 var building = shell.GetComponentInParent<MapBuilding>();
-                if (!IsCityBuilding(building)) continue;
+                if (!IsCityBuilding(building) || idleSearch && !(F.Get<float>(building,"hitPoints")>0f)) continue;
                 if (occupants.TryGetValue(building, out var other) && other != null && !other.Vehicle.disabled) continue;
                 var bounds = shell.bounds;
                 var flat = new Vector3(origin.x, bounds.center.y, origin.z);
-                if ((bounds.ClosestPoint(flat) - flat).sqrMagnitude >= rangeLimit * rangeLimit) continue;
+                if ((bounds.ClosestPoint(flat) - flat).sqrMagnitude > rangeLimit * rangeLimit) continue;
                 if (!TryFacade(shell, bounds, origin, rangeLimit, out var wall)) continue;
 
                 var outward = new Vector3(wall.normal.x, 0f, wall.normal.z).normalized;
@@ -346,7 +350,7 @@ namespace NOInfantry.Squads
                         {
                             if(distance>ManualEntryRange||!WalkSurface.Free(foot,mover.Vehicle,null)||
                                 !WalkSurface.ConnectedGround(outside,foot,mover.Vehicle,null,.04f))continue;
-                            score+=2.5f;
+                            if(!idleSearch)score+=2.5f;
                         }
                         if(threat!=null)
                         {
@@ -360,10 +364,11 @@ namespace NOInfantry.Squads
                     positions = candidate;
                     windows = line;
                     best = score;
-                    if(threat==null)break;
+                    if(threat==null&&!idleSearch)break;
                 }
             }
-            if (ReferenceEquals(found, nearbyShells)) Array.Clear(nearbyShells, 0, hits);
+            if (ReferenceEquals(found, buffer)) Array.Clear(buffer, 0, hits);
+            else Array.Clear(buffer, 0, buffer.Length);
             return selected != null;
         }
 
@@ -497,7 +502,7 @@ namespace NOInfantry.Squads
                 squad.ShelterWindows = null;
                 CombatSafety.ReleaseTriggers(squad);
             }
-            else if (windows.Mask != 0 && squad.ShelterWindows == null)
+            else if (indoors!=0 && windows.Outward.sqrMagnitude>.8f && squad.ShelterWindows == null)
                 squad.ShelterWindows = new UrbanWindowFire(squad, windows);
             for (int i = 0; i < squad.Members.Length; i++)
             {

@@ -104,14 +104,43 @@ namespace NOInfantry.Squads
         internal static Vector3 Seat(Aircraft a,int slot){return FieldCabin.Passengers(a)?.Seat(slot)??For(a).Seat(CargoBayOccupancy.PhysicalSeat(a,slot));}
         internal static float SeatYaw(Aircraft a,int slot){return FieldCabin.Passengers(a)?.Yaw(slot)??For(a).SeatYaw(CargoBayOccupancy.PhysicalSeat(a,slot));}
         internal static bool Standing(Aircraft a,int slot){return FieldCabin.Passengers(a)==null&&CargoBayOccupancy.PhysicalSeat(a,slot)>=For(a).Seats;}
+        // This is a short-lived presentation snapshot: no caching of mutable cargo
+        // eligibility across frames or calls. Reuse the same bay scan for each seat.
+        internal readonly struct SeatPose
+        {
+            private readonly Aircraft a;
+            private readonly Layout layout;
+            private readonly FieldPassengerLayout arranged;
+            private readonly CargoBayOccupancy.Bays bays;
+            internal SeatPose(Aircraft aircraft)
+            {
+                a=aircraft;layout=For(a);arranged=FieldCabin.Passengers(a);
+                bays=arranged==null?CargoBayOccupancy.ForLoadout(a):CargoBayOccupancy.Bays.None;
+            }
+            internal bool StandingAt(int slot)=>arranged==null&&CargoBayOccupancy.PhysicalSeat(a,slot,bays)>=layout.Seats;
+            internal void At(TeamSpec spec,int slot,out Vector3 p,out float yaw,out bool standing)
+            {
+                int physical=arranged==null?CargoBayOccupancy.PhysicalSeat(a,slot,bays):slot;
+                p=arranged?.Seat(physical)??layout.Seat(physical);
+                yaw=arranged?.Yaw(physical)??layout.SeatYaw(physical);
+                standing=arranged==null&&physical>=layout.Seats;
+                if(Motorbikes.Is(spec)){
+                    if(layout.DoubleBenches&&arranged==null)p.x=(slot%2==0?-1f:1f)*((slot/8)%2==0?.7f:2.05f);
+                    p+=Vector3.forward;yaw=180f;
+                }
+            }
+        }
         internal static void Pose(Squad squad,Aircraft a)
         {
-            var layout=For(a);int rank=0,alive=squad.AliveCount;
+            var seats=new SeatPose(a);bool ready=TransportReadiness.Ready(a);
+            int rank=0,alive=squad.AliveCount;
             foreach(var m in squad.Members)
             {
                 if(m.Model.Dead||m.Part.hitPoints<=0)continue;
-                int seat=Motorbikes.Slot(squad.Spec,squad.SeatOffset,alive-1-rank++);if(FieldOperators.Detached(m))continue;m.CabinStanding=Standing(a,seat)||TransportReadiness.Ready(a);
-                m.Part.transform.SetPositionAndRotation(a.transform.TransformPoint(Motorbikes.Seat(a,squad.Spec,seat)),a.transform.rotation*Quaternion.Euler(0,Motorbikes.SeatYaw(a,squad.Spec,seat),0));
+                int seat=Motorbikes.Slot(squad.Spec,squad.SeatOffset,alive-1-rank++);if(FieldOperators.Detached(m))continue;
+                seats.At(squad.Spec,seat,out var local,out float yaw,out bool standing);
+                m.CabinStanding=standing||ready;
+                m.Part.transform.SetPositionAndRotation(a.transform.TransformPoint(local),a.transform.rotation*Quaternion.Euler(0,yaw,0));
                 Dismount.Visibility(m,true);m.Hitbox.enabled=false;
             }
         }
@@ -162,9 +191,11 @@ namespace NOInfantry.Squads
         private int lastSeatBase=int.MinValue;
         private FieldPassengerLayout lastFieldLayout;
         private bool hasRendered;private float lastReadiness=-1;
+        private object cachedDefinition;private InfantryFactionLook lastLook;private bool lastSpecial,haveLook;
         private readonly CabinPreviewOwnership previewOwnership=new CabinPreviewOwnership();
         private float nextHandoffCheck;
-        private void OnEnable(){previewOwnership.Reset();nextHandoffCheck=0;hasRendered=false;}
+        private bool crashShown;
+        private void OnEnable(){previewOwnership.Reset();nextHandoffCheck=0;hasRendered=false;crashShown=false;}
         private void LateUpdate(){Ensure();}
         // Disable only untransferred cargo-preview rigs, never the adopted squad rigs.
         private void HidePreviews()
@@ -174,6 +205,7 @@ namespace NOInfantry.Squads
         }
         internal void Ensure(bool force=false)
         {
+            if(crashShown){HidePreviews();return;}
             if(cargo==null)cargo=GetComponent<MountedUnit>();
             if(cargo==null||cargo.definition==null){HidePreviews();return;}
             if(!force&&(cargo.ammo<=0||F.Get<bool>(cargo,"fired")))
@@ -182,7 +214,11 @@ namespace NOInfantry.Squads
             CabinPhysics.Fresh(cargo);
             if(PrimroseCompatibility.Is(carrier.definition)){PrimroseCompatibility.PayloadView(cargo);return;}
             if(KarTransport.Is(carrier.definition))return;
-            int index=Catalog.Definitions.FindIndex(d=>d==cargo.definition);if(index<0)return;spec=Catalog.Specs[index];
+            if(!ReferenceEquals(cachedDefinition,cargo.definition)||spec==null)
+            {
+                int index=Catalog.Definitions.FindIndex(d=>d==cargo.definition);if(index<0)return;
+                spec=Catalog.Specs[index];cachedDefinition=cargo.definition;haveLook=false;
+            }
             if(SeatBase<0)
             {
                 var fresh=force?carrier.weaponStations.SelectMany(s=>s.Weapons).OfType<MountedUnit>().Where(c=>c!=null&&Catalog.Is(c.definition)&&c.gameObject.activeInHierarchy).Distinct().ToArray():Transport.Fresh(carrier);int found=Array.IndexOf(fresh,cargo);if(found<0)return;
@@ -208,45 +244,118 @@ namespace NOInfantry.Squads
             float readiness=TransportReadiness.Progress(carrier);
             var layoutThisFrame=FieldCabin.Passengers(carrier);
             bool seatsChanged=layoutThisFrame!=lastFieldLayout;
-            foreach(var view in views)if(view!=null)FactionUniform.Apply(view,FactionUniform.For(carrier),FactionUniform.Special(spec));
+            var look=FactionUniform.For(carrier);bool special=FactionUniform.Special(spec);
+            if(!haveLook||look!=lastLook||special!=lastSpecial)
+            {
+                foreach(var view in views)if(view!=null)FactionUniform.Apply(view,look,special);
+                lastLook=look;lastSpecial=special;haveLook=true;
+            }
             if(!force&&hasRendered&&!seatsChanged&&Mathf.Abs(lastReadiness-readiness)<.0001f&&SeatBase==lastSeatBase&&
                 (carrier.transform.position-lastCarrierPosition).sqrMagnitude<.000001f&&
                 Quaternion.Angle(carrier.transform.rotation,lastCarrierRotation)<.02f&&
                 Array.TrueForAll(views,v=>v!=null))return;
-            var layout=Cabin.For(carrier);
+            var seats=new Cabin.SeatPose(carrier);
             for(int i=0;i<views.Length;i++)
             {
+                int place=Motorbikes.Slot(spec,SeatBase,views.Length-1-i);
+                seats.At(spec,place,out var local,out float yaw,out bool standing);
                 if(views[i]==null)
                 {
-                    views[i]=SoldierAppearance.CreateVisual(spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i],transform,FactionUniform.For(carrier),FactionUniform.Special(spec));
+                    if(!CabinVisualBudget0910.Begin(force,out long visualMark))continue;
+                    try{
+                    views[i]=SoldierAppearance.CreateVisual(spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i],transform,look,special);
                     if(views[i]==null)continue;
                     if(Motorbikes.Is(spec))Motorbikes.Preview(views[i]);
                     animations[i]=views[i].GetComponentInChildren<Animation>();
                     if(animations[i]!=null)
                     {
                         animations[i].cullingType=AnimationCullingType.BasedOnRenderers;
-                        bool standing=Cabin.Standing(carrier,SeatBase+views.Length-1-i);
+                        bool initialStanding=seats.StandingAt(SeatBase+views.Length-1-i);
                         // The old baked Sit clip folds the legs incorrectly.
                         // Sample Idle and freeze the preview before applying the
                         // verified runtime seated bone correction.
-                        if(Plugin.SeatedIKCorrection.Value&&!standing&&animations[i]["FastRope"]==null&&animations[i]["Idle"]!=null)
+                        if(Plugin.SeatedIKCorrection.Value&&!initialStanding&&animations[i]["FastRope"]==null&&animations[i]["Idle"]!=null)
                         {
                             animations[i].Play("Idle");animations[i].Sample();animations[i].Stop();
                             SoldierAppearance.PoseCargoPreview(views[i]);
                         }
                         else
                         {
-                            animations[i].Play(standing?"Idle":animations[i]["Sit"]!=null?"Sit":"Crouch");
+                            animations[i].Play(initialStanding?"Idle":animations[i]["Sit"]!=null?"Sit":"Crouch");
                             animations[i].Sample();animations[i].Stop();
                         }
                     }
+                    }finally{CabinVisualBudget0910.End(visualMark);}
                 }
-                int place=Motorbikes.Slot(spec,SeatBase,views.Length-1-i);
-                if(animations[i]!=null&&(seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f)){var clip=animations[i];clip.Play("StandUp");clip["StandUp"].speed=0;clip["StandUp"].normalizedTime=readiness;clip.Sample();clip.Stop();if(readiness==0){clip.Play(Cabin.Standing(carrier,place)?"Idle":"Sit");clip.Sample();clip.Stop();}}
-                views[i].transform.SetPositionAndRotation(carrier.transform.TransformPoint(Motorbikes.Seat(carrier,spec,place)),carrier.transform.rotation*Quaternion.Euler(0,Motorbikes.SeatYaw(carrier,spec,place),0));
+                if(animations[i]!=null&&(seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f)){var clip=animations[i];clip.Play("StandUp");clip["StandUp"].speed=0;clip["StandUp"].normalizedTime=readiness;clip.Sample();clip.Stop();if(readiness==0){clip.Play(standing?"Idle":"Sit");clip.Sample();clip.Stop();}}
+                views[i].transform.SetPositionAndRotation(carrier.transform.TransformPoint(local),carrier.transform.rotation*Quaternion.Euler(0,yaw,0));
             }
             lastFieldLayout=layoutThisFrame;lastReadiness=readiness;hasRendered=true;lastCarrierPosition=carrier.transform.position;
             lastCarrierRotation=carrier.transform.rotation;lastSeatBase=SeatBase;
+        }
+        internal void CrashVisuals(Aircraft aircraft)
+        {
+            if(crashShown||aircraft==null||!CrashRagdollVisual.Available)return;
+            if(cargo==null)cargo=GetComponent<MountedUnit>();
+            if(cargo==null||cargo.ammo<=0||F.Get<bool>(cargo,"fired"))return;
+            if(spec==null)
+            {
+                int team=Catalog.Definitions.FindIndex(d=>d==cargo.definition);
+                if(team<0)return;spec=Catalog.Specs[team];
+            }
+            if(SeatBase<0)
+            {
+                var mounts=Transport.Fresh(aircraft);int index=Array.IndexOf(mounts,cargo);
+                if(index<0)return;
+                try{SeatBase=CargoBayOccupancy.FirstSeat(aircraft,CargoBayOccupancy.ForLoadout(aircraft));}
+                catch(InvalidOperationException){SeatBase=0;}
+                for(int i=0;i<index;i++)
+                {
+                    var definition=mounts[i].definition;
+                    var preset=definition.unitPrefab?.GetComponent<Squad>();
+                    if(preset!=null)SeatBase+=Motorbikes.Spaces(preset.Spec);
+                }
+            }
+            // Native spent-cargo packet and actual squad snapshot can be
+            // reordered. A preview already handed off is not another squad.
+            bool handedOff=Squad.Live.Any(s=>s!=null&&s.CarrierId==aircraft.persistentID.Id&&
+                s.SeatOffset==SeatBase&&s.Spec.Key==spec.Key&&s.Mode==SquadMode.Deploying);
+            crashShown=true;
+            if(handedOff||!previewOwnership.Visible(true,false)){HidePreviews();return;}
+            Cabin.SeatPose seats=default;bool hasSeats=false;
+            try{seats=new Cabin.SeatPose(aircraft);hasSeats=true;}
+            catch(InvalidOperationException){}
+            for(int i=0;i<spec.Members.Length;i++)
+            {
+                int place=Motorbikes.Slot(spec,SeatBase,spec.Members.Length-1-i);
+                GameObject rig=views!=null&&i<views.Length?views[i]:null;bool temporary=rig==null;
+                try
+                {
+                    if(temporary)
+                    {
+                        // Crash effect is not conditional on preview budget or
+                        // camera visibility. Instantiate the exact role/faction
+                        // at its seat, or at the mounted cabin origin if hidden.
+                        Role role=spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i];
+                        rig=SoldierAppearance.CreateVisual(role,transform,FactionUniform.For(aircraft),FactionUniform.Special(spec));
+                        if(rig==null)continue;
+                        var clip=rig.GetComponentInChildren<Animation>();
+                        if(clip!=null&&clip["Idle"]!=null){clip.Play("Idle");clip.Sample();clip.Stop();}
+                        SoldierAppearance.PoseCargoPreview(rig);
+                    }
+                    if(hasSeats)
+                    {
+                        seats.At(spec,place,out var local,out float yaw,out bool standing);
+                        rig.transform.SetPositionAndRotation(aircraft.transform.TransformPoint(local),aircraft.transform.rotation*Quaternion.Euler(0,yaw,0));
+                    }
+                    else if(temporary)
+                        rig.transform.SetPositionAndRotation(transform.position+aircraft.transform.right*(i%2==0?-.3f:.3f)+aircraft.transform.forward*(i/2*.35f),aircraft.transform.rotation);
+                    CrashRagdollVisual.Spawn(rig,aircraft,null,place);
+                }
+                catch(Exception ex){Plugin.Log.LogWarning("Infantry crash cargo member visual skipped: "+ex.Message);}
+                finally{if(temporary&&rig!=null)Destroy(rig);}
+            }
+            HidePreviews();
         }
         internal void Transfer(Squad s)
         {

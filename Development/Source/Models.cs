@@ -251,11 +251,39 @@ namespace NOInfantry.Squads
         public GameObject[] Details;
         public GameObject Corpse,Chute,Tripod;
         public LODGroup LOD;
+        internal MeshFilter Distant;
+        internal Mesh DistantRest;
+        internal Mesh[] DistantWalking;
+        internal int DistantPose = -1;
         public bool Dead;
         internal Func<bool,bool> CustomDeathVisual;
     }
     internal static class SoldierModel
     {
+        internal const float DetailedLODHeight = .018f;
+        // A 1.8 m soldier is around .0002 screen-height at 5 km with a
+        // normal camera FOV. Keep the low-poly silhouette below that size.
+        internal const float DistantLODHeight = .00005f;
+        private static readonly Dictionary<Role,Mesh[]> distantWalk = new();
+        private static Mesh[] DistantWalkFrames(Role role)
+        {
+            if(distantWalk.TryGetValue(role,out var frames))return frames;
+            var rest=ModelAssets.Get("distant_"+role,b=>Full(b,role,false));
+            frames=new Mesh[VisualAnimationDefaults0916.WalkFrames];
+            var bounds=rest.bounds;
+            // All infantry sharing this role also share these immutable meshes.
+            // One ordinary MeshRenderer, no extra renderers, skinning, or IK.
+            for(int i=0;i<frames.Length;i++)
+            {
+                float phase=i*Mathf.PI*2f/frames.Length;
+                frames[i]=ModelAssets.Get("distant_walk_"+role+"_"+i,b=>Full(b,role,false,phase,1f));
+                bounds.Encapsulate(frames[i].bounds);
+            }
+            rest.bounds=bounds;
+            foreach(var mesh in frames)mesh.bounds=bounds;
+            distantWalk.Add(role,frames);
+            return frames;
+        }
         private static Transform Pivot(string name,Transform parent,Vector3 position)
         {var t=new GameObject(name).transform;t.SetParent(parent,false);t.localPosition=position;return t;}
         internal static ModelRig Build(Transform body,Transform yaw,Transform elevation,Role role,bool emplacement,bool autocannon=false)
@@ -288,7 +316,11 @@ namespace NOInfantry.Squads
             if(autocannon)AirDefense.Model(rig.Tripod.transform,yaw,elevation,rig.Tripod.GetComponent<MeshFilter>());
             high.AddRange(rig.Tripod.GetComponentsInChildren<Renderer>(true));
             var low=ModelAssets.MeshObject("Infantry distant mesh",body,Vector3.zero,ModelAssets.Get("distant_"+role,b=>Full(b,role,false)));
-            rig.LOD=body.gameObject.AddComponent<LODGroup>();rig.LOD.SetLODs(new[]{new LOD(.018f,high.ToArray()),new LOD(.0006f,new Renderer[]{low})});rig.LOD.RecalculateBounds();
+            rig.Distant=low.GetComponent<MeshFilter>();rig.DistantRest=rig.Distant.sharedMesh;
+            // Catalogue startup prewarms all poses; spawning a soldier does
+            // not generate its own mesh or incur a first-walk allocation.
+            rig.DistantWalking=DistantWalkFrames(role);
+            rig.LOD=body.gameObject.AddComponent<LODGroup>();rig.LOD.SetLODs(new[]{new LOD(DetailedLODHeight,high.ToArray()),new LOD(DistantLODHeight,new Renderer[]{low})});rig.LOD.RecalculateBounds();
             rig.Details=new[]{lower.gameObject,rig.Upper.gameObject,rig.Gun.gameObject,low.gameObject,rig.Tripod};
             rig.Corpse=ModelAssets.MeshObject("Fallen soldier",body,new Vector3(.2f,.18f,0),ModelAssets.Get("fallen",b=>Full(b,Role.Rifle,false))).gameObject;
             rig.Corpse.transform.localRotation=Quaternion.Euler(0,25,90);rig.Corpse.SetActive(false);
@@ -349,7 +381,7 @@ namespace NOInfantry.Squads
             b.Box(new Vector3(.01f,-.06f,0),new Vector3(.07f,.07f,.09f),1);
             b.Box(new Vector3(-.02f,-.06f,.23f),new Vector3(.07f,.07f,.09f),1);
         }
-        private static void Full(MeshBuild b,Role role,bool seated)
+        private static void Full(MeshBuild b,Role role,bool seated,float phase=0f,float stride=0f)
         {
             float h=seated?.95f:1.3f;
             b.Box(new Vector3(0,h-.11f,0),new Vector3(.39f,.46f,.29f),1);
@@ -360,7 +392,17 @@ namespace NOInfantry.Squads
             {
                 var hip=new Vector3(s*.105f,h-.44f,0);var knee=new Vector3(s*.105f,seated?.42f:.46f,seated?.3f:0);
                 var foot=new Vector3(s*.105f,.08f,seated?.35f:.05f);
-                b.Beam(hip,knee,.13f,0);b.Beam(knee,foot,.12f,0);b.Box(foot,new Vector3(.15f,.14f,.25f),2);
+                Quaternion bootRotation=Quaternion.identity;
+                if(!seated&&stride>0f)
+                {
+                    float swing=Mathf.Sin(phase)*28f*stride*(s<0?1f:-1f);
+                    float bend=Mathf.Max(0,(s<0?-1f:1f)*Mathf.Cos(phase))*30f*stride;
+                    Vector3 shin=foot-knee;
+                    knee=hip+Quaternion.Euler(swing,0,0)*(knee-hip);
+                    foot=knee+Quaternion.Euler(swing+bend,0,0)*shin;
+                    bootRotation=Quaternion.Euler(swing*.35f,0,0);
+                }
+                b.Beam(hip,knee,.13f,0);b.Beam(knee,foot,.12f,0);b.Box(foot,new Vector3(.15f,.14f,.25f),2,bootRotation);
                 b.Beam(new Vector3(s*.22f,h-.05f,0),new Vector3(s*.08f,h-.1f,.32f),.1f,0);
             }
             bool launcher=role==Role.AntiTank||role==Role.Manpads;
@@ -373,13 +415,15 @@ namespace NOInfantry.Squads
         }
         internal static void BuildPacked(Transform parent,Vector3 position,Role role)
         {ModelAssets.Init();ModelAssets.MeshObject("Seated infantry",parent,position,ModelAssets.Get("seated_"+role,b=>Full(b,role,true)));}
-        internal static ModelRig Bind(Transform body,Turret turret)
+        internal static ModelRig Bind(Transform body,Turret turret,Role role)
         {
             var transforms=body.GetComponentsInChildren<Transform>(true);
             Func<string,Transform> named=name=>Array.Find(transforms,t=>t.name==name);
             var lower=named("Infantry legs");var upper=named("Infantry torso");var gun=named("Infantry weapon pose");
             var tripod=named("Deployed tripod");var distant=named("Infantry distant mesh");
+            var filter=distant.GetComponent<MeshFilter>();
             return new ModelRig{
+                Distant=filter,DistantRest=filter.sharedMesh,DistantWalking=DistantWalkFrames(role),
                 LeftHip=named("Left hip"),RightHip=named("Right hip"),LeftKnee=named("Left knee"),RightKnee=named("Right knee"),
                 Upper=upper,Gun=gun,LOD=body.GetComponent<LODGroup>(),Tripod=tripod.gameObject,
                 Corpse=named("Fallen soldier").gameObject,Chute=named("Infantry parachute").gameObject,
@@ -399,9 +443,18 @@ namespace NOInfantry.Squads
             }
             model.Corpse.SetActive(false);
         }
+        internal static void AnimateDistant(ModelRig r,float phase,float movement)
+        {
+            if(r.Dead||r.Distant==null||r.DistantWalking==null)return;
+            int pose=VisualAnimationDefaults0916.WalkPoseIndex(phase,movement);
+            if(pose==r.DistantPose)return;
+            r.DistantPose=pose;
+            r.Distant.sharedMesh=pose<0?r.DistantRest:r.DistantWalking[pose];
+        }
         internal static void Animate(ModelRig r,float phase,float movement,bool tripod,bool airborne)
         {
             if(r.Dead)return;
+            AnimateDistant(r,phase,movement);
             float swing=Mathf.Sin(phase)*28*movement;
             r.LeftHip.localRotation=Quaternion.Euler(swing,0,0);r.RightHip.localRotation=Quaternion.Euler(-swing,0,0);
             r.LeftKnee.localRotation=Quaternion.Euler(Mathf.Max(0,-Mathf.Cos(phase))*30*movement,0,0);

@@ -41,7 +41,10 @@ namespace NOInfantry.Squads
         internal static Texture2D FabricNormal()
         {
             if(normal)return normal;
-            const int w=1536,h=2304;var data=new Color32[w*h];
+            const int w=1536,h=2304;
+            normal=VisualBakeCache0910.ReadTexture("fabric-normal",w,h,true);
+            if(normal){normal.name="NOInfantry woven fabric normal";normal.filterMode=FilterMode.Trilinear;normal.wrapMode=TextureWrapMode.Clamp;normal.anisoLevel=4;normal.Apply(true,true);return normal;}
+            var data=new Color32[w*h];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
                 int tile=(y*6/h)*4+x*4/w;
                 float dx=0,dy=0;
@@ -52,7 +55,7 @@ namespace NOInfantry.Squads
                 }
                 data[y*w+x]=new Color32((byte)Mathf.RoundToInt((dx*.5f+.5f)*255),(byte)Mathf.RoundToInt((dy*.5f+.5f)*255),(byte)Mathf.RoundToInt((Mathf.Sqrt(1-dx*dx-dy*dy)*.5f+.5f)*255),255);
             }
-            normal=new Texture2D(w,h,TextureFormat.RGBA32,true,true){name="NOInfantry woven fabric normal",filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp,anisoLevel=4};normal.SetPixels32(data);normal.Apply(true,true);return normal;
+            VisualBakeCache0910.ExportTexture("fabric-normal",w,h,true,data);normal=new Texture2D(w,h,TextureFormat.RGBA32,true,true){name="NOInfantry woven fabric normal",filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp,anisoLevel=4};normal.SetPixels32(data);normal.Apply(true,true);return normal;
         }
     }
 }

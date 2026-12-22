@@ -32,22 +32,37 @@ namespace NOInfantry.Squads
             MissionManager.onObjectiveStarted.RemoveListener(this);MissionManager.onObjectiveStarted.AddListener(this,OnObjective);
             StartAirborne();
         }
+        internal static bool IsAirSpawn(Squad s)
+        {
+            // Use the existing terrain/sea probe, which skips the squad's own
+            // bodies and other infantry instead of treating them as the ground.
+            return s!=null&&GameManager.gameState!=GameState.Editor&&
+                ParaFlight.Height(s.transform.position+Vector3.up,s.Vehicle,null)>8f;
+        }
         internal static void SpawnAirborne(Squad s,SavedVehicle saved)
-        {var route=s.GetComponent<EditorWaypoints>()??s.gameObject.AddComponent<EditorWaypoints>();route.Load(saved);route.StartAirborne();}
+        {
+            var route=s.GetComponent<EditorWaypoints>()??s.gameObject.AddComponent<EditorWaypoints>();
+            route.squad=s;route.Load(saved);route.StartAirborne();
+        }
         private void StartAirborne()
         {
             if(spawnChecked||squad==null||!squad.Initialized||!squad.Server||(squad.Mode!=SquadMode.Ground&&squad.Mode!=SquadMode.Airborne))return;
-            spawnChecked=true;RaycastHit hit;
-            bool surface=Physics.Raycast(squad.transform.position+Vector3.up,Vector3.down,out hit,30000,WalkSurface.Mask,QueryTriggerInteraction.Ignore);
-            if(surface?hit.distance<=8:squad.transform.position.y<=Datum.LocalSeaY+8)return;
+            spawnChecked=true;if(!IsAirSpawn(squad))return;
             var positions=new Vector3[squad.Members.Length];for(int i=0;i<positions.Length;i++)positions[i]=squad.Members[i].Part.transform.position;
+            // Directly spawned soldiers are already outside the aircraft. Reuse
+            // the individual parachute/landing/assembly pipeline regardless of
+            // equipped chute inventory; no aircraft or cabin stage is needed.
             AirDrop.RecoverPositions(squad,positions,null);
-            // A mission-authored airborne waypoint is an explicit HAHO plan;
-            // aircraft map-marked plans default to HALO independently.
-            if(ParachutePlan.Capable(squad.Spec)&&points.Count>0&&
-               (string.IsNullOrEmpty(points[0].objective)||activated.Contains(points[0].objective))&&
-               ParachutePlan.LandingZone(points[0].position,out var landing))
-            {squad.Flight.JumpMode=2;squad.Flight.HasLZ=true;squad.Flight.LZ=landing;points.RemoveAt(0);}
+            if(ParachutePlan.Capable(squad.Spec))
+            {
+                // Keep the existing waypoint HAHO assignment; with no active
+                // valid LZ use the same steerable canopy but descend vertically.
+                squad.Flight.JumpMode=2;
+                if(points.Count>0&&(string.IsNullOrEmpty(points[0].objective)||activated.Contains(points[0].objective))&&
+                   ParachutePlan.LandingZone(points[0].position,out var landing))
+                {squad.Flight.HasLZ=true;squad.Flight.LZ=landing;points.RemoveAt(0);}
+                else squad.Flight.VerticalSpawnDescent=true;
+            }
             SquadNet.Dirty=true;
         }
         private static bool Finite(GlobalPosition p)=>!float.IsNaN(p.x)&&!float.IsNaN(p.y)&&!float.IsNaN(p.z)&&!float.IsInfinity(p.x)&&!float.IsInfinity(p.y)&&!float.IsInfinity(p.z);

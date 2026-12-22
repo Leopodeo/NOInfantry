@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.9";
+        public const string Version = "0.9.10";
         public const string VisualsVersion = "0.8.35";
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -72,6 +72,7 @@ namespace NOInfantry.Squads
         internal static ConfigEntry<float> AirdropPartnerDelay, AirdropWaveJitter, AirdropLateralVariation;
         internal static ConfigEntry<bool> NavigationDiagnostics;
         internal static ConfigEntry<bool> DiagnosticRecorder,IdleCombatBudget,AutoMissionObjectives,AutoEngageNearby,CrashPassengerEjection,InfantryTracerFallback,RocketFireDebug,CSARDiscoveryProbe;
+        internal static ConfigEntry<bool> CrashPreDestructionEvacuation;
         internal static ConfigEntry<float> MortarIdlePoll,CrashDamageThreshold;
         internal static ConfigEntry<bool> IdleMaintenanceBudget,OffscreenAnimationBudget;
         internal static ConfigEntry<float> IdleMaintenanceInterval;
@@ -138,7 +139,8 @@ namespace NOInfantry.Squads
                 "Autonomous infantry with a loaded anti-vehicle launcher may pause or take a short detour to engage a reported hostile vehicle, then resume the route. HOLD and explicit map orders take priority.");
             InfantryTracerFallback = Setting("Weapons","VisibleInfantryTracerFallback",false,"Legacy tracer fallback (unused)","Retained configuration compatibility key. Only native ballistic tracers are used.");
             RocketFireDebug = Setting("Weapons","RocketFireDebugLogs",true,"Rocket and AT fire diagnostics","Periodically log target and ammunition states for native guided AT and short-range unguided AT when they refuse to fire.");
-            CrashPassengerEjection = Setting("Aircraft","EjectPassengersOnSevereDamage",true,"Individual passenger crash physics","Airborne carried infantry get separate rigidbody trajectories when their Ibis/Tarantula is destroyed or critically damaged. Physics is locally simulated; in-game validation required.");
+            CrashPassengerEjection = Setting("Aircraft","EjectPassengersOnSevereDamage",true,"Individual passenger crash physics","Legacy compatibility key: carried infantry retain the individual native ejection/survival path when their aircraft is destroyed. Pre-destruction evacuation is separately opt-in.");
+            CrashPreDestructionEvacuation = Setting("Aircraft","EvacuateBeforeAircraftDestroyed",false,"Evacuate passengers before destruction","Optional legacy emergency evacuation at the severe damage threshold. Off by default; ordinary damage never triggers the new crash ragdoll effect.");
             CrashDamageThreshold = Setting("Aircraft","SevereDamageHealthFraction",.23f,"Severe damage trigger fraction","Total aircraft part health threshold for emergency passenger ejection when native maximum health data is available.",new AcceptableValueRange<float>(.10f,.45f));
             NavigationDiagnostics = Setting("Diagnostics","NavigationProfiling",true,"Navigation performance profiling","Log aggregated 10-second timing summaries for deployment, terrain/formation updates, path planning and ground navigation. Enabled by the agreed diagnostic defaults; disable for lower logging overhead.");
             AutonomousObjectives = Setting("Navigation","AutonomousObjectivesDefault",true,"Default autonomous objective navigation","Mobile infantry and assault squads follow objectives by default. Specialist and support teams hold. Authored waypoints and explicit orders take priority. F6 changes the current faction policy.");
@@ -274,14 +276,16 @@ namespace NOInfantry.Squads
             WalkingAnimation = Setting("Visuals","WalkingAnimation",true,"Walking animations","Animate nearby soldiers' legs.",null,false,100);
             var gainRange=new AcceptableValueRange<float>(0,1.5f);
             RecordedReports=Setting("Audio","RecordedReports",true,"Recorded weapon reports","Use the recorded infantry and field gun pack. Switch off to hear the native donor guns.");
-            ReportGain=Setting("Audio","ReportGain",1f,"Gunfire volume","Local recorded gun and launcher gain.",gainRange);
+            ReportGain=Setting("Audio","ReportGain",InfantryAudioDefaults0915.Gain,"Gunfire volume","Local recorded gun and launcher gain.",gainRange);
             ReflectionGain=Setting("Audio","ReflectionGain",1f,"Gunfire reflections","Outdoor and sheltered reflection layer. Zero leaves only the direct reports.",gainRange);
-            StepsGain=Setting("Audio","StepsGain",1f,"Boot volume","Footsteps by contact surface and movement speed.",gainRange);
-            EquipmentGain=Setting("Audio","EquipmentGain",1f,"Equipment volume","Handling, doors, airborne equipment and supply impacts.",gainRange);
+            StepsGain=Setting("Audio","StepsGain",InfantryAudioDefaults0915.Gain,"Boot volume","Footsteps by contact surface and movement speed.",gainRange);
+            EquipmentGain=Setting("Audio","EquipmentGain",InfantryAudioDefaults0915.Gain,"Equipment volume","Handling, doors, airborne equipment and supply impacts.",gainRange);
+            InfantryAudioDefaults0915.Migrate(Config, ReportGain, StepsGain, EquipmentGain);
             IbisBodyModels = Setting("Visuals","IbisBodyModels",true,"Detailed Ibis infantry body","Fit the actual Ibis cargo soldier body to the animated rig on newly spawned units. Requires visual bundle 0.8.35.");
             IbisHeadModels = Setting("Visuals","IbisHeadModels",false,"Native Ibis heads (experimental)","For newly spawned infantry, use the native Ibis helmet and head with the mod animated body. Requires visual bundle 0.8.35.");
             SeatedIKCorrection = Setting("Visuals","ProceduralSeatedLegs",true,"Correct seated legs and torso","Compatibility correction for the older visual bundle. The 0.5.36 bundle uses corrected authored leg poses and automatically bypasses this override.");
-            AnimationDistance = Setting("Visuals","AnimationDistance",500f,"Animation distance (m)","Skip leg animation beyond this camera distance.",new AcceptableValueRange<float>(25,600),false,90);
+            AnimationDistance = Setting("Visuals","AnimationDistance",VisualAnimationDefaults0916.Distance,"Animation distance (m)","Animate distant walking to this camera distance using a lightweight low-detail gait; close or optically zoomed models keep their detailed animation.",new AcceptableValueRange<float>(25,VisualAnimationDefaults0916.Distance),false,90);
+            VisualAnimationDefaults0916.Migrate(Config,AnimationDistance);
             LeaveBodies = Setting("Visuals","LeaveBodies",true,"Leave fallen soldier models","Visual bodies only; casualties remain dead with this disabled.",null,false,80);
             CorpseSeconds = Setting("Visuals","CorpseSeconds",45f,"Fallen model lifetime (s)","Lifetime for newly created bodies; existing bodies keep their expiry.",new AcceptableValueRange<float>(5,180),false,70);
             AnimatedDismount = Setting("Transport","AnimatedTarantulaDismount",true,"Animated Tarantula dismount","Experimental sequential ground dismount from the native ramp. Uses the actual Tarantula ramp.");
@@ -309,6 +313,7 @@ namespace NOInfantry.Squads
             TransportLoadoutBounds.Install(patches);
             OwnVisualPack.Load(Path.GetDirectoryName(Info.Location));
             ModCompatibility.Install(patches);
+            InfantryAimPointInstall.Install(patches);
             Rhib.Install(patches);
             // The game may call Rearm directly even when a cargo slot is marked
             // non-rearmable. Intercept the available native overload defensively;
@@ -366,7 +371,7 @@ namespace NOInfantry.Squads
             timing=NavigationProfiling.Begin();
             LocalPaths.Tick();NavigationProfiling.End("Local path planning",timing);
             timing=NavigationProfiling.Begin();
-            ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();SupplyGlideDelivery.Tick();
+            ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
             NavigationProfiling.End("Infantry network and drop planning",timing);
             timing=NavigationProfiling.Begin();
             Transport.Tick();GroundTransportEditor.Tick();GroundTransport.Tick();

@@ -11,6 +11,12 @@ namespace NOInfantry.Squads
         private static readonly Dictionary<Mesh,Mesh> fitted=new Dictionary<Mesh,Mesh>();
         private static readonly Dictionary<Mesh,Mesh> kit=new Dictionary<Mesh,Mesh>();
         private sealed class Sleeve {internal Vector3 start,axis,right,front;internal float length;internal bool fore;}
+        internal static void PreloadAuthored(Mesh source)
+        {
+            if(!source||fitted.ContainsKey(source))return;
+            var baked=VisualBakeCache0910.ReadMesh(source);
+            if(baked)fitted[source]=baked;
+        }
         internal static void Apply(GameObject visual)
         {
             if(!visual)return;
@@ -18,7 +24,7 @@ namespace NOInfantry.Squads
                 var source=skin.sharedMesh;
                 if(!source || !source.isReadable || skin.name=="Ibis animated native body" || skin.name=="Articulated field gloves")continue;
                 if(skin.name.StartsWith("SoldierMesh_",StringComparison.Ordinal)&&visual.transform.Find("Ibis animated native body"))continue;
-                if(!fitted.TryGetValue(source,out var mesh)) {mesh=Tailor(source,skin.bones);fitted[source]=mesh;}
+                if(!fitted.TryGetValue(source,out var mesh)) {mesh=VisualBakeCache0910.ReadMesh(source)??Tailor(source,skin.bones);VisualBakeCache0910.ExportMesh(source,mesh);fitted[source]=mesh;}
                 skin.sharedMesh=mesh;
             }
             foreach(var filter in visual.GetComponentsInChildren<MeshFilter>(true))if(filter.name=="Ibis role equipment"&&filter.sharedMesh&&filter.sharedMesh.isReadable)filter.sharedMesh=Kit(filter.sharedMesh);

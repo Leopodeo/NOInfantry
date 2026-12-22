@@ -70,6 +70,10 @@ namespace NOInfantry.Squads
         {
             if(carrier==null||!carrier.IsServer||
                 Plugin.CrashPassengerEjection==null||!Plugin.CrashPassengerEjection.Value)return;
+            // Destruction is always handled by the native DisableUnit callback.
+            // Legacy pre-destruction evacuation requires explicit opt-in.
+            if(carrier.disabled){EjectAll(carrier,"destroyed");return;}
+            if(Plugin.CrashPreDestructionEvacuation==null||!Plugin.CrashPreDestructionEvacuation.Value)return;
             uint id=carrier.persistentID.Id;
             float until;
             if(nextInspect.TryGetValue(id,out until)&&Time.time<until)return;
@@ -243,13 +247,31 @@ namespace NOInfantry.Squads
         }
     }
     // Attempt before the native disabled unit is removed from the scene.
-    [HarmonyPatch(typeof(Unit),"DisableUnit")]
+    [HarmonyPatch(typeof(Unit),"ServerDisableUnit")]
     internal static class AircraftPassengerEjectionPatch
     {
         private static void Prefix(Unit __instance)
         {
             var aircraft=__instance as Aircraft;
-            if(aircraft!=null)CrashEjection.EjectAll(aircraft,"destroyed");
+            if(aircraft==null)return;
+            // Render-only ragdolls use the still-valid cabin pose before the existing
+            // server ejection / native cargo destruction alters passenger ownership.
+            if(!aircraft.disabled)try{CrashRagdollVisual.AircraftDestroyed(aircraft);}
+            catch(Exception ex){Plugin.Log.LogWarning("Crash passenger presentation skipped: "+ex.Message);}
+            CrashEjection.EjectAll(aircraft,"destroyed");
+        }
+    }
+    // Native disabled is a replicated SyncVar. Clients receive the actual
+    // state transition in Aircraft.UnitDisabled(old,new), not DisableUnit().
+    // This observes only the state change, never calls server ejection.
+    [HarmonyPatch(typeof(Aircraft),"UnitDisabled")]
+    internal static class RemoteAircraftPassengerCrashPresentation
+    {
+        private static void Prefix(Aircraft __instance,bool __0,bool __1)
+        {
+            if(__instance==null||__instance.IsServer||__0||!__1)return;
+            try{CrashRagdollVisual.AircraftDestroyed(__instance,true);}
+            catch(Exception ex){Plugin.Log.LogWarning("Remote crash passenger presentation skipped: "+ex.Message);}
         }
     }
 }

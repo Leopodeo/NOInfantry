@@ -387,6 +387,7 @@ namespace NOInfantry.Squads
         private static void ClientMessage(INetworkPlayer sender,InfantryPacket packet)
         {
             if(NetworkManagerNuclearOption.i.Server.Active)return;
+            if(packet.Kind==MoraleCloud.PacketKind){MoraleCloud.Receive(packet.Data);return;}
             if(packet.Kind==MapOrderReceipt.ReceiptKind)
             {
                 if(MapOrderReceipt.Decode(packet.Data,out var receipt))MapOrderReceipt.Deliver(receipt);

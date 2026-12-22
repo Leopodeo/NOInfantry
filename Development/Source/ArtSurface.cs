@@ -32,13 +32,19 @@ namespace NOInfantry.Squads
         }
         internal static void Uniform(Material m) {
             if(!uniformSurface) {
-                const int w=768,h=1152;var px=new Color32[w*h];
+                const int w=768,h=1152;
+                uniformSurface=VisualBakeCache0910.ReadTexture("uniform-surface",w,h,true);
+                if(!uniformSurface) {
+                var px=new Color32[w*h];
                 for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
                     int tile=y*6/h*4+x*4/w;bool metal=tile==4||tile==18||tile==23;bool optic=tile==5||tile==22;
                     float smooth=optic?.26f:metal?.16f:UniformFinish.Fabric(tile)?.035f:.055f;float metallic=metal?.40f:0;
                     px[y*w+x]=new Color(metallic,0,0,smooth);
                 }
-                uniformSurface=new Texture2D(w,h,TextureFormat.RGBA32,true,true){name="NOInfantry uniform material response",filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp};uniformSurface.SetPixels32(px);uniformSurface.Apply(true,true);
+                VisualBakeCache0910.ExportTexture("uniform-surface",w,h,true,px);
+                uniformSurface=new Texture2D(w,h,TextureFormat.RGBA32,true,true);uniformSurface.SetPixels32(px);
+                }
+                uniformSurface.name="NOInfantry uniform material response";uniformSurface.filterMode=FilterMode.Trilinear;uniformSurface.wrapMode=TextureWrapMode.Clamp;uniformSurface.Apply(true,true);
             }
             FinishMap(m,uniformSurface,.09f);
             // Authored URP variants can ignore a newly enabled map; explicitly clamp the scalar fallback.

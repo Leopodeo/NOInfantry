@@ -14,6 +14,7 @@ namespace NOInfantry.Squads
         private static readonly Dictionary<string,UnityEngine.Object> blueprinterAssets =
             new Dictionary<string,UnityEngine.Object>(StringComparer.OrdinalIgnoreCase);
         private static AssetBundle blueprinterBundle;
+        private static bool nativeArtWarmed;
 
         internal static T FindBlueprinterAsset<T>(string suffix) where T:UnityEngine.Object
         {
@@ -42,7 +43,7 @@ namespace NOInfantry.Squads
                 var method=typeof(OwnVisualPack).GetMethod(nameof(BlueprinterStateChanged),BindingFlags.Static|BindingFlags.NonPublic)
                     .MakeGenericMethod(state.PropertyType);
                 evt.AddEventHandler(null,Delegate.CreateDelegate(evt.EventHandlerType,method));
-                if(state.GetValue(null)?.ToString()=="Ready") RetainBlueprinterAssets();
+                if(state.GetValue(null)?.ToString()=="Ready"){RetainBlueprinterAssets();WarmNativeArtDuringLoad();}
             }
             catch(Exception ex)
             {
@@ -54,7 +55,7 @@ namespace NOInfantry.Squads
         {
             string value=state.ToString();
             if(value!="ApplyingPatches"&&value!="Ready")return;
-            try { RetainBlueprinterAssets(); }
+            try { RetainBlueprinterAssets(); WarmNativeArtDuringLoad(); }
             catch(Exception ex) { Plugin.Log.LogWarning("NO Infantry: could not retain Blueprinter visuals: "+ex.Message); }
         }
 
@@ -77,10 +78,34 @@ namespace NOInfantry.Squads
                         name.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))
                         asset=bundle.LoadAsset<Mesh>(path);
                     if(asset!=null)blueprinterAssets[path]=asset;
+                    if(asset is Mesh authored&&
+                        ((Plugin.IbisBodyModels?.Value==true&&name.EndsWith("_IbisTrim.asset",StringComparison.OrdinalIgnoreCase))||
+                         (Plugin.IbisBodyModels?.Value!=true&&Plugin.IbisHeadModels?.Value==true&&name.EndsWith("_IbisHeadless.asset",StringComparison.OrdinalIgnoreCase))))
+                        GarmentRefinement.PreloadAuthored(authored);
                 }
                 Plugin.Log.LogInfo("NO Infantry: retained "+blueprinterAssets.Count+" visual assets from Blueprinter without reopening the bundle.");
                 return;
             }
+        }
+
+        private static void WarmNativeArtDuringLoad()
+        {
+            if(nativeArtWarmed||MissionManager.IsRunning||SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
+            if(Plugin.IbisBodyModels?.Value!=true||Encyclopedia.i==null||Encyclopedia.i.weaponMounts==null)return;
+            bool available=false;foreach(var mount in Encyclopedia.i.weaponMounts)if(mount!=null&&mount.name=="Troopsx8_UtilityHelo1_F"&&mount.prefab!=null){available=true;break;}
+            if(!available||FindBlueprinterAsset<GameObject>("/NOInfantrySoldier_Rifle.prefab")==null)return;
+            nativeArtWarmed=true;
+            var root=new GameObject("NO Infantry loading native visual cache");root.hideFlags=HideFlags.HideAndDontSave;root.SetActive(false);
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            try{
+                var visual=SoldierAppearance.CreateVisual(Role.Rifle,root.transform,InfantryFactionLook.Unknown,false);
+                if(visual!=null){
+                    FactionUniform.Apply(visual,InfantryFactionLook.BDF,false);
+                    FactionUniform.Apply(visual,InfantryFactionLook.PALA,false);
+                }
+                Plugin.Log.LogInfo("Native passenger visual cache prepared during asset loading in "+timer.Elapsed.TotalMilliseconds.ToString("F1")+" ms.");
+            }
+            finally{UnityEngine.Object.Destroy(root);}
         }
 
         internal static void Load(string folder)

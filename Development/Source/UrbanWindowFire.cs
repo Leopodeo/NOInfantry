@@ -20,60 +20,93 @@ namespace NOInfantry.Squads
     internal sealed class UrbanWindowFire
     {
         private const float MuzzleClearance = .22f;
-        private static Material windowMaterial;
         internal readonly UrbanWindowLine Line;
-        private readonly Unit[] targets = new Unit[3];
-        private readonly GameObject[] views = new GameObject[3];
+        private readonly Unit[] targets;
+        private readonly byte fallbackMask;
+        private Collider surface;
+        private float nextSurfaceLookup;
         private float nextScan;
         internal Gun CommandedGun;
         internal bool Engaged {get;private set;}
 
         internal UrbanWindowFire(Squad squad, UrbanWindowLine line)
         {
+            fallbackMask=line.Mask;
+            // Keep the existing snapshot format. A populated facade frame is
+            // needed on remote clients even when the old window mask was zero.
+            if(line.Mask==0&&line.Outward.sqrMagnitude>.8f)line.Mask=1;
             Line = line;
-            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
-            if (windowMaterial == null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null) return;
-                windowMaterial = new Material(shader) { color = new Color(.035f, .046f, .055f) };
-            }
-            for (int i = 0; i < views.Length; i++)
-            {
-                if (!HasWindow(i)) continue;
-                var view = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                view.name = "Infantry firing window";
-                var collider = view.GetComponent<Collider>();
-                collider.enabled = false;
-                Object.Destroy(collider);
-                view.transform.SetParent(squad.transform, false);
-                view.transform.localPosition = line.Window(i, squad.Members.Length) + line.Outward * .11f;
-                view.transform.localRotation = Quaternion.LookRotation(line.Outward);
-                view.transform.localScale = new Vector3(.66f, .48f, .02f);
-                view.GetComponent<Renderer>().sharedMaterial = windowMaterial;
-                views[i] = view;
-            }
+            targets=new Unit[squad.Members.Length];
+            // Do not place artificial dark cubes over the scenery facade.
+            ResolveSurface(squad);
         }
 
-        internal void Dispose()
+        internal void Dispose() => surface=null;
+
+        private bool ResolveSurface(Squad squad)
         {
-            foreach (var view in views)
-                if (view != null) Object.Destroy(view);
+            if(surface!=null&&surface.enabled)return true;
+            if(Time.time<nextSurfaceLookup)return false;
+            nextSurfaceLookup=Time.time+1f;
+            var center=squad.transform.TransformPoint(Line.Center);
+            var outward=squad.transform.TransformDirection(Line.Outward);
+            if(Physics.Raycast(center+outward*.8f,-outward,out var hit,1.8f,
+                PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))
+            {
+                var house=hit.collider.GetComponentInParent<MapBuilding>();
+                if(UrbanShelter.IsCityBuilding(house)&&
+                   (squad.ShelterBuilding==null||squad.ShelterBuilding==house))
+                {surface=hit.collider;return true;}
+            }
+            // Native occupation already knows which scenery prop was entered.
+            // Use its largest active shell when the old facade had no window.
+            if(UrbanShelter.IsCityBuilding(squad.ShelterBuilding))
+            {
+                float best=0f;
+                foreach(var candidate in squad.ShelterBuilding.GetComponentsInChildren<Collider>())
+                {
+                    if(candidate==null||!candidate.enabled||candidate.isTrigger||
+                       candidate.GetComponentInParent<MapBuilding>()!=squad.ShelterBuilding)continue;
+                    var size=candidate.bounds.size;
+                    float area=size.x*size.z;
+                    if(size.y<.5f||area<=best)continue;
+                    best=area;surface=candidate;
+                }
+            }
+            return surface!=null;
         }
 
-        internal bool HasWindow(int index) => index >= 0 && index < 3 && (Line.Mask & (1 << index)) != 0;
+        internal bool HasWindow(int index) => index>=0&&index<targets.Length&&
+            (surface!=null&&surface.enabled||index<3&&(fallbackMask&(1<<index))!=0);
 
-        internal Vector3 Muzzle(Squad squad, int index) =>
-            squad.transform.TransformPoint(Line.Window(index, squad.Members.Length) + Line.Outward * MuzzleClearance);
+        private bool SurfacePose(Squad squad,int index,Vector3 direction,
+            out Vector3 position,out Vector3 outward)
+        {
+            if(ResolveSurface(squad)&&GarrisonSurfaceLayout.TryPoint(surface.bounds,direction,index,targets.Length,
+                squad.transform.TransformPoint(Line.Center).y,out position,out outward))
+            {
+                position+=outward*MuzzleClearance;
+                return true;
+            }
+            outward=squad.transform.TransformDirection(Line.Outward);
+            position=squad.transform.TransformPoint(Line.Window(index,squad.Members.Length)+Line.Outward*MuzzleClearance);
+            return index>=0&&index<3&&(fallbackMask&(1<<index))!=0;
+        }
+        // Legacy geometry inspection entry point; no change to the weapon implementation.
+        internal Vector3 Muzzle(Squad squad,int index)
+        {
+            SurfacePose(squad,index,squad.transform.TransformDirection(Line.Outward),out var position,out _);
+            return position;
+        }
 
         private bool TryAim(Squad squad, Gun gun, int index, Unit target, out Vector3 point)
         {
             point = default;
             if (!NativeContacts.KnownEnemy(squad.Vehicle.HQ.Value, target) || target is Aircraft || target is Missile ||
                 !BuildingDamage.CanDamage(gun, target)) return false;
-            var origin = Muzzle(squad, index);
+            if(!SurfacePose(squad,index,target.transform.position-squad.transform.position,
+                out var origin,out var outward))return false;
             float range = Mathf.Min(500f, gun.info.targetRequirements.maxRange);
-            var outward = squad.transform.TransformDirection(Line.Outward);
             var enemy = target.GetComponent<Squad>();
             if (enemy == null)
             {
@@ -108,7 +141,8 @@ namespace NOInfantry.Squads
             }
             bool scan = Time.time >= nextScan;
             if (scan) nextScan = Time.time + .4f;
-            for (int i = 0; i < Mathf.Min(3, squad.Members.Length); i++)
+            ResolveSurface(squad);
+            for (int i = 0; i < squad.Members.Length; i++)
             {
                 var member = squad.Members[i];
                 if (!HasWindow(i) || !UrbanShelter.Inside(squad,i) || member.Part.hitPoints <= 0f || member.Model.Dead ||
@@ -166,12 +200,16 @@ namespace NOInfantry.Squads
                 int index = Array.FindIndex(squad.Members, m => m.Weapon == __instance||m.Secondary == __instance);
                 if(!UrbanShelter.Inside(squad,index))return true;
                 var windows = squad.ShelterWindows;
-                if (windows == null || squad.HoldFire) return false;
+                if (windows == null || squad.HoldFire || __instance.info.blastDamage > 0f) return false;
+                windows.ResolveSurface(squad);
                 if (!windows.HasWindow(index) || squad.Members[index].Part.hitPoints <= 0f) return false;
                 var muzzle = F.Get<Transform[]>(__instance, "muzzles")?[0];
                 if (muzzle == null) return false;
-                var position = windows.Muzzle(squad, index);
-                var outward = squad.transform.TransformDirection(windows.Line.Outward);
+                // Keep native gun behavior; only use the game scenery proxy location.
+                var contact=windows.targets[index];
+                var presentationDirection=squad.Server&&contact!=null?
+                    contact.transform.position-squad.transform.position:muzzle.forward;
+                if(!windows.SurfacePose(squad,index,presentationDirection,out var position,out var outward))return false;
                 var direction = muzzle.forward;
                 if (squad.Server)
                 {

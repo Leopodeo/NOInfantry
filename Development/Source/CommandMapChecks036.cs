@@ -122,7 +122,28 @@ namespace NOInfantry.Squads
                 world["airbases"]=new Newtonsoft.Json.Linq.JArray();
                 json=world.ToString();
             }
-            MissionGroup.Init();var key=new MissionKey("Infantry Map UI Fixture",MissionGroup.User);var args=new object[]{key,json,null,null};
+            MissionGroup.Init();
+            bool passengerProbe=Environment.GetCommandLineArgs().Any(arg=>arg=="--infantry-passenger-perf0910"||arg=="--infantry-passenger-bake0910"||arg=="--infantry-passenger-readout0911");
+            var key=new MissionKey("Infantry Map UI Fixture",MissionGroup.User);bool foundNative=false;
+            if(passengerProbe)
+            {
+                var group=MissionGroup.GetGroup("Free Flight");
+                if(group!=null){
+                    var freeKey=new MissionKey("Free Flight - Inverno Highlands",group);
+                    if(group.TryGetJson(freeKey,out var nativeJson)&&!string.IsNullOrEmpty(nativeJson)){
+                        key=freeKey;json=nativeJson;foundNative=true;
+                        Record("Using native Free Flight - Inverno Highlands mission.");
+                    }
+                }
+                if(!foundNative){
+                    var details=NuclearOption.SceneLoading.MapLoader.i.Maps.First(m=>m.MapName.IndexOf("Inverno",StringComparison.OrdinalIgnoreCase)>=0);
+                    var world=Newtonsoft.Json.Linq.JObject.Parse(json);
+                    world["MapKey"]["Path"]=details.JsonKey.Path;world["MapKey"]["Type"]=details.JsonKey.Type.ToString();
+                    json=world.ToString();
+                    Record("Using native Inverno map key "+details.JsonKey);
+                }
+            }
+            var args=new object[]{key,json,null,null};
             Check((bool)AccessTools.Method(typeof(MissionSaveLoad),"TryReadJson").Invoke(null,args),"Native map mission did not parse");var mission=(Mission)args[2];
             AccessTools.Method(typeof(Mission),"SetupNewMission").Invoke(mission,new object[]{mission});
             var patch=new Harmony("NOInfantry.Map036Fixture");
@@ -134,13 +155,15 @@ namespace NOInfantry.Squads
             patch.Patch(AccessTools.Method(typeof(Player),"HQChanged"),prefix:new HarmonyMethod(typeof(CommandMapChecks036),nameof(Skip)));
             try
             {
-                bool cpuProbe=Environment.GetCommandLineArgs().Contains("--infantry-perf060");
+                bool cpuProbe=Environment.GetCommandLineArgs().Contains("--infantry-perf060")||passengerProbe;
                 // Follow SinglePlayerMenu's native order for an actual mission:
                 // select first, then let OnStartServer start it once.
                 if(cpuProbe||reprisal)MissionManager.SetMission(mission,false);
                 await net.StartHostAsync(new HostOptions(SocketType.Offline,GameState.SinglePlayer,mission.MapKey));
                 if(!cpuProbe&&!reprisal){MissionManager.SetMission(mission,false);MissionManager.StartMission();}
                 await UniTask.Delay(600);
+                if(Environment.GetCommandLineArgs().Contains("--infantry-passenger-readout0911")){await PassengerReadoutProbe0911.Run(mission);return;}
+                if(passengerProbe){await PassengerPerfProbe0910.Run(mission,Environment.GetCommandLineArgs().Contains("--infantry-passenger-bake0910"));return;}
                 if(k92){await CheckK92(mission);return;}
                 if(observeAir&&Environment.GetCommandLineArgs().Contains("--infantry-reprisal413"))
                 {

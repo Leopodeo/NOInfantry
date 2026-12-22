@@ -57,7 +57,7 @@ namespace NOInfantry.Squads
         internal float Yaw,Started,Interval,ReceivedAt;
         private float regroupSince=-1;
         internal bool Gathering, RopeMode;internal int Portal;
-        internal byte JumpMode;internal bool HasLZ;internal GlobalPosition LZ;
+        internal byte JumpMode;internal bool HasLZ;internal GlobalPosition LZ;internal bool VerticalSpawnDescent;
         internal FlightMember[] Members;
         private BayDoor[] doors;
         private bool unsafeNotice;
@@ -931,10 +931,10 @@ namespace NOInfantry.Squads
                     var before=s.transform.TransformPoint(m.Position);
                     if(m.Phase==FlightPhase.Chute)
                     {
-                        if(JumpMode>0)m.Velocity=ParaFlight.Glide(this,s,m,i,dt,carrier);
+                        if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.Glide(this,s,m,i,dt,carrier);
                         else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,true,Plugin.ChuteSpeed.Value);
                     }
-                    else if(JumpMode>0)m.Velocity=ParaFlight.BodyGlide(this,s,m,i,dt);
+                    else if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.BodyGlide(this,s,m,i,dt);
                     else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,false,Plugin.ChuteSpeed.Value);
                     var motion=s.transform.TransformDirection(m.Velocity*dt);RaycastHit hit;
                     if(FallHit(s,carrier,before,motion,out hit))
@@ -953,7 +953,7 @@ namespace NOInfantry.Squads
                             m.Velocity=s.transform.InverseTransformDirection(slide);m.Phase=FlightPhase.Chute;m.Age=Mathf.Max(.5f,m.Age);continue;
                         }
                         var foot=hit.point+Vector3.up*.04f;
-                        if (JumpMode>0 && WalkSurface.Owner(hit.collider) is Building)
+                        if (JumpMode>0 && !VerticalSpawnDescent && WalkSurface.Owner(hit.collider) is Building)
                         {
                             m.NextGlideProbe=0;
                             var heading=ParaFlight.Horizontal(s.transform.TransformDirection(m.Velocity));
@@ -961,7 +961,7 @@ namespace NOInfantry.Squads
                             m.Velocity=s.transform.InverseTransformDirection(heading+Vector3.up*.8f);
                             continue;
                         }
-                        if(JumpMode>0&&!ParaFlight.SlotClear(this,s,i,foot,2.6f,false))
+                        if(JumpMode>0&&!VerticalSpawnDescent&&!ParaFlight.SlotClear(this,s,i,foot,2.6f,false))
                         {
                             m.HasGlideAim=false;m.NextGlideProbe=0;
                             m.Position=s.transform.InverseTransformPoint(foot+Vector3.up*.45f);

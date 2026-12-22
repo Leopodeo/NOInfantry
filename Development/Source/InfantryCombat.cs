@@ -33,6 +33,9 @@ namespace NOInfantry.Squads
         private float coverTravelUntil;
         private int pressure;
         private Unit attacker;
+        private readonly SquadMorale morale=new SquadMorale();
+        private bool moraleWalk;
+        internal float MoraleRestUntil {get; private set;}
 
         internal void Hit(Squad squad,Member victim,Unit source)
         {
@@ -240,6 +243,7 @@ namespace NOInfantry.Squads
         {
             if(!WalkingToCover)return;
             WalkingToCover=false;
+            moraleWalk=false;
             squad.RememberHold();
             if(squad.LocalPath!=null)squad.LocalPath.Cancelled=true;
             squad.LocalPath=null;
@@ -271,7 +275,15 @@ namespace NOInfantry.Squads
             }
 
             bool reached=canContinue&&delta.sqrMagnitude<=1f;
+            bool withdrawn=moraleWalk;
             CancelCoverWalk(squad);
+            if(withdrawn)
+            {
+                if(resumeGoal&&!squad.HasPendingObjective)NavigationPolicy.RememberObjective(squad,previousGoal);
+                MoraleRestUntil=Time.time+12f;
+                if(reached)UrbanShelter.TryTakeCombatCover(squad);
+                return !WalkingToCover;
+            }
             if(resumeGoal&&CanMove(squad))
                 GroundMovement.SetDestination(squad,previousGoal);
             if(reached&&building)
@@ -361,10 +373,41 @@ namespace NOInfantry.Squads
             }
         }
 
+        private void ObserveMorale(Squad squad)
+        {
+            // Use damage/count state from the real game; smoke does not affect
+            // vision, weapon accuracy, projectiles or any native damage logic.
+            bool direct=Plugin.CombatReactions.Value&&UnderFire&&HasRecentGroundContact(squad);
+            if(!morale.Observe(squad.AliveCount,squad.Members.Length,direct))return;
+            MoraleCloud.Emit(squad);
+            InfantryDiagnostics.Event("morale_smoke",squad,"squad strength below 60 percent");
+            if(WalkingToCover||UrbanShelter.IsApproaching(squad)||squad.ShelterSlots!=null||
+                !CanMove(squad,requireAutonomy:false))return;
+            // Retreat is an ordinary game locomotion order in the opposite
+            // direction of the squad's visual heading. Existing ground and
+            // route validation prevents movement through obstacles/cliffs.
+            var at=squad.transform.position;
+            var backward=-squad.transform.forward;backward.y=0f;
+            if(backward.sqrMagnitude<.01f)return;
+            backward.Normalize();
+            for(float distance=12;distance>=4;distance-=4)
+            {
+                if(!TryCoverGround(squad,at+backward*distance,out var ground))continue;
+                if(!WalkToCover(squad,ground,false,idleApproach:!squad.AutonomousObjectives))continue;
+                moraleWalk=true;ClearCoverPosts(squad);FlankMask=0;Returning=false;
+                InfantryDiagnostics.Event("morale_withdraw",squad,"short backward movement using existing cover walk");
+                return;
+            }
+            // Existing nearby cover behavior is the fallback where the game
+            // navigation check refuses the short backward move.
+            UrbanShelter.TryTakeCombatCover(squad);
+        }
         internal bool Tick(Squad squad)
         {
             PausedAdvance=false;
+            ObserveMorale(squad);
             if(WalkingToCover)return TickCoverWalk(squad);
+            if(Time.time<MoraleRestUntil)return true;
             if(!Plugin.CombatReactions.Value)
             {if(UnderFire){Reset();CombatProne.Apply(squad,0);}return false;}
             ObserveEngagement(squad);
@@ -460,7 +503,7 @@ namespace NOInfantry.Squads
 
         internal void Interrupt(Squad squad,bool clearManualCover=true)
         {
-            if(clearManualCover)manualCoverUntil=0;
+            if(clearManualCover){manualCoverUntil=0;MoraleRestUntil=0;}
             CancelCoverWalk(squad);
             ClearCoverPosts(squad);
             distantCoverUntil=0f;
@@ -493,7 +536,7 @@ namespace NOInfantry.Squads
             groundContact=null;
             lastGroundContact=float.NegativeInfinity;
             underFireUntil=coverUntil=distantCoverUntil=nextCover=nextFlank=nextStance=nextShelter=0;
-            WalkingToCover=building=passiveShelter=resumeGoal=false;
+            WalkingToCover=building=passiveShelter=resumeGoal=moraleWalk=false;
             CoverFeet=null;CoverPoses=null;
             PausedAdvance=false;pressure=0;FlankMask=ProneMask=0;Returning=false;
             Set(false,Vector3.zero);

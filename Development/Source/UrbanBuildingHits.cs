@@ -9,22 +9,48 @@ namespace NOInfantry.Squads
     [HarmonyPatch(typeof(MapBuilding),nameof(MapBuilding.TakeDamage))]
     internal static class UrbanBuildingHits
     {
-        private static void Prefix(MapBuilding __instance,MapBuildingSet ___buildingSet,
-            float __0,float __1,float __2,float __3,float __4,PersistentID __5)
+        // A game-only shelter damage rule. Only actual loss of building HP can
+        // trigger a random virtual occupant penalty; no weapon inputs are used.
+        internal const float OccupantPenaltyChance=.25f;
+        internal const float OccupantHealthPenalty=20f;
+        private struct Observation
         {
-            if(___buildingSet==null||!___buildingSet.IsServer||
-                !UrbanShelter.TryGetOccupiedSquad(__instance,out var squad))return;
+            internal Squad Squad;
+            internal float Before;
+        }
 
-            // Relay one hit to one occupant before the native impact can destroy the shelter.
-            // UnitPart applies the existing shelter protection and handles damage attribution.
+        internal static bool ShouldPenalize(float before,float after,float roll) =>
+            !float.IsNaN(before)&&!float.IsNaN(after)&&before>after&&roll>=0f&&roll<OccupantPenaltyChance;
+
+        private static void Prefix(MapBuilding __instance,MapBuildingSet ___buildingSet,
+            float ___hitPoints,out Observation __state)
+        {
+            __state=default;
+            if(___buildingSet==null||!___buildingSet.IsServer||___hitPoints<=0f||
+                !UrbanShelter.TryGetOccupiedSquad(__instance,out var squad))return;
+            __state=new Observation{Squad=squad,Before=___hitPoints};
+        }
+
+        private static void Postfix(float ___hitPoints,Observation __state)
+        {
+            var squad=__state.Squad;
+            if(squad==null||squad.Vehicle.disabled||squad.ShelterSlots==null||
+                !ShouldPenalize(__state.Before,___hitPoints,UnityEngine.Random.value))return;
+
+            // Choose uniformly among living indoor members, not always index 0.
+            int selected=-1,eligible=0;
             for(int i=0;i<squad.Members.Length;i++)
             {
                 var member=squad.Members[i];
                 if(!UrbanShelter.Inside(squad,i)||member.Part.hitPoints<=0||member.Model.Dead||
                     FieldOperators.Detached(member))continue;
-                member.Part.TakeDamage(__0,__1,__2,__3,__4,__5);
-                return;
+                if(UnityEngine.Random.Range(0,++eligible)==0)selected=i;
             }
+            if(selected<0)return;
+            var part=squad.Members[selected].Part;
+            part.hitPoints=UnityEngine.Mathf.Max(0f,part.hitPoints-OccupantHealthPenalty);
+            SquadNet.Dirty=true;
+            // Normal squad update owns casualties and replicated health.
         }
     }
 

@@ -18,7 +18,7 @@ namespace NOInfantry.Squads
             Player player;if(!GameManager.GetLocalPlayer<Player>(out player)||player?.HQ==null)return null;
             Book book;if(!books.TryGetValue(player.HQ,out book)&&create)books[player.HQ]=book=new Book();return book;
         }
-        internal static void Reset()=>books.Clear();
+        internal static void Reset(){books.Clear();nextPoll=0;}
         internal static bool HasZones=>Current()?.Zones.Count>0;
         internal static IEnumerable<Zone> All{get{var book=Current();return book==null?(IEnumerable<Zone>)empty:book.Zones;}}
         internal static Zone Active{get{var book=Current();return book?.Zones.Find(z=>z.Id==book.Active);}}
@@ -48,8 +48,8 @@ namespace NOInfantry.Squads
         internal static void EnsureAircraft()
         {
             var book=Current();var zone=Active;if(book==null||zone==null)return;
-            Aircraft a;if(!GameManager.GetLocalAircraft(out a)||a==null||!Transport.Supported(a.definition)||book.LastAircraft==a.persistentID.Id)return;
-            book.LastAircraft=a.persistentID.Id;ParachutePlan.Request(a,zone.Native?(byte)2:ParachutePlan.MarkLandingZone,true,zone.Point);
+            Aircraft a;if(!GameManager.GetLocalAircraft(out a)||a==null||a.disabled||!a.persistentID.IsValid||!Transport.Supported(a.definition)||book.LastAircraft==a.persistentID.Id)return;
+            if(ParachutePlan.Request(a,zone.Native?(byte)2:ParachutePlan.MarkLandingZone,true,zone.Point))book.LastAircraft=a.persistentID.Id;
         }
         internal static void ForRelease(Aircraft a)
         {
@@ -65,27 +65,28 @@ namespace NOInfantry.Squads
             if(Time.unscaledTime<nextPoll)return;nextPoll=Time.unscaledTime+.35f;
             var book=Current();if(book==null||book.Zones.Count==0)return;
             Player player;if(!GameManager.GetLocalPlayer<Player>(out player)||player?.HQ==null)return;
+            if(book.LastAircraft==0)EnsureAircraft();
             bool changed=false;
             foreach(var zone in book.Zones.ToArray())
             {
                 foreach(var squad in Squad.Live)
-                    if(squad!=null&&squad.Vehicle.HQ.Value==player.HQ&&!squad.Vehicle.disabled&&squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&squad.Flight.HasLZ&&
+                    if(squad!=null&&squad.Vehicle!=null&&squad.Vehicle.HQ.Value==player.HQ&&!squad.Vehicle.disabled&&squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&squad.Flight.HasLZ&&
                        Vector3.Distance(squad.Flight.LZ.ToLocalPosition(),zone.Point.ToLocalPosition())<1f)
                         zone.Flights.Add(squad.Vehicle.persistentID.Id);
                 if(zone.Flights.Count==0)continue; // untouched future plans stay visible
                 bool airborne=false;
                 foreach(var id in zone.Flights)
                 {
-                    var squad=Squad.Live.FirstOrDefault(s=>s!=null&&s.Vehicle.persistentID.Id==id);
+                    var squad=Squad.Live.FirstOrDefault(s=>s!=null&&s.Vehicle!=null&&s.Vehicle.persistentID.Id==id);
                     if(squad==null||squad.Vehicle.disabled||squad.Mode!=SquadMode.Paradropping||squad.Flight==null)continue;
-                    if(squad.Flight.Members.Any(m=>m.Phase!=FlightPhase.Landing&&m.Phase!=FlightPhase.Assembling&&m.Phase!=FlightPhase.Ready&&m.Phase!=FlightPhase.Dead))
+                    if(squad.Flight.Members!=null&&squad.Flight.Members.Any(m=>m!=null&&m.Phase!=FlightPhase.Landing&&m.Phase!=FlightPhase.Assembling&&m.Phase!=FlightPhase.Ready&&m.Phase!=FlightPhase.Dead))
                     {airborne=true;break;}
                 }
                 if(airborne)continue;
                 book.Zones.Remove(zone);changed=true;
                 if(book.Active==zone.Id){book.Active=0;book.LastAircraft=0;}
                 foreach(var id in zone.Flights)
-                {var squad=Squad.Live.FirstOrDefault(s=>s!=null&&s.Vehicle.persistentID.Id==id);if(squad!=null)TeamLandingZones.Complete(squad);}
+                {var squad=Squad.Live.FirstOrDefault(s=>s!=null&&s.Vehicle!=null&&s.Vehicle.persistentID.Id==id);if(squad!=null)TeamLandingZones.Complete(squad);}
                 Aircraft a;if(GameManager.GetLocalAircraft(out a)&&a!=null)
                 {var plan=ParachutePlan.For(a);if(plan.HasLZ&&Vector3.Distance(plan.LZ.ToLocalPosition(),zone.Point.ToLocalPosition())<1f)ParachutePlan.Request(a,plan.Mode,false,default(GlobalPosition));}
             }
@@ -110,3 +111,6 @@ namespace NOInfantry.Squads
         }
     }
 }
+
+
+

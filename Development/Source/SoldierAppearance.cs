@@ -18,6 +18,7 @@ namespace NOInfantry.Squads
         private Renderer[] originals;
         private Renderer[] standingProxies;
         private bool seatingProxiesHidden;
+        private GameObject factionVisual;private InfantryFactionLook factionLook;private bool factionSpecial;
         private Vector3 previous;
         private Unit motionCarrier;
         private GroundTransportHatch rearDoor;
@@ -94,8 +95,35 @@ namespace NOInfantry.Squads
             float phase=(Time.time+squad.Vehicle.persistentID.Id%17)*.067f+(index/2)*.13f+(index%2)*.5f;
             return Mathf.Repeat(phase,1f)<.5f;
         }
+        private CrashRagdollVisual crashRagdoll;
+        private float crashBegan;
+        internal void BeginCrashRagdoll(Aircraft carrier,int seat)
+        {
+            if(crashRagdoll!=null||member==null||member.Model.Dead||!CrashRagdollVisual.Available)return;
+            GameObject rig=visual;
+            bool temporary=rig==null;
+            if(temporary)
+            {
+                rig=CreateVisual(member.Role,transform,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));
+                if(rig==null)return;
+                var pose=rig.GetComponentInChildren<Animation>();if(pose!=null&&pose["Idle"]!=null){pose.Play("Idle");pose.Sample();pose.Stop();}
+            }
+            try{crashRagdoll=CrashRagdollVisual.Spawn(rig,carrier,transform,seat);}
+            finally{if(temporary&&rig!=null)Destroy(rig);}
+            if(crashRagdoll==null)return;
+            crashBegan=Time.time;
+            if(visual!=null)visual.SetActive(false);
+        }
         private bool DeathVisual(bool leaveBody)
         {
+            if(crashRagdoll!=null)
+            {
+                // Existing casualty callback remains authoritative; its earlier
+                // crash visual becomes the one corpse rather than spawning another.
+                crashRagdoll.Detach(leaveBody);crashRagdoll=null;
+                if(visual!=null)visual.SetActive(false);
+                return true;
+            }
             if(visual==null||animation==null||animation["Death"]==null)return false;
             if(Plugin.LeaveBodies.Value&&leaveBody&&visual.activeInHierarchy)
             {
@@ -245,8 +273,8 @@ namespace NOInfantry.Squads
             ropePose=new RopeGripPose(visual);
             weaponPose=new WeaponAimPose(visual,member);spotterPose=new SpottingScopePose(visual,member);
             var detailed=visual.GetComponentsInChildren<Renderer>(true).Concat(crew).ToArray();
-            member.Model.LOD.SetLODs(distant.Length>0 ? new[]{new LOD(.018f,detailed),new LOD(.0006f,distant)} :
-                new[]{new LOD(.0006f,detailed)});
+            member.Model.LOD.SetLODs(distant.Length>0 ? new[]{new LOD(SoldierModel.DetailedLODHeight,detailed),new LOD(SoldierModel.DistantLODHeight,distant)} :
+                new[]{new LOD(SoldierModel.DistantLODHeight,detailed)});
             member.Model.LOD.RecalculateBounds();previous=transform.position;current=null;
         }
         private void SelectBaseClip(string clip)
@@ -564,18 +592,34 @@ namespace NOInfantry.Squads
             Vector3 displacement=VisualDisplacement(index);
             float turn=Mathf.DeltaAngle(previousYaw,transform.eulerAngles.y);previousYaw=transform.eulerAngles.y;
             if(visual==null)return;
-            FactionUniform.Apply(visual,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));
+            var look=FactionUniform.For(squad.Vehicle);bool special=FactionUniform.Special(squad.Spec);
+            if(factionVisual!=visual||factionLook!=look||factionSpecial!=special)
+            {
+                FactionUniform.Apply(visual,look,special);
+                factionVisual=visual;factionLook=look;factionSpecial=special;
+            }
             // Recovered members keep their live ground LODGroup aboard.
             // Its long-distance impostor is a standing rifleman, never seated.
             // Keep the close passenger rig and restore the distant LOD on exit.
             bool carried=squad.Mode==SquadMode.Carried;
-            if(seatingProxiesHidden!=carried&&standingProxies!=null)
+            bool hideProxies=carried||crashRagdoll!=null;
+            if(seatingProxiesHidden!=hideProxies&&standingProxies!=null)
             {
                 foreach(var renderer in standingProxies)
-                    if(renderer!=null)renderer.forceRenderingOff=carried;
-                seatingProxiesHidden=carried;
+                    if(renderer!=null)renderer.forceRenderingOff=hideProxies;
+                seatingProxiesHidden=hideProxies;
             }
-            bool visible=!member.Model.Dead&&member.Model.LOD.enabled;
+            bool crashVisible=crashRagdoll!=null;
+            if(crashVisible&&!member.Model.Dead&&Time.time-crashBegan>.35f&&squad.Mode!=SquadMode.Ejected&&squad.Mode!=SquadMode.Carried)
+            {
+                // A surviving passenger keeps the pre-existing gameplay
+                // journey, and gets their ordinary pose back when grounded/out.
+                bool stillInside=squad.Mode==SquadMode.Deploying&&squad.Deployment!=null&&!squad.Deployment.Outside(index)||
+                    squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&squad.Flight.Members[index].Phase==FlightPhase.Waiting||
+                    squad.Mode==SquadMode.Boarding&&squad.Boarding!=null&&squad.Boarding.Phases[index]>=2&&squad.Boarding.Phases[index]<=5;
+                if(!stillInside){Destroy(crashRagdoll.gameObject);crashRagdoll=null;crashVisible=false;}
+            }
+            bool visible=!crashVisible&&!member.Model.Dead&&member.Model.LOD.enabled;
             if(visual.activeSelf!=visible)visual.SetActive(visible);
             foreach(var r in originals)if(r!=null&&!r.forceRenderingOff)r.forceRenderingOff=true;
             weaponPose?.UpdateFlash();
@@ -591,7 +635,7 @@ namespace NOInfantry.Squads
             if(!portable)sight?.Hide();
             bool crossingDoor=!detached && rearDoor!=null &&
                 (squad.Mode==SquadMode.Deploying||squad.Mode==SquadMode.Boarding);
-            if(closeSampling&&(!portable&&!crossingDoor||!InfantryViewCache.Near(transform.position,Plugin.AnimationDistance.Value)))
+            if(closeSampling&&(!portable&&!crossingDoor||!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,member.Model.LOD.size)))
                 SetCloseSampling(false);
             weaponPose?.OperatorVisibility(atControls||portable);
             if(detached)
@@ -612,6 +656,14 @@ namespace NOInfantry.Squads
                 (animationCamera.transform.position-transform.position).sqrMagnitude>
                 Plugin.AnimationDistance.Value*Plugin.AnimationDistance.Value)return;
             if(Plugin.OffscreenAnimationBudget.Value&&!InfantryViewCache.Visible(transform.position,Plugin.AnimationDistance.Value))return;
+            // Ordinary distant walking is handled by the single-renderer low
+            // LOD in SoldierModel. Only run imported clips and IK if the
+            // detailed model is plausibly rendered (including optical zoom).
+            if(!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,member.Model.LOD.size))
+            {
+                if(closeSampling)SetCloseSampling(false);
+                return;
+            }
             // The first visible render may resample the crouch over our hand pose.
             if(portable||crossingDoor)SetCloseSampling(true);
             bool loading=member.Weapon is Gun visualGun && visualGun.GetAmmoLoaded()==0 && visualGun.GetReloadProgress()>0f;

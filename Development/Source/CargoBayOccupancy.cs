@@ -115,7 +115,9 @@ namespace NOInfantry.Squads
             seat=SeatMap(a,bays)[slot];return true;
         }
 
-        internal static int PhysicalSeat(Aircraft a,int slot){var bays=ForLoadout(a);if(bays==Bays.None)return slot;var map=SeatMap(a,bays);if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");return map[slot];}
+        internal static int PhysicalSeat(Aircraft a,int slot)=>PhysicalSeat(a,slot,ForLoadout(a));
+        // Presentation callers may reuse the verified loadout snapshot for one pose pass.
+        internal static int PhysicalSeat(Aircraft a,int slot,Bays bays){if(bays==Bays.None)return slot;var map=SeatMap(a,bays);if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");return map[slot];}
         internal static int Doors(Aircraft a)
         {
             if(a==null)return 7;

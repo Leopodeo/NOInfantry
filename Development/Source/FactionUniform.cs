@@ -11,6 +11,7 @@ namespace NOInfantry.Squads
     internal sealed class FactionUniform : MonoBehaviour
     {
         private static readonly Dictionary<(Material,InfantryFactionLook,bool,bool),Material> uniforms=new Dictionary<(Material,InfantryFactionLook,bool,bool),Material>();
+        private static readonly Dictionary<(Texture,InfantryFactionLook,bool,bool),Texture2D> uniformImages=new Dictionary<(Texture,InfantryFactionLook,bool,bool),Texture2D>();
         private static readonly Dictionary<InfantryFactionLook,Material> insignia=new Dictionary<InfantryFactionLook,Material>();
         private static readonly Dictionary<(Mesh,string),Mesh> patches=new Dictionary<(Mesh,string),Mesh>();
         private Renderer[] renderers; private Material[][] original;
@@ -71,7 +72,14 @@ namespace NOInfantry.Squads
             bool native=tex.name.Equals("soldier1_b",StringComparison.OrdinalIgnoreCase), atlas=tex.name.IndexOf("InfantryPalette",StringComparison.OrdinalIgnoreCase)>=0;
             if(!native&&!atlas)return m;
             if(uniforms.TryGetValue((m,look,special,head),out var cached))return cached;
-            var dst=atlas?Read(tex,1536,2304):Read(tex); var px=dst.GetPixels32(); int w=dst.width,h=dst.height;
+            var imageKey=(tex,look,special,native&&head);
+            if(!uniformImages.TryGetValue(imageKey,out var dst)||!dst)
+            {
+            string bakeKey=atlas?"atlas:"+tex.name+":"+tex.width+"x"+tex.height+":"+look+":"+special:null;
+            dst=atlas?VisualBakeCache0910.ReadTexture(bakeKey,1536,2304,false):null;
+            if(!dst)
+            {
+            dst=atlas?Read(tex,1536,2304):Read(tex); var px=dst.GetPixels32(); int w=dst.width,h=dst.height;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++) {
                 int i=y*w+x; Color32 c=px[i]; float lum=(.25f*c.r+.60f*c.g+.15f*c.b)/255f;
                 if(atlas) {
@@ -112,7 +120,12 @@ namespace NOInfantry.Squads
                     px[i]=Color32.Lerp(c,adjusted,fabric);
                 }
             }
-            dst.SetPixels32(px); dst.name="NOInfantry "+look+(special?" Special Ops":"")+" "+tex.name;dst.filterMode=tex.filterMode;dst.wrapMode=tex.wrapMode;dst.anisoLevel=atlas?4:tex.anisoLevel;dst.Apply(true,true);
+            if(atlas)VisualBakeCache0910.ExportTexture(bakeKey,w,h,false,px);
+            dst.SetPixels32(px);
+            }
+            dst.name="NOInfantry "+look+(special?" Special Ops":"")+" "+tex.name;dst.filterMode=tex.filterMode;dst.wrapMode=tex.wrapMode;dst.anisoLevel=atlas?4:tex.anisoLevel;dst.Apply(true,true);
+            uniformImages[imageKey]=dst;
+            }
             var clone=new Material(m){name= m.name+" / "+look+(special?" Special Ops":""),enableInstancing=true};if(clone.HasProperty("_BaseMap"))clone.SetTexture("_BaseMap",dst);if(clone.HasProperty("_MainTex"))clone.SetTexture("_MainTex",dst);if(atlas)ArtSurface.Uniform(clone);else ArtSurface.NativeBody(clone,head);uniforms[(m,look,special,head)]=clone;return clone;
         }
         private static byte B(float value)=>(byte)Mathf.Clamp(Mathf.RoundToInt(value),0,255);

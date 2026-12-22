@@ -172,6 +172,8 @@ namespace NOInfantry.Squads
             foreach(var mount in loadout.WeaponSlots())
             {
                 var info=mount?.info;
+                if(SupplyGlideStore.IsStore(info)){if(AICargoLogistics0912.HasNearbyDemand(a))return true;continue;}
+                if(ReconDroneRack.IsStore(info))continue;
                 if(info!=null&&(info.rearmShip||info.rearmGround)&&
                     supply.TryGetUnitNeedingRearm(info.rearmShip,info.rearmGround,out _)) return true;
             }
@@ -188,6 +190,7 @@ namespace NOInfantry.Squads
                     if(Catalog.InfantryMount(__result.WeaponSlots()[i]))__result.WeaponSlots()[i]=null;
 
                 var aircraft=F.Get<Aircraft>(__instance,"aircraft");
+                AICargoLogistics0912.Prepare(aircraft,__0,__result);
                 if(!Plugin.AllowAIInfantryLoadouts.Value||!AllowsRelease(aircraft)||!Catalog.Ready||aircraft==null||
                     aircraft.Player!=null||aircraft.NetworkHQ==null||KarTransport.Is(aircraft.definition)||!Transport.Supported(aircraft.definition)||
                     NativeLogisticsNeeded(aircraft,__result)) return;
@@ -204,7 +207,7 @@ namespace NOInfantry.Squads
                 for(int i=0;i<Math.Min(sets.Length,__result.WeaponSlots().Count);i++)
                 {
                     var mount=__result.WeaponSlots()[i];
-                    if(!CargoBayOccupancy.Native(sets[i],__result.mounts[i]))continue;
+                    if(ReconDroneRack.IsStore(mount?.info)||SupplyGlideStore.IsStore(mount?.info)||!CargoBayOccupancy.Native(sets[i],__result.mounts[i]))continue;
                     displaced.Add((i,__result.mounts[i]));
                     __result.WeaponSlots()[i]=null;
                 }

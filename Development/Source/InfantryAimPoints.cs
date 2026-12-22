@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -9,7 +11,9 @@ namespace NOInfantry.Squads
 {
     // Keep native lead, gravity, drag and observed-shot correction. Only replace
     // the target position: a squad root is empty space, not a damageable soldier.
-    // Not registered: leave the native game implementation in place.
+    // Registered at startup by InfantryAimPointInstall (after Plugin's PatchAll),
+    // only when the native AimSolver layout matches; otherwise the native
+    // implementation stays in place and a warning is logged.
     internal static class InfantryAimPoints
     {
         internal static bool Enabled=true; // Isolated before/after damage fixture only.
@@ -23,8 +27,11 @@ namespace NOInfantry.Squads
         {return m!=null&&m.Part!=null&&m.Part.hitPoints>0&&m.Model!=null&&!m.Model.Dead&&m.Hitbox!=null&&m.Hitbox.enabled;}
 
         [HarmonyPriority(Priority.First)]
-        private static bool Prefix(AimSolver __instance,ref float __0,ref Vector3 __result)
+        internal static bool Prefix(AimSolver __instance,ref float __0,ref Vector3 __result)
         {
+            // Native solvers on non-infantry weapons are never touched.
+            var owner=F.Get<Unit>(__instance,"attachedUnit");
+            if(owner==null||owner.GetComponent<Squad>()==null)return true;
             var muzzle=F.Get<Transform>(__instance,"firingTransform");
             var target=F.Get<Unit>(__instance,"currentTarget");
             if(muzzle!=null&&target!=null&&!target.disabled&&F.Get<Unit>(__instance,"attachedUnit")!=null&&
@@ -106,7 +113,7 @@ namespace NOInfantry.Squads
                 return selected.Member.Hitbox.transform.TransformPoint(selected.Member.Hitbox.center).ToGlobalPosition();
             return unit.transform.position.ToGlobalPosition();
         }
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var velocity=AccessTools.PropertyGetter(typeof(Rigidbody),nameof(Rigidbody.linearVelocity));var speed=AccessTools.Field(typeof(Unit),"speed");bool first=true,firstSpeed=true;
             foreach(var code in Rewrite(instructions,nameof(TargetPosition)))
@@ -144,15 +151,69 @@ namespace NOInfantry.Squads
             if(matches!=1)throw new InvalidOperationException("Native AimSolver target-position layout changed; expected one Unit position read, found "+matches);
         }
     }
-    // Not registered: leave the native game implementation in place.
+    // Registered by InfantryAimPointInstall when exactly one native AimSolver
+    // method both reads the Unit position and touches observedBullet.
     internal static class InfantryObservedAimPoints
     {
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {return InfantryAimPoints.Rewrite(instructions,nameof(InfantryAimPoints.ObservedPosition));}
-        private static bool Prefix(AimSolver __instance)
+        internal static bool Prefix(AimSolver __instance)
         {
+            var owner=F.Get<Unit>(__instance,"attachedUnit");
+            if(owner==null||owner.GetComponent<Squad>()==null)return true;
             var target=F.Get<Unit>(__instance,"currentTarget");
             return target!=null&&!target.disabled&&F.Get<object>(__instance,"observedBullet")!=null;
+        }
+    }
+
+    // Applies the per-soldier aim patches. Every step is validated against the
+    // installed game before patching, so a changed AimSolver leaves the native
+    // behaviour untouched instead of throwing during startup.
+    internal static class InfantryAimPointInstall
+    {
+        private static readonly MethodInfo UnitPosition=AccessTools.Method(typeof(GlobalPositionExtensions),"GlobalPosition",new[]{typeof(Unit)});
+        private static int Reads(List<CodeInstruction> body){int n=0;if(UnitPosition==null)return 0;foreach(var c in body)if(c.Calls(UnitPosition))n++;return n;}
+        private static bool Touches(List<CodeInstruction> body,string field){foreach(var c in body){var f=c.operand as FieldInfo;if(f!=null&&f.Name==field)return true;}return false;}
+        private static bool DryRun(Func<IEnumerable<CodeInstruction>,IEnumerable<CodeInstruction>> transpiler,List<CodeInstruction> body,out string why)
+        {
+            try{transpiler(body.Select(c=>new CodeInstruction(c)).ToList()).ToList();why=null;return true;}
+            catch(Exception e){why=e.Message;return false;}
+        }
+        internal static void Install(Harmony harmony)
+        {
+            try
+            {
+                var native=AccessTools.Method(typeof(AimSolver),"GetAimVector");
+                if(native==null||UnitPosition==null){Plugin.Log.LogWarning("Per-soldier aim points unavailable: AimSolver.GetAimVector or GlobalPosition(Unit) not found. Native aim kept.");return;}
+                var body=PatchProcessor.GetOriginalInstructions(native);
+                if(!DryRun(InfantryAimPoints.Transpiler,body,out var why))
+                {Plugin.Log.LogWarning("Per-soldier aim points unavailable: "+why+" Native aim kept.");return;}
+                harmony.Patch(native,prefix:new HarmonyMethod(typeof(InfantryAimPoints),"Prefix"){priority=Priority.First},
+                    transpiler:new HarmonyMethod(typeof(InfantryAimPoints),"Transpiler"));
+                Plugin.Log.LogInfo("Per-soldier aim points installed on AimSolver.GetAimVector.");
+                InstallObserved(harmony,native);
+            }
+            catch(Exception ex){Plugin.Log.LogWarning("Per-soldier aim points failed to install; native aim kept: "+ex.Message);}
+        }
+        private static void InstallObserved(Harmony harmony,MethodBase vector)
+        {
+            try
+            {
+                MethodInfo found=null;int candidates=0;List<CodeInstruction> foundBody=null;
+                foreach(var m in AccessTools.GetDeclaredMethods(typeof(AimSolver)))
+                {
+                    if(m==vector||m.IsAbstract||m.IsGenericMethod)continue;
+                    List<CodeInstruction> b;try{b=PatchProcessor.GetOriginalInstructions(m);}catch{continue;}
+                    if(Reads(b)==1&&Touches(b,"observedBullet")){found=m;foundBody=b;candidates++;}
+                }
+                if(candidates!=1){Plugin.Log.LogWarning("Observed-shot aim correction left native: "+candidates+" candidate AimSolver methods (expected 1).");return;}
+                if(!DryRun(InfantryObservedAimPoints.Transpiler,foundBody,out var why))
+                {Plugin.Log.LogWarning("Observed-shot aim correction left native: "+why);return;}
+                harmony.Patch(found,prefix:new HarmonyMethod(typeof(InfantryObservedAimPoints),"Prefix"),
+                    transpiler:new HarmonyMethod(typeof(InfantryObservedAimPoints),"Transpiler"));
+                Plugin.Log.LogInfo("Per-soldier observed-shot correction installed on AimSolver."+found.Name+".");
+            }
+            catch(Exception ex){Plugin.Log.LogWarning("Observed-shot aim correction failed to install; native kept: "+ex.Message);}
         }
     }
 }

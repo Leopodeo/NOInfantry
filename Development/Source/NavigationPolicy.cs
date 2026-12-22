@@ -29,7 +29,7 @@ namespace NOInfantry.Squads
         {
             if(s==null)return true;
             if(!s.Initialized||s.Vehicle.disabled||s.Mode!=SquadMode.Ground)return false;
-            return player!=null||(s.GroundPickupCarrier==null&&s.AutonomousObjectives&&!s.Combat.WalkingToCover&&s.Combat.FlankMask==0&&!s.ThreatDetour.Active&&!s.CombatShelter&&!UrbanShelter.IsApproaching(s)&&!s.EditorHold&&!EditorWaypoints.Owns(s)&&s.Engagement==null&&s.ChargeOrder==null&&!MortarOrders.HasMission(s)&&!s.ManualDestination&&!SFRescue.Owns(s));
+            return player!=null||(s.GroundPickupCarrier==null&&s.AutonomousObjectives&&Time.time>=s.Combat.MoraleRestUntil&&!s.Combat.WalkingToCover&&s.Combat.FlankMask==0&&!s.ThreatDetour.Active&&!s.CombatShelter&&!UrbanShelter.IsApproaching(s)&&!s.EditorHold&&!EditorWaypoints.Owns(s)&&s.Engagement==null&&s.ChargeOrder==null&&!MortarOrders.HasMission(s)&&!s.ManualDestination&&!SFRescue.Owns(s));
         }
         internal static void SetSquad(Squad s,bool autonomous)
         {
@@ -116,6 +116,7 @@ namespace NOInfantry.Squads
                 if(GroundMovement.SetDestination(s,manual,true))s.HasPendingManualOrder=false;
                 return;
             }
+            if(Time.time<s.Combat.MoraleRestUntil)return;
             if(EditorWaypoints.Resume(s))return;
             if(s.AutonomousObjectives&&s.HasPendingObjective&&!MissionObjectiveResolver.PendingStillValid(s))s.HasPendingObjective=false;
             if(s.AutonomousObjectives&&!s.HasPendingObjective&&Plugin.AutoMissionObjectives!=null&&Plugin.AutoMissionObjectives.Value&&

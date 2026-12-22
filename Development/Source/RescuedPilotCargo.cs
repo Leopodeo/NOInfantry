@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -7,6 +7,7 @@ namespace NOInfantry.Squads
     public sealed class RescuedPilotCargo:Weapon
     {
         private CSAR.Passenger passenger;private WeaponStation station;
+        internal UnitDefinition DisplayDefinition=>Available?passenger.Pilot.definition:null;
         private bool Available{get{return passenger!=null&&passenger.Pilot!=null&&!passenger.Pilot.disabled&&passenger.Carrier!=null&&!passenger.Carrier.disabled&&passenger.Phase==3;}}
         internal static void Sync(CSAR.Passenger p)
         {
