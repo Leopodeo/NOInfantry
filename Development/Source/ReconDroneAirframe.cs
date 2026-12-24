@@ -79,6 +79,22 @@ namespace NOInfantry.Squads
             foreach(var renderer in prefab.GetComponentsInChildren<Renderer>(true))renderer.enabled=false;
             var body=aircraft.cockpit;
             var hitMaterial=body.GetComponent<Collider>()?.sharedMaterial;
+            // Keep the hidden donor model inside the compact prefab's own art bounds.
+            // Limit the change to the original children; the custom visible model and
+            // authored cockpit collision shapes are added afterwards at their original sizes.
+            var originalBodyScale=body.transform.lossyScale;
+            float donorScale=Mathf.Min(source.length/Mathf.Max(.001f,donor.length),
+                Mathf.Min(source.width/Mathf.Max(.001f,donor.width),source.height/Mathf.Max(.001f,donor.height)));
+            donorScale=Mathf.Clamp(donorScale,.001f,1f);
+            for(int i=0;i<prefab.transform.childCount;i++)
+            {
+                var child=prefab.transform.GetChild(i);
+                child.localPosition*=donorScale;
+                child.localScale*=donorScale;
+            }
+            var fittedBodyScale=body.transform.lossyScale;
+            var colliderSizeCompensation=new Vector3(
+                Mathf.Abs(originalBodyScale.x)/Mathf.Max(.0001f,Mathf.Abs(fittedBodyScale.x)),Mathf.Abs(originalBodyScale.y)/Mathf.Max(.0001f,Mathf.Abs(fittedBodyScale.y)),Mathf.Abs(originalBodyScale.z)/Mathf.Max(.0001f,Mathf.Abs(fittedBodyScale.z)));
             foreach(var collider in prefab.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(collider);
             foreach(var sourceAudio in prefab.GetComponentsInChildren<AudioSource>(true))sourceAudio.mute=true;
             foreach(var particle in prefab.GetComponentsInChildren<ParticleSystem>(true))
@@ -102,10 +118,10 @@ namespace NOInfantry.Squads
             body.transform.SetPositionAndRotation(prefab.transform.position,prefab.transform.rotation);
             body.gameObject.layer=PhysicsLayers.Default;
             var hit=body.gameObject.AddComponent<BoxCollider>();
-            hit.size=new Vector3(.56f,.44f,1.45f);
+            hit.size=Vector3.Scale(new Vector3(.56f,.44f,1.45f),colliderSizeCompensation);
             hit.sharedMaterial=hitMaterial;
             var wing=body.gameObject.AddComponent<BoxCollider>();
-            wing.size=new Vector3(1.7f,.24f,.62f);
+            wing.size=Vector3.Scale(new Vector3(1.7f,.24f,.62f),colliderSizeCompensation);
             wing.sharedMaterial=hitMaterial;
             // Scripted flight performs its own impact sweeps. Keep these
             // hitboxes visible to native weapon queries without rigidbody contacts.

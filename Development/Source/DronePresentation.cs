@@ -68,7 +68,7 @@ namespace NOInfantry.Squads
             Pose(preview?UnfoldTime:0,0,false);
         }
 
-        internal bool Cruising => Visible && !booster.gameObject.activeSelf &&
+        internal bool Cruising => Visible && booster != null && left != null && right != null && !booster.gameObject.activeSelf &&
             Quaternion.Angle(left.localRotation,Quaternion.identity)<1f && Quaternion.Angle(right.localRotation,Quaternion.identity)<1f;
         internal bool Visible => root != null && root.gameObject.activeInHierarchy;
         internal Transform Root=>root;
@@ -76,7 +76,10 @@ namespace NOInfantry.Squads
 
         internal void Animate(float age,float pitch,float speed,bool powered)
         {
-            Pose(age,pitch,powered);
+            if (root == null) return;
+            // Presentation may be temporarily inactive during pooling or scene teardown.
+            if (root.gameObject.activeInHierarchy) Pose(age,pitch,powered);
+            // Give the audio state a chance to release its playback request while inactive.
             effects?.Update(age,speed,powered);
         }
 
@@ -84,20 +87,21 @@ namespace NOInfantry.Squads
         {
             float sweep=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.27f,1.11f,age));
             float feather=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.46f,UnfoldTime,age));
-            left.localRotation=Quaternion.Euler(0,-86f*(1-sweep),0)*Quaternion.Euler(69f*(1-feather),0,0);
-            right.localRotation=Quaternion.Euler(0,86f*(1-sweep),0)*Quaternion.Euler(-69f*(1-feather),0,0);
+            if (left != null) left.localRotation=Quaternion.Euler(0,-86f*(1-sweep),0)*Quaternion.Euler(69f*(1-feather),0,0);
+            if (right != null) right.localRotation=Quaternion.Euler(0,86f*(1-sweep),0)*Quaternion.Euler(-69f*(1-feather),0,0);
             float tail=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.14f,.87f,age));
-            leftTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,-59f*(1-tail),-43f*tail);
-            rightTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,59f*(1-tail),43f*tail);
+            if (leftTail != null) leftTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,-59f*(1-tail),-43f*tail);
+            if (rightTail != null) rightTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,59f*(1-tail),43f*tail);
             float blade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.57f,1.26f,age));
-            leftBlade.localRotation=Quaternion.Euler(-38f,-78f*(1-blade),0);
-            rightBlade.localRotation=Quaternion.Euler(38f,78f*(1-blade),0);
+            if (leftBlade != null) leftBlade.localRotation=Quaternion.Euler(-38f,-78f*(1-blade),0);
+            if (rightBlade != null) rightBlade.localRotation=Quaternion.Euler(38f,78f*(1-blade),0);
             float elapsed=Mathf.Clamp(age-previousAge,0,.08f);
             propellerAngle=Mathf.Repeat(propellerAngle+elapsed*Mathf.Lerp(240,3200,blade),360);
             previousAge=age;
-            propeller.localRotation=Quaternion.Euler(0,0,propellerAngle);
-            optics.localRotation=Quaternion.Euler(8f+pitch*.38f,0,0);
+            if (propeller != null) propeller.localRotation=Quaternion.Euler(0,0,propellerAngle);
+            if (optics != null) optics.localRotation=Quaternion.Euler(8f+pitch*.38f,0,0);
             bool boost=powered&&age>0&&age<BoosterTime;
+            if (booster == null) return;
             if(booster.gameObject.activeSelf!=boost)booster.gameObject.SetActive(boost);
             if(boost)booster.localScale=new Vector3(1,1,Mathf.Lerp(1.1f,.68f,age/BoosterTime)+Mathf.Sin(age*117f)*.13f);
         }
@@ -120,7 +124,8 @@ namespace NOInfantry.Squads
             if(rack==null||Inserts==null||shown==rack.ammo)return;
             shown=rack.ammo;
             int fired=rack.GetFullAmmo()-shown;
-            for(int i=0;i<Inserts.Length;i++)Inserts[i].gameObject.SetActive(rack.Style==DroneReleaseStyle.Tube?i>=fired:shown>0);
+            for(int i=0;i<Inserts.Length;i++)
+                if (Inserts[i] != null) Inserts[i].gameObject.SetActive(rack.Style==DroneReleaseStyle.Tube?i>=fired:shown>0);
         }
     }
 }

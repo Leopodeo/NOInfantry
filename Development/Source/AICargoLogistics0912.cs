@@ -30,11 +30,13 @@ namespace NOInfantry.Squads
             internal SupplyGlideStore WaitingStore;
             internal bool Routing;
             internal float PreparedAt;
+            internal bool HasSupplyProfile;
+            internal float NextProfile, SupplyAltitude, SupplySpeed;
         }
 
         private static readonly ConditionalWeakTable<Aircraft, Job> jobs = new();
         private static readonly List<WeakReference<Aircraft>> dispatch = new();
-        private static float nextDispatchTick;
+        private static float nextDispatchTick, nextSupplyProfileBudget;
         private static readonly ConditionalWeakTable<Unit, DeliveryCooldown> cooldowns = new();
         private sealed class DeliveryCooldown { internal float Until; }
 
@@ -144,6 +146,7 @@ namespace NOInfantry.Squads
             return false;
         }
 
+        private static bool HasSupplyMount(System.Collections.Generic.IEnumerable<WeaponMount> mounts){foreach(var m in mounts)if(Grasshopper(m))return true;return false;}
         internal static void Prepare(Aircraft a, Airbase airbase, Loadout loadout)
         {
             // Native AI loadout generation must exclude all recon cargo, even when automatic infantry loading is disabled.
@@ -153,19 +156,20 @@ namespace NOInfantry.Squads
             for(int i = 0; i < mounts.Count; i++) if(ReconCargo(mounts[i])) mounts[i] = null;
             if(!IsAI(a) || !Plugin.AllowAIInfantryLoadouts.Value ||
                 !AIAircraftPolicy.AllowsRelease(a) || a.weaponManager == null) return;
-            if(!a.weaponManager.hardpointSets.Any(set => set?.weaponOptions != null && set.weaponOptions.Any(Grasshopper))) return;
+            bool hasSlot=false; foreach(var set in a.weaponManager.hardpointSets) if(set?.weaponOptions!=null) foreach(var opt in set.weaponOptions) if(Grasshopper(opt)) hasSlot=true; if(!hasSlot)return;
             var origin = airbase ?? a.NetworkHQ.GetNearestAirbase(a.transform.position, float.MaxValue, default(RunwayQuery));
             if(origin != null && origin.CurrentHQ != a.NetworkHQ) origin = null;
             var job = jobs.GetOrCreateValue(a);
             job.Origin = SpawnPoint(a, origin); job.HasOrigin = true;
             job.Recipient = FindNeed(a.NetworkHQ, job.Origin, false);
             job.PreparedAt = Time.time; job.NextSearch = Time.time + 2f; job.NextRelease = job.WaitingUntil = job.NextDispatch = 0f; job.WaitingStore = null; job.Routing = false;
+            job.NextProfile = 0f; job.HasSupplyProfile = false;
             if(job.Recipient == null)
             {
                 for(int i = 0; i < mounts.Count; i++)
                     if(Grasshopper(mounts[i])) mounts[i] = null;
             }
-            else if(!mounts.Any(Grasshopper))
+            else if(!HasSupplyMount(mounts))
             {
                 // Use a compatible slot, leave native vehicle/passenger cargo intact.
                 if(!TryFit(a, origin, loadout, SupplyGlideStore.Mount, true, true) &&
@@ -174,7 +178,7 @@ namespace NOInfantry.Squads
                     TryFit(a, origin, loadout, SupplyGlideStore.PylonMount, true);
             }
 
-            if(mounts.Any(Grasshopper) && !dispatch.Any(w => w.TryGetTarget(out var existing) && existing == a))
+            bool listed=false; foreach(var w in dispatch)if(w.TryGetTarget(out var existing)&&existing==a)listed=true; if(HasSupplyMount(mounts)&&!listed)
                 dispatch.Add(new WeakReference<Aircraft>(a));
         }
 
@@ -200,7 +204,11 @@ namespace NOInfantry.Squads
                 j.NextSearch = Time.time + 2f;
                 if(!NeedsSupply(j.Recipient, a.NetworkHQ, j.Origin) ||
                    (cooldowns.TryGetValue(j.Recipient, out var c) && Time.time < c.Until))
+                {
+                    var previous = j.Recipient;
                     j.Recipient = FindNeed(a.NetworkHQ, j.Origin, false);
+                    if(previous != j.Recipient) { j.HasSupplyProfile = false; j.NextProfile = 0f; }
+                }
             }
             return j.Recipient != null && !j.Recipient.disabled;
         }
@@ -271,7 +279,23 @@ namespace NOInfantry.Squads
             var delta = point - a.GlobalPosition(); delta.y = 0f;
             F.Set(state, "destination", point);
             F.Set(state, "transportPosition", point);
-            F.Set(state, "targetAlt", 180f);
+            // Query only the existing fictional supply-glider simulation. A profile
+            // is advisory: the real cargo exit and release plan are still checked.
+            if(job.WaitingStore == null && Time.time >= job.NextProfile &&
+                (Time.time >= nextSupplyProfileBudget || Time.time < nextSupplyProfileBudget - 1f))
+            {
+                nextSupplyProfileBudget = Time.time + .25f; // Stagger expensive game previews across AI carriers.
+                job.NextProfile = Time.time + 5f;
+                job.HasSupplyProfile = SupplyGlideDelivery.TryAIApproachProfile(
+                    a, point, AIAircraftPolicy.FixedWing(a), out job.SupplyAltitude, out job.SupplySpeed);
+            }
+            if(job.HasSupplyProfile) F.Set(state, "targetAlt", job.SupplyAltitude);
+            else
+            {
+                float nativeAltitude = F.Get<float>(state, "targetAlt");
+                if(float.IsNaN(nativeAltitude) || float.IsInfinity(nativeAltitude) || nativeAltitude < 45f)
+                    F.Set(state, "targetAlt", Mathf.Max(a.radarAlt, 60f));
+            }
             if(state is AIHeloTransportState)
                 F.Set(state, "targetDist", delta.magnitude);
             else
@@ -280,7 +304,8 @@ namespace NOInfantry.Squads
                 if(controls != null)
                 {
                     // Match native cargo cruise control, not the supply glider's flight.
-                    float cruise = Mathf.Clamp(a.GetAircraftParameters().takeoffSpeed * 1.5f, 65f, 115f);
+                    float cruise = job.HasSupplyProfile ? job.SupplySpeed :
+                        Mathf.Clamp(a.GetAircraftParameters().takeoffSpeed * 1.5f, 65f, 115f);
                     controls.throttle = Mathf.Clamp01(.5f - (a.speed - cruise) * .1f);
                     controls.customAxis1 = 1f;
                 }
@@ -297,6 +322,7 @@ namespace NOInfantry.Squads
                 {
                     if(job.Recipient != null) cooldowns.GetOrCreateValue(job.Recipient).Until = Time.time + 90f;
                     job.WaitingStore = null; job.Recipient = null; job.NextSearch = 0f;
+                    job.HasSupplyProfile = false; job.NextProfile = 0f;
                 }
                 else if(Time.time < job.WaitingUntil)
                 {
@@ -313,10 +339,10 @@ namespace NOInfantry.Squads
             }
             Navigate(state, a, job);
             if(Time.time < job.NextRelease || a.IsLanded() || a.radarAlt < 45f) return false;
-            var delta = job.Recipient.GlobalPosition() - a.GlobalPosition(); delta.y = 0f;
-            if(delta.sqrMagnitude > 2000f * 2000f) return false;
+            // Do not impose a separate distance cap: the real supply release
+            // planner is authoritative at the current altitude and velocity.
             job.NextRelease = Time.time + 2f;
-            var store = station.Weapons.OfType<SupplyGlideStore>().FirstOrDefault(w => w.GetAmmoTotal() > 0 && w.IsAttached());
+            SupplyGlideStore store=null; foreach(var w in station.Weapons) if(w is SupplyGlideStore candidate && candidate.GetAmmoTotal()>0 && candidate.IsAttached()){store=candidate;break;}
             if(store == null) return false;
             SupplyGlideStore.QueueLaunch(a, station.Number, job.Recipient.GlobalPosition(), out bool queued, true);
             if(queued) { job.WaitingStore = store; job.WaitingUntil = Time.time + 18f; }

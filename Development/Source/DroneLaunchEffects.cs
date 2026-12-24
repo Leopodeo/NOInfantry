@@ -8,7 +8,10 @@ namespace NOInfantry.Squads
         private static Material smokeMaterial;
         private readonly ParticleSystem exhaust;
         private readonly AudioSource launch, motor;
-        private bool launchSeen;
+        private bool launchSeen, ignitionPending;
+        private float ignitionDeadline;
+        private AudioClip motorStartClip;
+        private bool motorPlayRequested;
 
         internal DroneLaunchEffects(Transform parent)
         {
@@ -48,13 +51,15 @@ namespace NOInfantry.Squads
             renderer.receiveShadows=false;
             plume.SetActive(true);
 
-            launch=Source(parent,"Booster ignition",RecordingBank.Pick(Recording.Ignition),.3f,210f);
-            launch.minDistance=6f;
-            motor=Source(parent,"Pusher motor",RecordingBank.Pick(Recording.Pusher),0,100f);
-            motor.loop=true;
+            launch=Source(parent,"Booster ignition",RecordingBank.Pick(Recording.Ignition),.55f,450f);
+            launch.minDistance=18f;
+            motor=Source(parent,"Pusher motor",RecordingBank.Pick(Recording.Pusher),0,300f);
+            motor.loop=true;motor.minDistance=10f;
         }
 
-        internal bool Emitting=>exhaust.isEmitting;
+        internal bool Emitting=>exhaust != null && exhaust.gameObject.activeInHierarchy && exhaust.isEmitting;
+        private static bool Active(AudioSource source)=>source != null && source.isActiveAndEnabled;
+        private static bool ClipReady(AudioSource source)=>source.clip != null && source.clip.loadState==AudioDataLoadState.Loaded;
 
         internal void Update(float age,float speed,bool powered)
         {
@@ -63,18 +68,42 @@ namespace NOInfantry.Squads
                 launchSeen=true;
                 if(age<DronePresentation.BoosterTime)
                 {
-                    exhaust.Play(true);
-                    if(launch.clip==null)launch.clip=RecordingBank.Pick(Recording.Ignition);
-                    launch.volume=.3f*Plugin.EquipmentGain.Value;
-                    if(age<.46f&&launch.clip!=null)launch.Play();
+                    if(exhaust != null && exhaust.gameObject.activeInHierarchy)exhaust.Play(true);
+
+                    ignitionPending=true;ignitionDeadline=Time.unscaledTime+1f;
                 }
             }
-            if((!powered||age>=DronePresentation.BoosterTime)&&exhaust.isEmitting)
+            if((!powered||age>=DronePresentation.BoosterTime)&&Emitting)
                 exhaust.Stop(true,ParticleSystemStopBehavior.StopEmitting);
+            // Sound presentation can become ready after the visual event. Do not lose the cue while clips load.
+            if(ignitionPending)
+            {
+                if(Time.unscaledTime>ignitionDeadline)ignitionPending=false;
+                else if(Active(launch))
+                {
+                    if(launch.clip==null)launch.clip=RecordingBank.Pick(Recording.Ignition);
+                    if(launch.outputAudioMixerGroup==null)launch.outputAudioMixerGroup=FieldAudio.Effects();
+                    if(ClipReady(launch))
+                    {
+                        ignitionPending=false;
+                        launch.volume=Mathf.Clamp01(.55f*Plugin.EquipmentGain.Value);
+                        if(launch.volume>0)launch.Play();
+                    }
+                }
+            }
+            // Unity rejects Play on a disabled or destroyed AudioSource. Do not make
+            // that invalid request every frame, and re-arm only on activation/clip change.
+            if(!Active(motor)){motorPlayRequested=false;motorStartClip=null;return;}
             if(age<.66f)return;
             if(motor.clip==null)motor.clip=RecordingBank.Pick(Recording.Pusher);
-            if(motor.clip==null)return;
-            if(!motor.isPlaying)motor.Play();
+            if(!ClipReady(motor))return;
+            if(motor.outputAudioMixerGroup==null)motor.outputAudioMixerGroup=FieldAudio.Effects();
+            if(motorStartClip!=motor.clip){motorStartClip=motor.clip;motorPlayRequested=false;}
+            if(!motorPlayRequested)
+            {
+                motorPlayRequested=true;
+                if(!motor.isPlaying)motor.Play();
+            }
             motor.volume=Plugin.EquipmentGain.Value*Mathf.SmoothStep(0,Mathf.Lerp(.165f,.37f,Mathf.InverseLerp(22f,135f,speed)),Mathf.InverseLerp(.66f,1.72f,age));
             motor.pitch=Mathf.Lerp(motor.pitch,Mathf.Lerp(.81f,1.21f,Mathf.InverseLerp(0,135f,speed)),Mathf.Min(1,Time.deltaTime*5f));
         }

@@ -46,6 +46,27 @@ namespace NOInfantry.Squads
         {
             if(AirDefense.AimPoint(unit,solver,true,out var airAim))return airAim.ToGlobalPosition();
             if(LightAttackGuidance.LaunchAim(unit,solver,out var launcherAim))return launcherAim;
+            return MemberPosition(unit,solver);
+        }
+
+        // Cold Front changed the virtual Unit position lookup to a faction's
+        // tracked position. Keep the native success/failure and tracked
+        // position; only shift its in-game squad representation to the
+        // relative member offset. No new knowledge of a Unit is introduced.
+        internal static bool KnownMemberPosition(FactionHQ hq,Unit unit,out GlobalPosition position,AimSolver solver)
+        {
+            if(!hq.TryGetKnownPosition(unit,out position))return false;
+            if(!Enabled||unit==null||solver==null)return true;
+            var owner=F.Get<Unit>(solver,"attachedUnit");
+            if(owner==null||owner.GetComponent<Squad>()==null)return true;
+            if(unit.GetComponent<Squad>()==null)return true;
+            var root=unit.transform.position.ToGlobalPosition();
+            position=position+(MemberPosition(unit,solver)-root);
+            return true;
+        }
+
+        private static GlobalPosition MemberPosition(Unit unit,AimSolver solver)
+        {
             var root=unit.transform.position;
             var squad=Enabled?unit.GetComponent<Squad>():null;
             if(squad==null||!squad.Initialized||squad.Mode==SquadMode.Carried)return root.ToGlobalPosition();
@@ -116,7 +137,7 @@ namespace NOInfantry.Squads
         internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var velocity=AccessTools.PropertyGetter(typeof(Rigidbody),nameof(Rigidbody.linearVelocity));var speed=AccessTools.Field(typeof(Unit),"speed");bool first=true,firstSpeed=true;
-            foreach(var code in Rewrite(instructions,nameof(TargetPosition)))
+            foreach(var code in RewriteVector(instructions))
             {
                 if(firstSpeed&&code.LoadsField(speed))
                 {
@@ -132,6 +153,36 @@ namespace NOInfantry.Squads
             }
             if(first||firstSpeed)throw new InvalidOperationException("Native target velocity read changed.");
         }
+        private static IEnumerable<CodeInstruction> RewriteVector(IEnumerable<CodeInstruction> instructions)
+        {
+            var body=instructions.ToList();
+            var old=AccessTools.Method(typeof(GlobalPositionExtensions),"GlobalPosition",new[]{typeof(Unit)});
+            var known=AccessTools.Method(typeof(FactionHQ),"TryGetKnownPosition",new[]{typeof(Unit),typeof(GlobalPosition).MakeByRefType()});
+            var oldReads=old==null?0:body.Count(c=>c.Calls(old));
+            var knownReads=known==null?0:body.Count(c=>c.Calls(known));
+            if(oldReads==1&&knownReads==0)return Rewrite(body,nameof(TargetPosition));
+            if(oldReads==0&&knownReads==1)return ReplaceCall(body,known,nameof(KnownMemberPosition));
+            throw new InvalidOperationException("Native AimSolver position layout changed; expected one supported lookup, found "+oldReads+" Unit position and "+knownReads+" faction position reads.");
+        }
+
+        private static IEnumerable<CodeInstruction> ReplaceCall(IEnumerable<CodeInstruction> instructions,MethodInfo original,string method)
+        {
+            var replacement=AccessTools.Method(typeof(InfantryAimPoints),method);
+            int matches=0;
+            foreach(var code in instructions)
+            {
+                if(code.Calls(original))
+                {
+                    var load=new CodeInstruction(OpCodes.Ldarg_0);
+                    load.labels.AddRange(code.labels);code.labels.Clear();
+                    load.blocks.AddRange(code.blocks);code.blocks.Clear();
+                    yield return load;code.opcode=OpCodes.Call;code.operand=replacement;matches++;
+                }
+                yield return code;
+            }
+            if(matches!=1)throw new InvalidOperationException("Native game position layout changed; expected one lookup, found "+matches);
+        }
+
         internal static IEnumerable<CodeInstruction> Rewrite(IEnumerable<CodeInstruction> instructions,string method)
         {
             var original=AccessTools.Method(typeof(GlobalPositionExtensions),"GlobalPosition",new[]{typeof(Unit)});

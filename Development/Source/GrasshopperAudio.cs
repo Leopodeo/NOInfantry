@@ -42,13 +42,13 @@ namespace NOInfantry.Squads
 
         internal static AudioSource Engine(Transform shell)
         {
-            if(EngineClip==null)return null;
+            var clip=EngineClip;if(clip==null)return null;
             var motor=new GameObject("Grasshopper cruise motor audio");
             motor.transform.SetParent(shell,false);
             motor.transform.localPosition=new Vector3(0,.27f,-.79f);
             var source=motor.AddComponent<AudioSource>();
-            Configure(source,82f);
-            source.clip=EngineClip;
+            Configure(source,300f);source.minDistance=10f;
+            source.clip=clip;
             source.loop=true;
             source.volume=0;
             return source;
@@ -61,7 +61,7 @@ namespace NOInfantry.Squads
             source.rolloffMode=AudioRolloffMode.Logarithmic;
             source.minDistance=2.3f;
             source.maxDistance=range;
-            source.outputAudioMixerGroup=donor!=null&&donor.outputAudioMixerGroup!=null?donor.outputAudioMixerGroup:FieldAudio.Effects();
+            source.outputAudioMixerGroup=FieldAudio.Effects()??(donor!=null?donor.outputAudioMixerGroup:null);
         }
 
         internal static UniTask LoadImpacts()=>RecordingBank.Load();
@@ -69,14 +69,17 @@ namespace NOInfantry.Squads
 
         internal static void Touchdown(GameObject debris,bool hard)
         {
-            if(!ImpactReady||debris==null)return;
+            if(debris==null)return;
+            var ground=RecordingBank.Pick(hard?Recording.Paving:Recording.Earth);
+            var shell=RecordingBank.Pick(Recording.ShellBreak);
+            if(ground==null&&shell==null)return;
             var source=debris.AddComponent<AudioSource>();
             Configure(source,95f);
             source.minDistance=5.5f;
             source.pitch=(hard?.98f:.93f)+RecordingBank.Variation()*.04f;
             source.volume=Mathf.Clamp01(.93f*Plugin.EquipmentGain.Value);
-            source.PlayOneShot(RecordingBank.Pick(hard?Recording.Paving:Recording.Earth),.80f);
-            source.PlayOneShot(RecordingBank.Pick(Recording.ShellBreak),.66f);
+            if(ground!=null)source.PlayOneShot(ground,.80f);
+            if(shell!=null)source.PlayOneShot(shell,.66f);
         }
     }
 }

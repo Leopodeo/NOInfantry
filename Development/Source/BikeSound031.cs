@@ -16,10 +16,9 @@ namespace NOInfantry.Squads
         internal void Roll(Squad owner,Vector3 position,float travel)
         {
             if(owner==null||owner.Mode==SquadMode.Carried||Plugin.EquipmentGain.Value<=0)return;
-            var listener=FieldAudio.Listener;
-            if(listener==null)return;
-            float sq=(listener.transform.position-position).sqrMagnitude;
-            if(sq>132f*132f)return;
+            if(!FieldAudio.TryListenerPosition(out var listenerPosition))return;
+            float sq=(listenerPosition-position).sqrMagnitude;
+            if(sq>350f*350f)return;
             if(frame!=Time.frameCount){nearest=float.PositiveInfinity;frame=Time.frameCount;}
             if(sq>=nearest)return;
             nearest=sq;speed=Mathf.Min(travel,Motorbikes.MaxSpeed);point=position;
@@ -27,7 +26,7 @@ namespace NOInfantry.Squads
 
         private void LateUpdate()
         {
-            if(frame!=Time.frameCount||Plugin.EquipmentGain.Value<=0)
+            if(frame<0||frame<Time.frameCount-1||Plugin.EquipmentGain.Value<=0)
             {
                 if(engine!=null&&engine.isPlaying)engine.Stop();
                 moving=false;rate=0;return;
@@ -41,10 +40,11 @@ namespace NOInfantry.Squads
                 engine=go.AddComponent<AudioSource>();engine.playOnAwake=false;
                 engine.outputAudioMixerGroup=FieldAudio.Effects();
                 engine.loop=true;engine.clip=clip;engine.spatialBlend=1;
-                engine.minDistance=3.1f;engine.maxDistance=132f;
-                engine.dopplerLevel=.49f;engine.priority=161;
+                engine.minDistance=12f;engine.maxDistance=350f;
+                engine.dopplerLevel=.49f;engine.priority=135;
                 engine.rolloffMode=AudioRolloffMode.Logarithmic;
             }
+            if(engine.outputAudioMixerGroup==null)engine.outputAudioMixerGroup=FieldAudio.Effects();
             engine.transform.position=point+Vector3.up*.39f;
             float before=rate;
             rate=Mathf.Lerp(rate,speed,1f-Mathf.Exp(-Time.deltaTime*4.2f));

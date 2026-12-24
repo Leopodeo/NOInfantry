@@ -503,6 +503,73 @@ namespace NOInfantry.Squads
             return false;
         }
 
+        // Game logistics only: query the existing Grasshopper supply-path model
+        // using hypothetical carrier states; never launch a store from this preview.
+        // SupplyGlidePath already contains the glider's finite powered phase.
+        internal static bool TryAIApproachProfile(Aircraft carrier, GlobalPosition mark, bool fixedWing,
+            out float height, out float speed)
+        {
+            height = speed = 0f;
+            if(carrier == null || carrier.rb == null || carrier.disabled || !Finite(mark)) return false;
+            float current = carrier.radarAlt;
+            if(float.IsNaN(current) || float.IsInfinity(current)) return false;
+            // Reuse the game's existing clear-ground site search around the recipient.
+            var sites = new List<GlobalPosition>(3);
+            var origin = mark.ToLocalPosition();
+            for(int ring=0; ring<=3 && sites.Count<3; ring++)
+            {
+                int count=ring==0?1:8;
+                float radius=ring==0?0f:12f*(1<<(ring-1));
+                for(int i=0; i<count && sites.Count<3; i++)
+                {
+                    float angle=i*Mathf.PI/4f;
+                    var point=origin+new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle))*radius;
+                    if(FindSite(point.ToGlobalPosition(),out var land)) sites.Add(land);
+                }
+            }
+            if(sites.Count==0) return false;
+
+            // Prefer a usable existing aircraft flight state. Fixed-wing cargo
+            // cruise is adjustable through its existing native throttle input;
+            // helicopter transport uses its stock speed, sampled on each refresh.
+            float actualSpeed=Vector3.ProjectOnPlane(carrier.rb.velocity,Vector3.up).magnitude;
+            var speeds=new List<float>(3);
+            if(fixedWing)
+            {
+                float cruise=Mathf.Clamp(carrier.GetAircraftParameters().takeoffSpeed*1.5f,65f,115f);
+                float low=Mathf.Clamp(carrier.GetAircraftParameters().takeoffSpeed*1.2f,60f,cruise);
+                speeds.Add(Mathf.Clamp(actualSpeed,low,115f));
+                if(Mathf.Abs(cruise-speeds[0])>1f) speeds.Add(cruise);
+                bool hasLow=false; foreach(float v in speeds) if(Mathf.Abs(v-low)<=1f) hasLow=true; if(!hasLow) speeds.Add(low);
+            }
+            else speeds.Add(Mathf.Clamp(actualSpeed,0f,125f));
+
+            // Probe a bounded set of hypothetical game cargo profiles, starting
+            // at current altitude; the existing powered/glide/chute path and
+            // terrain clearance checks decide feasibility, not a bespoke formula.
+            // If no profile is currently viable the aircraft continues approaching.
+            float candidate=Mathf.Max(current,45f);
+            int sweeps=6;
+            for(int level=0; level<9 && sweeps>0; level++)
+            {
+                var start=carrier.transform.position+Vector3.up*(candidate-current);
+                foreach(var requestedSpeed in speeds)
+                {
+                    foreach(var land in sites)
+                    {
+                        if(sweeps<=0) return false;
+                        var forward=Vector3.ProjectOnPlane(land.ToLocalPosition()-start,Vector3.up);
+                        if(forward.sqrMagnitude<1f) continue;
+                        var preview=new ReleaseEnvelope(start,forward.normalized,requestedSpeed);
+                        if(TryPlanToSite(carrier,preview,land,ref sweeps,out _,out _))
+                        { height=candidate; speed=requestedSpeed; return true; }
+                    }
+                }
+                candidate+=Mathf.Max(80f,candidate*.45f);
+            }
+            return false;
+        }
+
         internal static bool FindSite(GlobalPosition mark, out GlobalPosition site)
         {
             site = default;

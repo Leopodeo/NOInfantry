@@ -23,6 +23,11 @@ namespace NOInfantry.Squads
         private static readonly float[] nextEvent=new float[(int)Recording.Count];
         private static int cameraFrame=-1;
         private static Camera current;
+        private static AudioListener audioListener;
+        private static int listenerFrame;
+        private static float nextListenerScan;
+        private static float[] cueUntil;
+        private static GlobalPosition[] cuePositions;
         private static double lastAudioTime;
         private static float lastTime;
         private static bool warned;
@@ -38,10 +43,55 @@ namespace NOInfantry.Squads
                 return current;
             }
         }
-        internal static bool Within(Vector3 source,float radius)
+        internal static bool TryListenerPosition(out Vector3 position)
         {
             var cam=Listener;
-            return cam!=null && (cam.transform.position-source).sqrMagnitude<radius*radius;
+            if(cam!=null&&listenerFrame!=Time.frameCount)
+            {
+                listenerFrame=Time.frameCount;
+                var attached=cam.GetComponent<AudioListener>();
+                if(attached!=null&&attached.isActiveAndEnabled)audioListener=attached;
+            }
+            if(audioListener==null||!audioListener.isActiveAndEnabled)
+            {
+                if(Time.unscaledTime>=nextListenerScan||Time.unscaledTime<nextListenerScan-.5f)
+                {
+                    nextListenerScan=Time.unscaledTime+.5f;
+                    audioListener=null;
+                    foreach(var candidate in UnityEngine.Object.FindObjectsOfType<AudioListener>())
+                        if(candidate!=null&&candidate.isActiveAndEnabled){audioListener=candidate;break;}
+                }
+            }
+            if(audioListener!=null&&audioListener.isActiveAndEnabled){position=audioListener.transform.position;return true;}
+            if(cam!=null){position=cam.transform.position;return true;}
+            position=default;return false;
+        }
+        internal static bool Within(Vector3 source,float radius)
+        {
+            return TryListenerPosition(out var listener) && (listener-source).sqrMagnitude<radius*radius;
+        }
+        // Bounded per-recording spatial memory: duplicate events at the same
+        // emitter are suppressed, independent nearby emitters retain their voices.
+        private static bool CueBlocked(int id,Vector3 position,float now,float cooldown)
+        {
+            if(cooldown<=0||cueUntil==null)return false;
+            int start=id*8;
+            for(int i=start;i<start+8;i++)
+                if(cueUntil[i]>now&&cueUntil[i]<=now+cooldown+.001f&&
+                    (cuePositions[i].ToLocalPosition()-position).sqrMagnitude<.36f)return true;
+            return false;
+        }
+        private static void RememberCue(int id,GlobalPosition position,float now,float cooldown)
+        {
+            if(cooldown<=0)return;
+            if(cueUntil==null){cueUntil=new float[(int)Recording.Count*8];cuePositions=new GlobalPosition[cueUntil.Length];}
+            int start=id*8,best=start;
+            for(int i=start;i<start+8;i++)
+            {
+                if(cueUntil[i]<=now){best=i;break;}
+                if(cueUntil[i]<cueUntil[best])best=i;
+            }
+            cueUntil[best]=now+cooldown;cuePositions[best]=position;
         }
         internal static AudioMixerGroup Effects(bool heavy=false)
         {
@@ -88,7 +138,7 @@ namespace NOInfantry.Squads
             if(Time.time<lastTime || audioNow<lastAudioTime)
             {
                 Array.Clear(nextTail,0,nextTail.Length);
-                Array.Clear(nextEvent,0,nextEvent.Length);
+                Array.Clear(nextEvent,0,nextEvent.Length);if(cueUntil!=null)Array.Clear(cueUntil,0,cueUntil.Length);
                 for(int i=0;i<voices.Length;i++)if(voices[i]!=null)voices[i].End=0;
             }
             lastTime=Time.time;lastAudioTime=audioNow;
@@ -110,23 +160,22 @@ namespace NOInfantry.Squads
                 if(v?.Source!=null)UnityEngine.Object.Destroy(v.Source.gameObject);
                 voices[i]=null;
             }
-            InstalledVoices=0;
+            InstalledVoices=0;audioListener=null;listenerFrame=-1;nextListenerScan=0;
             Array.Clear(nextTail,0,nextTail.Length);
-            Array.Clear(nextEvent,0,nextEvent.Length);
+            Array.Clear(nextEvent,0,nextEvent.Length);if(cueUntil!=null)Array.Clear(cueUntil,0,cueUntil.Length);
         }
         internal static bool Play(Recording sound,Vector3 position,Bus bus,float gain,float range,
             float pitch=1,float cooldown=0,bool enclosed=false,float delay=0,AudioMixerGroup mixer=null)
         {
-            if(!RecordingBank.Finished || !Within(position,range))return false;
+            if(!TryListenerPosition(out var listenerPosition)||(listenerPosition-position).sqrMagnitude>=range*range)return false;
             gain*=Gain(bus);
             if(gain<=.0001f)return false;
             float time=Time.time;
             int id=(int)sound;
-            if(cooldown>0 && nextEvent[id]>time && nextEvent[id]<=time+cooldown+.001f)return false;
+            if(CueBlocked(id,position,time,cooldown))return false;
             var clip=RecordingBank.Pick(sound);
             if(clip==null)return false;
-            var camera=Listener;
-            float distance=Vector3.Distance(camera.transform.position,position);
+            float distance=Vector3.Distance(listenerPosition,position);
             bool gun=bus==Bus.Gun||bus==Bus.Heavy||bus==Bus.Reflection;
             bool cabin=CameraStateManager.cameraMode==CameraMode.cockpit;
             bool partition=(cabin!=enclosed);
@@ -165,7 +214,7 @@ namespace NOInfantry.Squads
             voice.Position=position.ToGlobalPosition();
             voice.Loudness=gain;
             voice.End=now+delay+clip.length/src.pitch;
-            nextEvent[id]=time+cooldown;
+            RememberCue(id,voice.Position,time,cooldown);
             Emitted++;
             if(bus==Bus.Gun||bus==Bus.Heavy)Reports++;
             if(bus==Bus.Reflection)Reflections++;
@@ -207,8 +256,7 @@ namespace NOInfantry.Squads
                 if(!RecordingBank.Has(sound))return false;
                 var muzzles=F.Get<Transform[]>(gun,"muzzles");
                 var origin=muzzles!=null&&muzzles.Length>0&&muzzles[0]!=null?muzzles[0].position:gun.transform.position;
-                Report(sound,origin,inside);
-                return true;
+                return TryReport(sound,origin,inside);
             }
             catch(Exception e)
             {
@@ -217,21 +265,24 @@ namespace NOInfantry.Squads
             }
         }
 
-        internal static void Report(Recording sound,Vector3 origin,bool enclosed=false)
+        internal static void Report(Recording sound,Vector3 origin,bool enclosed=false) => TryReport(sound,origin,enclosed);
+        private static bool TryReport(Recording sound,Vector3 origin,bool enclosed)
         {
             bool heavy=sound==Recording.Mortar||sound==Recording.FieldGun||sound==Recording.Launcher;
             bool cannon=sound==Recording.BurstCannon;
             float range=heavy?1700f:cannon?1000f:680f;
-            if(!Within(origin,range))return;
-            float meters=Vector3.Distance(Listener.transform.position,origin);
+            if(Plugin.ReportGain?.Value<=0)return true; // Explicit mute is not a playback error.
+            if(!TryListenerPosition(out var listenerPosition))return false;
+            float meters=Vector3.Distance(listenerPosition,origin);
+            if(meters>=range)return true; // Intentional audio range.
             float delay=Mathf.Min(.84f,Mathf.Max(0,meters-12f)/343f);
             var bus=heavy?Bus.Heavy:Bus.Gun;
             float volume=heavy?.86f:cannon?.54f:sound==Recording.Marksman?.58f:.44f;
-            if(!Play(sound,origin,bus,volume,range,1,0,enclosed,delay))return;
+            if(!Play(sound,origin,bus,volume,range,1,0,enclosed,delay))return false;
             // At street level the nearest hard return starts earlier. At range
             // use the actual outdoor recording without a chain of raycasts.
             int b=(int)bus;
-            if(nextTail[b]>Time.time||Plugin.ReflectionGain?.Value==0)return;
+            if(nextTail[b]>Time.time||Plugin.ReflectionGain?.Value==0)return true;
             nextTail[b]=Time.time+(heavy?.22f:.31f);
             bool room=enclosed;
             // Spend at most one short ceiling test and two lateral queries
@@ -241,11 +292,11 @@ namespace NOInfantry.Squads
             if(room)
             {
                 Play(Recording.InteriorReturn,origin,Bus.Reflection,heavy?.36f:.27f,range,.98f,0,true,delay+.022f);
-                return;
+                return true;
             }
             if(meters<139f)
             {
-                var toward=Vector3.ProjectOnPlane(Listener.transform.position-origin,Vector3.up);
+                var toward=Vector3.ProjectOnPlane(listenerPosition-origin,Vector3.up);
                 var across=toward.sqrMagnitude<.025f?Vector3.right:Vector3.Cross(toward,Vector3.up).normalized;
                 bool wall=false;Vector3 at=origin;float threshold=39;
                 for(int side=-1;side<=1;side+=2)
@@ -256,15 +307,16 @@ namespace NOInfantry.Squads
                 }
                 if(wall)
                 {
-                    float reach=Vector3.Distance(at,Listener.transform.position);
+                    float reach=Vector3.Distance(at,listenerPosition);
                     float extra=Mathf.Clamp((threshold+reach-meters)/343f,.018f,.21f);
                     float strength=Mathf.Lerp(.30f,.115f,threshold/39f);
                     Play(Recording.FacadeReturn,at,Bus.Reflection,strength,range,heavy?.83f:1,0,false,delay+extra);
-                    return;
+                    return true;
                 }
             }
             Play(heavy||cannon?Recording.LowTail:Recording.ReportTail,origin,Bus.Reflection,
                 heavy?.39f:.24f,range*1.2f,.96f,0,false,delay+(heavy?.22f:.108f));
+            return true;
         }
     }
 }
