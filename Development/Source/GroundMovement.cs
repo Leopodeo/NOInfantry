@@ -36,6 +36,7 @@ namespace NOInfantry.Squads
                 if(manual)NearbyGroundThreats.Cancel(s);
                 if(manual&&!boardingApproach)
                 {
+                    s.EngagementPause.Override(EngagementLocomotion.Activity(s),Time.time);
                     AIDeliveredInfantry.Cancel(s);
                     s.GroundOrderRevision++;
                     // The transport tick retires the superseded transfer by revision.

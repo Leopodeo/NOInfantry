@@ -22,7 +22,6 @@ namespace NOInfantry.Squads
         private bool foundGround;
         private bool nativeRound;
         private RamAirSuspension suspension;
-        private RoundCanopySuspension roundSuspension;
         private Vector3 leftControl,rightControl;
         private bool hasControls;
         private int controlsFrame;
@@ -36,7 +35,6 @@ namespace NOInfantry.Squads
             restRotation=transform.localRotation;
             nativeRound=transform.Find("Parafoil fabric")==null;
             suspension=GetComponent<RamAirSuspension>();
-            roundSuspension=GetComponent<RoundCanopySuspension>();
             restPosition=transform.localPosition;
             restScale=transform.localScale;
             enabled=false;
@@ -56,13 +54,12 @@ namespace NOInfantry.Squads
                 lastHeading=heading;
             }
             bank=Mathf.Lerp(bank,targetBank,1-Mathf.Exp(-5f*Time.deltaTime));
-            pitch=Mathf.Lerp(pitch,Mathf.Clamp((Mathf.Atan2(Mathf.Max(0,-velocity.y),Mathf.Max(1f,flat.magnitude))*Mathf.Rad2Deg-12f)*.48f,-4f,28f),1-Mathf.Exp(-4f*Time.deltaTime));
+            pitch=Mathf.Lerp(pitch,nativeRound?Mathf.Clamp(flat.magnitude*.38f,0,5):Mathf.Clamp((Mathf.Atan2(Mathf.Max(0,-velocity.y),Mathf.Max(1f,flat.magnitude))*Mathf.Rad2Deg-12f)*.48f,-4f,28f),1-Mathf.Exp(-4f*Time.deltaTime));
             transform.localRotation=Quaternion.Euler(pitch,0,bank)*restRotation;
             if (transform.parent!=null)
             {
                 var body=transform.parent;
                 transform.localPosition=restPosition-body.InverseTransformDirection(flat)*.027f;
-                if(roundSuspension!=null) roundSuspension.PinHarness();
                 if(suspension!=null&&(!hasControls||Time.frameCount-controlsFrame>1))
                     suspension.UpdateLines(
                         body.TransformPoint(hasControls?leftControl:new Vector3(-.33f,1.62f,.14f)),
@@ -70,7 +67,7 @@ namespace NOInfantry.Squads
             }
         }
 
-        internal void Controls(Vector3 left,Vector3 right)
+        internal void Controls(Vector3 left,Vector3 right,Transform leftAnchor=null,Transform rightAnchor=null)
         {
             if(suspension==null||transform.parent==null)return;
             var body=transform.parent;
@@ -78,6 +75,7 @@ namespace NOInfantry.Squads
             rightControl=body.InverseTransformPoint(right);
             hasControls=true;
             controlsFrame=Time.frameCount;
+            suspension.Harness(leftAnchor,rightAnchor);
             suspension.UpdateLines(left,right);
         }
 
@@ -93,7 +91,7 @@ namespace NOInfantry.Squads
             detachedCount++;
             var lines=transform.Find("Canopy suspension");
             if (lines!=null) lines.gameObject.SetActive(false);
-            var fabricRoot=transform.Find("Parafoil fabric");
+            var fabricRoot=transform.Find(nativeRound?"Round fabric":"Parafoil fabric");
             var filter=fabricRoot==null ? null : fabricRoot.GetComponent<MeshFilter>();
             if (filter!=null && filter.sharedMesh!=null && filter.sharedMesh.isReadable)
             {
@@ -166,13 +164,13 @@ namespace NOInfantry.Squads
             float wide=Mathf.Lerp(1f,.40f,amount);
             float tall=Mathf.Lerp(.86f,.065f,amount);
             float deep=Mathf.Lerp(1f,.48f,amount);
-            transform.localScale=Vector3.Scale(restScale,nativeRound ? new Vector3(wide,deep,tall) : new Vector3(wide,tall,deep));
+            transform.localScale=Vector3.Scale(restScale,new Vector3(wide,tall,nativeRound?wide:deep));
             if (fabric==null || Time.time<nextFold) return;
             nextFold=Time.time+.055f;
             for (int i=0;i<flatFabric.Length;i++)
             {
                 var vertex=flatFabric[i];
-                float edge=Mathf.Clamp01(Mathf.Abs(vertex.x)/2.15f);
+                float edge=Mathf.Clamp01((nativeRound?Mathf.Sqrt(vertex.x*vertex.x+vertex.z*vertex.z):Mathf.Abs(vertex.x))/2.15f);
                 vertex.y-=edge*edge*(.45f+.10f*Mathf.Sin(Time.time*7f+vertex.z*4f))*amount;
                 vertex.z+=.13f*Mathf.Sin(vertex.x*4.7f)*amount;
                 foldedFabric[i]=vertex;
@@ -192,34 +190,9 @@ namespace NOInfantry.Squads
     // rendered soldier when the canopy banks or shifts behind the body.
     internal sealed class RoundCanopySuspension : MonoBehaviour
     {
-        private readonly LineRenderer[] lines=new LineRenderer[8];
-        private Transform soldier;
-
         internal void Initialize(Transform body)
         {
-            soldier=body;
-            for(int i=0;i<lines.Length;i++)
-            {
-                float a=i*Mathf.PI/4f;
-                var line=new GameObject("Infantry chute line").AddComponent<LineRenderer>();
-                line.transform.SetParent(transform,false);
-                line.useWorldSpace=false;
-                line.positionCount=2;
-                var rim=new Vector3(Mathf.Cos(a)*1.65f,5.9f,Mathf.Sin(a)*1.65f);
-                line.SetPosition(0,transform.InverseTransformPoint(body.TransformPoint(rim)));
-                line.startWidth=line.endWidth=.009f;
-                line.sharedMaterial=ModelAssets.Material;
-                lines[i]=line;
-            }
-            PinHarness();
-        }
-
-        internal void PinHarness()
-        {
-            if(soldier==null)return;
-            var anchor=transform.InverseTransformPoint(soldier.TransformPoint(new Vector3(0f,1.3f,0f)));
-            for(int i=0;i<lines.Length;i++)
-                if(lines[i]!=null) lines[i].SetPosition(1,anchor);
+            if(body!=null)gameObject.AddComponent<RamAirSuspension>();
         }
     }
 }

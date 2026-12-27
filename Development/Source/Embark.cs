@@ -13,6 +13,29 @@ namespace NOInfantry.Squads
         internal float[] Yaws;
         internal byte[] Phases; // 0 direct rear approach, 1 doorway, 2 ramp, 3 aisle, 4 seated, 5 seat, 6 flank, 7 aft flank
         internal float Started,ReceivedAt;
+        // Only a presentation buffer on remote peers. The transport remains
+        // host-driven, with no speed or config writes on the passenger client.
+        private Vector3[] displayFrom;
+        private float displaySpan,refreshDoors;
+        internal void AdoptBoardingPose(Squad s,Embark previous)
+        {
+            if(s==null||s.Server||Positions==null||s.Members==null)return;
+            bool reuse=previous!=null&&previous.GroundCarrier==GroundCarrier&&
+                previous.Positions!=null&&previous.Positions.Length==Positions.Length;
+            displayFrom=reuse&&previous.displayFrom!=null?previous.displayFrom:new Vector3[Positions.Length];
+            refreshDoors=reuse?previous.refreshDoors:0;
+            // Blend from what is on screen. Several reliable deltas can arrive
+            // in the same frame after a hitch. Never replay a queue of old poses.
+            float interval=reuse?ReceivedAt-previous.ReceivedAt:.09f;
+            displaySpan=Mathf.Clamp(interval,.035f,.14f);
+            for(int i=0;i<Positions.Length;i++)
+            {
+                var member=s.Members[i];
+                var start=member?.Part==null?Positions[i]:member.Part.transform.localPosition;
+                if(!reuse&&(start-Positions[i]).sqrMagnitude>16f)start=Positions[i];
+                displayFrom[i]=start;
+            }
+        }
         // Aircraft-wide seat indices remain unique even when two squads board
         // in the same pickup batch. Never derive queue positions from the
         // squad-local soldier rank: that put two squads on top of each other.
@@ -56,6 +79,7 @@ namespace NOInfantry.Squads
         {
             Vector3 entry,exit;
             if(s==null||!s.Server||s.Mode!=SquadMode.Ground||!Transport.GroundSafe(carrier)||!Dismount.TryAnchors(carrier,out entry,out exit))return false;
+            if(!CompactAirTransport.Usable(carrier,s.Spec))return false;
             if(KarTransport.Is(carrier.definition)&&!KarTransport.CanCarry(s.Spec))return false;
             if(FieldCabin.BlocksTroopRamp(carrier))return false;
             if(Squad.Live.Any(other=>other!=s&&other.CarrierId==carrier.persistentID.Id&&other.Mode==SquadMode.Deploying&&!other.Deployment.AirframeClear))return false;
@@ -113,6 +137,12 @@ namespace NOInfantry.Squads
                 b.AssignedSeats[i]=-1;b.QueueSlots[i]=-1;
                 if(s.Members[i].Model.Dead||s.Members[i].Part.hitPoints<=0)continue;
                 b.AssignedSeats[i]=Motorbikes.Slot(s.Spec,seat,alive-1-rank);
+                if(CompactAirTransport.Vandal(carrier.definition))
+                {
+                    int side=Cabin.Seat(carrier,b.AssignedSeats[i]).x<0?-1:1;
+                    if(!DoorRouting.Geometry(carrier,side,true,out _,out _,out _,s.Vehicle))return false;
+                    b.Portals[i]=side; // A centre bulkhead separates the two seating rows.
+                }
                 b.QueueSlots[i]=queueStart+alive-1-rank;
                 // Preserve the soldier's existing position. Only route via the
                 // flank when the direct approach would cut through the fuselage.
@@ -274,6 +304,10 @@ namespace NOInfantry.Squads
                 int queueSlot=QueueSlots[i];
                 int side=queueSlot%2==0?-1:1;
                 float lane=portal==0?side*(.36f+(lanes==4?(queueSlot/2)%2*.6f:0)):0;
+                if(CompactAirTransport.Vandal(carrier.definition))
+                    CompactAirTransport.FlightAisle(carrier,Cabin.Seat(carrier,seatNumber),ref entry,ref exit);
+                else if(CompactAirTransport.Vepr(carrier.definition))
+                    entry=CompactAirTransport.Passage(carrier,Cabin.Seat(carrier,seatNumber),entry,false);
                 var laneExit=exit+lateral*lane;var laneEntry=entry+lateral*lane;
                 if(Phases[i]==0)
                 {
@@ -592,8 +626,26 @@ namespace NOInfantry.Squads
         }
         internal void Render(Squad s)
         {
-            if(!s.Server&&Portals!=null){Unit u;if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out u)&&u is Aircraft)foreach(int portal in Portals.Distinct())DoorRouting.Open((Aircraft)u,portal);}
-
+            bool remote=!s.Server;
+            if(remote&&!GroundCarrier&&Portals!=null&&Time.time>=refreshDoors)
+            {
+                refreshDoors=Time.time+.125f;
+                if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out var unit)&&unit is Aircraft aircraft)
+                {
+                    int opened=0;
+                    for(int i=0;i<Portals.Length;i++)
+                    {
+                        if(s.Members[i].Part==null||s.Members[i].Part.hitPoints<=0||s.Members[i].Model.Dead||
+                           FieldOperators.Detached(s.Members[i]))continue;
+                        int portal=Portals[i],bit=1<<(portal+1);
+                        if((opened&bit)!=0)continue;
+                        opened|=bit;
+                        DoorRouting.Open(aircraft,portal);
+                    }
+                }
+            }
+            float blend=remote&&displayFrom!=null&&displaySpan>0?
+                Mathf.Clamp01((Time.time-ReceivedAt)/displaySpan):1f;
             bool hiddenCabin=KarTransport.Carries(s.CarrierId);
             for(int i=0;i<s.Members.Length;i++)
             {
@@ -601,7 +653,7 @@ namespace NOInfantry.Squads
                 Dismount.Visibility(member,!member.Model.Dead&&(!GroundCarrier||Phases[i]!=4)&&
                     (!hiddenCabin||Phases[i]<2||Phases[i]>5));
                 member.Hitbox.enabled=!member.Model.Dead&&(Phases[i]<2||Phases[i]==6||Phases[i]==7||Phases[i]==8);
-                member.Part.transform.localPosition=s.Server?Positions[i]:Vector3.MoveTowards(member.Part.transform.localPosition,Positions[i],DeploymentTempo.Walking*1.4f*Time.deltaTime);
+                member.Part.transform.localPosition=blend>=1f?Positions[i]:Vector3.LerpUnclamped(displayFrom[i],Positions[i],blend);
                 member.Part.transform.localRotation=Quaternion.RotateTowards(member.Part.transform.localRotation,Quaternion.Euler(0,Yaws[i],0),(GroundCarrier?245f:120f)*Time.deltaTime);
                 // SetMode already stows the mount on entry. Repeating that native
                 // transition every render frame can touch a destroyed passenger's mount.

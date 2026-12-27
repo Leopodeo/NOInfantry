@@ -450,8 +450,18 @@ namespace NOInfantry.Squads
             transfer.Vehicle == carrier && ValidPassengers(transfer) && !carrier.IsSlung() && transfer.Squad.Mode == SquadMode.Carried ||
             carrier is GroundVehicle support && support.IsServer && escorts.ContainsKey(support);
 
+        // PlayableVehicles replaces native ground locomotion while the current
+        // driver is in control by disabling the vehicle behaviour, not despawning
+        // its active hull. Keep only already embarked/unloading APC/IFV passengers
+        // tracked in that verified driver context; all other validity remains native.
+        private static bool PassengerCarrierActive(Transfer order) => order.Vehicle.isActiveAndEnabled ||
+            (order.Vehicle.gameObject.activeInHierarchy && order.Squad != null &&
+             (order.Squad.Mode == SquadMode.Carried || order.Squad.Mode == SquadMode.Deploying) &&
+             PassengerDeployCompatibility.IsPassengerTransportKey(order.Vehicle.definition?.jsonKey) &&
+             PassengerDeployCompatibility.NativeDriveReplaced(order.Vehicle));
+
         private static bool ValidPassengers(Transfer order) =>
-            order.Vehicle != null && order.Vehicle.IsServer && order.Vehicle.isActiveAndEnabled && !order.Vehicle.disabled && order.Vehicle.HQ.Value != null &&
+            order.Vehicle != null && order.Vehicle.IsServer && PassengerCarrierActive(order) && !order.Vehicle.disabled && order.Vehicle.HQ.Value != null &&
             order.Squad != null && order.Squad.Vehicle != null && order.Squad.Server && !order.Squad.Vehicle.disabled &&
             order.Squad.AliveCount > 0 && order.Squad.Vehicle.HQ.Value == order.Vehicle.HQ.Value;
 

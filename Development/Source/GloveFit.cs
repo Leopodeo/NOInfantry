@@ -195,7 +195,12 @@ namespace NOInfantry.Squads
             }
             float radius=shape==Shape.Magazine?.038f:shape==Shape.Cable?.026f:.025f;
             float depth=shape==Shape.Magazine?.049f:.027f;
-            b.Ellipsoid(P(radius+.009f,-.012f,-.017f),new Vector3(.022f,.051f,.048f),2,9,5);
+            // The previous closed hand had five fewer surface quads than
+            // Relaxed and Rail. Switching between differently sized vertex
+            // buffers mid-frame could invalidate Unity's skinned render job
+            // when a passenger let go of their rifle. Keep every combination
+            // on identical topology, stride and skin weights.
+            b.Ellipsoid(P(radius+.009f,-.012f,-.017f),new Vector3(.022f,.051f,.048f),2,10,5);
             b.Ellipsoid(P(radius+.025f,-.009f,-.017f),new Vector3(.009f,.036f,.036f),1,8,4);
             for(int finger=0;finger<4;finger++)
             {

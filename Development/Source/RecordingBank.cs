@@ -36,6 +36,9 @@ namespace NOInfantry.Squads
                     Plugin.Log.LogWarning("NO Infantry Audio folder missing. Keeping native sound effects.");
                     return;
                 }
+                // Small independent loader. Speech is optional and never holds
+                // back the effects or the game's launch.
+                CharacterRecordings.Load(folder).Forget();
                 for (int i=0;i<rows.Length;i++)
                 {
                     var row=rows[i]=new AudioClip[RecordingIndex.Variants[i]];

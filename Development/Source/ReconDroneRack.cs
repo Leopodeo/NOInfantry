@@ -199,8 +199,8 @@ namespace NOInfantry.Squads
             if (rack == null) return "Recon drone pod empty.";
             if (aircraft.IsLanded() || aircraft.rb == null) return "Climb clear of the ground before launching a recon drone.";
             launchPilot??=aircraft.Player;
-            if(launchPilot!=null&&(launchPilot.HQ!=hq||launchPilot.Aircraft!=aircraft&&aircraft.Player!=launchPilot))
-                launchPilot=null;
+            if(launchPilot!=null&&!SquadNet.Controls(launchPilot,aircraft))
+                return "You must still be piloting the aircraft to release this drone.";
             if(rack.Style==DroneReleaseStyle.Pallet)return DroneRackRelease.QueuePallets(aircraft,station,racks,launchPilot);
             if(rack.Style==DroneReleaseStyle.Bay)return DroneRackRelease.QueueBay(aircraft,station,rack,launchPilot);
             if(!rack.TryTubeExit(aircraft,out var exit,out var direction))

@@ -92,7 +92,7 @@ namespace NOInfantry.Squads
             var c=new CabinOptions{
                 Doors=CargoBayOccupancy.Doors(a),Pods=PrimroseCompatibility.Is(a.definition),Full=seats>=capacity,
                 GroundOnly=KarTransport.Is(a.definition),RearOnly=DoorRouting.RearRampOnly(a.definition),
-                RopeEnabled=Plugin.FastRopeEnabled.Value,Attached=PhysicalRopes.Deployed(a),
+                RopeEnabled=TransportPolicy.FastRopeEnabled,Attached=PhysicalRopes.Deployed(a),
                 HasLZ=jump.HasLZ,Equipment=FieldCabin.HasLoad(a),Stabo=Stabo.Supported(a)
             };
             var external=c.Stabo?Stabo.Attached(a):null;
@@ -156,7 +156,7 @@ namespace NOInfantry.Squads
             if(c.Squads==0&&c.Stabo&&!c.Equipment)return c.Doors==0?"Hold a low hover over a rescue or airborne team to extract by STABO.":
                 "Hover over a rescue or airborne team for STABO. Land to pick up squads inside.";
             if(c.Squads==0)return c.Equipment?"Land and stop to unload emplacements.":c.Pods?"No drop pods aboard.":
-                c.Doors==0?"The current cargo blocks troop access.":c.Full?"No free seats for pickup.":"Pick up friendly squads within "+Plugin.PickupRadius.Value+" m.";
+                c.Doors==0?"The current cargo blocks troop access.":c.Full?"No free seats for pickup.":"Pick up friendly squads within "+TransportPolicy.PickupRadius+" m.";
             if(c.GroundOnly)return "Stop on solid ground to unload. Open squad orders to choose a single squad.";
             if(jump.HasLZ&&havePlan)return "LZ marked   /   "+ParachutePlan.Name(jump.Mode)+"   /   "+c.Steerable+" compatible";
             if(c.Chutes==0)return ropeAvailable&&haveRope?"No parachutes aboard. Unload on the ground or fast rope from a low hover.":"Land and stop to unload. No parachutes aboard.";

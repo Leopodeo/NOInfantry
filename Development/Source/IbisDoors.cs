@@ -31,12 +31,57 @@ namespace NOInfantry.Squads
         private readonly Quaternion[] stairRest=new Quaternion[2];
         private readonly Vector3[] closed=new Vector3[2],delta=new Vector3[2],portal=new Vector3[2];
         private readonly float[] amount=new float[2];internal readonly float[] SideUntil=new float[2];
+        private readonly BayDoor[][] nativeSides=new BayDoor[2][];
+        private bool compact;
+        private Quaternion portClosed;
+        private VeprLowerPanel lowerDoor;
         internal float Until;internal bool Manual;
-        internal bool Open {get{return panels[0]!=null&&panels[1]!=null&&amount[0]>=.98f&&amount[1]>=.98f;}}
-        internal bool SideOpen(int side){return panels[side<0?0:1]!=null&&amount[side<0?0:1]>=.98f;}
+        internal bool Open
+        {
+            get {
+                if(!compact)return SideOpen(-1)&&SideOpen(1);
+                int allowed=CargoBayOccupancy.Doors(aircraft);
+                return allowed!=0&&((allowed&2)==0||SideOpen(-1))&&((allowed&4)==0||SideOpen(1));
+            }
+        }
+        internal bool SideOpen(int side)
+        {
+            int i=side<0?0:1;
+            if(nativeSides[i]!=null){
+                foreach(var door in nativeSides[i])if(door==null||!door.IsOpen())return false;
+                return nativeSides[i].Length>0;
+            }
+            return panels[i]!=null&&amount[i]>=.98f;
+        }
         internal void Bind(Aircraft a)
         {
-            aircraft=a;var nodes=a.GetAllParts().Where(p=>p!=null).SelectMany(p=>p.GetComponentsInChildren<Transform>(true)).Distinct().ToArray();
+            aircraft=a;
+            compact=CompactAirTransport.Is(a.definition);
+            if(compact)CompactBench.Attach(a);
+            if(compact)
+            {
+                if(CompactAirTransport.Vepr(a.definition))
+                {
+                    panels[0]=a.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name=="HindHinge_door_L_up");
+                    if(panels[0]!=null){
+                        lowerDoor=VeprLowerPanel.TryCreate(a);
+                        portClosed=panels[0].localRotation;
+                        closed[0]=panels[0].localPosition;
+                        portal[0]=new Vector3(-.91f,Cabin.For(a).Floor+.025f,1f);
+                    }
+                }
+                else for(int i=0;i<2;i++)
+                {
+                    var set=a.weaponManager.hardpointSets.FirstOrDefault(b=>b.name==(i==0?"Left Bay Cargo":"Right Bay Cargo"));
+                    var doors=set?.hardpoints?.FirstOrDefault()?.bayDoors;
+                    if(doors==null||doors.Length==0||doors[0]==null)continue;
+                    nativeSides[i]=doors;
+                    panels[i]=doors[0].transform;
+                    portal[i]=new Vector3(i==0?-.92f:.92f,Cabin.For(a).Floor+.025f,1.25f);
+                }
+                return;
+            }
+            var nodes=a.GetAllParts().Where(p=>p!=null).SelectMany(p=>p.GetComponentsInChildren<Transform>(true)).Distinct().ToArray();
             for(int i=0;i<2;i++)
             {
                 bool ibis=Transport.IsIbis(a.definition);
@@ -57,18 +102,29 @@ namespace NOInfantry.Squads
             for(int i=0;i<2;i++)
             {
                 bool opening=Manual||Time.time<Until||Time.time<SideUntil[i]||PhysicalRopes.UsesSide(aircraft,i==0?-1:1);
+                if(nativeSides[i]!=null)
+                {
+                    if(opening && (CargoBayOccupancy.Doors(aircraft)&(i==0?2:4))!=0)
+                        foreach(var door in nativeSides[i])if(door!=null)door.OpenDoor(.35f);
+                    continue;
+                }
                 float last=amount[i];
                 amount[i]=Mathf.MoveTowards(last,opening?1:0,Time.deltaTime/1.05f);
                 float eased=Mathf.SmoothStep(0,1,amount[i]);
                 if(panels[i]!=null)
                 {
-                    panels[i].localPosition=closed[i]+delta[i]*eased;
+                    if(compact)
+                    {
+                        panels[i].localRotation=Quaternion.AngleAxis(-109f*eased,panels[i].parent.InverseTransformDirection(aircraft.transform.forward))*portClosed;
+                        lowerDoor?.Animate(eased,aircraft.transform.forward);
+                    }
+                    else panels[i].localPosition=closed[i]+delta[i]*eased;
                     if(last==0&&amount[i]>0)FieldAudio.Play(Recording.HatchOpen,panels[i].position,FieldAudio.Bus.Hardware,.48f,56f,.95f,.11f);
                     if(last>0&&amount[i]==0)FieldAudio.Play(Recording.HatchClose,panels[i].position,FieldAudio.Bus.Hardware,.64f,65f,.91f,.11f);
                 }
                 if(stairs[i]!=null){var parent=stairs[i].parent;var world=Quaternion.AngleAxis((i==0?95f:-95f)*eased,aircraft.transform.forward)*parent.rotation*stairRest[i];stairs[i].localRotation=Quaternion.Inverse(parent.rotation)*world;}}
         }
-        private void OnDestroy(){for(int i=0;i<2;i++){if(panels[i]!=null)panels[i].localPosition=closed[i];if(stairs[i]!=null)stairs[i].localRotation=stairRest[i];}}
+        private void OnDestroy(){lowerDoor?.Dispose();for(int i=0;i<2;i++){if(nativeSides[i]!=null)continue;if(compact&&panels[i]!=null)panels[i].localRotation=portClosed;if(panels[i]!=null)panels[i].localPosition=closed[i];if(stairs[i]!=null)stairs[i].localRotation=stairRest[i];}}
     }
 }
 

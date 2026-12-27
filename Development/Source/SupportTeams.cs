@@ -33,6 +33,7 @@ namespace NOInfantry.Squads
         }
         internal static void Apply(Squad s)
         {
+            if(s.Spec.Key==FieldSpotter.Key)s.gameObject.AddComponent<FieldSpotter>();
             if(s.Spec.Key=="PARA_AA")s.gameObject.AddComponent<PortableAAView>();
             if(Supply(s.Spec))
             {
@@ -55,13 +56,14 @@ namespace NOInfantry.Squads
             {
                 var m=s.Members.First(x=>x.Role==Role.Mortar);var gun=(Gun)m.Weapon;
                 gun.info.name=gun.info.weaponName="120mm AT/artillery cannon";gun.info.shortName="120AT";gun.info.massPerRound=15.5f;
-                gun.info.description="Crew-served120mm gun,25 rounds; shallow AT fire or variable-charge indirect fire using shared mortar orders.";
+                gun.info.description="25 shells and four AT missiles. Direct fire against visible vehicles. Field Spotters enable artillery missions.";
                 gun.info.blastDamage=14;gun.info.pierceDamage=1600;gun.info.muzzleVelocity=CannonSpeed;gun.info.maxSpeed=CannonSpeed;gun.info.gravMult=1;gun.info.dragCoef=0;
                 var req=gun.info.targetRequirements;req.minRange=40;req.maxRange=CannonRange;req.lineOfSight=false;gun.info.targetRequirements=req;
                 F.Set(gun,"guidedProjectile",InfantryProjectiles.CannonShell);F.Set(gun,"magazineCapacity",1);F.Set(gun,"bulletsLoaded",1);F.Set(gun,"magazines",24);F.Set(gun,"maxMagazines",24);F.Set(gun,"startLoaded",true);F.Set(gun,"timeUntilReload",0f);gun.ammo=25;
                 F.Set(gun,"reloadTime",9f/Plugin.MortarRateMultiplier.Value);F.Set(gun,"fireRate",60f/(9f/Plugin.MortarRateMultiplier.Value));
                 m.Turret.transform.localPosition=new Vector3(0,.9f,.75f);F.Set(m.Turret,"minElevation",-5f);
                 var muzzle=F.Get<Transform[]>(gun,"muzzles")[0];muzzle.SetParent(m.Part.transform,false);muzzle.localPosition=new Vector3(0,.9f,2.65f);
+                CannonRules.Configure(m,muzzle);
                 s.gameObject.AddComponent<SupportCannonView>();
             }
             if(Supply(s.Spec)||Engineer(s.Spec))

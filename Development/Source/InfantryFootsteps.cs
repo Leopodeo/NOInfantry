@@ -59,13 +59,14 @@ namespace NOInfantry.Squads
             return Recording.Turf;
         }
 
-        internal static void Plant(Vector3 foot, Camera listener, bool cabin, bool running,bool inside)
+        internal static void Plant(Vector3 foot, Camera listener, bool cabin, bool running,bool inside,bool aircraft=false,Transform body=null)
         {
             float range=running?39f:30f;
             if(!FieldAudio.Within(foot,range)||Plugin.StepsGain.Value<=0)return;
-            var sound=cabin?Recording.Deck:inside?Recording.Hard:Ground(foot);
-            FieldAudio.Play(sound,foot,FieldAudio.Bus.Foot,running?.31f:.225f,range,
-                running?1.037f:.981f,.022f,cabin||inside);
+            bool bay=cabin&&aircraft&&RecordingBank.Has(Recording.CabinBoot);
+            var sound=bay?Recording.CabinBoot:cabin?Recording.Deck:inside?Recording.Hard:Ground(foot);
+            if(FieldAudio.Play(sound,foot,FieldAudio.Bus.Foot,bay?.30f:running?.31f:.225f,range,
+                running?1.037f:.981f,.022f,cabin||inside,follow:cabin?body:null))SoldierSound.Steps++;
         }
     }
 }

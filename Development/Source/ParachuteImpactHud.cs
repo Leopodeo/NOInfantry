@@ -58,7 +58,7 @@ namespace NOInfantry.Squads
                 }
             }
             if (cargo == null) { previous = null; hasPoint = false; return; }
-            byte mode=Plugin.IndividualAirdrop.Value&&ParachutePlan.Capable(spec)?plan.Mode:(byte)0;
+            byte mode=TransportPolicy.IndividualAirdrop&&ParachutePlan.Capable(spec)?plan.Mode:(byte)0;
             if (mode > 0 && plan.HasLZ) { previous = null; hasPoint = false; return; }
             if (cargo != previous || mode != previousMode || Time.unscaledTime >= refreshAt)
             {
@@ -115,7 +115,7 @@ namespace NOInfantry.Squads
                     }
                     return true;
                 }
-                if(mode==0)vel=ParaFlight.StandardVelocity(vel,dt,open,Plugin.ChuteSpeed.Value);
+                if(mode==0)vel=ParaFlight.StandardVelocity(vel,dt,open,TransportPolicy.ChuteSpeed);
                 else vel=ParaFlight.UnmarkedBodyVelocity(vel,bodyHeading,mode,dt);
                 var motion=vel*dt;
                 if(motion.sqrMagnitude>0.000001f && Surface(a,from,motion.normalized,motion.magnitude,out var hit)){

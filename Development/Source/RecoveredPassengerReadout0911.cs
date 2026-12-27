@@ -7,24 +7,62 @@ using HarmonyLib;
 
 namespace NOInfantry.Squads
 {
-    // Native cargo readouts in 0.35.2 hard-cast every cargo mount to UnitCargo.
-    // Recovered passengers have an existing living squad, not a native UnitCargo.
-    // Only adapt the four read-only cargo displays; registration, pickup, identity,
-    // carried state, release and all regular aircraft station behavior are unchanged.
+    // GetNextCargo is used by WeaponManager.ReturnWeapons during a pilot's
+    // normal return to inventory as well as by the cockpit. In 0.35.4 its
+    // foreach casts every Weapon to UnitCargo even on a mixed station. A
+    // passenger record is a live unit, not an inventory item. A cast here
+    // can interrupt EjectionSequence after the pilot has already left.
+    [HarmonyPatch(typeof(WeaponStation),nameof(WeaponStation.GetNextCargo))]
+    internal static class CargoInventoryLookup
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static bool Prefix(WeaponStation __instance,ref UnitCargo __result)
+        {
+            if(!__instance.Cargo)return true;
+            var mounts=__instance.Weapons;
+            if(mounts!=null)
+            {
+                for(int i=0;i<mounts.Count;i++)
+                {
+                    if(mounts[i] is UnitCargo native && native!=null)continue;
+                    // Preserve native iteration order and its loaded/attached
+                    // eligibility. Do not remove entries, renumber stations,
+                    // refund virtual cargo or bypass any part of aircraft exit.
+                    for(int j=0;j<mounts.Count;j++)
+                        if(mounts[j] is UnitCargo real && real!=null &&
+                            real.GetAmmoLoaded()>0 && real.IsAttached())
+                        {
+                            __result=real;
+                            return false;
+                        }
+                    __result=null;
+                    return false;
+                }
+                // A normal stock cargo station still uses the original getter.
+                return true;
+            }
+            __result=null;
+            return false;
+        }
+    }
+
+    // Only the UI may resolve non-inventory passengers and equipment.
+    // The native inventory getter above intentionally returns UnitCargo only.
     [HarmonyPatch]
     internal static class RecoveredPassengerReadout0911
     {
         internal static UnitDefinition DisplayDefinition(WeaponStation station)
         {
-            if(station==null||!station.Cargo)return null;
-            bool passengerStation=station.Weapons.Any(w=>w is RecoveredCargo||w is RescuedPilotCargo);
-            if(!passengerStation)return station.GetNextCargo()?.shownDefinition;
+            if(station==null||!station.Cargo||station.Weapons==null)return null;
             foreach(var entry in station.Weapons)
             {
+                if(entry==null)continue;
                 if(entry is RecoveredCargo recovered && recovered.Available)
                     return recovered.Squad.Vehicle.definition;
                 if(entry is RescuedPilotCargo rescued && rescued.DisplayDefinition!=null)
                     return rescued.DisplayDefinition;
+                if(entry is FieldCargoWeapon hold && hold.DisplayDefinition!=null)
+                    return hold.DisplayDefinition;
                 if(entry is UnitCargo native && native.GetAmmoLoaded()>0 && native.IsAttached())
                     return native.shownDefinition;
             }

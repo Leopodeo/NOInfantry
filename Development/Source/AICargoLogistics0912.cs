@@ -26,6 +26,7 @@ namespace NOInfantry.Squads
             internal GlobalPosition Origin;
             internal bool HasOrigin;
             internal Unit Recipient;
+            internal readonly FixedSupplyRendezvous<GlobalPosition> Rendezvous = new();
             internal float NextSearch, NextRelease, WaitingUntil, NextDispatch;
             internal SupplyGlideStore WaitingStore;
             internal bool Routing;
@@ -87,22 +88,6 @@ namespace NOInfantry.Squads
             return best;
         }
 
-        // If native AI has already picked a ground ammo pallet, use the same compatible
-        // cargo slot for the glider. Never displace mixed passenger/vehicle/naval cargo.
-        private static bool NativeGroundSupplyOnly(Loadout.Mount mount)
-        {
-            var carried = mount.CargoLoad?.CarriedUnits;
-            if(carried == null || carried.Count != 1) return false; // Preserve multi-pallet stock capacity.
-            foreach(var key in carried)
-            {
-                if(string.IsNullOrEmpty(key) || !Encyclopedia.Lookup.TryGetValue(key, out var definition) ||
-                    definition?.unitPrefab == null || definition.unitPrefab.GetComponent<GroundVehicle>() == null) return false;
-                var rearmer = definition.unitPrefab.GetComponentInChildren<Rearmer>(true);
-                if(rearmer == null || rearmer.Naval) return false;
-            }
-            return true;
-        }
-
         internal static bool HasNearbyDemand(Aircraft a)
         {
             if(!IsAI(a)) return false;
@@ -110,43 +95,35 @@ namespace NOInfantry.Squads
             if(!job.HasOrigin){job.Origin=a.GlobalPosition();job.HasOrigin=true;} return Refresh(a,job);
         }
 
-        private static bool TryFit(Aircraft aircraft, Airbase origin, Loadout loadout, WeaponMount option, bool replace, bool onlyNativeGroundSupply = false)
-        {
-            if(option == null || origin == null) return false;
-            var sets = aircraft.weaponManager.hardpointSets;
-            var mounts = loadout.WeaponSlots();
-            var allowed = new List<WeaponMount>();
-            for(int i = 0; i < Math.Min(sets.Length, mounts.Count); i++)
-            {
-                var set = sets[i]; var old = mounts[i];
-                if(set == null || set.weaponOptions == null || !set.weaponOptions.Contains(option) ||
-                    (!onlyNativeGroundSupply && (!replace && old != null || replace && (old == null || Grasshopper(old) ||
-                    ReconCargo(old) || Catalog.InfantryMount(old) || old.Cargo || old.Troops))) ||
-                    (onlyNativeGroundSupply && !NativeGroundSupplyOnly(loadout.mounts[i]))) continue;
-                var previous = loadout.mounts[i];
-                mounts[i] = null;
-                try
-                {
-                    if(!WeaponChecker.MountAllowedConflict(set, loadout)) continue;
-                    allowed.Clear();
-                    WeaponChecker.GetAvailableWeaponsNonAlloc(null, set, origin, aircraft.NetworkHQ, false, allowed);
-                    if(!allowed.Contains(option)) continue;
-                    float cost = WeaponChecker.GetMountCost(option, set);
-                    for(int j = 0; j < Math.Min(sets.Length, mounts.Count); j++)
-                        if(mounts[j] != null) cost += WeaponChecker.GetMountCost(mounts[j], sets[j]);
-                    if(cost > aircraft.NetworkHQ.factionFunds) continue;
-                    mounts[i] = option;
-                    return true;
-                }
-                finally
-                {
-                    if(mounts[i] != option) loadout.mounts[i] = previous;
-                }
-            }
-            return false;
-        }
-
         private static bool HasSupplyMount(System.Collections.Generic.IEnumerable<WeaponMount> mounts){foreach(var m in mounts)if(Grasshopper(m))return true;return false;}
+        private static void StripSupplyMounts(LoadoutWeaponSlots mounts){for(int i=0;i<mounts.Count;i++)if(Grasshopper(mounts[i]))mounts[i]=null;}
+        private struct SupplySelectionScope{internal bool Automatic,Allowed;}
+        [ThreadStatic] private static SupplySelectionScope supplySelection;
+        // Scope the optional supply candidate gate to the game's normal AI
+        // loadout selection only. Explicit player choices are unaffected.
+        [HarmonyPatch(typeof(WeaponManager),"SelectAIAircraftWeapons")]
+        private static class NormalAISupplyScope
+        {
+            private static void Prefix(WeaponManager __instance,Airbase __0,out SupplySelectionScope __state)
+            {
+                __state=supplySelection;
+                var a=F.Get<Aircraft>(__instance,"aircraft");
+                bool automatic=a!=null&&a.Player==null;
+                bool eligible=automatic&&IsAI(a)&&Plugin.AllowAIInfantryLoadouts.Value&&AIAircraftPolicy.AllowsRelease(a);
+                supplySelection=new SupplySelectionScope{
+                    Automatic=automatic,
+                    Allowed=OptionalSupplyCargo.Allowed(eligible,eligible&&FindNeed(a.NetworkHQ,SpawnPoint(a,__0),false)!=null)
+                };
+            }
+            private static Exception Finalizer(SupplySelectionScope __state,Exception __exception)
+            {supplySelection=__state;return __exception;}
+        }
+        [HarmonyPatch(typeof(WeaponChecker),"GetAvailableWeaponsNonAlloc")]
+        private static class FilterAISupplyOptions
+        {
+            private static void Postfix(List<WeaponMount> __5)
+            {OptionalSupplyCargo.Filter(__5,supplySelection.Automatic,supplySelection.Allowed,Grasshopper);}
+        }
         internal static void Prepare(Aircraft a, Airbase airbase, Loadout loadout)
         {
             // Native AI loadout generation must exclude all recon cargo, even when automatic infantry loading is disabled.
@@ -155,29 +132,21 @@ namespace NOInfantry.Squads
             var mounts = loadout.WeaponSlots();
             for(int i = 0; i < mounts.Count; i++) if(ReconCargo(mounts[i])) mounts[i] = null;
             if(!IsAI(a) || !Plugin.AllowAIInfantryLoadouts.Value ||
-                !AIAircraftPolicy.AllowsRelease(a) || a.weaponManager == null) return;
-            bool hasSlot=false; foreach(var set in a.weaponManager.hardpointSets) if(set?.weaponOptions!=null) foreach(var opt in set.weaponOptions) if(Grasshopper(opt)) hasSlot=true; if(!hasSlot)return;
+                !AIAircraftPolicy.AllowsRelease(a) || a.weaponManager == null) { StripSupplyMounts(mounts); return; }
+            bool hasSlot=false; foreach(var set in a.weaponManager.hardpointSets) if(set?.weaponOptions!=null) foreach(var opt in set.weaponOptions) if(Grasshopper(opt)) hasSlot=true; if(!hasSlot){StripSupplyMounts(mounts);return;}
             var origin = airbase ?? a.NetworkHQ.GetNearestAirbase(a.transform.position, float.MaxValue, default(RunwayQuery));
             if(origin != null && origin.CurrentHQ != a.NetworkHQ) origin = null;
             var job = jobs.GetOrCreateValue(a);
             job.Origin = SpawnPoint(a, origin); job.HasOrigin = true;
-            job.Recipient = FindNeed(a.NetworkHQ, job.Origin, false);
+            job.Recipient = HasSupplyMount(mounts)?FindNeed(a.NetworkHQ,job.Origin,false):null;
+
+            GameSupplyRendezvous.Assign(job.Rendezvous,job.Recipient);
             job.PreparedAt = Time.time; job.NextSearch = Time.time + 2f; job.NextRelease = job.WaitingUntil = job.NextDispatch = 0f; job.WaitingStore = null; job.Routing = false;
             job.NextProfile = 0f; job.HasSupplyProfile = false;
             if(job.Recipient == null)
             {
-                for(int i = 0; i < mounts.Count; i++)
-                    if(Grasshopper(mounts[i])) mounts[i] = null;
+                StripSupplyMounts(mounts);
             }
-            else if(!HasSupplyMount(mounts))
-            {
-                // Use a compatible slot, leave native vehicle/passenger cargo intact.
-                if(!TryFit(a, origin, loadout, SupplyGlideStore.Mount, true, true) &&
-                   !TryFit(a, origin, loadout, SupplyGlideStore.Mount, false) &&
-                   !TryFit(a, origin, loadout, SupplyGlideStore.PylonMount, false))
-                    TryFit(a, origin, loadout, SupplyGlideStore.PylonMount, true);
-            }
-
             bool listed=false; foreach(var w in dispatch)if(w.TryGetTarget(out var existing)&&existing==a)listed=true; if(HasSupplyMount(mounts)&&!listed)
                 dispatch.Add(new WeakReference<Aircraft>(a));
         }
@@ -207,8 +176,11 @@ namespace NOInfantry.Squads
                 {
                     var previous = j.Recipient;
                     j.Recipient = FindNeed(a.NetworkHQ, j.Origin, false);
-                    if(previous != j.Recipient) { j.HasSupplyProfile = false; j.NextProfile = 0f; }
+                    if(previous != j.Recipient) { j.HasSupplyProfile = false; j.NextProfile = 0f; j.Rendezvous.Clear(); }
                 }
+                // Only reconsider the discrete static assignment while the
+                // delivery is not already committed to its existing operation.
+                if(j.WaitingStore==null)GameSupplyRendezvous.Refresh(j.Rendezvous,j.Recipient);
             }
             return j.Recipient != null && !j.Recipient.disabled;
         }
@@ -275,7 +247,7 @@ namespace NOInfantry.Squads
         private static void Navigate(PilotBaseState state, Aircraft a, Job job)
         {
             if(job.Recipient == null) return;
-            var point = job.Recipient.GlobalPosition();
+            var point = job.Rendezvous.PointOr(job.Recipient.GlobalPosition());
             var delta = point - a.GlobalPosition(); delta.y = 0f;
             F.Set(state, "destination", point);
             F.Set(state, "transportPosition", point);
@@ -344,7 +316,7 @@ namespace NOInfantry.Squads
             job.NextRelease = Time.time + 2f;
             SupplyGlideStore store=null; foreach(var w in station.Weapons) if(w is SupplyGlideStore candidate && candidate.GetAmmoTotal()>0 && candidate.IsAttached()){store=candidate;break;}
             if(store == null) return false;
-            SupplyGlideStore.QueueLaunch(a, station.Number, job.Recipient.GlobalPosition(), out bool queued, true);
+            SupplyGlideStore.QueueLaunch(a, station.Number, job.Rendezvous.PointOr(job.Recipient.GlobalPosition()), out bool queued, true);
             if(queued) { job.WaitingStore = store; job.WaitingUntil = Time.time + 18f; }
             return false;
         }

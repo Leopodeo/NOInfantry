@@ -5,8 +5,8 @@ namespace NOInfantry.Squads
     // gravity, carrier speed, or freefall. Existing per-action settings remain bases.
     internal static class DeploymentTempo
     {
-        internal static float Value { get { return Plugin.DeploymentTempo==null?1f:Mathf.Clamp(Plugin.DeploymentTempo.Value,.5f,2f); } }
-        internal static float Walking { get { return Plugin.DismountSpeed.Value*Value; } }
+        internal static float Value { get { return Plugin.DeploymentTempo==null?1f:Mathf.Clamp(TransportPolicy.DeploymentTempo,.5f,2f); } }
+        internal static float Walking { get { return TransportPolicy.DismountSpeed*Value; } }
         internal static float Duration(float baseSeconds) { return baseSeconds/Value; }
     }
 }

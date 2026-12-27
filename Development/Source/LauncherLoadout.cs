@@ -12,6 +12,7 @@ namespace NOInfantry.Squads
         {
             if (target==null || target.disabled || !BuildingDamage.CanDamage(member.Secondary,target)) return false;
             if (member.Secondary is DemolitionWeapon) return false;
+            if(CannonRules.IsLauncher(member))return CannonRules.Direct(member,target);
             if (LightGuidedLauncher.Is(member.Secondary))return target is GroundVehicle&&target.GetComponent<Squad>()==null;
             if (member.Role==Role.Grenadier) return target is Building || target is GroundVehicle;
             if (member.Role==Role.Manpads) return target is Aircraft || target is Missile;
@@ -79,7 +80,7 @@ namespace NOInfantry.Squads
         }
         internal static bool SecondaryActive(Member member)
         {
-            if(member.Owner!=null&&member.Owner.Mode!=SquadMode.Ground||PreferMortar(member))return false;
+            if(CannonRules.IsLauncher(member)||member.Owner!=null&&member.Owner.Mode!=SquadMode.Ground||PreferMortar(member))return false;
             if(member.Secondary==null||member.SecondaryTurret==null||ShortAT.Remaining(member.Secondary)<=0)return false;
             var target=member.SecondaryTurret.GetTarget();
             if(!Appropriate(member,target)||!InRange(member,target))return false;
@@ -103,7 +104,12 @@ namespace NOInfantry.Squads
             var muzzles=gun!=null?F.Get<Transform[]>(gun,"muzzles"):F.Get<Transform[]>(member.Secondary,"launchTransforms");
             if(muzzles==null||muzzles.Length==0)return false;
             Vector3 start=muzzles[0].position;
-            if(start.y<member.Part.transform.position.y+1.05f)return false;
+            if(CannonRules.IsLauncher(member))
+            {
+                if(start.y<member.Part.transform.position.y+.55f||squad.LastTransport&&
+                   (PhysicalRopes.Deployed(squad.LastTransport)||Vector3.Distance(start,squad.LastTransport.transform.position)<18f))return false;
+            }
+            else if(start.y<member.Part.transform.position.y+1.05f)return false;
             if(member.Role==Role.Grenadier)
             {
                 float distance=Vector3.Distance(start,target.transform.position);

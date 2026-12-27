@@ -6,29 +6,35 @@
 
 # NOInfantry
 
-**An infantry and combined-arms expansion for Nuclear Option.** Early Access for Nuclear Option 0.35.2.
+**An infantry and combined-arms expansion for Nuclear Option.** Early Access for Nuclear Option 0.35.4.
 
 **Three missions included:** Population, Extraction and Operation Broomstick (work in progress). They install automatically with NOInfantry on startup; no separate Workshop subscription or mission download is needed.
 
-**[Download NOInfantry 0.9.10](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.10/NOInfantry-0.9.10-Complete.zip)** · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.10) · [Source code](Development/) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download NOInfantry 0.9.22](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Source code](Development/) · [Discord](https://discord.gg/nkkTasDyQF)
 
-**Requirements:** Nuclear Option 0.35.2, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
+**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
-**Included:** AMMDD (Automatic Modded Mission Dependency Downloader) 0.6.11 is bundled inside the NOInfantry folder. No additional download is needed. [Code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.10/NOInfantry-0.9.10-Source.zip).
+**Included:** AMMDD (Automatic Modded Mission Dependency Downloader) 0.6.12 is bundled inside the NOInfantry folder. No additional download is needed. [Code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Source.zip).
 
-**Standalone companion mods:** [AMMDD 0.6.11](https://github.com/Leopodeo/AMMDD/releases/tag/ammdd-v0.6.11) ([repository](https://github.com/Leopodeo/AMMDD)) and [NO Editor Tools 0.8.9](https://github.com/Leopodeo/NOEditorTools/releases/tag/noeditortools-v0.8.9) ([repository](https://github.com/Leopodeo/NOEditorTools)). Both are AI-assisted compatibility playtests. AMMDD is already included with NOInfantry Complete; standalone installation is only needed without that bundle.
+**Standalone companion mods:** [AMMDD 0.6.12](https://github.com/Leopodeo/AMMDD/releases/tag/ammdd-v0.6.12) ([repository](https://github.com/Leopodeo/AMMDD)) and [NO Editor Tools 0.8.9](https://github.com/Leopodeo/NOEditorTools/releases/tag/noeditortools-v0.8.9) ([repository](https://github.com/Leopodeo/NOEditorTools)). Both are AI-assisted compatibility playtests. AMMDD is already included with NOInfantry Complete; standalone installation is only needed without that bundle.
 
 **NOMM:** [Registry submission](https://github.com/KopterBuzz/NOMNOM/pull/686) was accepted. NOInfantry is available through NOMM; its catalog refreshes periodically. Direct downloads remain available.
 
 NOInfantry adds functional infantry squads, aircraft and ground transport, individual soldiers, command interfaces and tools for mission creators. The mod is actively developed and available for early-access testing.
 
-**AI disclosure:** AI was used under my direction to develop the mod, including its codebase, custom 3D models, animations and UI.
+**AI disclosure:** AI was used under my direction to develop the mod, including its codebase, custom 3D models, animations, UI, voices and sound effects.
 
-## 0.9.10 update
+## 0.9.22 update
 
-The update includes improvements to initial passenger-loading performance, the recovered passenger readout, configuration defaults, distant animation, airborne editor spawns, map LZ markers, destruction-only ragdolls, and abstract city-building occupancy geometry.
+- Airfields can start with infantry defending the perimeter, road approaches and interior. Garrison size scales with the airfield.
+- Field Spotters can designate visible enemies for friendly units. The 120 mm gun has 25 shells and four AT missiles. Use it directly against ground vehicles, or keep a friendly Field Spotter in sight of a target to call indirect fire.
+- Multiplayer fixes cover mixed cargo, boarding, late joins, door movement, remote animations and aircraft returns. Update the host and all clients together.
+- The optional SAH-24 Wild Vepr and QS-46 Vandal now support infantry. The aircraft mods are separate downloads.
+- Updated parachutes, weapons, walking animations, long-range detail and performance. The sound update adds 37 character voices, new footsteps, equipment sounds and canopy openings.
+- AMMDD now runs as a single BepInEx DLL. After a dependency install, choose **Quit & resume**, then press **Play** in Steam within 10 minutes. **Later** keeps the files and skips automatic mission start.
 
-Earlier development build 0.9.21 passed twenty LZ placements, marker recovery, 16 articulated destruction-only ragdolls, morale smoke and movement, city occupancy and four-sided geometry in an isolated native Inverno test. This 0.9.10 release includes a newer supplied DLL and updated source. Its plugin version and package integrity were checked; the newer gameplay changes have not been independently retested. Full live multiplayer and the previously noted end-to-end checks remain unverified.
+[Read the complete changes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22)
+
 ## Features
 
 ![Infantry and armored vehicles in an in-game combined-arms scene](images/combined-arms.jpg)
@@ -49,7 +55,7 @@ Earlier development build 0.9.21 passed twenty LZ placements, marker recovery, 1
 - Carry troops in supported aircraft, including the UH-90 Ibis, VL-49 Tarantula and C-75 Mercator. Optional P220 Primrose and MC-260 Chimera aircraft mods are supported when installed.
 - Animated boarding, seating and disembarkation, with supported ramps and doors.
 - Land and unload, fast-rope, or use parachute insertions, including HALO/HAHO for supported teams.
-- The Mercator can transport up to 120 passengers in version 0.8.38, with seating and cargo capacity shared between compatible loads.
+- The Mercator can transport up to 120 passengers in the default configuration, with seating and cargo capacity shared between compatible loads.
 - Recover the same squad and transport downed personnel; pilot recovery and supported external extraction are available.
 
 ![Mercator paratrooper exit](images/mercator-airborne.jpg)
@@ -61,7 +67,7 @@ Earlier development build 0.9.21 passed twenty LZ placements, marker recovery, 1
 
 ### Command, logistics and mission creation
 
-- Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. In 0.9.9, select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding (focused native boarding test passed; full-distance traversal and live multiplayer remain unverified).
+- Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. Select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding.
 - Field engineering, supported emplacement crews, supply delivery and the Grasshopper supply glider.
 - Place infantry squads directly in the mission editor, configure starting waypoints and supported aircraft deployment modes, and build missions around the infantry gameplay.
 - Loadout and command UI integrates with the game where supported; the 0.8.38 Mercator cargo picker saves and restores up to 60 two-person teams.
@@ -72,7 +78,7 @@ Earlier development build 0.9.21 passed twenty LZ placements, marker recovery, 1
 
 ### Built-in missions
 
-NOInfantry 0.9.10 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. Operation Broomstick is included as a work-in-progress mission. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
+NOInfantry 0.9.22 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. Operation Broomstick is included as a work-in-progress mission. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
 
 ## Player guide
 
@@ -201,7 +207,7 @@ The UI distinguishes having parachutes equipped from having an assigned LZ. Assi
 
 The mod adds supported infantry and equipment types to the mission editor. Select their unit entries, assign a faction and initial location, and use the game's existing objective and waypoint tools. Compatible aircraft can have infantry cargo configured through their loadout screen. Airborne teams and supported editor options can use landing-zone plans.
 
-If your mission needs custom objectives from NO Editor Tools or custom audio, declare the actual dependency in your mission configuration. Bundled AMMDD handles required game-mod and audio dependencies; its restart helper restarts Nuclear Option when new files need to be loaded. AMMDD is not a second copy of the infantry mod itself. Keep your mission authoring version and each player's required mod versions consistent.
+If your mission uses NO Editor Tools or custom audio, declare the matching requirements in the mission editor. AMMDD checks these before starting a mission. Players can review and install supported packages. Audio-only repairs work immediately when the editor plugin is already loaded. [AMMDD guide](https://github.com/Leopodeo/AMMDD/tree/ammdd-v0.6.12)
 
 ### Multiplayer and troubleshooting
 
@@ -217,16 +223,16 @@ For an issue, share the exact game and NOInfantry versions, your mod list, repro
 
 ## Source code
 
-The supplied 0.9.10 C# source snapshot and build script are included in [Development](Development/) and the source ZIP. Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
+The supplied 0.9.22 C# source snapshot and build script are included in [Development](Development/) and the source ZIP. Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
 
 ## Installation
 
-**Requirements:** Nuclear Option 0.35.2, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
+**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.10 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.10/NOInfantry-0.9.10-Complete.zip) from the release assets, not the automatically generated source archive.
-3. Extract the `NOInfantry` folder into `Nuclear Option/BepInEx/plugins`. If updating, back up and replace the old `NOInfantry` folder instead of merging it. Keep your configuration under `BepInEx/config`.
-4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (82 Ogg clips and credits), the `Missions` directory, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
+2. Download the [current 0.9.22 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip) from the release assets, not the automatically generated source archive.
+3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
+4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
 
 ### KAR compatibility
@@ -235,7 +241,7 @@ KAR 1.1.2 is optional. NOInfantry adds infantry cargo to supported KAR AFV8 and 
 
 ## Early-access testing and feedback
 
-0.9.9 retains the three missions, AMMDD 0.6.11 and previous transport fixes. Versions 0.9.5–0.9.7 were visually checked in isolated Nuclear Option runs. The 0.9.9 DLL compiled successfully; focused native F7 boarding checks passed; full-distance traversal and live multiplayer remain unverified. See [0.9.9 changes and verification](Development/PATCH_NOTES_0.9.9.md).
+Private two-player tests on one PC exercised cargo handoff and multiplayer synchronization. An isolated two-launch check verified AMMDD single-player resume. Reports from public servers and Workshop missions are welcome.
 
 Report bugs in the [Discord](https://discord.gg/nkkTasDyQF), including the exact game and mod versions, mission, aircraft or squad, steps to reproduce, and the relevant BepInEx log. Say whether it happened in solo or multiplayer.
 

@@ -10,9 +10,6 @@ namespace NOInfantry.Squads
     internal static class Transport
     {
         private static readonly Dictionary<Aircraft,float> payloadMass=new Dictionary<Aircraft,float>();
-        internal static readonly HashSet<uint> freshRopeRelease=new HashSet<uint>();
-        internal static bool FreshRopeActive(Aircraft carrier)
-        {return carrier!=null&&freshRopeRelease.Contains(carrier.persistentID.Id);}
         private static float nextMass;
         private static readonly HashSet<Aircraft> massCarriers=new HashSet<Aircraft>();
         private static readonly Dictionary<Aircraft,float> desiredMass=new Dictionary<Aircraft,float>();
@@ -39,7 +36,7 @@ namespace NOInfantry.Squads
         internal static void SetHotDrop(uint id,bool enabled){hotDrops[id]=enabled;}
         internal static readonly Dictionary<uint,byte> airdropPatterns=new Dictionary<uint,byte>();
         internal static byte AirdropPattern(Aircraft a)
-        {byte selected;return a!=null&&airdropPatterns.TryGetValue(a.persistentID.Id,out selected)?selected:(byte)(Plugin.DoubleFileAirdrop.Value?1:0);}
+        {byte selected;return a!=null&&airdropPatterns.TryGetValue(a.persistentID.Id,out selected)?selected:(byte)(TransportSession.Parallel?1:0);}
         internal static bool DoubleFile(Aircraft a){return AirdropPattern(a)==1;}
         internal static void SetAirdropMode(uint id,byte mode){if(mode<=2)airdropPatterns[id]=mode;}
         internal static string PatternName(byte pattern)
@@ -73,39 +70,92 @@ namespace NOInfantry.Squads
         }
         internal static bool Supported(AircraftDefinition definition)
         {
-            return definition!=null&&(KarTransport.Available(definition)||PrimroseCompatibility.Available(definition)||ChimeraCompatibility.Is(definition)||MercatorCompatibility.Is(definition)||(definition.unitName??"").IndexOf("Tarantula",StringComparison.OrdinalIgnoreCase)>=0
+            return definition!=null&&(CompactAirTransport.Available(definition)||KarTransport.Available(definition)||PrimroseCompatibility.Available(definition)||ChimeraCompatibility.Is(definition)||MercatorCompatibility.Is(definition)||(definition.unitName??"").IndexOf("Tarantula",StringComparison.OrdinalIgnoreCase)>=0
                 ||(definition.unitName??"").IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0);
         }
         internal static bool IsIbis(AircraftDefinition definition)
         {return definition!=null&&(definition.unitName??"").IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0;}
         internal static bool LoadoutInjectionEnabled(AircraftDefinition definition)
         {return Supported(definition);}
-        internal static int Capacity(Aircraft a){return KarTransport.Is(a.definition)?KarTransport.Seats(a):PrimroseCompatibility.Is(a.definition)?Plugin.PrimroseSeats.Value:ChimeraCompatibility.Is(a.definition)?Plugin.ChimeraSeats.Value:MercatorCompatibility.Is(a.definition)?Plugin.MercatorSeats.Value:a.definition.unitName.IndexOf("Tarantula",StringComparison.OrdinalIgnoreCase)>=0?Plugin.TarantulaSeats.Value:Plugin.IbisSeats.Value;}
+        internal static int Capacity(Aircraft a) => TransportSession.Capacity(a);
         internal static Squad[] Carried(Aircraft a){return Squad.Live.Where(s=>s!=null&&s.Mode==SquadMode.Carried&&s.CarrierId==a.persistentID.Id&&!s.Vehicle.disabled).OrderBy(s=>s.SeatOffset).ToArray();}
-        internal static MountedUnit[] Fresh(Aircraft a)
+        // A station still owns a spent mount until the aircraft is rearmed.
+        // Include spent predecessors when mapping seats, even on a late join.
+        private static IEnumerable<MountedUnit> InfantryRails(Aircraft a)
         {
-            // Aircraft physics parts can live outside the aircraft root hierarchy.
-            // The native station registry remains authoritative after part separation.
-            return a.weaponStations.SelectMany(s=>s.Weapons).OfType<MountedUnit>()
-                .Where(c=>c!=null&&Catalog.Is(c.definition)&&c.ammo>0&&!F.Get<bool>(c,"fired")).Distinct().ToArray();
+            if(!a||a.weaponStations==null)return Enumerable.Empty<MountedUnit>();
+            return a.weaponStations.Where(s=>s!=null&&s.Weapons!=null)
+                .SelectMany(s=>s.Weapons).OfType<MountedUnit>()
+                .Where(c=>c&&c.definition&&Catalog.Is(c.definition)).Distinct();
+        }
+        internal static MountedUnit[] Fresh(Aircraft a)
+        {return InfantryRails(a).Where(c=>c.ammo>0&&!F.Get<bool>(c,"fired")).ToArray();}
+
+        // Physical seats belong to a mount, not to its changing index in Fresh.
+        // Handing off a squad leaves a hole for pickup. Do not slide the remaining
+        // passengers over survivors, rescued pilots or another boarding party.
+        internal static int RailSeat(Aircraft a,MountedUnit c)
+        {
+            if(!a||!c)return -1;
+            var preview=c.GetComponent<CabinPassengers>();
+            if(preview&&preview.SeatBase>=0)return preview.SeatBase;
+            int next=CargoBayOccupancy.FirstSeat(a,CargoBayOccupancy.ForLoadout(a));
+            foreach(var rail in InfantryRails(a))
+            {
+                if(rail==c)
+                {
+                    if(preview)preview.SeatBase=next;
+                    return next;
+                }
+                var preset=rail.definition.unitPrefab?.GetComponent<Squad>();
+                if(!preset||preset.Spec==null)return -1;
+                next+=Motorbikes.Spaces(preset.Spec);
+            }
+            return -1;
         }
         internal static int SeatsUsed(Aircraft a)
         {return CSAR.Count(a)+Squad.Live.Where(s=>s!=null&&!s.Vehicle.disabled&&s.CarrierId==a.persistentID.Id).Sum(s=>(s.Mode==SquadMode.Boarding?s.AliveCount:Inside(s))*Motorbikes.Stride(s.Spec))+Fresh(a).Sum(c=>Motorbikes.Spaces(c.definition.unitPrefab.GetComponent<Squad>().Spec));}
         internal static int ReturnSeat(Aircraft a,Squad returning){int seat=FindFreeSeats(a,returning.AliveCount*Motorbikes.Stride(returning.Spec),returning);return seat>=0&&Motorbikes.Is(returning.Spec)&&!Motorbikes.Fits(a,seat,returning.AliveCount)?-1:seat;}
         internal static int FindFreeSeats(Aircraft a,int count,Squad omit)
         {
-            int fresh=CargoBayOccupancy.FirstSeat(a,CargoBayOccupancy.ForLoadout(a))+
-                Fresh(a).Sum(c=>Motorbikes.Spaces(c.definition.unitPrefab.GetComponent<Squad>().Spec));
-            var ranges=Squad.Live.Where(s=>s!=null&&s!=omit&&!s.Vehicle.disabled&&s.CarrierId==a.persistentID.Id&&(s.Mode==SquadMode.Carried||s.Mode==SquadMode.Boarding||Inside(s)>0)).Select(s=>new[]{s.SeatOffset,s.SeatOffset+s.AliveCount*Motorbikes.Stride(s.Spec)})
-                .Concat(CSAR.Passengers.Where(p=>p.Carrier==a&&p.Pilot!=null).Select(p=>new[]{p.Seat,p.Seat+1})).OrderBy(p=>p[0]);
-            int start=fresh;foreach(var range in ranges){if(start+count<=range[0])break;if(start<range[1])start=range[1];}return start+count<=CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a))?start:-1;
+            if(!a||count<=0)return -1;
+            var bays=CargoBayOccupancy.ForLoadout(a);
+            int start=CargoBayOccupancy.FirstSeat(a,bays);
+            int end=CargoBayOccupancy.MaxInfantry(a,bays);
+            if(end-start<count)return -1;
+            // Allocate only on a pickup request. The list includes in-progress
+            // reservations, even if the first passenger has not reached a door.
+            var occupied=new List<Vector2Int>();
+            foreach(var c in Fresh(a))
+            {
+                int seat=RailSeat(a,c);
+                var body=c.definition.unitPrefab?.GetComponent<Squad>();
+                if(seat<0||!body||body.Spec==null)return -1;
+                occupied.Add(new Vector2Int(seat,seat+Motorbikes.Spaces(body.Spec)));
+            }
+            foreach(var squad in Squad.Live)
+            {
+                if(!squad||squad==omit||!squad.Vehicle||squad.Vehicle.disabled||
+                    squad.CarrierId!=a.persistentID.Id||squad.AliveCount<=0)continue;
+                if(squad.Mode!=SquadMode.Carried&&squad.Mode!=SquadMode.Boarding&&Inside(squad)<=0)continue;
+                occupied.Add(new Vector2Int(squad.SeatOffset,squad.SeatOffset+squad.AliveCount*Motorbikes.Stride(squad.Spec)));
+            }
+            foreach(var p in CSAR.Passengers)
+                if(p.Carrier==a&&p.Pilot!=null)occupied.Add(new Vector2Int(p.Seat,p.Seat+1));
+            occupied.Sort((x,y)=>x.x.CompareTo(y.x));
+            foreach(var range in occupied)
+            {
+                if(start+count<=range.x)break;
+                start=Mathf.Max(start,range.y);
+            }
+            return start+count<=end?start:-1;
         }
         private static int Inside(Squad s)
         {return s.Mode==SquadMode.Carried?s.AliveCount:s.Mode==SquadMode.Boarding&&s.Boarding!=null?s.Boarding.InsideCount(s):s.Mode==SquadMode.Paradropping&&s.Flight!=null?s.Flight.Waiting+(s.Flight.RopeMode?s.Flight.Roping:0):s.Mode==SquadMode.Deploying&&s.Deployment!=null?s.Deployment.Inside(s):0;}
         internal static Squad[] Nearby(Aircraft a)
-        {return Squad.Live.Where(s=>s!=null&&s.Server&&s.Mode==SquadMode.Ground&&!s.Vehicle.disabled&&s.Vehicle.HQ.Value==a.HQ.Value&&SquadOwnership.CanCollect(s,a.Player)&&(s.transform.position-a.transform.position).sqrMagnitude<Plugin.PickupRadius.Value*Plugin.PickupRadius.Value).OrderBy(s=>(s.transform.position-a.transform.position).sqrMagnitude).ToArray();}
+        {return Squad.Live.Where(s=>s!=null&&s.Server&&s.Mode==SquadMode.Ground&&!s.Vehicle.disabled&&s.Vehicle.HQ.Value==a.HQ.Value&&SquadOwnership.CanCollect(s,a.Player)&&(s.transform.position-a.transform.position).sqrMagnitude<TransportPolicy.PickupRadius*TransportPolicy.PickupRadius).OrderBy(s=>(s.transform.position-a.transform.position).sqrMagnitude).ToArray();}
         internal static bool GroundSafe(Aircraft a)
-        {return a!=null&&!PrimroseCompatibility.Is(a.definition)&&!a.disabled&&a.rb!=null&&a.rb.velocity.sqrMagnitude<Plugin.GroundSpeed.Value*Plugin.GroundSpeed.Value&&
+        {return a!=null&&!PrimroseCompatibility.Is(a.definition)&&!a.disabled&&a.rb!=null&&a.rb.velocity.sqrMagnitude<TransportPolicy.GroundSpeed*TransportPolicy.GroundSpeed&&
             (KarTransport.Is(a.definition)?a.IsLanded()&&KarTransport.SolidGround(a):a.IsLanded());}
         internal static bool OverWater(Aircraft a)
         {
@@ -122,7 +172,7 @@ namespace NOInfantry.Squads
         }
         internal static void DropLimits(Aircraft a,TeamSpec spec,out float altitude,out float speed)
         {
-            byte mode=Plugin.IndividualAirdrop.Value&&ParachutePlan.Capable(spec)?ParachutePlan.For(a).Mode:(byte)0;
+            byte mode=TransportPolicy.IndividualAirdrop&&ParachutePlan.Capable(spec)?ParachutePlan.For(a).Mode:(byte)0;
             altitude=mode==1?Plugin.HaloAltitude.Value:mode==2?Plugin.HahoAltitude.Value:Plugin.DropAltitude.Value;
             speed=float.PositiveInfinity;
         }
@@ -132,6 +182,14 @@ namespace NOInfantry.Squads
                 "Parachutes may release at any height and speed. Very low jumps may not have time to open.";
         }
         internal static string Execute(Aircraft carrier,byte action)
+        {
+            string result=ExecuteCore(carrier,action);
+            if(carrier!=null&&carrier.IsServer&&MissionManager.IsRunning&&Supported(carrier.definition)&&
+                TransportControls.IsChoice(action))
+                TransportControls.Changed(carrier);
+            return result;
+        }
+        private static string ExecuteCore(Aircraft carrier,byte action)
         {
             if(carrier==null||!carrier.IsServer||!Supported(carrier.definition)||carrier.disabled||!MissionManager.IsRunning)return "Infantry transport requires a supported carrier in an active mission.";
             if(KarTransport.Is(carrier.definition)&&(action==2||action==4||action==10||action==12||action==13||action==15||
@@ -178,7 +236,7 @@ namespace NOInfantry.Squads
                 {
                     if(Stabo.Supported(carrier)&&carrier.rb!=null&&!carrier.IsLanded())
                         return Stabo.Request(carrier,allowSetDown:false);
-                    return "Land and stay below "+Plugin.GroundSpeed.Value+" m/s within "+Plugin.PickupRadius.Value+" metres of a friendly squad.";
+                    return "Land and stay below "+TransportPolicy.GroundSpeed+" m/s within "+TransportPolicy.PickupRadius+" metres of a friendly squad.";
                 }
                 if(Squad.Live.Any(s=>s.Mode==SquadMode.Deploying&&s.CarrierId==carrier.persistentID.Id&&!s.Deployment.AirframeClear))return "Wait until unloading clears the aircraft before picking up infantry.";
                 int rescued=CSAR.Begin(carrier);int started=0,nearby=0,full=0,entrance=0;
@@ -193,7 +251,7 @@ namespace NOInfantry.Squads
                 if(rescued>0)return "Rescued pilots boarding. Return them to a friendly base.";
                 if(started==0)
                 {
-                    if(nearby==0)return "No friendly troops within "+Plugin.PickupRadius.Value+" m.";
+                    if(nearby==0)return "No friendly troops within "+TransportPolicy.PickupRadius+" m.";
                     if(full==nearby)return "Too few seats for the troops waiting to board.";
                     if(entrance>0)return "Troops can't reach the door. Reposition for pickup.";
                     return "Troops unable to board. Check your position and available seats.";
@@ -228,11 +286,11 @@ namespace NOInfantry.Squads
                 {
                     // Aircraft IDs, airdrop slots and pending batches belong to
                     // the OLD mission. Clear them only on the scene boundary.
-                    doorOpen.Clear();automaticDoors.Clear();nextForcedCloseRetry.Clear();airdropPatterns.Clear();hotDrops.Clear();IbisDoors.Reset();freshRopeRelease.Clear();FastRope.Reset();
+                    doorOpen.Clear();automaticDoors.Clear();nextForcedCloseRetry.Clear();airdropPatterns.Clear();hotDrops.Clear();IbisDoors.Reset();FastRope.Reset();
                     dropCounters.Clear();dropExpires.Clear();payloadMass.Clear();
                     nextDoorHold=0f;nextMass=0f;warnedDoorFallbacks.Clear();massCarriers.Clear();desiredMass.Clear();massKeys.Clear();carrierKeys.Clear();
-                    UnloadBatches.Reset();AirDrop.ResetSessions();DoorRouting.Reset();DeploymentGeometry.Reset();
-                    NavigationPolicy.Reset();CombatSafety.Reset();NativeContacts.Reset();ReconGSR.Reset();LocalPaths.Reset();NavigationProfiling.Reset();MortarFireControl.Reset();MortarSupply.Reset();SquadSupply.Reset();RegroupRecovery.Reset();PayloadBalance.Reset();CargoSelectionRefresh.Reset();CSAR.ResetHandover();CSAR.ClearExternal();RocketFireControl.Reset();NearbyGroundThreats.Reset();Embark.ResetTraffic();NativeCargoRetry.Reset();
+                    UnloadBatches.Reset();AirDrop.ResetSessions();DoorRouting.Reset();TransportReadiness.Reset();TransportControls.Clear();DeploymentGeometry.Reset();
+                    NavigationPolicy.Reset();CombatSafety.Reset();NativeContacts.Reset();ReconGSR.Reset();LocalPaths.Reset();NavigationProfiling.Reset();MortarFireControl.Reset();MortarSupply.Reset();SquadSupply.Reset();RegroupRecovery.Reset();PayloadBalance.Reset();CargoSelectionRefresh.Reset();CSAR.ResetHandover();CSAR.ClearExternal();RocketFireControl.Reset();NearbyGroundThreats.Reset();Embark.ResetTraffic();NativeCargoRetry.Reset();CargoReceipt.Reset();
                     CrashEjection.Reset();CombatIdleBudget.Reset();IdleMaintenance.ResetCounters();InfantryDiagnostics.Reset();TargetReservations.Reset();
                 }
                 missionWasRunning=false;return;

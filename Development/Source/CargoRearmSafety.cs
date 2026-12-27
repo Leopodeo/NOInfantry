@@ -24,5 +24,16 @@ static bool Prefix(Aircraft __instance,Loadout __0){if(!__instance.IsServer||!Ca
 namespace NOInfantry.Squads {
 [HarmonyLib.HarmonyPatch(typeof(WeaponManager),"SpawnWeapons")]
 internal static class InfantryOccupiedSpawnGuard {
-static bool Prefix(WeaponManager __instance){var field=HarmonyLib.AccessTools.Field(__instance.GetType(),"aircraft");var a=field==null?null:field.GetValue(__instance) as Aircraft;if(a==null||!Transport.Supported(a.definition)||!CargoRearmSafety.HasPassengers(a))return true;TransportUI.NoticeFor(a,CargoRearmSafety.Reason);Plugin.Log.LogWarning("Preserved existing weapon/cargo objects instead of respawning a manifest with embarked survivors.");return false;}
+    static bool Prefix(Aircraft ___aircraft)
+    {
+        var a=___aircraft;
+        // A late join can see the live recovered squad before the native
+        // stations. Its first SpawnWeapons is replication, not a local rearm.
+        // On the server and in the loadout editor retain all existing guards.
+        if(a==null||TransportSession.Replica(a)||!Transport.Supported(a.definition)||
+            !CargoRearmSafety.HasPassengers(a))return true;
+        TransportUI.NoticeFor(a,CargoRearmSafety.Reason);
+        Plugin.Log.LogWarning("Preserved existing weapon/cargo objects instead of respawning a manifest with embarked survivors.");
+        return false;
+    }
 }}

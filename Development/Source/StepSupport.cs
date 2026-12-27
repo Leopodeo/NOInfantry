@@ -11,14 +11,53 @@ namespace NOInfantry.Squads
             internal float Desired, Applied;
             internal Vector3 Up, Surface;
             internal Quaternion SoleAxes;
-            internal void Reset(){Desired=Applied=0;Up=Surface=Vector3.up;}
+            internal Vector3 Planted,Plane,Normal;
+            internal bool Grounded;
+            internal Vector3[] Tread;
+            internal bool Pinned;
+            internal float LastPhase;
+            internal int Frame;
+            internal void Reset(){Desired=Applied=0;Up=Surface=Vector3.up;Pinned=false;Grounded=false;Frame=0;}
         }
 
         private Boot left,right;
         private static int frame,budget;
         private float nextFloor,nextAltitude;
         private bool wasInterior;
-        private float slope,flare;
+        private float slope,flare,turnLean;
+        private int lastWalk;
+        // A low-amplitude weight transfer, evaluated only on the detailed walking rig.
+        // Animation.Sample supplies a new absolute pose on each call. There is no
+        // accumulated rotation and no change to physical movement or native aim.
+        internal void Balance(Transform basis,Transform hips,Transform spine,Transform head,
+            float phase,float speed,float turn,string clip,bool raised,bool cabin)
+        {
+            if(hips==null||spine==null||Time.deltaTime<=0)return;
+            int frame=Time.frameCount;
+            if(lastWalk+1!=frame)turnLean=0;
+            lastWalk=frame;
+            float weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,1.1f,speed));
+            float pace=clip=="Run"?1f:Mathf.InverseLerp(1.8f,3.8f,speed);
+            float load=weight*(cabin?.59f:1f);
+            float step=phase*Mathf.PI*2;
+            float swing=Mathf.Sin(step), transfer=Mathf.Cos(step);
+            float doubleSupport=Mathf.Cos(step*2);
+            float bank=Mathf.Clamp(turn/Mathf.Max(.014f,Time.deltaTime)*-.028f,-4f,4f);
+            turnLean=Mathf.Lerp(turnLean,bank,1f-Mathf.Exp(-7*Time.deltaTime));
+            var right=basis.right;var up=basis.up;var forward=basis.forward;
+            var at=hips.position;
+            hips.position=at+right*(-.014f*swing*load)-up*((.006f+.005f*pace)*(1+doubleSupport)*load);
+            var pelvic=Quaternion.AngleAxis(transfer*(2.5f+pace)*load,up)*
+                        Quaternion.AngleAxis(swing*1.5f*load,forward);
+            hips.rotation=pelvic*hips.rotation;
+            float settle=raised?.34f:1f;
+            float weightShift=load*(turnLean*(.66f+.34f*pace)-swing*.95f)*settle;
+            var pitch=Quaternion.AngleAxis((pace*5.4f+4.25f+1.12f*doubleSupport+Mathf.Max(0,slope)*10f)*load*settle,right);
+            var chest=Quaternion.AngleAxis(weightShift,forward)*pitch*
+                Quaternion.AngleAxis(-transfer*(1.9f+pace)*load*settle,up);
+            spine.rotation=chest*Quaternion.Inverse(pelvic)*spine.rotation;
+            if(head!=null)head.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Inverse(chest),raised?.92f:.72f)*head.rotation;
+        }
         internal float Grade=>slope;
         internal StepSupport(){left.Reset();right.Reset();}
         // The FBX joint roll is rig-specific. Record the boot's neutral
@@ -27,6 +66,7 @@ namespace NOInfantry.Squads
         {
             if(lf!=null)left.SoleAxes=Quaternion.Inverse(lf.rotation)*root.rotation;
             if(rf!=null)right.SoleAxes=Quaternion.Inverse(rf.rotation)*root.rotation;
+            BootContactShape.Get(root,lf,rf,out left.Tread,out right.Tread);
         }
 
         private static bool PairAvailable()
@@ -36,6 +76,15 @@ namespace NOInfantry.Squads
             --budget;return true;
         }
 
+        // Match the exact offset that the game applied to scene objects.
+        // A floating-origin shift is not a new foot contact.
+        internal void Rebase(Vector3 offset)
+        {
+            if(left.Pinned)left.Planted+=offset;
+            if(right.Pinned)right.Planted+=offset;
+            if(left.Grounded)left.Plane+=offset;
+            if(right.Grounded)right.Plane+=offset;
+        }
         internal void ChangeFrame(){slope=0;nextFloor=0;left.Reset();right.Reset();}
         internal void GradeFromTravel(Vector3 travel)
         {
@@ -67,7 +116,7 @@ namespace NOInfantry.Squads
 
         private void Floor(ref Boot boot,Vector3 centre,Vector3 ankle,Vector3 forward,bool inside)
         {
-            boot.Surface=Vector3.up;boot.Desired=0;
+            boot.Surface=Vector3.up;boot.Desired=0;boot.Grounded=false;
             if(inside)
             {
                 // Transport ramps can be animated render meshes without colliders.
@@ -83,23 +132,100 @@ namespace NOInfantry.Squads
                 float offset=hit.point.y-centre.y;
                 // Don't pull a foot over an adjacent wall or into a gap.
                 if(Mathf.Abs(offset)>.188f)return;
+                boot.Grounded=true;boot.Plane=hit.point;boot.Normal=hit.normal;
                 boot.Desired=Mathf.Clamp(offset,-.109f,.14f);
                 boot.Surface=Vector3.Slerp(Vector3.up,hit.normal,.78f);
             }
         }
 
-        private static void Plant(ref Boot boot,Transform top,Transform knee,Transform ankle,Vector3 pole,float phase,float stance)
+        private static void Plant(ref Boot boot,Transform top,Transform knee,Transform ankle,Vector3 pole,float phase,float stance,bool cabin,bool running,float levelStride)
         {
+            if(top==null||knee==null||ankle==null)return;
+            // Keep each boot over its own contact from heel-strike to toe-off.
+            // Never anchor to absolute world space inside a moving aircraft, after
+            // an origin shift or across a culled frame or a new walking episode.
+            var lockDelta=Vector3.zero;
+            if(!cabin&&phase<stance)
+            {
+                if(!boot.Pinned||boot.Frame+1!=Time.frameCount||phase<boot.LastPhase||
+                   (boot.Planted-ankle.position).sqrMagnitude>.16f)
+                    boot.Planted=ankle.position;
+                boot.Pinned=true;
+                float t=phase/stance;
+                float pin=Mathf.SmoothStep(0,1,Mathf.Min(t*5f,(1-t)*4.5f));
+                lockDelta=boot.Planted-ankle.position;
+                lockDelta.y=0;
+                lockDelta=Vector3.ClampMagnitude(lockDelta,running?.047f:.077f)*pin;
+            }
+            else boot.Pinned=false;
+            boot.Frame=Time.frameCount;boot.LastPhase=phase;
             float blend=1f-Mathf.Exp(-22f*Time.deltaTime);
             boot.Applied=Mathf.Lerp(boot.Applied,boot.Desired,blend);
             boot.Up=Vector3.Slerp(boot.Up,boot.Surface,blend);
-            // Filter in and out across swing. Keep the authored heel lift intact.
+            // Slopes, steps and cabin transfers retain the authored high
+            // foot recovery. On the flat, roll the departing heel up and
+            // swing the foot through lower instead of lifting both knees
+            // into a parade march. Never lower a planted sole.
             float wave=phase<=stance?1:1-Mathf.Sin(Mathf.PI*(phase-stance)/(1-stance));
-            if(wave<.015f||Mathf.Abs(boot.Applied)<.004f&&boot.Up.y>.998f)return;
+            float swing=Mathf.InverseLerp(stance,1f,phase);
+            float arc=Mathf.Sin(Mathf.PI*swing);
+            float lift=arc*(running?.032f:cabin?.026f:.018f);
             var saved=ankle.rotation;
-            Vector3 at=ankle.position+Vector3.up*(wave*boot.Applied);
+            if(levelStride>0&&arc>0)
+            {
+                float weight=levelStride*Mathf.Clamp01(1f-Mathf.Abs(boot.Applied)*10f);
+                float late=Mathf.SmoothStep(.46f,1.10f,Mathf.InverseLerp(.08f,.64f,swing));
+                lift-=weight*arc*arc*late*(running?.115f:.083f);
+                var heel=Quaternion.AngleAxis(weight*arc*(running?19f:10f)*(1f-1.6f*swing),Vector3.Cross(Vector3.up,pole));
+                saved=heel*saved;
+            }
+            var final=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,boot.Up),wave)*saved;
+            Vector3 start=ankle.position;
+            Vector3 at=start+lockDelta+Vector3.up*(wave*boot.Applied+lift);
+            if(!cabin&&boot.Grounded&&boot.Tread!=null&&(at-boot.Plane).sqrMagnitude<.71f)
+            {
+                // The plane follows origin shifts and is local to this foot.
+                // Keep a few millimetres of sole embedded and leave real
+                // airborne strides alone. Never drag a foot down into a gap.
+                float clearance=Vector3.Dot(boot.Normal,at-boot.Plane);
+                float support=BootContactShape.Depth(boot.Tread,final,boot.Normal);
+                float rise=(support-clearance-.004f)/boot.Normal.y;
+                at.y+=Mathf.Clamp(rise,0,.184f);
+            }
+            if((at-start).sqrMagnitude<.000003f&&boot.Up.y>.998f&&Mathf.Abs(lift)<.002f)return;
             RopeGripPose.Solve(top,knee,ankle,at,pole);
-            ankle.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(Vector3.up,boot.Up),wave)*saved;
+            ankle.rotation=final;
+        }
+
+        private static void Shade(in Boot boot,Transform ankle,Vector3 forward,float alpha,int layer)
+        {
+            if(!boot.Grounded||boot.Tread==null)return;
+            var at=ankle.position;
+            if((at-boot.Plane).sqrMagnitude>.71f)return;
+            float height=Vector3.Dot(at-boot.Plane,boot.Normal);
+            float gap=height-BootContactShape.Depth(boot.Tread,ankle.rotation,boot.Normal);
+            if(gap>.155f||gap<-.095f)return;
+            float touch=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.002f,.155f,gap));
+            FootContactShade.Record(at-boot.Normal*height,forward,boot.Normal,touch*alpha,layer);
+        }
+        internal void Contacts(Transform root,Transform lf,Transform rf,Camera eye,bool walking)
+        {
+            if(!lf||!rf||eye==null||left.Tread==null)return;
+            float d=(eye.transform.position-root.position).sqrMagnitude;
+            if(d>=24f*24f)return;
+            if(wasInterior){ChangeFrame();wasInterior=false;}
+            var forward=root.forward;
+            if(!walking&&Time.time>=nextFloor&&PairAvailable())
+            {
+                // Inactive figures reuse a surface for longer than a step.
+                nextFloor=Time.time+.31f;
+                Floor(ref left,root.position,lf.position,forward,false);
+                Floor(ref right,root.position,rf.position,forward,false);
+            }
+            float fade=Mathf.InverseLerp(24f*24f,10f*10f,d);
+            int layer=root.gameObject.layer;
+            Shade(left,lf,forward,fade,layer);
+            Shade(right,rf,forward,fade,layer);
         }
 
         // A sole can cross the edge while every sampled corner misses it.
@@ -157,6 +283,7 @@ namespace NOInfantry.Squads
         {
             if(lf==null||rf==null||eye==null||(eye.transform.position-root.position).sqrMagnitude>38f*38f)return;
             if(wasInterior!=inside){ChangeFrame();wasInterior=inside;}
+            if(nextFloor>Time.time+.09f)nextFloor=0;
             var forward=Vector3.ProjectOnPlane(root.forward,Vector3.up).normalized;
             if(Time.time>=nextFloor&&(inside||PairAvailable()))
             {
@@ -165,8 +292,9 @@ namespace NOInfantry.Squads
                 Floor(ref right,root.position,rf.position,forward,inside);
             }
             float stance=clip=="Run"?.39f:clip=="ClimbIn"?.60f:clip=="StepOut"?.56f:clip=="Board"?.63f:clip=="Dismount"?.57f:.58f;
-            Plant(ref left,lt,ls,lf,forward-root.right*.083f,cycle,stance);
-            Plant(ref right,rt,rs,rf,forward+root.right*.083f,Mathf.Repeat(cycle+.5f,1f),stance);
+            float levelStride=!inside&&(clip=="Walk"||clip=="Run")?Mathf.InverseLerp(.26f,.04f,Mathf.Abs(slope)):0;
+            Plant(ref left,lt,ls,lf,forward-root.right*.083f,cycle,stance,inside,clip=="Run",levelStride);
+            Plant(ref right,rt,rs,rf,forward+root.right*.083f,Mathf.Repeat(cycle+.5f,1f),stance,inside,clip=="Run",levelStride);
             if(hatch!=null&&hatch.Tread(out var frame,out var normal,out var units))
             {
                 ClearPanel(left,lt,ls,lf,forward-root.right*.19f,frame,units,normal);

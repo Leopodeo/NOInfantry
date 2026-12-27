@@ -20,7 +20,7 @@ namespace NOInfantry.Squads
             var halo=Spawn(10,new Vector3(-45,900.1f,0));var haho=Spawn(10,new Vector3(45,900.1f,0));await UniTask.Delay(200);
             var support=Spawn(5,new Vector3(-45,900.1f,60));var aa=Spawn(11,new Vector3(45,900.1f,60));await UniTask.Delay(100);
             Check(halo.Members.Length==10&&support.Members.Length==5&&aa.Members.Length==5&&Catalog.Specs[6].Members.Length==8,"New/legacy roster sizes incorrect");
-            Check(halo.Vehicle.definition.radarSize==0&&halo.Vehicle.definition.visibleRange==20,"Paratrooper low signature lost");
+            Check(Mathf.Approximately(halo.Vehicle.definition.radarSize,InfantryVisibility.Radar(halo.Spec))&&Mathf.Approximately(halo.Vehicle.definition.visibleRange,InfantryVisibility.Optical(halo.Spec)),"Paratrooper visibility mismatch");
             GlobalPosition validated;Check(ParachutePlan.LandingZone(new Vector3(0,0,0).ToGlobalPosition(),out validated)&&Mathf.Abs(validated.ToLocalPosition().y-900)<.1f,"Marked LZ did not resolve clear terrain");
             foreach(var s in new[]{halo,haho})
             {
@@ -54,7 +54,7 @@ namespace NOInfantry.Squads
                 var copy=SquadNet.ReadState(new BinaryReader(stream));Check(copy.Health.Length==10&&copy.Flight.Members.Length==10&&copy.Flight.JumpMode==1&&copy.Flight.HasLZ&&copy.Flight.LZ==hf.LZ&&stream.Position==stream.Length,"Ten-man mode/LZ state roundtrip lost data");
             }
             Check(!ReconGSR.GroundTarget(halo.Vehicle),"Ground radar incorrectly treats airborne squad proxy as a ground vehicle");
-            Record("PASS ten-man airborne and five-man support presets; legacy standard8 retained,20m optical/zero radar signature; marked clear-ground LZ validation and max-record packet budget.");
+            Record("PASS ten-man airborne and five-man support presets; legacy standard8 retained,standard field signature; marked clear-ground LZ validation and max-record packet budget.");
             float scale=Time.timeScale;Time.timeScale=4;float begin=Time.time;bool lateFreefall=false,earlyCanopy=false,haloOpened=false,steered=false,collapsed=false;
             float nextCanopyCheck=0;
             float minHaloSink=100f,maxHaloSink=0f,maxHaloFreefallSpeed=0f;

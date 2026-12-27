@@ -47,8 +47,8 @@ namespace NOInfantry.Squads
             var definition=Catalog.Definitions.First(d=>d.jsonKey.EndsWith("PARA_AA",StringComparison.Ordinal));
             Near(definition.roleIdentity.antiAir,1f,.0001f,"PARA_AA lost its native anti-air identity");
             Near(definition.roleIdentity.antiSurface,.15f,.0001f,"PARA_AA anti-surface identity changed");
-            Check(definition.visibleRange<=20.01f&&definition.radarSize==0,"PARA_AA lost the airborne visibility rules.");
-            Record("Catalogue: five-member PARA_AA (cannon, MANPADS, two rifles, spotter), anti-air 1.0, anti-surface 0.15, airborne visibility retained.");
+            Check(Mathf.Approximately(definition.visibleRange,InfantryVisibility.Optical(spec))&&Mathf.Approximately(definition.radarSize,InfantryVisibility.Radar(spec)),"PARA_AA uses the wrong signatures.");
+            Record("Catalogue: five-member PARA_AA (cannon, MANPADS, two rifles, spotter), anti-air 1.0, anti-surface 0.15, field visibility verified.");
 
             if(MissionManager.i==null)
             {

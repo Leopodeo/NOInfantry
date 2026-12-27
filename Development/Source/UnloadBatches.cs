@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
             Unit owner;Vector3 inside,outside,step;
             if(new PersistentID{Id=squad.CarrierId}.TryGetUnit(out owner)&&DoorRouting.Geometry(owner as Aircraft,d.Portal,true,out inside,out outside,out step)){
                 d.Entry=squad.transform.InverseTransformPoint(inside);d.Exit=squad.transform.InverseTransformPoint(outside);var carrier=owner as Aircraft;var outward=carrier.transform.right*d.Portal;Vector3 clear;
-                if(d.Portal!=0&&WalkSurface.GroundNear(step+outward*4.5f,squad.Vehicle,carrier,.04f,2,3,out clear)&&WalkSurface.Free(clear,squad.Vehicle,carrier))step=clear;
+                if(d.Portal!=0&&!CompactAirTransport.Is(carrier.definition)&&WalkSurface.GroundNear(step+outward*4.5f,squad.Vehicle,carrier,.04f,2,3,out clear)&&WalkSurface.Free(clear,squad.Vehicle,carrier))step=clear;
                 d.StepOff=squad.transform.InverseTransformPoint(step);
             }
             d.RampClearance=d.Portal==0?batch.RampClearance:.18f;d.HotDrop=batch.HotDrop&&!Motorbikes.Is(squad.Spec);
@@ -136,7 +136,7 @@ namespace NOInfantry.Squads
             Vector3 surface;if(support!=null&&support.TryExit(entry,exit,out surface)){exit=surface;batch.ExitWorld=exit;}
             foreach(var s in batch.Squads)s.Deployment.RampSupport=s.Deployment.Portal==0?support:null;
             batch.RampClearance=Dismount.SafeRampLane(carrier);
-            batch.Interval=Mathf.Max(.12f,DeploymentTempo.Duration(Plugin.DismountInterval.Value));
+            batch.Interval=Mathf.Max(.12f,DeploymentTempo.Duration(TransportPolicy.DismountInterval));
             batch.Sealed=true; // Late Register() sees a committed operation.
             batch.SealedAt=Time.time;batch.NextDiagnosticAt=Time.time+10f;
             foreach(var s in batch.Squads){s.Deployment.CommitPrepared(s);Initialize(batch,s);}
@@ -166,7 +166,7 @@ namespace NOInfantry.Squads
             float lastWalkStart=Time.time-DeploymentTempo.Duration(.38f);
             var nextByDoor=new Dictionary<int,float>();var walkByDoor=new Dictionary<int,float>();
             for(int ordinal=0;ordinal<order.Count;ordinal++){
-                var person=order[ordinal];int portal=person.Key.Deployment.Portal;float next,walk;
+                var person=order[ordinal];int portal=person.Key.Deployment.PortalFor(person.Value);float next,walk;
                 if(!nextByDoor.TryGetValue(portal,out next)){next=Time.time+DeploymentTempo.Duration(.15f);walk=lastWalkStart;}else walk=walkByDoor[portal];
                 nextByDoor[portal]=Schedule(batch,person.Key,person.Value,next,batch.Interval,ref walk);walkByDoor[portal]=walk;
             }

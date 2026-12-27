@@ -27,7 +27,7 @@ namespace NOInfantry.Squads
         internal static Unit Target(Squad squad)
         {Unit target;return targets.TryGetValue(squad,out target)&&target!=null&&!target.disabled?target:null;}
         internal static bool MayFire(Squad squad,Unit target)
-        {return squad.MortarAutomatic||target!=null&&Target(squad)==target;}
+        {return (squad.MortarAutomatic||target!=null&&Target(squad)==target)&&CannonRules.Problem(squad,target,default)==null;}
         // A target in the F7 contact list is not automatically within the
         // ballistic range of any selected mortar. Explain this before the
         // network request, and enforce the same check on the host.
@@ -49,6 +49,7 @@ namespace NOInfantry.Squads
             if(flat<35f)return "too close (minimum 35 m)";
             float maximum=gun.info.targetRequirements.maxRange;
             if(flat>maximum)return "out of range ("+(flat/1000f).ToString("F1")+" km; maximum "+(maximum/1000f).ToString("F1")+" km)";
+            var restriction=CannonRules.Problem(squad,target,default);if(restriction!=null)return restriction;
             Vector3 aim;float charge;
             if(!MortarBallistics.Solution(gun.info,delta,Vector3.zero,out charge,out aim))
                 return "no valid ballistic solution at this altitude/distance";
@@ -85,6 +86,7 @@ namespace NOInfantry.Squads
             int rounds=Mathf.Min(3,SquadSupply.GunAmmo(gun));if(rounds==0)return "Mortar: no shells available; rearm the team first.";
             float distance=Vector3.Distance(muzzles[0].position,supported.ToLocalPosition());
             if(distance<35f||distance>gun.info.targetRequirements.maxRange)return "Mortar: point outside the team's firing range.";
+            var restriction=CannonRules.Problem(squad,null,supported);if(restriction!=null)return "120 mm: "+restriction+".";
             if(!CombatSafety.FriendlyImpactClear(squad,supported))return "Mortar: friendly units are too close to that point.";
             squad.RememberHold();squad.SetDugIn(true);squad.MortarAutomatic=false;squad.AutonomousObjectives=false;
             targets.Remove(squad);points[squad]=new PointMission{Point=supported,Remaining=rounds};

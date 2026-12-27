@@ -8,13 +8,42 @@ namespace NOInfantry.Squads
 {
     internal static class AnimationChecks
     {
+        // A live mission enforces target validity every physics step, even for
+        // a safety-on turret. Sample a controlled pose only between that step
+        // and LateUpdate. Never rely on the AI keeping a self-target for 0.5 s.
+        private static async UniTask ShowPose(Squad s,Member member,float seconds)
+        {
+            float end=Time.time+seconds;
+            var muzzle=F.Get<Transform[]>(member.Weapon,"muzzles")[0];
+            float maxShift=0,maxRoll=0;
+            do
+            {
+                await UniTask.Yield(PlayerLoopTiming.PreLateUpdate);
+                member.Turret.enabled=false;
+                member.Weapon.Safety=true;
+                F.Set(member.Turret,"target",s.Vehicle);
+                // World origin and squad heading can both change on live maps.
+                // Measure local displacement on every single animation frame.
+                var local=muzzle.localPosition;
+                var angle=muzzle.localRotation;
+                await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                maxShift=Mathf.Max(maxShift,(muzzle.localPosition-local).magnitude);
+                maxRoll=Mathf.Max(maxRoll,Quaternion.Angle(muzzle.localRotation,angle));
+            }
+            while(Time.time<end);
+            Record($"Muzzle change through visual updates: {maxShift:F6} m / {maxRoll:F4} degrees.");
+            Check(maxShift<.0005f&&maxRoll<.05f,"Presentation moved the native muzzle during the frame.");
+            Check(member.Turret.GetTarget()==s.Vehicle,"Test target was cleared before the pose was sampled.");
+        }
         private static void Check(bool ok,string text){if(!ok)throw new Exception(text);}
         private static void Record(string text){File.AppendAllText(Path.Combine(BepInEx.Paths.GameRootPath,"animation-validation.txt"),text+"\n");Plugin.Log.LogInfo("ANIMATION "+text);}
-        internal static async UniTask Run(Squad s = null)
+        internal static async UniTask Run(Squad s = null,bool lifecycle=false)
         {
             File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"animation-validation.txt"),"Native loaded-bundle recoil/death fixture, controlled trigger and damage; not player combat acceptance.\n");
-            bool testCombatLifecycle=s==null;
-            if (testCombatLifecycle)
+            // The runner can supply an actual authored ground squad rather than
+            // relying on the local origin being safe land.
+            bool testCombatLifecycle=s==null||lifecycle;
+            if (s==null)
             {
                 Check(Physics.Raycast(new Vector3(100,5000,0),Vector3.down,out var floor,10000,
                     PhysicsLayers.StaticsMask|PhysicsLayers.ShipsMask),"Missing animation terrain.");
@@ -59,20 +88,23 @@ namespace NOInfantry.Squads
             var anchor=view.GetComponentsInChildren<Transform>().First(t=>t.name=="MuzzleVisual");
             F.Set(member.Turret,"target",s.Vehicle);
             muzzle.rotation=Quaternion.LookRotation(member.Part.transform.forward);
-            var originalAim=muzzle.rotation;
-            var originalPosition=muzzle.position;
-            await UniTask.Delay(450);
-            await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+            var originalAim=Quaternion.Inverse(member.Part.transform.rotation)*muzzle.rotation;
+            var originalPosition=member.Part.transform.InverseTransformPoint(muzzle.position);
+            await ShowPose(s,member,.52f);
+            var aRig=member.Part.GetComponent<SoldierAppearance>();
+            Record($"Crouch pose: {F.Get<string>(aRig,"current")}, mode {s.Mode}, target {member.Turret.GetTarget()!=null}, muzzle {muzzle.forward.y:F3}, speed {s.Vehicle.rb?.velocity.magnitude:F3}, main {Camera.main?.name}, distance {(InfantryViewCache.Position-view.position).magnitude:F1} m, visible {InfantryViewCache.Visible(view.position,5000f)}.");
             Check(animation.IsPlaying("CombatCrouch"),"Stationary rifle did not use its safe firing crouch.");
             var bones=view.GetComponentsInChildren<Transform>();
             var stock=bones.First(t=>t.name=="ButtStock");
             var pocket=bones.First(t=>t.name=="ShoulderPocket");
             var boreRear=bones.First(t=>t.name=="BoreRear");
             float gap=Vector3.Distance(stock.position,pocket.position);
-            Check(gap<.025f && Mathf.Abs(view.InverseTransformPoint(stock.position).x)>.16f &&
-                Vector3.Angle(anchor.position-boreRear.position,muzzle.forward)<.5f &&
-                Vector3.Distance(muzzle.position,originalPosition)<.02f &&
-                Quaternion.Angle(muzzle.rotation,originalAim)<.02f,
+            float shoulderX=Mathf.Abs(view.InverseTransformPoint(stock.position).x);
+            float sight=Vector3.Angle(anchor.position-boreRear.position,muzzle.forward);
+            float shift=Vector3.Distance(member.Part.transform.InverseTransformPoint(muzzle.position),originalPosition);
+            float drift=Quaternion.Angle(Quaternion.Inverse(member.Part.transform.rotation)*muzzle.rotation,originalAim);
+            Record($"Shoulder gap={gap:F4}, offset={shoulderX:F4}, sight alignment={sight:F3}, local muzzle delta={shift:F4}, angular drift={drift:F4}.");
+            Check(gap<.025f && shoulderX>.16f && sight<.5f && shift<.02f && drift<.02f,
                 "Rifle butt missed the shoulder pocket or altered native aim. Gap="+gap);
             foreach (string side in new[]{"L","R"})
             {
@@ -82,10 +114,11 @@ namespace NOInfantry.Squads
             }
             Record("PASS: rifle butt contacts shoulder pocket and both authored palms meet their rifle grips.");
             CheckSkinBinding(member,bones.First(t=>t.name=="Weapon"));
+            F.Set(member.Turret,"target",null);
             await Capture(member,"visual-crouch-022.png",new Vector3(2.85f,1.51f,.42f));
             await Capture(member,"visual-rifle-front-022.png",new Vector3(1.2f,1.55f,2.65f));
             muzzle.rotation=Quaternion.Euler(-82f,member.Part.transform.eulerAngles.y,0f);
-            await UniTask.Delay(650);
+            await ShowPose(s,member,.65f);
             var appearance=member.Part.GetComponent<SoldierAppearance>();
             string upright=F.Get<string>(appearance,"current");
             Record("Steep aim: current="+upright+", native forward="+muzzle.forward+
@@ -101,9 +134,22 @@ namespace NOInfantry.Squads
             Check(animation.IsPlaying("Reload") &&
                 Mathf.Abs(animation["Reload"].normalizedTime-(1-gun.GetReloadProgress()))<.08f,
                 "Visible reload did not follow the native magazine countdown.");
+            var receiver=bones.FirstOrDefault(b=>b.name=="ReceiverMotion");
+            if(receiver!=null)Check(Vector3.Distance(receiver.position,receiver.parent.position)>.025f,
+                "The detailed action did not open during the native reload.");
             F.Set(gun,"bulletsLoaded",loaded);
             F.Set(gun,"timeUntilReload",0f);
-            await UniTask.Delay(240);
+            // Simulate the worst idle update alignment and check the first
+            // presentation pass. Waiting a quarter second can mask a stuck slide.
+            F.Set(appearance,"nextQuietPose",Time.time+.34f);
+            await UniTask.Yield(PlayerLoopTiming.PreLateUpdate);
+            await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+            if(receiver!=null)
+            {
+                Record($"Reload completion: clip={animation.IsPlaying("Reload")} slide={receiver.localPosition.magnitude:F6} loaded={gun.GetAmmoLoaded()}.");
+                Check(!animation.IsPlaying("Reload")&&receiver.localPosition.sqrMagnitude<1e-10f,
+                    "The detailed action failed to close after the native reload.");
+            }
             Record("PASS: safe rifle crouch and upright steep aim preserved native muzzle; reload sampled the actual native countdown.");
             // The appearance fixture shares a staging map without traversable
             // terrain. The full locomotion/shot fixture owns its ground spawn.
@@ -125,6 +171,9 @@ namespace NOInfantry.Squads
             var lastPosition=view.position;int alive=s.AliveCount;member.Part.TakeDamage(10000,0,1,0,0,PersistentID.None);await UniTask.Yield();
             var corpse=UnityEngine.Object.FindObjectsOfType<Animation>().FirstOrDefault(a=>a.transform.root.name=="Animated fallen infantry");
             Check(corpse!=null&&corpse.IsPlaying("Death")&&!member.Hitbox.enabled&&s.AliveCount==alive-1,"Damage did not produce a detailed animated death and one native casualty.");
+            Check(corpse==animation && corpse.transform.root.parent==null &&
+                corpse.GetComponentInParent<UnitPart>()==null && member.Part.transform.IsChildOf(s.transform),
+                "Detached animation duplicated the skeleton or took the gameplay hitbox.");
             // The new fall is articulated at the hips and spine. Rotating the
             // entire Root would put a standing soldier flat on their face.
             var corpseRoot=corpse.transform.root;
@@ -192,6 +241,7 @@ namespace NOInfantry.Squads
             var fallen=UnityEngine.Object.FindObjectsOfType<Animation>().FirstOrDefault(a=>
                 a.transform.root.name=="Animated fallen infantry"&&a.IsPlaying("ProneDeath"));
             Check(fallen!=null&&s.AliveCount==alive-1&&!subject.Hitbox.enabled,"Prone death failed to consume exactly one casualty.");
+            Check(fallen==sequence,"Prone fall cloned or replaced the soldier rig.");
             float max=0;var helmet=fallen.GetComponentsInChildren<Transform>().First(t=>t.name=="Head");
             float since=Time.time;
             while(Time.time-since<.89f)
@@ -209,7 +259,9 @@ namespace NOInfantry.Squads
 
         internal static void CheckSkinBinding(Member member,Transform weapon)
         {
-            var skin=member.Part.GetComponentInChildren<SkinnedMeshRenderer>();
+            var skin=member.Part.GetComponentsInChildren<SkinnedMeshRenderer>()
+                .First(r=>r.bones.Contains(weapon)&&(r.sharedMesh.name.EndsWith("_IbisWeapons")||
+                    r.name.StartsWith("SoldierMesh_")));
             Check(skin.bones.Contains(weapon),"The visible rifle is not bound to its weapon transform.");
             var mesh=new Mesh();
             skin.BakeMesh(mesh);

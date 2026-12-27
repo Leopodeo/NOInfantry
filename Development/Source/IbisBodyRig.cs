@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
         };
         private static Mesh riggedBody,legacyBody;
 
-        internal static bool TryAttach(GameObject visual,Mesh weapons,Mesh equipment,Mesh trim)
+        internal static bool TryAttach(GameObject visual,Mesh weapons,Mesh equipment,Mesh trim,Role role,bool dmr)
         {
             if(weapons==null||!IbisHeadAssets.TryGetSeatedBody(out var source,out var material))return false;
             var authored=visual.GetComponentInChildren<SkinnedMeshRenderer>(true);
@@ -46,7 +46,10 @@ namespace NOInfantry.Squads
             body.transform.SetParent(visual.transform,false);
             var view=body.AddComponent<SkinnedMeshRenderer>();
             view.bones=bones;
-            view.rootBone=authored.rootBone;
+            // The authored armature uses centimetres. Unity evaluates localBounds
+            // in the root bone's frame. A 2.4m volume on that joint incorrectly
+            // kept a 240m renderer and its entire LOD group on screen.
+            view.rootBone=visual.transform;
             view.sharedMesh=fitted;
             view.sharedMaterial=material;
             view.localBounds=new Bounds(new Vector3(0,.82f,0),new Vector3(2.4f,2.4f,2.4f));
@@ -74,6 +77,9 @@ namespace NOInfantry.Squads
                 kit.AddComponent<MeshFilter>().sharedMesh=equipment;
                 kit.AddComponent<MeshRenderer>().sharedMaterial=authored.sharedMaterial;
             }
+            // The kit UVs belong to the clothing atlas. Only after clothing
+            // and trim have borrowed that atlas may the gun change material.
+            FieldWeapons.Fit(authored,allBones,role,dmr);
             return true;
         }
 

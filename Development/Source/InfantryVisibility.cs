@@ -4,25 +4,31 @@ namespace NOInfantry.Squads
 {
     internal static class InfantryVisibility
     {
-        private static bool Scout(TeamSpec spec) => spec.Key=="RECON" || spec.Key=="CSAR_SF";
+        internal const float FieldOptical=3500f, FieldRadar=.3f;
+        internal static bool Special(TeamSpec spec)=>spec!=null&&(spec.Key=="CSAR_SF"||spec.Key==FieldSpotter.Key);
+        internal static float RangeScale(TeamSpec spec)=>Special(spec)?(Plugin.SpecialOpticalScale?.Value??.75f):1f;
+        private static bool Matched=>Plugin.MatchEmplacementVisibility?.Value!=false;
 
         internal static float Optical(TeamSpec spec)
         {
-            if(ParachutePlan.Capable(spec))return 20f;
-            return Scout(spec)?Mathf.Min(250f,Plugin.OpticalVisibility.Value*.2f):Plugin.OpticalVisibility.Value;
+            float basis=Matched?FieldOptical:Plugin.OpticalVisibility.Value;
+            // SOF and its observer variant share the only exception. Specialist
+            // equipment (including a parachute) no longer conceals a whole team.
+            return basis*RangeScale(spec);
         }
 
         internal static float Firing(TeamSpec spec)
         {
-            if(ParachutePlan.Capable(spec))return 75f;
-            return Scout(spec)?Mathf.Min(650f,Plugin.FiringVisibility.Value*.3f):Plugin.FiringVisibility.Value;
+            // Weapon.TrackFiringVisibility adds this amount to the current
+            // visibility and subtracts it again after firing stops.
+            if(Special(spec))return 0f;
+            var donor=CannonPresentation.Donor;
+            return Matched&&donor&&donor.info?donor.info.visibilityWhenFired:Plugin.FiringVisibility.Value;
         }
 
         internal static float Radar(TeamSpec spec)
         {
-            if(ParachutePlan.Capable(spec))return 0f;
-            float perSoldier=Plugin.RadarPerSoldier.Value;
-            return spec.Members.Length*(Scout(spec)?Mathf.Min(.01f,perSoldier*.08f):perSoldier);
+            return Matched?FieldRadar:spec.Members.Length*Plugin.RadarPerSoldier.Value;
         }
     }
 }

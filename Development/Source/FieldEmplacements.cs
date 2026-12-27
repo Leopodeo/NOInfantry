@@ -27,7 +27,7 @@ namespace NOInfantry.Squads
             d.description="Sling-loadable field gun: 200 rounds with two living infantry operators. Engineers build it for120 supplies. Cannot fire while uncrewed or suspended.";
             d.vehicleType=(VehicleType)Catalog.Category;d.WorkshopTag="Infantry";d.CanSlingLoad=true;
             d.length=3.2f;d.width=2.4f;d.height=1.8f;d.spawnOffset=Vector3.up*.08f;d.mass=600;d.value=Economy.Dollars(180000);
-            d.manpower=0;d.captureStrength=d.captureDefense=0;d.captureCapacity=0;d.visibleRange=3500;d.radarSize=.3f;d.damageTolerance=100;d.armorTier=0;d.IsObstacle=true;
+            d.manpower=0;d.captureStrength=d.captureDefense=0;d.captureCapacity=0;d.visibleRange=InfantryVisibility.FieldOptical;d.radarSize=InfantryVisibility.FieldRadar;d.damageTolerance=100;d.armorTier=0;d.IsObstacle=true;
             // Native WeaponStation opportunity multiplies weapon effectiveness
             // by the shooter's unit role. A zero role suppresses every target.
             d.roleIdentity=new RoleIdentity{antiSurface=.6f,antiAir=1f};d.friendlyIcon=d.hostileIcon=d.mapIcon=Catalog.Definitions[11].mapIcon;d.mapOrient=true;
@@ -189,6 +189,15 @@ namespace NOInfantry.Squads
     }
     internal sealed class FieldWeapon:MonoBehaviour
     {
+        // Field mounts only exist on their own chassis or a static defense.
+        // An infantry-carried weapon cannot belong to a field mount, even
+        // while its operator is using one. Keep the native fallback for
+        // unrelated units and for other mods' vehicles.
+        internal static FieldWeapon ForStation(Unit unit)
+        {
+            if(unit==null||Catalog.Is(unit.definition))return null;
+            return unit.TryGetComponent<FieldWeapon>(out var mount)?mount:null;
+        }
         public Unit Vehicle;public Gun Gun;public MissileLauncher Launcher;public Turret Turret;public int Kind;
         public FieldCannonCrew CannonCrew;
         internal CrewStationView StationView;
@@ -434,13 +443,13 @@ namespace NOInfantry.Squads
     }
     [HarmonyPatch(typeof(Gun),"Fire")]
     internal static class FieldWeaponFireGate
-    {private static bool Prefix(Gun __instance){var field=__instance.attachedUnit==null?null:__instance.attachedUnit.GetComponent<FieldWeapon>();return field==null||field.CanFire;}}
+    {private static bool Prefix(Gun __instance){var field=FieldWeapon.ForStation(__instance.attachedUnit);return field==null||field.CanFire;}}
     [HarmonyPatch(typeof(Gun),"FixedUpdate")]
     internal static class FieldWeaponQueuedFireGate
-    {private static bool Prefix(Gun __instance){var field=__instance.attachedUnit==null?null:__instance.attachedUnit.GetComponent<FieldWeapon>();if(field==null||field.CanFire)return true;CombatSafety.ReleaseTrigger(__instance);return false;}}
+    {private static bool Prefix(Gun __instance){var field=FieldWeapon.ForStation(__instance.attachedUnit);if(field==null||field.CanFire)return true;CombatSafety.ReleaseTrigger(__instance);return false;}}
     [HarmonyPatch(typeof(MissileLauncher),"Fire")]
     internal static class FieldLauncherFireGate
-    {private static bool Prefix(MissileLauncher __instance){var field=__instance.attachedUnit==null?null:__instance.attachedUnit.GetComponent<FieldWeapon>();return field==null||field.CanFire;}}
+    {private static bool Prefix(MissileLauncher __instance){var field=FieldWeapon.ForStation(__instance.attachedUnit);return field==null||field.CanFire;}}
     [HarmonyPatch(typeof(GroundVehicle),"AttachOrDetachSlingHook")]
     internal static class FieldWeaponSlingSafety
     {private static void Prefix(GroundVehicle __instance,bool __1){if(__1)__instance.GetComponent<FieldWeapon>()?.ReleaseCrew();}}

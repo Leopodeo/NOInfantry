@@ -13,6 +13,8 @@ namespace NOInfantry.Squads
         private WeaponStation station;
         private float nextOrder;
 
+        internal UnitDefinition DisplayDefinition => FieldCabin.NextDefinition(carrier);
+
         internal static void SyncLocal()
         {
             if(GameManager.GetLocalAircraft(out var aircraft)&&aircraft!=null)Sync(aircraft);

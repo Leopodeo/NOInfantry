@@ -484,7 +484,7 @@ namespace NOInfantry.Squads
                GameManager.gameState==GameState.Editor||Time.time<squad.SafeDropUntil)return;
             if(squad.MemberMotion==null||squad.MemberMotion.Length!=squad.Members.Length)Reset(squad);
             // An existing order stays active even if the proxy is temporarily stopped by a prop.
-            bool combatHold=squad.Server?squad.Combat.PausedAdvance:
+            bool combatHold=squad.Server?squad.Combat.PausedAdvance||squad.EngagementPause.Active:
                 squad.Combat.UnderFire&&!squad.ManualDestination&&squad.WalkingSpeed<.2f;
             bool marching=squad.HasDestination&&!combatHold;
             var coverOffset=squad.Combat.CoverOffset;

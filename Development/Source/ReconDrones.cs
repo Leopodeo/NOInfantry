@@ -175,9 +175,8 @@ namespace NOInfantry.Squads
 
         internal static void Tick()
         {
-            if (!NetworkManagerNuclearOption.IsLoaded) return;
-            var net = NetworkManagerNuclearOption.i;
-            if (!MissionManager.IsRunning || !net.Server.Active && !net.Client.Active)
+            var net = NetworkManagerNuclearOption.IsLoaded ? NetworkManagerNuclearOption.i : null;
+            if (net==null || !MissionManager.IsRunning || !net.Server.Active && !net.Client.Active)
             {
                 if (flights.Count > 0 || pulseFactions.Count > 0 || launchTime.Count > 0 || reports.Count>0) Reset();
                 return;
@@ -194,11 +193,13 @@ namespace NOInfantry.Squads
             {
                 drone.Age += elapsed * (drone.Age<2f?1f:DroneFlightProfile.FuelRate(drone.Speed));
                 if (host && (drone.Age >= DroneFlight.Duration || drone.HQ == null ||
-                    drone.Airframe==null||drone.Airframe.Aircraft.disabled))
+                    drone.Airframe==null||!drone.Airframe.HasHull))
                 { retired.Add(drone.Id); continue; }
                 if(host)
                 {
                     Advance(drone,elapsed);
+                    // A native hit can remove the cockpit during this tick.
+                    if(drone.Airframe==null||!drone.Airframe.HasHull){retired.Add(drone.Id);continue;}
                     drone.Airframe.Position(drone,elapsed);
                     drone.Health=(byte)Mathf.Clamp(Mathf.RoundToInt(drone.Airframe.Aircraft.cockpit.hitPoints),0,100);
                 }
@@ -222,7 +223,7 @@ namespace NOInfantry.Squads
             if(drone.TubeCarrier!=null)
             {
                 var carrier=drone.TubeCarrier;
-                if(!carrier.disabled)
+                if(!carrier.disabled&&carrier.rb!=null)
                 {
                     float travel=TubeClearanceDistance*Mathf.Clamp01(drone.Age/TubeClearanceTime);
                     var anchor=carrier.transform.TransformPoint(drone.TubeOrigin);
@@ -464,14 +465,20 @@ namespace NOInfantry.Squads
         private static void Remove(uint id)
         {
             if (!flights.TryGetValue(id, out var drone)) return;
-            if(drone.Airframe!=null&&drone.Airframe.Aircraft.IsServer)
-                NetworkManagerNuclearOption.i.ServerObjectManager.Destroy(drone.Airframe.gameObject);
             flights.Remove(id);
+            drone.Swarm=null;
+            var frame=drone.Airframe;
+            drone.Airframe=null;
+            // Client mirrors also hold an airframe. Only the authoritative
+            // server owns its retirement, and Mirage may already have removed it.
+            if(frame!=null&&frame.Aircraft!=null&&frame.Aircraft.IsServer&&
+                NetworkManagerNuclearOption.IsLoaded&&NetworkManagerNuclearOption.i.Server.Active)
+                NetworkManagerNuclearOption.i.ServerObjectManager.Destroy(frame.gameObject);
         }
 
         private static void Reset()
         {
-            if(NetworkManagerNuclearOption.i.Server.Active)
+            if(NetworkManagerNuclearOption.IsLoaded&&NetworkManagerNuclearOption.i.Server.Active)
                 foreach(uint id in flights.Keys.ToArray())Remove(id);
             else flights.Clear();
             pulseFactions.Clear();
@@ -479,7 +486,6 @@ namespace NOInfantry.Squads
             reports.Clear();
             launchTime.Clear();
             retired.Clear();
-            DroneNetwork.Reset();
             DroneSwarm.Reset();
             nextRefresh = 0;
             pulseAt = 0;

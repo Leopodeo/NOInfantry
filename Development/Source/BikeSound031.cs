@@ -7,7 +7,7 @@ namespace NOInfantry.Squads
     [DefaultExecutionOrder(900)]
     internal sealed class BikeSound031 : MonoBehaviour
     {
-        private AudioSource engine;
+        private AudioSource engine,drive;
         private int frame=-1;
         private float nearest,speed,rate,nextRev;
         private Vector3 point;
@@ -29,6 +29,7 @@ namespace NOInfantry.Squads
             if(frame<0||frame<Time.frameCount-1||Plugin.EquipmentGain.Value<=0)
             {
                 if(engine!=null&&engine.isPlaying)engine.Stop();
+                if(drive!=null&&drive.isPlaying)drive.Stop();
                 moving=false;rate=0;return;
             }
             if(engine==null)
@@ -43,6 +44,16 @@ namespace NOInfantry.Squads
                 engine.minDistance=12f;engine.maxDistance=350f;
                 engine.dopplerLevel=.49f;engine.priority=135;
                 engine.rolloffMode=AudioRolloffMode.Logarithmic;
+                var road=RecordingBank.Pick(Recording.BikeDrive);
+                if(road!=null)
+                {
+                    drive=go.AddComponent<AudioSource>();drive.playOnAwake=false;
+                    drive.outputAudioMixerGroup=engine.outputAudioMixerGroup;
+                    drive.loop=true;drive.clip=road;drive.spatialBlend=1;
+                    drive.minDistance=engine.minDistance;drive.maxDistance=engine.maxDistance;
+                    drive.dopplerLevel=engine.dopplerLevel;drive.priority=engine.priority;
+                    drive.rolloffMode=engine.rolloffMode;
+                }
             }
             if(engine.outputAudioMixerGroup==null)engine.outputAudioMixerGroup=FieldAudio.Effects();
             engine.transform.position=point+Vector3.up*.39f;
@@ -61,8 +72,18 @@ namespace NOInfantry.Squads
                 nextRev=Time.time+5.25f;
                 FieldAudio.Play(Recording.RollOn,point,FieldAudio.Bus.Hardware,.34f,91f,1f,1f);
             }
-            engine.pitch=.94f+rpm*.83f;
-            engine.volume=Mathf.Clamp01((.27f+rpm*.29f)*Plugin.EquipmentGain.Value);
+            float load=drive==null?0:Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.50f,rpm));
+            float mix=Mathf.Clamp01((.24f+rpm*.21f)*Plugin.EquipmentGain.Value);
+            engine.pitch=.97f+.58f*rpm;
+            engine.volume=mix*Mathf.Sqrt(1f-load);
+            if(drive!=null)
+            {
+                drive.outputAudioMixerGroup=engine.outputAudioMixerGroup;
+                drive.pitch=.88f+.51f*rpm;
+                drive.volume=mix*Mathf.Sqrt(load);
+                if(load>.001f&&!drive.isPlaying)drive.Play();
+                else if(load<=.001f&&drive.isPlaying)drive.Stop();
+            }
             if(!engine.isPlaying)
             {
                 engine.time=engine.clip.length*.9f*RecordingBank.Variation();
@@ -70,6 +91,6 @@ namespace NOInfantry.Squads
             }
         }
 
-        private void OnDisable(){if(engine!=null)engine.Stop();moving=false;rate=0;}
+        private void OnDisable(){if(engine!=null)engine.Stop();if(drive!=null)drive.Stop();moving=false;rate=0;}
     }
 }

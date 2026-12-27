@@ -198,7 +198,7 @@ namespace NOInfantry.Squads
         }
         private static bool PointRange(Squad s,GlobalPosition p)=>PointProblem(s,p)==null;
         private static string PointProblem(Squad s,GlobalPosition p)
-        {var gun=s.Members.FirstOrDefault(m=>m.Role==Role.Mortar&&m.Part.hitPoints>0&&!m.Model.Dead&&!FieldOperators.Detached(m))?.Weapon as Gun;if(gun==null)return "no living operator";float d=Vector3.Distance(F.Get<Transform[]>(gun,"muzzles")[0].position,p.ToLocalPosition());if(d<35||d>gun.info.targetRequirements.maxRange)return "point range"+d.ToString("F0")+"m exceeds allowed35-"+gun.info.targetRequirements.maxRange+"m";return CombatSafety.FriendlyImpactClear(s,p)?null:"friendly units within impact safety radius";}
+        {var gun=s.Members.FirstOrDefault(m=>m.Role==Role.Mortar&&m.Part.hitPoints>0&&!m.Model.Dead&&!FieldOperators.Detached(m))?.Weapon as Gun;if(gun==null)return "no living operator";float d=Vector3.Distance(F.Get<Transform[]>(gun,"muzzles")[0].position,p.ToLocalPosition());if(d<35||d>gun.info.targetRequirements.maxRange)return "point range"+d.ToString("F0")+"m exceeds allowed35-"+gun.info.targetRequirements.maxRange+"m";var restriction=CannonRules.Problem(s,null,p);if(restriction!=null)return restriction;return CombatSafety.FriendlyImpactClear(s,p)?null:"friendly units within impact safety radius";}
         private static float Flat(GlobalPosition a,GlobalPosition b)=>new Vector2(a.x-b.x,a.z-b.z).magnitude;
         internal static bool Authorize(Squad s)
         {if(!Owns(s))return true;Mission m;return assigned.TryGetValue(s,out m)&&m.Remaining>0&&m.ActiveFlights<3;}
@@ -210,7 +210,7 @@ namespace NOInfantry.Squads
             if(!Owns(s))return false;
             if(s.HoldFire||s.HasDestination||!s.DugIn)return true;
             Mission current;if(assigned.TryGetValue(s,out current))
-            {if(missions.Contains(current)&&current.Remaining>0&&current.ActiveFlights<3&&(current.TargetId==0||current.Target!=null&&!current.Target.disabled)&&!missions.Any(m=>m!=current&&m.Remaining>0&&m.Crews.Contains(s.Vehicle.persistentID.Id)&&m.ActiveFlights<3&&m.Fired+assigned.Count(a=>a.Key!=s&&a.Value==m)<current.Fired+assigned.Count(a=>a.Key!=s&&a.Value==current)))return true;assigned.Remove(s);MortarOrders.ClearActive(s);CombatSafety.ReleaseTriggers(s);}
+            {if(missions.Contains(current)&&current.Remaining>0&&current.ActiveFlights<3&&(current.TargetId==0||current.Target!=null&&!current.Target.disabled)&&CannonRules.Problem(s,current.TargetId==0?null:current.Target,current.Point)==null&&!missions.Any(m=>m!=current&&m.Remaining>0&&m.Crews.Contains(s.Vehicle.persistentID.Id)&&m.ActiveFlights<3&&m.Fired+assigned.Count(a=>a.Key!=s&&a.Value==m)<current.Fired+assigned.Count(a=>a.Key!=s&&a.Value==current)))return true;assigned.Remove(s);MortarOrders.ClearActive(s);CombatSafety.ReleaseTriggers(s);}
             var choices=missions.Where(m=>m.HQ==s.Vehicle.HQ.Value&&m.Remaining>0&&m.Crews.Contains(s.Vehicle.persistentID.Id)&&m.ActiveFlights<3&&
                 (m.TargetId==0?PointRange(s,m.Point):m.Target!=null&&NativeContacts.KnownEnemy(m.HQ,m.Target)&&MortarOrders.RangeProblem(s,m.Target)==null)).OrderBy(m=>m.Fired+assigned.Values.Count(a=>a==m)).ThenBy(m=>m.Id);
             foreach(var m in choices)

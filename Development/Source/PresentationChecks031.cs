@@ -430,20 +430,32 @@ namespace NOInfantry.Squads
             var listener=UnityEngine.Object.FindObjectOfType<AudioListener>();
             var cam=Camera.main;
             if(listener==null||cam==null){Note("No game listener");return;}
-            // The test listener taps this process's Unity mixer only. All other
-            // sources stay paused, music is disabled and the monitor is silenced.
-            var sink=listener.gameObject.AddComponent<MixProbe031>();
-            SourceProbe031.Frame=sink;
+            // The native camera also owns several AudioSources. Attaching a filter
+            // there can record one arbitrary source instead of the listener mix.
+            // Only the explicit presentation test uses this silent listener.
+            var monitor=new GameObject("Infantry mix test listener");
+            monitor.transform.SetParent(listener.transform,false);
+            var active=UnityEngine.Object.FindObjectsOfType<AudioSource>().Where(v=>v!=null&&!v.mute).ToArray();
+            bool previousPause=AudioListener.pause;
+            var previousVolume=AudioListener.volume;
             int rate=AudioSettings.outputSampleRate;
             float started=Time.realtimeSinceStartup;
             try
             {
+                AudioListener.pause=true;
+                foreach(var src in active)if(src!=null)src.mute=true;
+                listener.enabled=false;
+                var tap=monitor.AddComponent<AudioListener>();
+                var sink=monitor.AddComponent<MixProbe031>();
+                SourceProbe031.Peak=0;
+                SourceProbe031.Frame=sink;
                 Note($"Engine sample rate {rate} Hz, speaker={AudioSettings.speakerMode}");
                 while(sink.Count==0&&Time.realtimeSinceStartup-started<2f)await UniTask.NextFrame();
-                if(sink.Count==0){Note("No in-process audio callback");return;}
-                foreach(var src in UnityEngine.Object.FindObjectsOfType<AudioSource>())
-                    if(src!=null)src.mute=true;
-                Note($"Gain {AudioListener.volume}, listener enabled {listener.isActiveAndEnabled}, paused {AudioListener.pause}, camera mode {CameraStateManager.cameraMode}");
+                Verify(sink.Count>0&&sink.Channels>0,"No in-process audio callback");
+                // Only the isolated virtual listener receives this gain.
+                // Its terminal callback discards the complete hardware output.
+                AudioListener.volume=1f;
+                Note($"Gain {AudioListener.volume}, listener enabled {tap.isActiveAndEnabled}, paused {AudioListener.pause}, camera mode {CameraStateManager.cameraMode}");
                 AudioListener.pause=false;
                 recording=true;
                 int position=sink.Count;
@@ -452,6 +464,18 @@ namespace NOInfantry.Squads
                     int threshold=position+frame*rate*sink.Channels/60;
                     while(sink.Count<threshold&&Time.realtimeSinceStartup-started<23f)await UniTask.NextFrame();
                     if(Time.realtimeSinceStartup-started>=23f)break;
+                    if(frame==4||frame==63||frame==421)
+                    {
+                        foreach(var voiceTap in UnityEngine.Object.FindObjectsOfType<SourceProbe031>())
+                        {
+                            var v=voiceTap.GetComponent<AudioSource>();
+                            if(v==null||v.clip==null)continue;
+                            var pcmTest=new float[(int)Mathf.Min(v.clip.samples,48000)];
+                            bool ok=v.clip.GetData(pcmTest,0);
+                            var live=new float[512];v.GetOutputData(live,0);
+                            Note($"Audio {v.clip.name} at {v.timeSamples} gain {v.volume}, plays {v.isPlaying}, virtual {v.isVirtual}, clip {ok} peak {pcmTest.Max()}, raw {live.Max()}, head {Vector3.Distance(tap.transform.position,voiceTap.transform.position)} m, muted {v.mute}.");
+                        }
+                    }
                     var start=listener.transform.position;
                     Vector3 p=start+cam.transform.forward*2.7f+cam.transform.right*.79f;
                     if(frame<180&&frame%20==0)
@@ -470,13 +494,19 @@ namespace NOInfantry.Squads
                 Note(rawMaster?"Monitor at game mix":"Monitor at source filters (pre-master, mono)");
                 if(rawMaster)Dump(new List<float>(pcm),rate,sink.Channels);
                 else Dump(new List<float>(new ArraySegment<float>(sink.Dry,0,sink.Count/sink.Channels)),rate,1);
+                Verify(sink.Count>=rate*12*sink.Channels,"Short audio capture");
+                Verify(rawMaster||sink.Dry.Any(v=>Math.Abs(v)>.001f),"Infantry mix had no audible signal");
             }
             finally
             {
                 recording=false;
                 FieldAudio.Shutdown();
                 SourceProbe031.Frame=null;
-                UnityEngine.Object.Destroy(sink);
+                AudioListener.volume=previousVolume;
+                if(monitor!=null){monitor.SetActive(false);UnityEngine.Object.Destroy(monitor);}
+                if(listener!=null)listener.enabled=true;
+                foreach(var src in active)if(src!=null)src.mute=false;
+                AudioListener.pause=previousPause;
             }
         }
         internal static async UniTask Run(FactionHQ own,float y)

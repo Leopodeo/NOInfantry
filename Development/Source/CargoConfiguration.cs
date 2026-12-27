@@ -26,7 +26,7 @@ namespace NOInfantry.Squads
             // Capacity settings still govern valid passengers, but cannot govern
             // the number of serialized slots: the game replaces an otherwise
             // valid incoming loadout if its count differs from the local definition.
-            int schemaSeats=customSeed!=null?CargoSlotLayout.KarMaximum:
+            int schemaSeats=CompactAirTransport.Is(definition)?CompactAirTransport.Seats:customSeed!=null?CargoSlotLayout.KarMaximum:
                 PrimroseCompatibility.Is(definition)?CargoSlotLayout.PrimroseMaximum:
                 ChimeraCompatibility.Is(definition)?CargoSlotLayout.ChimeraMaximum:
                 MercatorCompatibility.Is(definition)?CargoSlotLayout.MercatorMaximum:
@@ -96,7 +96,7 @@ namespace NOInfantry.Squads
                 var mount=a.loadout.WeaponSlots()[i];if(mount==null||mount.prefab==null)continue;
                 var cargo=mount.prefab.GetComponent<MountedUnit>();if(cargo==null||!Catalog.Is(cargo.definition))continue;
                 int count=Motorbikes.Spaces(cargo.definition.unitPrefab.GetComponent<Squad>().Spec);
-                if(occupied+count>available||KarTransport.Is(a.definition)&&
+                if(occupied+count>available||!CompactAirTransport.Usable(a,cargo.definition.unitPrefab.GetComponent<Squad>().Spec)||KarTransport.Is(a.definition)&&
                     (ParachuteKit.Equipped(cargo)||!KarTransport.CanCarry(cargo.definition.unitPrefab.GetComponent<Squad>().Spec))||
                     Motorbikes.Is(cargo.definition.unitPrefab.GetComponent<Squad>().Spec)&&!Motorbikes.Fits(a,occupied,cargo.definition.unitPrefab.GetComponent<Squad>().Members.Length))
                 {a.loadout.WeaponSlots()[i]=null;Plugin.Log.LogWarning("Refused extra infantry cargo above "+available+" available seats on "+a.definition.unitName+" ("+CargoBayOccupancy.Description(bays)+").");}
@@ -115,7 +115,14 @@ namespace NOInfantry.Squads
                 var field=AccessTools.Field(__instance.GetType(),"aircraft");
                 if(field==null)return;
                 var aircraft=field.GetValue(__instance) as Aircraft;
-                if(aircraft!=null&&!CargoRearmSafety.HasPassengers(aircraft))CargoConfiguration.Validate(aircraft);
+                // A late join can receive the authoritative aircraft before the
+                // infantry handshake. Do not delete its replicated cargo using
+                // this spectator's (possibly smaller) offline capacity.
+                // Even with a handshake, the host may since have changed the
+                // cap or staged a rearm. Only validate previews and authority.
+                if(aircraft!=null&&!TransportSession.Replica(aircraft)&&!TransportSession.AwaitingHost&&
+                    !CargoRearmSafety.HasPassengers(aircraft))
+                    CargoConfiguration.Validate(aircraft);
             }
             catch(Exception ex)
             {
@@ -240,7 +247,18 @@ namespace NOInfantry.Squads
             RefreshView();
         }
         private CargoBayOccupancy.Bays Bays()
-        {return CargoBayOccupancy.ForSelection(Rows().Where(CargoBayOccupancy.Native).Select(r=>new KeyValuePair<HardpointSet,WeaponMount>(F.Get<HardpointSet>(r,"hardpointSet"),r.GetValue())));}
+        {
+            if (CompactAirTransport.Is(Aircraft.definition))
+            {
+                var busy=CargoBayOccupancy.Bays.None;
+                foreach(var row in Rows()){
+                    var mount=row.GetValue();
+                    if(mount==null || mount.Cargo&&!CargoBayOccupancy.Native(row))continue;
+                    busy|=CompactAirTransport.Occupied(Aircraft,F.Get<HardpointSet>(row,"hardpointSet"),mount);
+                }
+                return busy;
+            }
+            return CargoBayOccupancy.ForSelection(Rows().Where(CargoBayOccupancy.Native).Select(r=>new KeyValuePair<HardpointSet,WeaponMount>(F.Get<HardpointSet>(r,"hardpointSet"),r.GetValue())));}
         private void ChangeFieldCount(int kind,int count)
         {
             if(Aircraft==null||CargoRearmSafety.HasPassengers(Aircraft))return;
@@ -355,6 +373,7 @@ namespace NOInfantry.Squads
         {
             var a=Aircraft;
             if(index<0||index>=counts.Length||!SupportsRelease(index,DropOnly))return false;
+            if(a!=null&&!CompactAirTransport.Usable(a,Catalog.Specs[index]))return false;
             if(KarCarrier)return KarTransport.CanCarry(Catalog.Specs[index])&&
                 counts.Sum()<SquadSlots()&&SoldierTotal()+Motorbikes.Spaces(Catalog.Specs[index])<=AvailableSeats();
             return a!=null&&index>=0&&index<counts.Length&&!HasConflictingCargo()&&
@@ -382,7 +401,7 @@ namespace NOInfantry.Squads
                 if(view.Quantities[i]==null)continue;
                 // Reuse a single packing plan during redraw. Revalidate at click and commit.
                 bool bike=Motorbikes.Is(spec);
-                bool allowed=editable&&SupportsRelease(i,DropOnly)&&squads<slots&&soldiers+Motorbikes.Spaces(spec)<=limit&&
+                bool allowed=editable&&CompactAirTransport.Usable(Aircraft,spec)&&SupportsRelease(i,DropOnly)&&squads<slots&&soldiers+Motorbikes.Spaces(spec)<=limit&&
                     (KarCarrier?KarTransport.CanCarry(spec):!conflict&&fit&&(!bike||guns.Length==0)&&(!bikes&&!bike||BikeManifestFits(i)));
                 view.ShowSquad(i,counts[i],chuteCounts[i],allowed,editable);
             }

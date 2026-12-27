@@ -35,7 +35,7 @@ namespace NOInfantry.Squads
                     !WalkSurface.Free(floor,s.Vehicle,carrier))continue;
                 if(carrier!=null)
                 {
-                    var ramp=s.transform.TransformPoint(s.Deployment.StepOff);
+                    var ramp=s.transform.TransformPoint(s.Deployment.FootFor(member));
                     var behind=ParaFlight.Horizontal(ramp-carrier.transform.position).normalized;
                     if(Vector3.Dot(floor-ramp,behind)<1f)continue;
                 }

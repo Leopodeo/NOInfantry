@@ -110,7 +110,7 @@ namespace NOInfantry.Squads
     }
     internal static class MortarTrajectory
     {
-        private sealed class Cached{internal float Until,Speed;internal Vector3 Aim,Velocity;internal GlobalPosition Start,Target;internal Unit Unit;internal bool Clear;internal string Problem;}
+        private sealed class Cached{internal float Until,Speed;internal Vector3 Aim,Velocity;internal GlobalPosition Start,Target;internal Unit Unit;internal bool Clear,Direct,Observed;internal string Problem;}
         private static readonly Dictionary<Gun,Cached> cache=new Dictionary<Gun,Cached>();
         internal static void Reset(){cache.Clear();}
         internal static string Problem(Gun g){Cached c;return cache.TryGetValue(g,out c)?c.Problem:"not evaluated";}
@@ -118,7 +118,7 @@ namespace NOInfantry.Squads
         {
             speed=0;aim=Vector3.up;if(target==null||target.disabled)return false;
             var point=RocketFireControl.TargetPoint(target);
-            point.y=Mathf.Max(point.y,target.transform.position.y+.5f);
+            if(!CannonRules.IsGun(gun)||!(target is GroundVehicle))point.y=Mathf.Max(point.y,target.transform.position.y+.5f);
             return Try(gun,point.ToGlobalPosition(),MortarFireControl.EstimatedTargetVelocity(target),target,out speed,out aim);
         }
         internal static bool Try(Gun gun,GlobalPosition point,Vector3 velocity,Unit target,out float speed,out Vector3 aim)
@@ -126,12 +126,16 @@ namespace NOInfantry.Squads
             speed=0;aim=Vector3.up;
             var muzzles=F.Get<Transform[]>(gun,"muzzles");if(muzzles==null||muzzles.Length==0||muzzles[0]==null)return false;
             var start=muzzles[0].position;Cached c;
-            if(cache.TryGetValue(gun,out c)&&c.Unit==target&&Time.time<c.Until&&
+            bool directCannon=CannonRules.IsGun(gun);
+            var team=directCannon&&gun.attachedUnit?gun.attachedUnit.GetComponent<Squad>():null;
+            bool direct=directCannon&&CannonRules.Direct(CannonRules.Crew(team),target);
+            bool observed=!directCannon||CannonRules.Observed(team,target,point);
+            if(cache.TryGetValue(gun,out c)&&c.Direct==direct&&c.Observed==observed&&c.Unit==target&&Time.time<c.Until&&
                 (start-c.Start.ToLocalPosition()).sqrMagnitude<.09f&&
                 (point.ToLocalPosition()-c.Target.ToLocalPosition()).sqrMagnitude<1f&&(velocity-c.Velocity).sqrMagnitude<.25f)
             {speed=c.Speed;aim=c.Aim;return c.Clear;}
             if(c==null)cache[gun]=c=new Cached();
-            c.Unit=target;c.Velocity=velocity;c.Start=start.ToGlobalPosition();c.Target=point;c.Until=Time.time+.25f;c.Clear=false;
+            c.Direct=direct;c.Observed=observed;c.Unit=target;c.Velocity=velocity;c.Start=start.ToGlobalPosition();c.Target=point;c.Until=Time.time+.25f;c.Clear=false;
             var delta=point.ToLocalPosition()-start;
             float gravity=9.81f*gun.info.gravMult;
             float maximum=gun.info.muzzleVelocity;
@@ -139,8 +143,7 @@ namespace NOInfantry.Squads
             // A gun uses its full propelling charge for a clear low-angle shot.
             // Only switch to the shared elevation/charge search when cover
             // blocks that trajectory. Mortar behaviour is unchanged.
-            bool directCannon=SupportTeams.Cannon(gun.info)&&gun.info.shortName!="155AT";
-            if(directCannon&&MortarBallistics.SolveLeadBranch(delta,velocity,maximum,gravity,Plugin.MortarLeadStrength.Value,false,out aim))
+            if(direct&&MortarBallistics.SolveLeadBranch(delta,velocity,maximum,gravity,Plugin.MortarLeadStrength.Value,false,out aim))
             {
                 float flight=new Vector2(delta.x,delta.z).magnitude/Mathf.Max(1,maximum*new Vector2(aim.x,aim.z).magnitude);
                 var impact=point.ToLocalPosition()+new Vector3(velocity.x,0,velocity.z)*(flight*Plugin.MortarLeadStrength.Value);
@@ -148,6 +151,8 @@ namespace NOInfantry.Squads
                 if(angle>=-5&&angle<=85&&ShotPath.MortarArc(start,aim,maximum,gravity,flight,impact,gun.attachedUnit,target,out obstruction))
                 {speed=maximum;c.Speed=speed;c.Aim=aim;c.Clear=true;c.Problem="clear gun charge "+speed.ToString("F1")+"m/s at "+angle.ToString("F1")+"deg";return true;}
             }
+            // Losing the observer invalidates cached indirect solutions too.
+            if(!observed){c.Problem=direct?"Direct path blocked. "+CannonRules.NeedsObserver:CannonRules.NeedsObserver;return false;}
             // Solve charge FOR each elevation, rather than hoping that one of
             // eight charges happens to produce a clear low/high branch.
             for(int angle=directCannon?2:25;angle<=85;angle+=5)

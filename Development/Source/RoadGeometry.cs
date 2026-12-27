@@ -50,6 +50,24 @@ namespace NOInfantry.Squads
             for(int i=0;i<segments.Count;i++)Check(i,point,ref nearest,ref best);
             return best<float.MaxValue;
         }
+        // Bounded queries for the airfield planner. A clear field must not
+        // trigger a full map search for a road that may be kilometres away.
+        internal static bool Overlaps(RoadNetwork network,GlobalPosition point,float clearance)
+        {
+            if(network==null||network.roads==null||network.roads.Count==0)return false;
+            var map=cache.GetValue(network,n=>new RoadGeometry(n));
+            float best=clearance*clearance;
+            var nearest=point;
+            for(int x=Mathf.FloorToInt((point.x-clearance)/CellSize);x<=Mathf.FloorToInt((point.x+clearance)/CellSize);x++)
+                for(int z=Mathf.FloorToInt((point.z-clearance)/CellSize);z<=Mathf.FloorToInt((point.z+clearance)/CellSize);z++)
+                    if(map.cells.TryGetValue(Key(x,z),out var list))
+                        foreach(int index in list)
+                        {
+                            map.Check(index,point,ref nearest,ref best);
+                            if(best<clearance*clearance)return true;
+                        }
+            return false;
+        }
         internal static bool Nearest(RoadNetwork network,GlobalPosition point,out GlobalPosition nearest)
         {return cache.GetValue(network,n=>new RoadGeometry(n)).Find(point,out nearest);}
         internal static void Invalidate(RoadNetwork network){cache.Remove(network);}

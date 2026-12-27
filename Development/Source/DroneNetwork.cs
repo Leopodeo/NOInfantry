@@ -186,16 +186,14 @@ namespace NOInfantry.Squads
             }
         }
 
-        private static readonly HashSet<Aircraft> usedCarriers = new HashSet<Aircraft>();
-
         internal static void SyncRack(Aircraft aircraft, WeaponStation station)
         {
             if (aircraft.HQ.Value is not FactionHQ hq) return;
-            usedCarriers.Add(aircraft);
+            StoreInventory.Remember(aircraft);
             SquadNet.BroadcastFaction(hq, RackKind, EncodeRack(aircraft, station));
         }
 
-        private static byte[] EncodeRack(Aircraft aircraft, WeaponStation station)
+        internal static byte[] EncodeRack(Aircraft aircraft, WeaponStation station)
         {
             var racks = station.Weapons.OfType<ReconDroneRack>().Where(r => r != null).ToArray();
             using (var stream = new MemoryStream())
@@ -207,37 +205,6 @@ namespace NOInfantry.Squads
                 foreach (var rack in racks) writer.Write((byte)rack.ammo);
                 return stream.ToArray();
             }
-        }
-
-        internal static void ShareUsedRacks(INetworkPlayer receiver, FactionHQ faction)
-        {
-            usedCarriers.RemoveWhere(carrier => carrier == null || carrier.disabled);
-            foreach (var carrier in usedCarriers)
-            {
-                if (carrier.HQ.Value != faction) continue;
-                foreach (var station in carrier.weaponStations)
-                    if (ReconDroneRack.IsStore(station.WeaponInfo))
-                        receiver.Send(new InfantryPacket { Kind = RackKind, Data = EncodeRack(carrier, station) }, Channel.Reliable);
-            }
-        }
-
-        internal static void Reset() => usedCarriers.Clear();
-
-        internal static void ReceiveRack(byte[] data)
-        {
-            if (data.Length < 7 || data[5] == 0 || data[5] > 4 || data.Length != 6 + data[5] ||
-                !GameManager.GetLocalPlayer<Player>(out var player) || player?.HQ == null ||
-                !new PersistentID { Id = BitConverter.ToUInt32(data, 0) }.TryGetUnit(out var unit) ||
-                unit is not Aircraft aircraft || aircraft.HQ.Value != player.HQ || data[4] >= aircraft.weaponStations.Count)
-                return;
-            var station = aircraft.weaponStations[data[4]];
-            if (!ReconDroneRack.IsStore(station.WeaponInfo)) return;
-            var racks = station.Weapons.OfType<ReconDroneRack>().Where(r => r != null).ToArray();
-            if (racks.Length != data[5]) return;
-            for (int i = 0; i < racks.Length; i++) if (data[6 + i] > racks[i].GetFullAmmo()) return;
-            for (int i = 0; i < racks.Length; i++) racks[i].ammo = data[6 + i];
-            station.AccountAmmo();
-            station.Updated();
         }
 
         internal static bool Decode(byte[] data, FactionHQ hq, out DroneFlight[] drones)

@@ -6,7 +6,7 @@ namespace NOInfantry.Squads
     internal static class Emplacements
     {
         internal static bool Deployed(Squad squad,Member member,float speed)
-        {return squad!=null&&member!=null&&!member.Model.Dead&&squad.Mode==SquadMode.Ground&&squad.DugIn&&!squad.HasDestination&&speed<.4f&&CrewServed(squad,member);}
+        {return squad!=null&&member!=null&&!member.Model.Dead&&squad.Mode==SquadMode.Ground&&squad.DugIn&&squad.StationaryForPose&&speed<.4f&&CrewServed(squad,member);}
         internal static bool CrewServed(Squad squad,Member member)
         {
             return member!=null&&(member.Role==Role.Mortar||

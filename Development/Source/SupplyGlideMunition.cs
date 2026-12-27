@@ -45,6 +45,11 @@ namespace NOInfantry.Squads
                 var motors=AccessTools.Field(typeof(Missile),"motors");
                 motors.SetValue(round,Array.CreateInstance(motors.FieldType.GetElementType(),0));
                 foreach(var seeker in prefab.GetComponentsInChildren<MissileSeeker>(true))Object.DestroyImmediate(seeker);
+                // Missile.Awake gets this component off the root. LocalStart
+                // invokes Initialize unconditionally on a network spawn. The
+                // stock base implementation is a no-op. It leaves motion and
+                // delivery entirely in SupplyGlideFlight and has no target code.
+                prefab.AddComponent<MissileSeeker>().enabled=false;
                 foreach(var renderer in prefab.GetComponentsInChildren<Renderer>(true))renderer.enabled=false;
                 foreach(var audio in prefab.GetComponentsInChildren<AudioSource>(true))audio.mute=true;
                 foreach(var collider in prefab.GetComponentsInChildren<Collider>(true))Object.DestroyImmediate(collider);

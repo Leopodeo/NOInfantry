@@ -66,7 +66,7 @@ namespace NOInfantry.Squads
         }
         private static Material Uniform(Material m,InfantryFactionLook look,bool special,bool head)
         {
-            if(!m)return m;
+            if(!m||FieldWeapons.IsFinish(m))return m;
             var tex=m.HasProperty("_BaseMap")?m.GetTexture("_BaseMap"):m.mainTexture;
             if(!tex)return m;
             bool native=tex.name.Equals("soldier1_b",StringComparison.OrdinalIgnoreCase), atlas=tex.name.IndexOf("InfantryPalette",StringComparison.OrdinalIgnoreCase)>=0;

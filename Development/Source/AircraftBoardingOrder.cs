@@ -47,7 +47,7 @@ namespace NOInfantry.Squads
         {
             accepted=0;
             var aircraft=player?.Aircraft;
-            if(player?.HQ==null||aircraft==null||!aircraft.IsServer||aircraft.disabled||aircraft.HQ.Value!=player.HQ||aircraft.persistentID.Id!=carrierId)
+            if(!SquadNet.Controls(player,aircraft)||aircraft.persistentID.Id!=carrierId)
                 return "Select your own aircraft to board.";
             if(!Transport.Supported(aircraft.definition)||PrimroseCompatibility.Is(aircraft.definition)||KarTransport.Is(aircraft.definition))
                 return "This aircraft does not support walk-in infantry pickup.";

@@ -39,6 +39,17 @@ namespace NOInfantry.Squads
 
         internal static int Count(Aircraft a) => For(a)?.loads.Count ?? 0;
         internal static bool HasLoad(Aircraft a) => Count(a)>0;
+        internal static UnitDefinition NextDefinition(Aircraft a)
+        {
+            var hold=For(a);
+            if(hold==null||a.disabled)return null;
+            for(int i=0;i<hold.loads.Count;i++)
+            {
+                var gun=hold.loads[i].Gun;
+                if(gun!=null&&gun.Vehicle!=null&&!gun.Vehicle.disabled)return gun.Vehicle.definition;
+            }
+            return null;
+        }
         internal const string BlockedTroopRampMessage = "Unload the internal emplacements before using the troop ramp.";
         internal static bool BlocksTroopRamp(Aircraft a) =>
             a!=null && MercatorCompatibility.Is(a.definition) && HasLoad(a);

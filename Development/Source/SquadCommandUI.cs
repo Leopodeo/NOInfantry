@@ -189,6 +189,8 @@ namespace NOInfantry.Squads
             string pressure=squad.Combat.UnderFire?"  ·  Under fire":"";
             if(squad.Mode==SquadMode.Ground)
             {
+                if(squad.Spec.Key==FieldSpotter.Key&&squad.TryGetComponent<FieldSpotter>(out var observer)&&observer.Count>0)
+                    return "Designating "+observer.Count+(observer.Count==1?" target":" targets")+pressure;
                 var shelter=UrbanShelter.Description(squad);
                 if(shelter!=null)return shelter+pressure;
                 if(squad.Combat.FlankMask!=0)return squad.Combat.Returning?"Regrouping":"Flanking";
@@ -242,7 +244,7 @@ namespace NOInfantry.Squads
             bool airborne=aboard&&!KarTransport.Is(aircraft.definition);
             bool canJump=airborne&&(chosen.Any(s=>s.Mode==SquadMode.Carried&&s.CarrierId==aircraft.persistentID.Id&&ParachuteKit.Available(s))||
                 manifest.Any(c=>freshSelected.Contains(c.GetInstanceID())&&ParachuteKit.Available(c)));
-            bool canRope=airborne&&walkOut&&Plugin.FastRopeEnabled.Value&&!DoorRouting.RearRampOnly(aircraft.definition)&&
+            bool canRope=airborne&&walkOut&&TransportPolicy.FastRopeEnabled&&!DoorRouting.RearRampOnly(aircraft.definition)&&
                 (chosen.Any(s=>s.Mode==SquadMode.Carried&&s.CarrierId==aircraft.persistentID.Id&&!Motorbikes.Is(s.Spec))||
                 manifest.Any(c=>freshSelected.Contains(c.GetInstanceID())&&!Motorbikes.Is(c.definition.unitPrefab.GetComponent<Squad>()?.Spec)));
             if(!aboard)showDeploymentOptions=false;

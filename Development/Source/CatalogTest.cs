@@ -56,7 +56,7 @@ namespace NOInfantry.Squads
                     Plugin.ATMissiles.Value=6;Plugin.AAMissiles.Value=5;
                     Plugin.ATRange.Value=2200;Plugin.AARange.Value=3100;
                 }
-                if(Environment.GetCommandLineArgs().Contains("--infantry-visibility-test")){Plugin.OpticalVisibility.Value=0;Plugin.FiringVisibility.Value=0;Plugin.RadarPerSoldier.Value=.02f;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-visibility-test")){Plugin.MatchEmplacementVisibility.Value=false;Plugin.OpticalVisibility.Value=0;Plugin.FiringVisibility.Value=0;Plugin.RadarPerSoldier.Value=.02f;}
                 await LoadNativeAssets();
                 var encyclopedia=Encyclopedia.i;
                 Assert(encyclopedia!=null,"Native catalogue resource missing.");
@@ -98,9 +98,9 @@ namespace NOInfantry.Squads
             Assert(CategoryNames.Name(ref customType)=="Infantry","Native category filters will hide infantry.");
             // Regression: game values and cargo prices use millions of dollars.
             // Expected USD: Rifle 11,000; AT 15,000; MG 6,500; MANPADS 13,500; Recon 6,000; Mortar 8,000.
-            var expectedPricesInMillions = new[] { 0.011f, 0.015f, 0.0065f, 0.0135f, 0.006f, 0.028f, 0.042f, 0.048f, 0.058f, 0.018f, 0.095f, 0.032f, 0.024f, 0.068f, 0.022f, .65f, .45f,.35f,.25f,.85f,.75f,.65f,.015f,.056f,.031f };
-            if(CombatBalance.Enabled)expectedPricesInMillions=new[]{.014f,.042f,.010f,.028f,.024f,.048f,.052f,.060f,.088f,.032f,.110f,.058f,.038f,.105f,.026f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.068f,.036f};
-            if(CombatBalance.Agreed)expectedPricesInMillions=new[]{.15f,.4f,.1f,.275f,.25f,.45f,.5f,.6f,.85f,.3f,1.05f,.55f,.35f,1f,.2f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.56f,.32f};
+            var expectedPricesInMillions = new[] { 0.011f, 0.015f, 0.0065f, 0.0135f, 0.006f, 0.028f, 0.042f, 0.048f, 0.058f, 0.018f, 0.095f, 0.032f, 0.024f, 0.068f, 0.022f, .65f, .45f,.35f,.25f,.85f,.75f,.65f,.015f,.056f,.031f,.022f };
+            if(CombatBalance.Enabled)expectedPricesInMillions=new[]{.014f,.042f,.010f,.028f,.024f,.048f,.052f,.060f,.088f,.032f,.110f,.058f,.038f,.105f,.026f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.068f,.036f,.034f};
+            if(CombatBalance.Agreed)expectedPricesInMillions=new[]{.15f,.4f,.1f,.275f,.25f,.45f,.5f,.6f,.85f,.3f,1.05f,.55f,.35f,1f,.2f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.56f,.32f,.34f};
             for(int price=0;price<expectedPricesInMillions.Length;price++)expectedPricesInMillions[price]*=Plugin.SquadPriceMultiplier.Value;
             Assert(Catalog.Specs.Length==expectedPricesInMillions.Length,"Pricing test needs updating for added infantry types.");
             var hashes=new System.Collections.Generic.HashSet<int>();
@@ -118,7 +118,7 @@ namespace NOInfantry.Squads
                 Assert(squad.Members.Length==spec.Members.Length,"Incorrect squad size.");
                 Assert(Math.Abs(d.mass-(spec.Members.Length*(Motorbikes.Is(spec)?210:95)+1+SupportTeams.ExtraMass(spec)))<.1,"Unexpected squad mass: "+d.mass);
                 var stations=new System.Collections.Generic.HashSet<WeaponStation>();
-                Assert(squad.Members.Count(m=>m.Secondary!=null)==new[]{1,4,1,2,1,1,3,4,3,0,6,1,1,5,2,3,3,1,1,1,1,12,0,3,2}[i],"Specialist-only secondary roster is incorrect.");
+                Assert(squad.Members.Count(m=>m.Secondary!=null)==new[]{1,4,1,2,1,1,3,4,3,0,6,1,1,5,2,3,3,1,1,2,2,12,0,3,2,0}[i],"Specialist-only secondary roster is incorrect.");
                 foreach(var m in squad.Members)
                 {
                     Assert(m.Part!=null&&m.Hitbox!=null&&m.Turret!=null&&m.Weapon!=null&&m.Model.LOD!=null,"Incomplete member.");
@@ -134,7 +134,8 @@ namespace NOInfantry.Squads
                     if(m.Secondary!=null)
                     {
                         var unguided=m.Secondary as Gun;
-                        if(m.Secondary is ConstructionSupplies)Assert(SupportTeams.Engineer(spec)&&m.Secondary.GetFullAmmo()==40,"Invalid finite construction inventory");
+                        if(CannonRules.IsLauncher(m))Assert(m.Secondary.GetFullAmmo()==4&&m.Secondary.ammo==4,"120 mm anti-tank magazine mismatch");
+                    else if(m.Secondary is ConstructionSupplies)Assert(SupportTeams.Engineer(spec)&&m.Secondary.GetFullAmmo()==40,"Invalid finite construction inventory");
                         else if(m.Role==Role.Demolition)Assert(m.Secondary is DemolitionWeapon&&m.Secondary.GetFullAmmo()==(CombatBalance.Enabled&&!ParachutePlan.Capable(spec)?Plugin.GroundCharges.Value:Plugin.ParaCharges.Value),"Missing demolition inventory.");
                         else if(m.Role==Role.Grenadier)Assert(unguided!=null&&unguided.info.blastDamage>0&&
                             F.Get<int>(unguided,"magazineCapacity")==1&&F.Get<int>(unguided,"magazines")== (CombatBalance.Enabled&&!ParachutePlan.Capable(spec)?Plugin.GroundGrenades.Value:Plugin.ParaGrenades.Value)-1,

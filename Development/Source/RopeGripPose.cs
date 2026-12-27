@@ -36,7 +36,7 @@ namespace NOInfantry.Squads
             var left=ControlHand(0,canopy,torso);
             var right=ControlHand(1,canopy,torso);
             gloves?.Handles(torso.rotation);
-            canopy.Controls(left,right);
+            canopy.Controls(left,right,arms[0],arms[1]);
         }
 
         private Vector3 ControlHand(int i,CanopyPresentation canopy,Transform torso)

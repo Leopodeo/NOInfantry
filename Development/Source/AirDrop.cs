@@ -115,7 +115,7 @@ namespace NOInfantry.Squads
         internal const float LandingDuration=.70f;
         private const float IntermediateStep=10f;
         private static readonly RaycastHit[] fallHits=new RaycastHit[48];
-        internal static bool Eligible(Squad s){return Plugin.IndividualAirdrop.Value&&s!=null&&s.Members.Length<=Catalog.MaxMembers;}
+        internal static bool Eligible(Squad s){return TransportPolicy.IndividualAirdrop&&s!=null&&s.Members.Length<=Catalog.MaxMembers;}
         internal static bool Validate(Aircraft carrier,out string reason,TeamSpec spec=null)
         {
             reason="";Vector3 entry,exit;
@@ -130,10 +130,10 @@ namespace NOInfantry.Squads
             // Stage the manifest together and schedule by physical exit file.
             s.Flight=new AirDrop{Portal=rope?0:DoorAssignments.Pick(carrier,DoorOperation.Air,s),owner=s,Origin=s.transform.position.ToGlobalPosition(),Yaw=s.transform.eulerAngles.y,Started=Time.time,// Fast-roping is limited by cabin release spacing, NOT rope occupancy.
                 // Several passengers can descend the same rope simultaneously.
-                separateAssembly=true,Interval=rope?Mathf.Max(DeploymentTempo.Duration(Plugin.RopeReleaseInterval.Value),2.0f/Mathf.Max(1.2f,Plugin.FastRopeDescentSpeed.Value)):WaveInterval(carrier),RopeMode=rope,
+                separateAssembly=true,Interval=rope?Mathf.Max(DeploymentTempo.Duration(TransportPolicy.RopeReleaseInterval),2.0f/Mathf.Max(1.2f,TransportPolicy.FastRopeDescentSpeed)):WaveInterval(carrier),RopeMode=rope,
                 rampLaneLimit=Dismount.SafeRampLane(carrier),FileWidth=rope?2:Transport.DoubleFile(carrier)?2:1,alternating=!rope&&Transport.AirdropPattern(carrier)==2,
                 dropPatternSeed=s.Vehicle.persistentID.Id^((uint)Time.frameCount*0x9e3779b9u)^carrier.persistentID.Id,
-                configuredPartnerDelay=PartnerInterval(carrier),configuredWaveJitter=DeploymentTempo.Duration(Plugin.AirdropWaveJitter.Value),
+                configuredPartnerDelay=PartnerInterval(carrier),configuredWaveJitter=DeploymentTempo.Duration(TransportPolicy.AirdropWaveJitter),
                 Members=Enumerable.Range(0,s.Members.Length).Select(i=>new FlightMember{Phase=s.Members[i].Model.Dead?FlightPhase.Dead:FlightPhase.Waiting}).ToArray()};
             var jump=TeamLandingZones.For(s,carrier);if(!rope&&ParachutePlan.Capable(s.Spec)){s.Flight.JumpMode=jump.Mode;s.Flight.HasLZ=jump.HasLZ;s.Flight.LZ=jump.LZ;}
             if(!rope&&s.Flight.Portal!=0)s.Flight.FileWidth=1;
@@ -178,14 +178,22 @@ namespace NOInfantry.Squads
                     // Side-wall seats naturally choose the door on their own
                     // side; central overflow chooses the shorter door route.
                     Vector3 seated=carrier.transform.TransformPoint(m.CabinStart);
-                    m.ExitLane=DoorAssignments.Rope(carrier,s.Flight,i,availableRopes,seated);
+                    m.ExitLane=CompactAirTransport.Vandal(carrier.definition)?(m.CabinStart.x<0?-1:1):
+                        DoorAssignments.Rope(carrier,s.Flight,i,availableRopes,seated);
                     FastRope.Lane lane=availableRopes[m.ExitLane];
+                    lane.Inside=CompactAirTransport.Passage(carrier,m.CabinStart,lane.Inside,true);
                     m.MinimumExitAt=(Cabin.WalkLength(seated,lane.Inside,carrier.transform.right)+Vector3.Distance(lane.Inside,lane.Top))/Mathf.Max(.1f,DeploymentTempo.Walking)+(m.StartedStanding?0:DeploymentTempo.Duration(.8f))+.45f;
                     delay=Mathf.Max(delay,m.MinimumExitAt);
                 }
                 else
                 {
-                    m.MinimumExitAt=EarliestExit(carrier.transform.TransformPoint(m.CabinStart),entry,exit,
+                    if(CompactAirTransport.Vandal(carrier.definition))
+                    {
+                        DoorRouting.Geometry(carrier,m.CabinStart.x<0?-1:1,false,out entry,out exit,out _);
+                        CompactAirTransport.FlightAisle(carrier,m.CabinStart,ref entry,ref exit);
+                    }
+                    var aisle=CompactAirTransport.Passage(carrier,m.CabinStart,entry,false);
+                    m.MinimumExitAt=EarliestExit(carrier.transform.TransformPoint(m.CabinStart),aisle,exit,
                         carrier.transform.right,m.StartedStanding,s.Flight.FileWidth,s.Flight.briskDeck);
                 }
             }
@@ -205,18 +213,20 @@ namespace NOInfantry.Squads
             {
                 var m=s.Flight.Members[i];
                 Vector3 seated=carrier.transform.TransformPoint(m.CabinStart);
-                return Cabin.WalkLength(seated,availableRopes[m.ExitLane].Inside,carrier.transform.right);
+                return Cabin.WalkLength(seated,CompactAirTransport.Passage(carrier,m.CabinStart,
+                    availableRopes[m.ExitLane].Inside,true),carrier.transform.right);
             }).ThenBy(i=>i);
             else exitOrder=exitOrder.OrderBy(i=>
-                Cabin.WalkLength(carrier.transform.TransformPoint(s.Flight.Members[i].CabinStart),entry,carrier.transform.right))
+                Cabin.WalkLength(carrier.transform.TransformPoint(s.Flight.Members[i].CabinStart),
+                    CompactAirTransport.Passage(carrier,s.Flight.Members[i].CabinStart,entry,false),carrier.transform.right))
                 .ThenBy(i=>i);
             int ordinal=0;
             foreach(int i in exitOrder)
             {
                 var m=s.Flight.Members[i];
                 m.ExitOrdinal=ordinal;
-                if(!rope)m.ExitLane=s.Flight.FileWidth==1?0:ordinal%2==0?-1:1;
-                m.ExitVariation=ExitFlow.AirOffset(s.Flight.dropPatternSeed,i,Plugin.AirdropLateralVariation.Value);
+                if(!rope)m.ExitLane=CompactAirTransport.Vandal(carrier.definition)?(m.CabinStart.x<0?-1:1):s.Flight.FileWidth==1?0:ordinal%2==0?-1:1;
+                m.ExitVariation=ExitFlow.AirOffset(s.Flight.dropPatternSeed,i,TransportPolicy.AirdropLateralVariation);
                 // Stagger walk START, not only release. The rope has no hard
                 // occupant limit but the cabin doorway still has physical width.
                 // Aircraft-wide planning below provides actual per-lane headway.
@@ -283,17 +293,17 @@ namespace NOInfantry.Squads
             Mathf.Min(7.5f,DeploymentTempo.Walking*1.6f):DeploymentTempo.Walking;
         internal static float RampInterval(Aircraft a,int width,bool brisk=false)
         {
-            if(width==4)return Mathf.Max(.12f,DeploymentTempo.Duration(Plugin.AirdropPairInterval.Value)*.36f);
+            if(width==4)return Mathf.Max(.12f,DeploymentTempo.Duration(TransportPolicy.AirdropPairInterval)*.36f);
             if(!brisk)return WaveInterval(a);
-            float requested=DeploymentTempo.Duration(Plugin.AirdropPairInterval.Value)*.6f;
+            float requested=DeploymentTempo.Duration(TransportPolicy.AirdropPairInterval)*.6f;
             return Mathf.Max(.12f,requested,.78f/RampPace(width,true)+Time.fixedDeltaTime);
         }
         // Keep the 0.12 s floor used by the network flight format.
         internal static float WaveInterval(Aircraft carrier) =>
-            Mathf.Max(.12f,DeploymentTempo.Duration(Plugin.AirdropPairInterval.Value)*
+            Mathf.Max(.12f,DeploymentTempo.Duration(TransportPolicy.AirdropPairInterval)*
                 (carrier!=null&&MercatorCompatibility.Is(carrier.definition)?.6f:1f));
         internal static float PartnerInterval(Aircraft carrier) =>
-            DeploymentTempo.Duration(Plugin.AirdropPartnerDelay.Value)*
+            DeploymentTempo.Duration(TransportPolicy.AirdropPartnerDelay)*
                 (carrier!=null&&MercatorCompatibility.Is(carrier.definition)?.6f:1f);
         private float PartnerDelay(int wave)
         {
@@ -330,13 +340,13 @@ namespace NOInfantry.Squads
                 bool outer=Mathf.Abs(member.CabinStart.x)>1.75f;
                 member.RampFile=(outer?2:0)+(side>0?1:0);
                 member.ExitLane=side;
-                float gap=Mathf.Clamp(Plugin.AirdropPairSpacing.Value,.94f,(limit-.06f)/1.5f);
+                float gap=Mathf.Clamp(TransportPolicy.AirdropPairSpacing,.94f,(limit-.06f)/1.5f);
                 float variation=Mathf.Clamp(member.ExitVariation,-.05f,.05f);
                 inside+=right*(side*(outer?2.16f:1.28f));
                 lip+=right*(side*gap*(outer?1.5f:.5f)+variation);
                 return;
             }
-            float baseWidth=Mathf.Min(Plugin.AirdropPairSpacing.Value*.5f,Mathf.Max(.08f,limit-.08f));
+            float baseWidth=Mathf.Min(TransportPolicy.AirdropPairSpacing*.5f,Mathf.Max(.08f,limit-.08f));
             float offset=Mathf.Clamp(member.ExitLane*baseWidth+(width==1?member.ExitVariation*.15f:member.ExitVariation),-limit,limit);
             inside+=right*(wide?(member.CabinStart.x<0f?-1.75f:1.75f):offset);
             lip+=right*offset;
@@ -451,10 +461,13 @@ namespace NOInfantry.Squads
                     if(f.RopeMode){FastRope.Lane lane;f.TryPinnedRopeLane(carrier,m.ExitLane,out lane);entry=lane.Inside;exit=lane.Top;}
                     else
                     {
-                        DoorRouting.Geometry(carrier,f.Portal,false,out entry,out exit,out _);
-                        m.ExitLane=f.FileWidth>1?(m.CabinStart.x<0?-1:1):0;
+                        bool split=CompactAirTransport.Vandal(carrier.definition);
+                        m.ExitLane=split||f.FileWidth>1?(m.CabinStart.x<0?-1:1):0;
+                        DoorRouting.Geometry(carrier,split?m.ExitLane:f.Portal,false,out entry,out exit,out _);
+                        if(split)CompactAirTransport.FlightAisle(carrier,m.CabinStart,ref entry,ref exit);
                         RampPath(m,f.FileWidth,f.rampLaneLimit,f.wideAisles,carrier.transform.right,ref entry,ref exit);
                     }
+                    entry=CompactAirTransport.Passage(carrier,m.CabinStart,entry,f.RopeMode);
                     m.MinimumExitAt=PrimroseCompatibility.Is(carrier.definition)?.35f:
                         EarliestExit(carrier.transform.TransformPoint(m.CabinStart),entry,exit,carrier.transform.right,m.StartedStanding,f.FileWidth,f.briskDeck);
                 }
@@ -483,7 +496,7 @@ namespace NOInfantry.Squads
         }
         internal static void RecoverPositions(Squad s,Vector3[] positions,Aircraft carrier,bool groundedPickup=false)
         {
-            s.Flight=new AirDrop{owner=s,Origin=s.transform.position.ToGlobalPosition(),Yaw=s.transform.eulerAngles.y,Started=Time.time,Interval=DeploymentTempo.Duration(Plugin.AirdropPairInterval.Value),Members=new FlightMember[s.Members.Length]};
+            s.Flight=new AirDrop{owner=s,Origin=s.transform.position.ToGlobalPosition(),Yaw=s.transform.eulerAngles.y,Started=Time.time,Interval=DeploymentTempo.Duration(TransportPolicy.AirdropPairInterval),Members=new FlightMember[s.Members.Length]};
             for(int i=0;i<s.Members.Length;i++)
             {
                 Vector3 ground;
@@ -697,7 +710,7 @@ namespace NOInfantry.Squads
         {
             float last=float.NegativeInfinity;
             foreach(var squad in Squad.Live)if(squad!=null&&squad.CarrierId==carrier.persistentID.Id&&squad.Flight!=null&&squad.Flight.RopeMode)
-                foreach(var person in squad.Flight.Members)if(person.ExitLane==lane&&person.Phase!=FlightPhase.Waiting&&person.Phase!=FlightPhase.Dead){if(person.Phase==FlightPhase.Roping&&person.Age*Plugin.FastRopeDescentSpeed.Value<2.0f)return false;last=Mathf.Max(last,person.ExitTime);}
+                foreach(var person in squad.Flight.Members)if(person.ExitLane==lane&&person.Phase!=FlightPhase.Waiting&&person.Phase!=FlightPhase.Dead){if(person.Phase==FlightPhase.Roping&&person.Age*TransportPolicy.FastRopeDescentSpeed<2.0f)return false;last=Mathf.Max(last,person.ExitTime);}
             return Time.time>=last+Interval;
         }
         private void StageCabin(Squad s,Aircraft carrier,float dt)
@@ -757,7 +770,13 @@ namespace NOInfantry.Squads
                     if(!TryPinnedRopeLane(carrier,m.ExitLane,out ropeLane))continue;
                     inside=ropeLane.Inside;portal=ropeLane.Top;
                 }
+                if(!RopeMode&&CompactAirTransport.Vandal(carrier.definition))
+                {
+                    DoorRouting.Geometry(carrier,m.CabinStart.x<0?-1:1,false,out inside,out portal,out _);
+                    CompactAirTransport.FlightAisle(carrier,m.CabinStart,ref inside,ref portal);
+                }
                 if(!RopeMode)RampPath(m,FileWidth,rampLaneLimit,wideAisles,carrier.transform.right,ref inside,ref portal);
+                inside=CompactAirTransport.Passage(carrier,m.CabinStart,inside,RopeMode);
                 float cabinLength=Cabin.WalkLength(start,inside,carrier.transform.right);
                 float total=cabinLength+Vector3.Distance(inside,portal);
                 float moveAt=m.CabinExitAt-total/pace;
@@ -767,6 +786,13 @@ namespace NOInfantry.Squads
                 // Rope occupants may descend concurrently; the hold applies
                 // only while earlier soldiers are still INSIDE the aircraft.
                 int ahead=0;
+                // The walk clock includes time spent rounding a corner. Two
+                // passengers can be a metre apart on that clock but share the
+                // same physical doorway. Keep the nearest predecessor in the
+                // carrier frame, including a different squad using this rope.
+                float nearest=.94f*.94f;
+                Vector3 prior=default(Vector3);
+                bool hasPrior=false;
                 if(queue!=null)foreach(var otherFlight in queue)
                 {
                     if(otherFlight.owner==null||otherFlight.owner.Vehicle==null||otherFlight.owner.Vehicle.disabled||
@@ -775,20 +801,52 @@ namespace NOInfantry.Squads
                     {
                         var other=otherFlight.Members[j];
                         if(other==m||other.Phase!=FlightPhase.Waiting||
-                            (RopeMode||FileWidth>1)&&other.ExitLane!=m.ExitLane||
+                            (RopeMode||FileWidth>1||CompactAirTransport.Vandal(carrier.definition))&&other.ExitLane!=m.ExitLane||
                             FileWidth==4&&other.RampFile!=m.RampFile||!otherFlight.ScheduledBefore(j,this,i))continue;
                         var soldier=otherFlight.owner.Members[j];
-                        if(!soldier.Model.Dead&&soldier.Part.hitPoints>0)ahead++;
+                        if(soldier.Model.Dead||soldier.Part.hitPoints<=0)continue;
+                        ahead++;
+                        if(!RopeMode)continue;
+                        float reach=(m.CarrierLocal-other.CarrierLocal).sqrMagnitude;
+                        if(reach>=nearest)continue;
+                        prior=other.CarrierLocal;nearest=reach;hasPrior=true;
                     }
                 }
                 float holdGap=Mathf.Max(.85f,pace*DeploymentTempo.Duration(.42f));
                 if(timedRamp||briskDeck)holdGap=Mathf.Max(.72f,Mathf.Min(holdGap,(Interval-Time.fixedDeltaTime)*pace));
                 distance=Mathf.Min(distance,Mathf.Max(0,total-ahead*holdGap));
-                if(!exitOpen)distance=Mathf.Min(distance,Mathf.Max(0,cabinLength-.65f-(FileWidth==4||briskDeck?ahead*holdGap:0f)));
-                if(RopeMode&&(ahead>0||cabinClock<m.CabinExitAt||!RopePortalFree(carrier,m.ExitLane)))distance=Mathf.Min(distance,Mathf.Max(0,total-.75f));
+                if(!exitOpen)distance=CompactAirTransport.Vandal(carrier.definition)?0f:
+                    Mathf.Min(distance,Mathf.Max(0,cabinLength-.65f-(FileWidth==4||briskDeck?ahead*holdGap:0f)));
+                if(RopeMode&&(ahead>0||cabinClock<m.CabinExitAt||!RopePortalFree(carrier,m.ExitLane)))
+                {
+                    // The first passenger waits 75 cm back from the rope.
+                    // Queue spacing is measured from that waiting point.
+                    distance=Mathf.Min(distance,Mathf.Max(0,total-.75f-ahead*.65f));
+                    // Vandal benches feed the same rope from opposite ends.
+                    // Hold the next row short of the exposed sill until its
+                    // predecessor has crossed. Remaining travel time over the
+                    // rounded aisle corner is not usable standing room.
+                    if(ahead>0&&CompactAirTransport.Vandal(carrier.definition))
+                    {
+                        float across=Mathf.Abs(Vector3.Dot(inside-start,carrier.transform.right));
+                        distance=Mathf.Min(distance,Mathf.Max(0,across-.56f));
+                    }
+                }
                 // Queue release must not convert elapsed waiting time into a one-frame leap.
                 distance=active?Mathf.Max(m.LastCabinDistance,Mathf.Min(distance,m.LastCabinDistance+pace*dt)):m.LastCabinDistance;
                 var world=distance<cabinLength?Cabin.Walk(start,inside,carrier.transform.right,distance,out direction):Dismount.Point(inside,portal,portal,Mathf.Min(total,distance)-cabinLength,out direction);
+                if(hasPrior&&distance>m.LastCabinDistance)
+                {
+                    var next=(carrier.transform.InverseTransformPoint(world)-prior).sqrMagnitude;
+                    // Yield only to earlier waiting people, and only while
+                    // approaching them. The head of the line cannot deadlock.
+                    if(next<.56f*.56f&&next<nearest)
+                    {
+                        distance=m.LastCabinDistance;
+                        world=carrier.transform.TransformPoint(m.CarrierLocal);
+                        direction=Vector3.zero;
+                    }
+                }
                 // The native ramp is hinged and has thickness/curvature. A
                 // straight line between nominal anchors can hover above it.
                 if(!RopeMode&&distance>=cabinLength&&rampSupport!=null)
@@ -827,7 +885,7 @@ namespace NOInfantry.Squads
                 FastRope.Lane lane;
                 if(!TryPinnedRopeLane(carrier,m.ExitLane,out lane)||!RopeStillAligned(carrier))return;
                 m.RopeTop=lane.Top.ToGlobalPosition();m.RopeFoot=lane.Foot.ToGlobalPosition();m.CarrierLocal=carrier.transform.InverseTransformPoint(lane.Top);
-                m.Position=s.transform.InverseTransformPoint(lane.Top);m.Velocity=s.transform.InverseTransformDirection(Vector3.down*Plugin.FastRopeDescentSpeed.Value);
+                m.Position=s.transform.InverseTransformPoint(lane.Top);m.Velocity=s.transform.InverseTransformDirection(Vector3.down*TransportPolicy.FastRopeDescentSpeed);
                 m.Phase=FlightPhase.Roping;m.Age=0;m.ExitTime=Time.time;m.CabinReady=false;
                 Plugin.Log.LogInfo("Fast rope: squad="+s.Vehicle.persistentID.Id+", member="+index+", lane="+m.ExitLane);
                 return;
@@ -841,7 +899,9 @@ namespace NOInfantry.Squads
             // Exit from the actual finished ramp-walk pose. Reconstructing a
             // second point from the approximate mesh-edge anchor can snap a
             // passenger vertically or sideways at the exact jump frame.
-            var outward=PrimroseCompatibility.Is(carrier.definition)?-carrier.transform.up:Portal==0?-carrier.transform.forward:carrier.transform.right*Portal;
+            bool divided=CompactAirTransport.Vandal(carrier.definition);
+            if(divided)side=m.CabinStart.x<0?-1:1;
+            var outward=PrimroseCompatibility.Is(carrier.definition)?-carrier.transform.up:Portal==0?-carrier.transform.forward:carrier.transform.right*(divided?side:Portal);
             Vector3 point=carrier.transform.TransformPoint(m.CarrierLocal)+outward*.35f;
             m.Position=s.transform.InverseTransformPoint(point);
             m.CabinYaw=Quaternion.LookRotation(s.transform.InverseTransformDirection(outward)).eulerAngles.y;
@@ -864,7 +924,7 @@ namespace NOInfantry.Squads
             if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out unit))carrier=unit as Aircraft;
             if(Waiting>0&&Portal==0&&carrier!=null&&!carrier.disabled&&!RopeMode)
             {if(doors==null)doors=Dismount.RampDoors(carrier);Transport.HoldDeploymentDoors(doors);}
-            if(Waiting>0&&Portal!=0&&carrier!=null&&!RopeMode)IbisDoors.Hold(carrier,Portal);
+            if(Waiting>0&&Portal!=0&&carrier!=null&&!RopeMode)DoorRouting.Open(carrier,Portal);
             long preparation=NavigationProfiling.Begin();StageCabin(s,carrier,dt);bool massChanged=ReleasePair(s,carrier);NavigationProfiling.End("Airborne cabin staging + exit queue",preparation);
             for(int i=0;i<Members.Length;i++)
             {
@@ -886,14 +946,14 @@ namespace NOInfantry.Squads
                     if(Transport.Supported(carrier.definition))
                     {
                         Vector3 grip,tangent;
-                        if(PhysicalRopes.Grip(carrier,m.ExitLane,m.Age*Plugin.FastRopeDescentSpeed.Value,out grip,out tangent))
+                        if(PhysicalRopes.Grip(carrier,m.ExitLane,m.Age*TransportPolicy.FastRopeDescentSpeed,out grip,out tangent))
                         {
                             var worldFeet=grip-Vector3.up*1.45f-s.Members[i].Part.transform.forward*.18f;
                             var previousFeet=s.transform.TransformPoint(m.Position);m.Position=s.transform.InverseTransformPoint(worldFeet);m.Velocity=s.transform.InverseTransformDirection((worldFeet-previousFeet)/Mathf.Max(.001f,dt));
                             Vector3 supported;
                             if(WalkSurface.GroundNear(worldFeet,s.Vehicle,carrier,.05f,.30f,.32f,out supported)&&WalkSurface.Free(supported,s.Vehicle,carrier))
                             {m.Position=s.transform.InverseTransformPoint(supported);m.Velocity=Vector3.zero;m.Phase=FlightPhase.Landing;m.Age=0;m.Landed=true;m.LandingPoint=supported.ToGlobalPosition();rallyDirty=true;SquadNet.Dirty=true;}
-                            else if(m.Age*Plugin.FastRopeDescentSpeed.Value>=PhysicalRopes.Length-.5f){m.Phase=FlightPhase.Falling;m.Age=0;SquadNet.Dirty=true;}
+                            else if(m.Age*TransportPolicy.FastRopeDescentSpeed>=PhysicalRopes.Length-.5f){m.Phase=FlightPhase.Falling;m.Age=0;SquadNet.Dirty=true;}
                         }
                         else {m.Phase=FlightPhase.Falling;m.Age=0;SquadNet.Dirty=true;}
                         continue;
@@ -907,10 +967,10 @@ namespace NOInfantry.Squads
                     }
                     float length=Vector3.Distance(top,foot);
                     if(length<1f){m.Phase=FlightPhase.Falling;m.Age=0;continue;}
-                    float down=Mathf.Min(length,m.Age*Plugin.FastRopeDescentSpeed.Value);
+                    float down=Mathf.Min(length,m.Age*TransportPolicy.FastRopeDescentSpeed);
                     var world=Vector3.Lerp(top,foot,Mathf.Clamp01(down/length));
                     m.Position=s.transform.InverseTransformPoint(world);
-                    m.Velocity=s.transform.InverseTransformDirection((foot-top).normalized*Plugin.FastRopeDescentSpeed.Value);
+                    m.Velocity=s.transform.InverseTransformDirection((foot-top).normalized*TransportPolicy.FastRopeDescentSpeed);
                     if(down>=length-.03f)
                     {
                         Vector3 supported;
@@ -932,10 +992,10 @@ namespace NOInfantry.Squads
                     if(m.Phase==FlightPhase.Chute)
                     {
                         if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.Glide(this,s,m,i,dt,carrier);
-                        else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,true,Plugin.ChuteSpeed.Value);
+                        else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,true,TransportPolicy.ChuteSpeed);
                     }
                     else if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.BodyGlide(this,s,m,i,dt);
-                    else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,false,Plugin.ChuteSpeed.Value);
+                    else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,false,TransportPolicy.ChuteSpeed);
                     var motion=s.transform.TransformDirection(m.Velocity*dt);RaycastHit hit;
                     if(FallHit(s,carrier,before,motion,out hit))
                     {
@@ -948,7 +1008,7 @@ namespace NOInfantry.Squads
                         {
                             // Continue descending/sliding under the canopy instead of
                             // accepting an unwalkable incline as an assembly location.
-                            var slide=Vector3.ProjectOnPlane(Vector3.down*Plugin.ChuteSpeed.Value,hit.normal);
+                            var slide=Vector3.ProjectOnPlane(Vector3.down*TransportPolicy.ChuteSpeed,hit.normal);
                             m.Position=s.transform.InverseTransformPoint(hit.point+hit.normal*.28f+Vector3.up*.02f);
                             m.Velocity=s.transform.InverseTransformDirection(slide);m.Phase=FlightPhase.Chute;m.Age=Mathf.Max(.5f,m.Age);continue;
                         }
@@ -982,7 +1042,7 @@ namespace NOInfantry.Squads
                                 {bias=candidate-foot;bias.y=0;found=true;break;}
                             }
                             if(!found&&bias.sqrMagnitude<.01f)bias=Vector3.right*(i%2==0?-1:1);
-                            var worldVelocity=bias.normalized*1.2f+Vector3.down*Plugin.ChuteSpeed.Value;
+                            var worldVelocity=bias.normalized*1.2f+Vector3.down*TransportPolicy.ChuteSpeed;
                             m.Position=s.transform.InverseTransformPoint(foot+Vector3.up*.1f);m.Velocity=s.transform.InverseTransformDirection(worldVelocity);m.Phase=FlightPhase.Chute;m.Age=Mathf.Max(.5f,m.Age);continue;
                         }
                         m.Position=s.transform.InverseTransformPoint(foot);m.Velocity=Vector3.zero;m.Phase=FlightPhase.Landing;m.Age=0;m.Landed=true;m.LandingPoint=foot.ToGlobalPosition();rallyDirty=true;SquadNet.Dirty=true;
@@ -1090,7 +1150,7 @@ namespace NOInfantry.Squads
                             float length=Mathf.Min(IntermediateStep/divisor,far*.5f);
                             if(length<1.5f)break;
                             Vector3 halfway=world+towards.normalized*length;
-                            if(!WalkSurface.Ground(halfway,s.Vehicle,null,.04f,out grounded)||
+                            if(!FormationSupport(s,world,halfway,out grounded)||
                                !SlotFree(s,i,grounded))continue;
                             m.Goal=s.transform.InverseTransformPoint(grounded);
                             m.HasGoal=true;m.IntermediateGoal=true;intermediateFound=true;
@@ -1099,7 +1159,7 @@ namespace NOInfantry.Squads
                         if(intermediateFound)continue;
                     }
                     m.IntermediateGoal=false;
-                    if(!WalkSurface.Ground(goal,s.Vehicle,null,.04f,out grounded)||!SlotFree(s,i,grounded))
+                    if(!FormationSupport(s,world,goal,out grounded)||!SlotFree(s,i,grounded))
                     {
                         bool found=false;
                         // Search wider rings rather than collapsing survivors back
@@ -1108,14 +1168,14 @@ namespace NOInfantry.Squads
                         {
                             float radius=1.3f+(attempt/8)*1.5f,angle=(attempt%8)*45*Mathf.Deg2Rad;
                             var candidate=goal+new Vector3(Mathf.Cos(angle)*radius,0,Mathf.Sin(angle)*radius);
-                            if(WalkSurface.Ground(candidate,s.Vehicle,null,.04f,out grounded)&&SlotFree(s,i,grounded)){found=true;break;}
+                            if(FormationSupport(s,world,candidate,out grounded)&&SlotFree(s,i,grounded)){found=true;break;}
                         }
                         if(!found){Settle(m,"no safe formation slot",s);continue;}
                     }
                     m.Goal=s.transform.InverseTransformPoint(grounded);m.HasGoal=true;
                 }
                 var destination=s.transform.TransformPoint(m.Goal);var delta=destination-world;delta.y=0;
-                if(delta.magnitude<.3f)
+                if(delta.magnitude<.3f&&Mathf.Abs(destination.y-world.y)<.56f)
                 {
                     if(m.IntermediateGoal)
                     {
@@ -1129,9 +1189,19 @@ namespace NOInfantry.Squads
                 if(m.Path!=null)
                 {
                     if(!m.Path.Done){m.Velocity=Vector3.zero;m.NoProgress=0;continue;}
-                    if(m.Path.Points.Count==0){Settle(m,"no connected formation path (will retry if distant)",s);continue;}
+                    if(m.Path.Points.Count==0)
+                    {
+                        if(!NearbyAssembly(s,i,m,world,destination))
+                            Settle(m,"no connected formation path (will retry if distant)",s);
+                        continue;
+                    }
                     while(m.PathIndex<m.Path.Points.Count&&Vector2.Distance(new Vector2(world.x,world.z),new Vector2(m.Path.Points[m.PathIndex].ToLocalPosition().x,m.Path.Points[m.PathIndex].ToLocalPosition().z))<.3f)m.PathIndex++;
-                    if(m.PathIndex>=m.Path.Points.Count){Settle(m,m.Path.ReachedGoal?null:"nearest reachable formation position",s);continue;}
+                    if(m.PathIndex>=m.Path.Points.Count)
+                    {
+                        if(!m.Path.ReachedGoal&&NearbyAssembly(s,i,m,world,destination))continue;
+                        Settle(m,m.Path.ReachedGoal?null:"nearest reachable formation position",s);
+                        continue;
+                    }
                     delta=m.Path.Points[m.PathIndex].ToLocalPosition()-world;delta.y=0;
                 }
                 Vector3 next;
@@ -1224,6 +1294,40 @@ namespace NOInfantry.Squads
                     }
                 }
             }
+        }
+        // Find the level the jumper is standing on. A tall ray picking the
+        // highest hit put the formation on shed roofs above an open apron.
+        // Leave lateral detours to LocalPaths, even if a wall is in the way.
+        private static bool FormationSupport(Squad squad,Vector3 foot,Vector3 guess,out Vector3 support)
+        {
+            float run=new Vector2(guess.x-foot.x,guess.z-foot.z).magnitude;
+            float range=.55f+Mathf.Tan(Plugin.InfantrySlopeLimit.Value*Mathf.Deg2Rad)*run;
+            guess.y=foot.y;
+            return WalkSurface.GroundNear(guess,squad.Vehicle,null,.04f,Mathf.Min(4,range),
+                Mathf.Min(8,range),out support);
+        }
+        // Only after a real path search exhausts its alternatives. Try a
+        // neighbouring slot on the same connected surface, walk it normally,
+        // and never mark a character on another floor as having arrived.
+        private bool NearbyAssembly(Squad s,int index,FlightMember m,Vector3 world,Vector3 requested)
+        {
+            if(m.Attempts>1||m.IntermediateGoal)return false;
+            var delta=requested-world;delta.y=0f;
+            if(delta.sqrMagnitude>16f*16f)return false;
+            for(int ring=0;ring<3;ring++)
+            for(int side=0;side<8;side++)
+            {
+                float angle=side*45f*Mathf.Deg2Rad;
+                var guess=requested+new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle))*(1.15f+ring*1.35f);
+                if(!FormationSupport(s,world,guess,out var floor)||!SlotFree(s,index,floor)||
+                    !WalkSurface.Step(world,floor,s.Vehicle,null,.04f,out var end)||
+                    Mathf.Abs(end.y-floor.y)>.2f)continue;
+                m.Goal=s.transform.InverseTransformPoint(end);
+                m.Path=null;m.PathIndex=0;m.Blocked=0;m.NoProgress=0;
+                m.LastDistance=float.MaxValue;
+                return true;
+            }
+            return false;
         }
         private bool SlotFree(Squad s,int index,Vector3 point)
         {
@@ -1443,20 +1547,10 @@ namespace NOInfantry.Squads
         internal static int NativeInstances;
         internal static GameObject Create(Transform body)
         {
-            // Reuse the owned game's pilot canopy mesh/material by runtime reference only.
-            var pilot=GameAssets.i.pilotDismounted;
-            var chute=pilot==null?null:pilot.GetComponentInChildren<Parachute>(true);
-            if(chute==null)return null;
-            var canopy=F.Get<GameObject>(chute,"canopy");
-            var filter=canopy==null?null:canopy.GetComponentInChildren<MeshFilter>(true);
-            if(filter==null||filter.sharedMesh==null)return null;
-            var source=filter.GetComponent<Renderer>();if(source==null)return null;
-            var go=new GameObject("Native pilot canopy (runtime reference)");go.transform.SetParent(body,false);go.transform.localPosition=Vector3.up*6;
-            // Native Parachute.Update scales X/Y as radius and Z as height: its local Z follows the downward suspension vector.
-            go.transform.localRotation=Quaternion.FromToRotation(Vector3.forward,Vector3.down);
-            float radius=Mathf.Max(filter.sharedMesh.bounds.extents.x,filter.sharedMesh.bounds.extents.y);
-            go.transform.localScale=Vector3.one*(1.8f/Mathf.Max(radius,.1f));
-            go.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;go.AddComponent<MeshRenderer>().sharedMaterials=source.sharedMaterials;
+            ModelAssets.Init();
+            var go=new GameObject("Infantry round canopy");
+            go.transform.SetParent(body,false);go.transform.localPosition=Vector3.up*5.9f;
+            ModelAssets.MeshObject("Round fabric",go.transform,Vector3.zero,ChuteTextiles.Round).sharedMaterial=ChuteTextiles.Fabric;
             go.AddComponent<RoundCanopySuspension>().Initialize(body);
             NativeInstances++;return go;
         }

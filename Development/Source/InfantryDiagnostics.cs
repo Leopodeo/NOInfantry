@@ -85,8 +85,8 @@ namespace NOInfantry.Squads
                     ", mortar poll="+Plugin.MortarIdlePoll.Value+" s");
                 text.AppendLine("  crash passenger ejection="+Plugin.CrashPassengerEjection.Value+
                     ", critical threshold="+Plugin.CrashDamageThreshold.Value);
-                text.AppendLine("  deployment tempo="+Plugin.DeploymentTempo.Value+
-                    "x, rope enabled="+Plugin.FastRopeEnabled.Value);
+                text.AppendLine("  deployment tempo="+TransportPolicy.DeploymentTempo+
+                    "x, rope enabled="+TransportPolicy.FastRopeEnabled);
                 text.AppendLine();
                 text.AppendLine(IdleMaintenance.Report());text.AppendLine("Deployment hierarchy discoveries="+DeploymentGeometry.HierarchyScans);text.AppendLine("--- CURRENT SQUADS ---");
                 foreach(var s in Squad.Live)

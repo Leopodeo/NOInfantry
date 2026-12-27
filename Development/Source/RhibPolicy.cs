@@ -15,6 +15,7 @@ namespace NOInfantry.Squads
         internal const float MinWaterDepth = 1.5f, ClearSeconds = 1f;
         internal const float ForwardSpeed = 60f * 1852f / 3600f, ApproachSpeed = 3f;
         internal const float ApproachRadius = 60f, LandingRadius = 8f;
+        internal const float WaterArrivalRadius = 4f;
         internal const float MaxLandingSpeed = 0.75f;
         internal const float ShoreRange = 6f, ShoreStopSeconds = 8f, StoppedSpeed = .25f;
         internal const float RetrySeconds = 5f;

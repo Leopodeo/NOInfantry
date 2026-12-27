@@ -172,7 +172,8 @@ namespace NOInfantry.Squads
             foreach(var mount in loadout.WeaponSlots())
             {
                 var info=mount?.info;
-                if(SupplyGlideStore.IsStore(info)){if(AICargoLogistics0912.HasNearbyDemand(a))return true;continue;}
+                // A Grasshopper is an optional occupied cargo slot, not a reason to block other normal infantry slots.
+                if(SupplyGlideStore.IsStore(info))continue;
                 if(ReconDroneRack.IsStore(info))continue;
                 if(info!=null&&(info.rearmShip||info.rearmGround)&&
                     supply.TryGetUnitNeedingRearm(info.rearmShip,info.rearmGround,out _)) return true;

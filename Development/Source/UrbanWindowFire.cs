@@ -195,9 +195,10 @@ namespace NOInfantry.Squads
                 __state = null;
                 var owner = __instance.attachedUnit;
                 if (owner == null || !Catalog.Is(owner.definition)) return true;
-                var squad = owner.GetComponent<Squad>();
+                var shooter = InfantryTurretIndex.Shooter(__instance);
+                var squad = shooter?.Owner;
                 if (squad?.ShelterSlots == null) return true;
-                int index = Array.FindIndex(squad.Members, m => m.Weapon == __instance||m.Secondary == __instance);
+                int index = shooter.RuntimeIndex;
                 if(!UrbanShelter.Inside(squad,index))return true;
                 var windows = squad.ShelterWindows;
                 if (windows == null || squad.HoldFire || __instance.info.blastDamage > 0f) return false;

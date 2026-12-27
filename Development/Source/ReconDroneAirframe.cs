@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
-using Mirage;
+using NetworkIdentity=Mirage.NetworkIdentity;
 using NuclearOption.Networking;
+using NuclearOption.NetworkTransforms;
 using NuclearOption.SavedMission;
 using UnityEngine;
 using Object=UnityEngine.Object;
@@ -19,7 +20,7 @@ namespace NOInfantry.Squads
         internal Aircraft Aircraft;
         internal DronePresentation View;
         private float born;
-        private bool configured;
+        private bool configured, encyclopediaPreview;
         private Vector3 previousVelocity;
         private GlobalPosition previousRemotePosition;
         private bool remotePositionKnown;
@@ -28,6 +29,7 @@ namespace NOInfantry.Squads
         private static readonly Loadout EmptyStores=LoadoutWeaponSlots.Create(new List<WeaponMount>());
 
         internal static bool Is(Unit unit)=>unit!=null&&unit.definition!=null&&unit.definition.jsonKey==Key;
+        internal bool HasHull=>Aircraft!=null&&!Aircraft.disabled&&Aircraft.rb!=null&&Aircraft.cockpit!=null;
 
         internal static void Install(Encyclopedia encyclopedia)
         {
@@ -148,6 +150,9 @@ namespace NOInfantry.Squads
 
         private void Awake()
         {
+            // Mirage also instantiates the prefab directly on observing peers.
+            // Bind the clone's own aircraft before the first LateUpdate.
+            Aircraft=GetComponent<Aircraft>();
             born=Time.time;
         }
 
@@ -155,7 +160,7 @@ namespace NOInfantry.Squads
         {
             if(configured)return;
             if(Aircraft==null)Aircraft=GetComponent<Aircraft>();
-            if(Aircraft.rb==null)return;
+            if(!HasHull)return;
             // The drone controller moves the pose. A dynamic donor body would
             // also integrate velocity and inject impulses between controller ticks.
             Aircraft.rb.isKinematic=true;
@@ -213,7 +218,7 @@ namespace NOInfantry.Squads
 
         private void LateUpdate()
         {
-            if(Aircraft==null||Aircraft.disabled)return;
+            if(encyclopediaPreview||!HasHull)return;
             if(!configured)Configure();
             if(!Aircraft.IsServer)
             {
@@ -238,6 +243,8 @@ namespace NOInfantry.Squads
                 bool powered=false;
                 if(Aircraft.HQ.Value is FactionHQ hq&&ReconDrones.TryGet(Aircraft.persistentID.Id,hq,out var drone))
                 {
+                    // Telemetry and the native prefab can arrive in either order.
+                    if(drone.Airframe==null)drone.Airframe=this;
                     age=Mathf.Max(age,drone.Age);
                     pitch=drone.Pitch;
                     powered=drone.ReleaseStyle!=DroneReleaseStyle.Pallet;
@@ -250,8 +257,8 @@ namespace NOInfantry.Squads
         {
             var hull=Aircraft.cockpit;
             var body=hull.rb;
-            // The donor cockpit has a separate rigidbody. Move its collision
-            // pose with the drone root on both the host and remote clients.
+            // Some donor setups have a separate cockpit rigidbody. Always
+            // keep the collision pose centered on the scripted root.
             var position=Aircraft.transform.position;
             var rotation=Aircraft.transform.rotation;
             if(body!=null&&body!=Aircraft.rb)
@@ -269,10 +276,95 @@ namespace NOInfantry.Squads
             View?.Clean();
         }
 
+        // EncyclopediaBrowser uses a native aircraft clone only for its static model.
+        // Freeze that local display object independently of the gameplay lifecycle.
+        [HarmonyPatch(typeof(EncyclopediaBrowser),nameof(EncyclopediaBrowser.SpawnAircraft))]
+        private static class EncyclopediaModel
+        {
+            private static void Postfix(EncyclopediaBrowser __instance,UnitDefinition __0)
+            {
+                if(__0==null||__0.jsonKey!=Key)return;
+                var unit=__instance.GetSpawnedUnit();
+                if(unit==null)return;
+                var frame=unit.GetComponent<ReconDroneAirframe>();
+                if(frame==null)return;
+                frame.encyclopediaPreview=true;
+                foreach(var rb in unit.GetComponentsInChildren<Rigidbody>(true))
+                {
+                    if(rb==null)continue;
+                    rb.isKinematic=true;
+                    rb.useGravity=false;
+                    rb.detectCollisions=false;
+                }
+                var display=unit.transform.Find(PreviewName);
+                if(display!=null)display.gameObject.SetActive(true);
+            }
+        }
         [HarmonyPatch(typeof(Aircraft),"FixedUpdate")]
         private static class FlightPhysics
         {
             private static bool Prefix(Aircraft __instance)=>!Is(__instance);
+        }
+
+        // CheckRadarAlt schedules a split into independent donor rigidbodies
+        // near the host camera, then merges them again at range. Our zero-mass
+        // parts share a scripted kinematic root and cannot be split that way.
+        // Retain native startup, radar altitude checks and the merged hitboxes.
+        [HarmonyPatch(typeof(Aircraft),nameof(Aircraft.SetPhysicsMode))]
+        private static class KeepMerged
+        {
+            private static bool Prefix(Aircraft __instance,bool __0,ref Cysharp.Threading.Tasks.UniTask __result)
+            {
+                if(__0||!Is(__instance))return true;
+                __result=Cysharp.Threading.Tasks.UniTask.CompletedTask;
+                return false;
+            }
+        }
+
+        // Native replication normally treats a kinematic aircraft as parked.
+        // A drone still moves. Use the existing snapshot stream and cadence,
+        // including for observers who don't receive friendly command telemetry.
+        [HarmonyPatch(typeof(AircraftNetworkTransform),nameof(AircraftNetworkTransform.ShouldSend))]
+        private static class SendFlight
+        {
+            private static bool Prefix(AircraftNetworkTransform __instance,ref bool __result)
+            {
+                var aircraft=__instance.Aircraft;
+                if(!Is(aircraft))return true;
+                __result=aircraft.IsServer&&aircraft.LocalSim&&!aircraft.disabled&&aircraft.rb!=null;
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(AircraftNetworkTransform),"CreateSnapshot")]
+        private static class FlightMotion
+        {
+            private static void Postfix(AircraftNetworkTransform __instance,ref NetworkTransformBase.NetworkSnapshot __result)
+            {
+                var aircraft=__instance.Aircraft;
+                if(Is(aircraft))__result.velocity=NetworkFloatHelper.Compress(DroneWeaponVelocity.Read(aircraft.rb));
+            }
+        }
+
+        [HarmonyPatch(typeof(AircraftNetworkTransform),"ApplySnapshot")]
+        private static class ReceiveFlight
+        {
+            private static bool Prefix(AircraftNetworkTransform __instance,NetworkTransformBase.ViewSnapshot __0)
+            {
+                var aircraft=__instance.Aircraft;
+                if(!Is(aircraft))return true;
+                var body=aircraft.rb;
+                if(aircraft.disabled||body==null)return false;
+                if(!body.isKinematic)return true;
+                // VisualUpdate has already interpolated the pose. The stock
+                // setters for linear and angular velocity reject kinematic
+                // bodies every frame, even outside the camera's near range.
+                body.position=__0.Position;
+                body.rotation=__0.Rotation;
+                aircraft.transform.SetPositionAndRotation(__0.Position,__0.Rotation);
+                aircraft.speed=__0.Velocity.magnitude;
+                return false;
+            }
         }
 
         [HarmonyPatch(typeof(Aircraft),nameof(Aircraft.StartEjectionSequence))]

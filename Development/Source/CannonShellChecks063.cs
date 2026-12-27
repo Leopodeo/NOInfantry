@@ -31,12 +31,15 @@ namespace NOInfantry.Squads
             }
             finally{Plugin.MortarRange.Value=savedRange;MortarSettings.Tick();}
             var start=F.Get<Transform[]>(gun,"muzzles")[0].position;var far=(start+Vector3.forward*30000).ToGlobalPosition();float longSpeed;Vector3 longAim;
-            Check(MortarTrajectory.Try(gun,far,Vector3.zero,null,out longSpeed,out longAim),"No30km artillery trajectory: "+MortarTrajectory.Problem(gun));
+            Check(!MortarTrajectory.Try(gun,far,Vector3.zero,null,out longSpeed,out longAim)&&MortarTrajectory.Problem(gun).Contains("Field Spotter"),"Unobserved artillery point permitted");
+            Check(CannonRules.IsLauncher(member)&&member.Secondary.GetFullAmmo()==4,"Missing AT missile station");
+            longSpeed=SupportTeams.CannonSpeed;
+            Check(MortarBallistics.SolveBranch(far.ToLocalPosition()-start,longSpeed,9.81f,false,out longAim),"30km shell branch unavailable");
             float flight=30000/(longSpeed*new Vector2(longAim.x,longAim.z).magnitude);var end=start+longAim*(longSpeed*flight)+Vector3.down*(.5f*9.81f*flight*flight);
             Check(Vector3.Distance(end,far.ToLocalPosition())<2&&flight<180,"30km trajectory falls short or exceeds shared flight window");
-            File.AppendAllText(path,"PASS both gun types30km range,independent mortar setting,clear30km ballistic solution at "+longSpeed+"m/s,flight="+flight+"s. Full-distance live impact not exercised.\n");
-            var targetDefinition=Encyclopedia.i.vehicles.First(d=>!Catalog.Is(d)&&d.unitName.IndexOf("Linebreaker",StringComparison.OrdinalIgnoreCase)>=0);
-            var target=Spawner.i.SpawnVehicle(targetDefinition.unitPrefab,new Vector3(0,y+.1f,300).ToGlobalPosition(),Quaternion.identity,Vector3.zero,enemy,"Artillery impact target",1,true,null);target.HQ.Value=enemy;target.rb.isKinematic=true;target.enabled=false;foreach(var t in target.GetComponentsInChildren<Turret>(true))t.enabled=false;
+            File.AppendAllText(path,"PASS both gun types30km range,independent mortar setting,unobserved point blocked, 30km reach calculation at "+longSpeed+"m/s,flight="+flight+"s. Full-distance live impact not exercised.\n");
+            var targetDefinition=Encyclopedia.i.vehicles.First(d=>!Catalog.Is(d)&&d.jsonKey=="MBT1");
+            var target=Spawner.i.SpawnVehicle(targetDefinition.unitPrefab,new Vector3(0,y+.1f+targetDefinition.spawnOffset.y,300).ToGlobalPosition(),Quaternion.identity,Vector3.zero,enemy,"Artillery impact target",1,true,null);target.HQ.Value=enemy;target.rb.isKinematic=true;target.enabled=false;foreach(var t in target.GetComponentsInChildren<Turret>(true))t.enabled=false;
             UnitRegistry.persistentUnitLookup[target.persistentID]=new PersistentUnit(target,target.persistentID);var report=new TrackingInfo(target);own.trackingDatabase[target.persistentID]=report;report.UpdateInfo(target.transform.position.ToGlobalPosition());report.lastSpottedTime=Time.timeSinceLevelLoad;NativeContacts.Reset();
             float speed;Vector3 aim;Check(MortarTrajectory.Try(gun,target,out speed,out aim)&&speed>=600,"Clear AT shot still uses a low mortar charge: "+MortarTrajectory.Problem(gun));
             string result=MortarOrders.Designate(team,target);Check(MortarOrders.Target(team)==target,"Artillery target rejected: "+result);
@@ -54,7 +57,15 @@ namespace NOInfantry.Squads
             Check(target.disabled||target.GetAllParts().Sum(p=>p.hitPoints)<health-.01f,"Artillery projectile did not damage its vehicle target");
             File.AppendAllText(path,"PASS dedicated native artillery model/definition,25-round inventory, clear full-charge AT trajectory, actual flight speed="+measured+"m/s and native vehicle impact damage.\n");
             MortarOrders.Clear(team);team.HoldFire=true;CombatSafety.ReleaseTriggers(team);await UniTask.Delay(200);
-            var point=(team.transform.position+Vector3.right*350).ToGlobalPosition();int before=gun.GetAmmoTotal();result=MortarPointFire.Apply(player,MortarPointFire.Encode(unit.persistentID.Id,point));team.HoldFire=false;Check(MortarOrders.PointRounds(team)==3,"Artillery point mission rejected: "+result);
+            var point=(team.transform.position+Vector3.right*350).ToGlobalPosition();
+            var observer=Spawner.i.SpawnVehicle(Catalog.Definitions.First(d=>d.jsonKey==Catalog.Prefix+FieldSpotter.Key).unitPrefab,
+                (team.transform.position+Vector3.right*290+Vector3.forward*24).ToGlobalPosition(),Quaternion.identity,Vector3.zero,own,"Cannon observer",1,true,null);
+            observer.HQ.Value=own;
+            UnitRegistry.persistentUnitLookup[observer.persistentID]=new PersistentUnit(observer,observer.persistentID);
+            var observers=observer.GetComponent<Squad>();observers.Initialize();NavigationPolicy.Hold(observers);
+            await UniTask.Delay(900);
+            Check(FieldSpotter.Observed(own,null,point),"Independent observer missing from the test area");
+            int before=gun.GetAmmoTotal();result=MortarPointFire.Apply(player,MortarPointFire.Encode(unit.persistentID.Id,point));team.HoldFire=false;Check(MortarOrders.PointRounds(team)==3,"Artillery point mission rejected: "+result);
             until=Time.time+22;while(MortarOrders.PointRounds(team)>0&&Time.time<until)await UniTask.Yield();
             Check(MortarOrders.PointRounds(team)==0&&before-gun.GetAmmoTotal()==3,"Artillery point orders no longer count exactly3 actual shots");
             File.AppendAllText(path,"PASS shared three-shell point salvo and finite ammunition; existing mortar definitions/models remain separate.\n");

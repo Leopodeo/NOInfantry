@@ -12,7 +12,7 @@ namespace NOInfantry.Squads
     // endpoint is pinned to the ground or lerped into a decorative catenary.
     internal static class PhysicalRopes
     {
-        internal static float Length{get{return Plugin.PhysicalRopeLength==null?25f:Mathf.Clamp(Plugin.PhysicalRopeLength.Value,10f,40f);}}
+        internal static float Length{get{return Plugin.PhysicalRopeLength==null?25f:Mathf.Clamp(TransportPolicy.PhysicalRopeLength,10f,40f);}}
         internal static float Link{get{return Length/(Count-1);}}
         internal const float Radius=.032f;
         internal const int Count=101,PacketBytes=27+Count*12;
@@ -48,7 +48,7 @@ namespace NOInfantry.Squads
         {
             grip=tangent=Vector3.zero;if(s==null||s.Flight==null||index<0||index>=s.Flight.Members.Length)return false;
             var m=s.Flight.Members[index];if(m.Phase!=FlightPhase.Roping)return false;Unit unit;
-            return new PersistentID{Id=s.CarrierId}.TryGetUnit(out unit)&&Grip(unit as Aircraft,m.ExitLane,m.Age*Plugin.FastRopeDescentSpeed.Value,out grip,out tangent);
+            return new PersistentID{Id=s.CarrierId}.TryGetUnit(out unit)&&Grip(unit as Aircraft,m.ExitLane,m.Age*TransportPolicy.FastRopeDescentSpeed,out grip,out tangent);
         }
         private static short Quantize(float value){return (short)Mathf.Clamp(Mathf.RoundToInt(value*100f),short.MinValue,short.MaxValue);}
         internal static byte[] Encode(PhysicalRopePair p)

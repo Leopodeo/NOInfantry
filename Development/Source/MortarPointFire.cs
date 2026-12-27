@@ -62,8 +62,11 @@ namespace NOInfantry.Squads
         internal static void Reset(){requests.Clear();shots.Clear();emitting=null;}
         internal static void Before(Gun gun)
         {
-            emitting=null;ballistic=null;confirmed=false;var squad=gun.attachedUnit==null?null:gun.attachedUnit.GetComponent<Squad>();
-            if(squad==null||!squad.Server||!squad.Members.Any(m=>m.Weapon==gun&&m.Role==Role.Mortar))return;
+            emitting=null;ballistic=null;confirmed=false;
+            var member=InfantryTurretIndex.Shooter(gun);
+            if(member==null||member.Role!=Role.Mortar||member.Weapon!=gun)return;
+            var squad=member.Owner;
+            if(squad==null||!squad.Server)return;
             if(F.Get<MissileDefinition>(gun,"guidedProjectile")==null){ballistic=gun;beforeAmmo=gun.GetAmmoTotal();}
             if(!MortarOrders.TryPoint(squad,out emissionPoint))return;
             emitting=gun;

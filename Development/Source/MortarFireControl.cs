@@ -14,7 +14,7 @@ namespace NOInfantry.Squads
         private sealed class State
         {
             internal Unit Target;
-            internal float NextTargetSearch,NextAimSetup,NextDiagnostic,NextIdleCheck,NextAttemptEvent;
+            internal float NextTargetSearch,NextAimSetup,NextDiagnostic,NextIdleCheck,NextAttemptEvent,NextMissileTry;
             internal int LastTotal=-1;
         }
         private static readonly Dictionary<Squad,State> states=new Dictionary<Squad,State>();
@@ -38,6 +38,7 @@ namespace NOInfantry.Squads
             var gun=member?.Weapon as Gun;if(gun==null)return "No living mortar operator";
             State state;states.TryGetValue(squad,out state);
             return (squad.MortarAutomatic?"Auto":"Manual")+" | "+SquadSupply.GunAmmo(gun)+" shells"+
+                (CannonRules.IsLauncher(member)?" | "+ShortAT.Remaining(member.Secondary)+" AT missiles | Direct AT / spotted artillery":"")+
                 (MortarOrders.PointRounds(squad)>0?" | point salvo: "+MortarOrders.PointRounds(squad)+" left":state?.Target!=null?" | "+state.Target.unitName:"")+" | "+MortarTrajectory.Problem(gun);
         }
         private static bool Hostile(Squad source,Unit unit)
@@ -57,6 +58,11 @@ namespace NOInfantry.Squads
             Vector3 delta=target.transform.position-muzzles[0].position;
             float flat=new Vector2(delta.x,delta.z).magnitude;
             if(flat<35f||flat>info.targetRequirements.maxRange)return false;
+            if(CannonRules.IsGun(gun))
+            {
+                if(gun.GetAmmoTotal()<=0)return CannonRules.ReadyMissile(member,target);
+                if(CannonRules.Problem(member.Owner,target,default)!=null)return false;
+            }
             Vector3 direction;
             // At gun velocity the high branch can exceed89 degrees even for
             // a clear nearby AT target. Do not reject its valid low branch.
@@ -168,9 +174,16 @@ namespace NOInfantry.Squads
             if(F.Get<bool>(member.Turret,"stowed"))member.Turret.SetStowed(false);
             int total=gun.GetAmmoTotal();
             if(state.LastTotal>=0&&total<state.LastTotal)
+            {
+                if(CannonRules.IsGun(gun))member.BreechReadyAt=Time.time+9f/Plugin.MortarRateMultiplier.Value;
                 InfantryDiagnostics.Event("mortar_round_fired",squad,"ammo "+state.LastTotal+" -> "+total);
+            }
             state.LastTotal=total;
-            if(total<=0){Diagnose(squad,state,"out of shells");return;}
+            bool cannon=CannonRules.IsGun(gun);
+            if(cannon&&(Time.time<member.BreechReadyAt||squad.HoldFire||squad.Vehicle.IsSlung()))
+            {CombatSafety.ReleaseTrigger(gun);return;}
+            if(total<=0&&(!cannon||pointMission||queued||ShortAT.Remaining(member.Secondary)==0))
+            {Diagnose(squad,state,"out of shells");return;}
             // Missing target is a NORMAL idle state, not an invalid-target
             // event requiring an expensive whole-scene scan each fixed tick.
             // A live target going invalid may request immediate reacquisition.
@@ -193,6 +206,16 @@ namespace NOInfantry.Squads
             if(muzzleList==null||muzzleList.Length==0||muzzleList[0]==null)return;
             var muzzle=muzzleList[0];Vector3 aim;
             Vector3 targetVelocity=EstimatedTargetVelocity(state.Target);
+            if(cannon&&!pointMission&&!queued&&Time.time>=state.NextMissileTry)
+            {
+                // Both rounds share a barrel. Wait for the first motion sample
+                // before committing the gun to a shell instead of a missile.
+                if(!MotionReady(state.Target))return;
+                state.NextMissileTry=Time.time+.32f;
+                if(CannonRules.TryMissile(squad,member,state.Target,total))
+                {state.NextTargetSearch=0;return;}
+            }
+            if(total<=0)return;
             float shotSpeed;
             if(!(pointMission?MortarTrajectory.Try(gun,point,Vector3.zero,null,out shotSpeed,out aim):MortarTrajectory.Try(gun,state.Target,out shotSpeed,out aim)))
             {Diagnose(squad,state,"target ballistic arc unavailable: "+MortarTrajectory.Problem(gun));state.NextTargetSearch=0;return;}

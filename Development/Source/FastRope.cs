@@ -25,7 +25,7 @@ namespace NOInfantry.Squads
         {
             if(a==null||!PhysicalRopes.Occupied(a)||Time.unscaledTime<nextWarning)return;nextWarning=Time.unscaledTime+.5f;
             string error;bool safe=Validate(a,out error);float speed=a.rb==null?0:new Vector2(a.rb.velocity.x,a.rb.velocity.z).magnitude,tilt=Vector3.Angle(a.transform.up,Vector3.up);
-            string message=!safe?"Rope descent paused. "+error:speed>Plugin.FastRopeHoverSpeed.Value*.75f||tilt>Plugin.FastRopeMaxTilt.Value*.75f?"Hold a steadier hover for the ropes.":"";
+            string message=!safe?"Rope descent paused. "+error:speed>TransportPolicy.FastRopeHoverSpeed*.75f||tilt>TransportPolicy.FastRopeMaxTilt*.75f?"Hold a steadier hover for the ropes.":"";
             if(warnedCarrier!=a.persistentID.Id){warnedCarrier=a.persistentID.Id;lastWarning=null;}
             if(message==lastWarning)return;
             if(message.Length>0)TransportUI.NoticeFor(a,message);else if(!string.IsNullOrEmpty(lastWarning))TransportUI.NoticeFor(a,"Hover steady. Troops can resume descent.");lastWarning=message;
@@ -57,7 +57,7 @@ namespace NOInfantry.Squads
             Vector3 portal;
             if(!DoorRouting.Frame(aircraft,side,out portal)){error="Selected aircraft doorway unavailable.";return false;}
             if(side==0){inside=portal+aircraft.transform.forward*.35f;top=portal-aircraft.transform.forward*4f-aircraft.transform.up*.75f;}
-            else {var local=aircraft.transform.InverseTransformPoint(portal);float innerX=local.x-side*.45f;local.x+=side*Mathf.Max(Transport.IsIbis(aircraft.definition)?1.05f:.75f,Plugin.FastRopeDoorOffset.Value);top=aircraft.transform.TransformPoint(local);inside=aircraft.transform.TransformPoint(new Vector3(innerX,local.y,local.z));}
+            else {var local=aircraft.transform.InverseTransformPoint(portal);float innerX=local.x-side*.45f;local.x+=side*Mathf.Max(Transport.IsIbis(aircraft.definition)?1.05f:.75f,TransportPolicy.FastRopeDoorOffset);top=aircraft.transform.TransformPoint(local);inside=aircraft.transform.TransformPoint(new Vector3(innerX,local.y,local.z));}
             var hits=Physics.RaycastAll(top+Vector3.up*.12f,Vector3.down,PhysicalRopes.Length,WalkSurface.Mask,QueryTriggerInteraction.Ignore);
             Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
             foreach(var hit in hits)
@@ -68,7 +68,7 @@ namespace NOInfantry.Squads
                 var foot=hit.point+Vector3.up*.05f;
                 if(!WalkSurface.Free(foot,null,aircraft))continue;
                 float height=top.y-foot.y;
-                if(height<Plugin.FastRopeMinHeight.Value||height>Plugin.FastRopeMaxHeight.Value||height+1.55f>PhysicalRopes.Length)continue;
+                if(height<TransportPolicy.FastRopeMinHeight||height>TransportPolicy.FastRopeMaxHeight||height+1.55f>PhysicalRopes.Length)continue;
                 // A clear straight cable corridor is mandatory. Aircraft is
                 // intentionally excluded, but external terrain/units are not.
                 var corridor=Physics.SphereCastAll(top+Vector3.down*.25f,.26f,Vector3.down,Mathf.Max(0,height-.8f),WalkSurface.Mask,QueryTriggerInteraction.Ignore);
@@ -87,14 +87,14 @@ namespace NOInfantry.Squads
         internal static bool Validate(Aircraft aircraft,out string error)
         {
             error="";
-            if(!Plugin.FastRopeEnabled.Value){error="Fast roping is disabled.";return false;}
+            if(!TransportPolicy.FastRopeEnabled){error="Fast roping is disabled.";return false;}
             if(aircraft==null||!Transport.Supported(aircraft.definition)||KarTransport.Is(aircraft.definition)||(DoorRouting.RearRampOnly(aircraft.definition)||PrimroseCompatibility.Is(aircraft.definition))||aircraft.disabled||aircraft.rb==null)
-            {error="Fast rope requires an Ibis or Tarantula.";return false;}
+            {error="Fast rope requires a compatible helicopter or VTOL transport.";return false;}
             if(Transport.OverWater(aircraft)){error="Move over land to lower the ropes.";return false;}
-            if(new Vector2(aircraft.rb.velocity.x,aircraft.rb.velocity.z).magnitude>Plugin.FastRopeHoverSpeed.Value)
-            {error="Keep drift below "+Plugin.FastRopeHoverSpeed.Value.ToString("F1")+" m/s for the ropes.";return false;}
+            if(new Vector2(aircraft.rb.velocity.x,aircraft.rb.velocity.z).magnitude>TransportPolicy.FastRopeHoverSpeed)
+            {error="Keep drift below "+TransportPolicy.FastRopeHoverSpeed.ToString("F1")+" m/s for the ropes.";return false;}
             var upright=Vector3.Dot(aircraft.transform.up,Vector3.up);
-            if(upright<Mathf.Cos(Plugin.FastRopeMaxTilt.Value*Mathf.Deg2Rad))
+            if(upright<Mathf.Cos(TransportPolicy.FastRopeMaxTilt*Mathf.Deg2Rad))
             {error="Level the aircraft for the ropes.";return false;}
             if(Stabo.Attached(aircraft)!=null){error="Set down the STABO team before starting a fast-rope deployment.";return false;}
             if(aircraft.IsLanded()){error="Lift into a low hover to lower the ropes.";return false;}
@@ -103,14 +103,16 @@ namespace NOInfantry.Squads
             // only while the airframe has barely moved. Multiple squads use
             // this same result instead of performing duplicate queries.
             SurfaceCache cache;
-            int mask=Portals(aircraft).Aggregate(0,(bits,p)=>bits|DoorRouting.Bit(p));
+            var exits=Portals(aircraft);
+            if(exits.Length==0){error="No unblocked door is available for fast rope.";return false;}
+            int mask=0;foreach(int p in exits)mask|=DoorRouting.Bit(p);
             if(surfaceChecks.TryGetValue(aircraft.persistentID.Id,out cache)&&cache.Mask==mask&&
                Time.time<cache.Until&&
                Vector3.Distance(cache.Position,aircraft.transform.position)<.15f&&
                Quaternion.Angle(cache.Rotation,aircraft.transform.rotation)<1.5f)
             {error=cache.Error;return cache.Valid;}
             string reason="";bool valid=true;var feet=new List<Vector3>();
-            foreach(int portal in Portals(aircraft)){Lane lane;if(!TryLane(aircraft,portal,out lane,out reason)){valid=false;break;}if(feet.Any(p=>Vector3.Distance(p,lane.Foot)<1.4f)){valid=false;reason="Rope landing zones overlap.";break;}feet.Add(lane.Foot);}
+            foreach(int portal in exits){Lane lane;if(!TryLane(aircraft,portal,out lane,out reason)){valid=false;break;}if(feet.Any(p=>Vector3.Distance(p,lane.Foot)<1.4f)){valid=false;reason="Rope landing zones overlap.";break;}feet.Add(lane.Foot);}
             error=valid?"":reason;
             surfaceChecks[aircraft.persistentID.Id]=new SurfaceCache{
                 Position=aircraft.transform.position,Rotation=aircraft.transform.rotation,

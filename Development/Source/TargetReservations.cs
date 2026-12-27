@@ -28,7 +28,7 @@ namespace NOInfantry.Squads
         {
             if (member == null || member.Owner == null) return false;
             if(LightGuidedLauncher.Is(member.Secondary))return true;
-            if (AirDefense.HasCannon(member.Owner.Spec, member.Role)) return true;
+            if (CannonRules.IsLauncher(member)||AirDefense.HasCannon(member.Owner.Spec, member.Role)) return true;
             return member.Role == Role.AntiTank || member.Role == Role.GuidedAntiTank || member.Role == Role.Manpads;
         }
 

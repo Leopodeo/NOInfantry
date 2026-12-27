@@ -15,12 +15,12 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.11";
+        public const string Version = "0.9.22";
         public const string VisualsVersion = "0.8.35";
         internal static Plugin Instance;
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> RecordedReports;
-        internal static ConfigEntry<float> StepsGain,ReportGain,ReflectionGain,EquipmentGain;
+        internal static ConfigEntry<float> StepsGain,ReportGain,ReflectionGain,EquipmentGain,SoldierGain,ClothGain;
         internal static ConfigEntry<bool> IbisHeadModels,IbisBodyModels;
         internal static ConfigEntry<float> MoveSpeed, RifleRange, MGRange, MortarRange, GroundHeight, InfantrySlopeLimit, FormationSpread;
         internal static ConfigEntry<float> GroundCompactScale,GroundSpreadDistance,GroundRecoveryPause;
@@ -50,6 +50,9 @@ namespace NOInfantry.Squads
         internal static ConfigEntry<KeyCode> TransportKey, CommandMapKey;
         internal static ConfigEntry<KeyboardShortcut> PickupShortcut,AutoDeployShortcut,MortarFireShortcut;
         internal static ConfigEntry<float> OpticalVisibility, FiringVisibility, RadarPerSoldier;
+        internal static ConfigEntry<float> InfantryOpticalMultiplier, SpecialOpticalScale, BaseGuardDensity, FieldSpotterRange, CannonDirectRange;
+        internal static ConfigEntry<int> BaseGuardLimit, BaseGuardTotal;
+        internal static ConfigEntry<bool> BaseGuardEnabled, BaseGuardNonCapturable, MatchEmplacementVisibility;
         internal static ConfigEntry<float> PhysicalRopeLength;
         internal static ConfigEntry<float> PickupRadius, GroundSpeed, DropAltitude, DropSpeed, ChuteSpeed;
         internal static ConfigEntry<float> HaloAltitude, HaloSpeed, HahoAltitude, HahoSpeed;
@@ -250,10 +253,20 @@ namespace NOInfantry.Squads
                 if(MercatorSeats.Value==96)MercatorSeats.Value=120;
                 mercatorCapacityUpgrade.Value=true;
             }
-            OpticalVisibility = Setting("Visibility","RegularOpticalRange",1600f,"Regular infantry optical visibility (m)","Normal squad detection. Recon, Special Forces and dedicated paratroopers have separate reduced profiles. Restart required.",new AcceptableValueRange<float>(0,5000),true);
-            FiringVisibility = Setting("Visibility","RegularFiringRange",2600f,"Regular infantry visibility when firing (m)","Normal shooter detection. Low-signature units have their own firing limits. Restart required.",new AcceptableValueRange<float>(0,10000),true);
-            RadarPerSoldier = Setting("Visibility","RegularRadarPerSoldier",.12f,"Regular infantry radar size per soldier","Normal radar cross-section per soldier. Low-signature units use independent settings. Restart required.",new AcceptableValueRange<float>(0,1),true);
-            FastRopeEnabled = Setting("Transport","ExperimentalFastRope",true,"Enable fast rope","Low-hover insertion for recovered and fresh infantry in Ibis/Tarantula. Existing ExperimentalFastRope config key is preserved for upgrades. Requires safe ground, a clear rope corridor and a stable hover. Ibis uses full upper/lower door opening and two 25m physical cables; Ropes release automatically after the final soldier; F6 RELEASE ROPES cuts an empty setup early. Tarantula retains the rear-ramp prototype.");
+            FieldSpotterRange=Setting("Visibility","FieldSpotterRange",6000f,"Field Spotter range (m)","Maximum view and laser designation range. Terrain, structures, target visibility and the observer’s condition still apply.",new AcceptableValueRange<float>(500f,12000f));
+            CannonDirectRange=Setting("Combat Balance","CannonDirectRange",4000f,"120 mm direct range (m)","Direct fire at visible ground vehicles. A Field Spotter enables artillery missions to the gun’s full range.",new AcceptableValueRange<float>(500f,8000f));
+            InfantryOpticalMultiplier=Setting("Visibility","InfantryOpticalMultiplier",2f,"Infantry spotting infantry (×)","Optical range only between exposed infantry units. Does not change radar, stealth signatures or firing range.",new AcceptableValueRange<float>(1f,4f));
+            BaseGuardEnabled=Setting("Airbase infantry","Enabled",true,"Defend airbases","Host places defenders once at mission start. Does not repopulate captured airfields. Changes take effect next mission.");
+            BaseGuardDensity=Setting("Airbase infantry","Density",1f,"Defender density (×)","Scale squad count with the base's capture radius. The host checks complete formations and skips unsafe sites.",new AcceptableValueRange<float>(.25f,3f));
+            BaseGuardLimit=Setting("Airbase infantry","MaxSquadsPerBase",8,"Squads per airbase (limit)","Host limit per field. Large fields receive more squads up to this cap.",new AcceptableValueRange<int>(1,16));
+            BaseGuardTotal=Setting("Airbase infantry","MissionBudget",48,"Maximum added squads","Host limit across the mission, distributed among eligible bases. No reinforcements on capture.",new AcceptableValueRange<int>(1,128));
+            BaseGuardNonCapturable=Setting("Airbase infantry","IncludeNonCapturable",false,"Also protect non-capturable bases","Include faction-owned airfields that cannot change hands. Attached and disabled bases are always excluded.");
+            MatchEmplacementVisibility=Setting("Visibility","UseEmplacementVisibility",true,"Match field-gun signatures","Use the field gun's profile for all squads. SOF and Field Spotters have a shorter optical range and keep it when firing. Switch off for custom values. Restart required.",null,true);
+            SpecialOpticalScale=Setting("Visibility","SpecialOpticalScale",.75f,"SOF and Field Spotter visibility (×)","Fraction of standard optical detection range, including when firing. Radar size is the same as other squads. Restart required.",new AcceptableValueRange<float>(.5f,1f),true);
+            OpticalVisibility = Setting("Visibility","RegularOpticalRange",1600f,"Regular infantry optical visibility (m)","Custom baseline for all squads when Match field-gun signatures is off. Restart required.",new AcceptableValueRange<float>(0,5000),true);
+            FiringVisibility = Setting("Visibility","RegularFiringRange",2600f,"Regular infantry visibility when firing (m)","Custom increase while firing when Match field-gun signatures is off. Does not apply to SOF or Field Spotters. Restart required.",new AcceptableValueRange<float>(0,10000),true);
+            RadarPerSoldier = Setting("Visibility","RegularRadarPerSoldier",.12f,"Regular infantry radar size per soldier","Custom radar cross-section per soldier when Match field-gun signatures is off. Restart required.",new AcceptableValueRange<float>(0,1),true);
+            FastRopeEnabled = Setting("Transport","ExperimentalFastRope",true,"Enable fast rope","Low-hover insertion for recovered and fresh infantry in the Ibis, Tarantula, Wild Vepr or Vandal. Existing ExperimentalFastRope config key is preserved for upgrades. Requires safe ground, a clear rope corridor and a stable hover. Ibis uses full upper/lower door opening and two 25m physical cables; Ropes release automatically after the final soldier; F6 RELEASE ROPES cuts an empty setup early. Tarantula retains the rear-ramp prototype.");
             PhysicalRopeLength=Setting("Transport","PhysicalRopeLength",35f,"Fast-rope cable length (m)","Physical cable length, configurable up to 40 m. Set hover height below cable length and the configured hover limit. Change with no deployed ropes.",new AcceptableValueRange<float>(10f,40f));
             FastRopeMinHeight = Setting("Transport","FastRopeMinHeight",4f,"Fast-rope minimum height (m)","Minimum verified rope length from side attachment to walkable ground.",new AcceptableValueRange<float>(3f,8f));
             FastRopeMaxHeight = Setting("Transport","FastRopeMaxHeight",30f,"Fast-rope maximum height (m)","Maximum attachment-to-ground length. Prototype only; check airframe clearance.",new AcceptableValueRange<float>(7f,40f));
@@ -280,6 +293,8 @@ namespace NOInfantry.Squads
             ReflectionGain=Setting("Audio","ReflectionGain",1f,"Gunfire reflections","Outdoor and sheltered reflection layer. Zero leaves only the direct reports.",gainRange);
             StepsGain=Setting("Audio","StepsGain",InfantryAudioDefaults0915.Gain,"Boot volume","Footsteps by contact surface and movement speed.",gainRange);
             EquipmentGain=Setting("Audio","EquipmentGain",InfantryAudioDefaults0915.Gain,"Equipment volume","Handling, doors, airborne equipment and supply impacts.",gainRange);
+            SoldierGain=Setting("Audio","SoldierGain",1f,"Soldier voices","Nearby calls and physical reactions. Set to zero to mute the cast.",gainRange);
+            ClothGain=Setting("Audio","ClothGain",1f,"Uniform movement","Close-up fabric and gear movement while walking, turning and changing posture.",gainRange);
             InfantryAudioDefaults0915.Migrate(Config, ReportGain, StepsGain, EquipmentGain);
             IbisBodyModels = Setting("Visuals","IbisBodyModels",true,"Detailed Ibis infantry body","Fit the actual Ibis cargo soldier body to the animated rig on newly spawned units. Requires visual bundle 0.8.35.");
             IbisHeadModels = Setting("Visuals","IbisHeadModels",false,"Native Ibis heads (experimental)","For newly spawned infantry, use the native Ibis helmet and head with the mod animated body. Requires visual bundle 0.8.35.");
@@ -303,7 +318,7 @@ namespace NOInfantry.Squads
             DeploymentTempo = Setting("Transport","DeploymentSpeedMultiplier",1f,"Deployment and boarding tempo (x)","One multiplier for aircraft boarding, cabin walking, ground disembark cadence, airborne jump cadence and safe post-drop regroup walking. 1x is unchanged; physics-based parachute fall speed and fast-rope safety limits are not increased.",new AcceptableValueRange<float>(.5f,2f),true,59);
             DismountSpeed = Setting("Transport","DismountSpeed",2.5f,"Dismount walking speed","Speed in metres per second.",new AcceptableValueRange<float>(1,4));
             TransportKey = Setting("Controls","InfantryTransportMenu",KeyCode.F6,"Transport menu key","Toggle infantry transport controls.");
-            CommandMapKey = Setting("Controls","InfantryCommandMap",KeyCode.F7,"Infantry command map key","Toggle the NOInfantry command map."); PickupShortcut = Setting("Controls","InfantryPickupShortcut",new KeyboardShortcut(KeyCode.Alpha7),"Pick up nearby infantry","Default: 7. Land near a friendly squad for cabin pickup, or hover over an eligible team in an Ibis or Tarantula for STABO.");
+            CommandMapKey = Setting("Controls","InfantryCommandMap",KeyCode.F7,"Infantry command map key","Toggle the NOInfantry command map."); PickupShortcut = Setting("Controls","InfantryPickupShortcut",new KeyboardShortcut(KeyCode.Alpha7),"Pick up nearby infantry","Default: 7. Land near a friendly squad for cabin pickup, or hover over an eligible team in a compatible transport for STABO.");
             MortarFireShortcut = Setting("Controls","MortarFireAtSelectedTarget",new KeyboardShortcut(KeyCode.M,KeyCode.LeftAlt),"Mortar fire at selected target","Default Left Alt + M. Fire at the last designated ground target or your aircraft's ground-target lock. Without a target, mark a fire mission on the tactical map through INF. With no units selected, uses your available mortar teams.");
             AutoDeployShortcut=Setting("Controls","InfantryAutoDeployShortcut",new KeyboardShortcut(KeyCode.Alpha7,KeyCode.LeftAlt),
                 "Deploy boarded squads","Default Left Alt + 7. Deploy squads from your aircraft using the automatic insertion method.");
@@ -340,6 +355,7 @@ namespace NOInfantry.Squads
                 gameObject.AddComponent<TransportUI>();
                 gameObject.AddComponent<SquadCommandUI>();
                 gameObject.AddComponent<FrameHitchCapture>();
+                gameObject.AddComponent<FootContactShade>();
                 NOInfantry.MapCrewOrders.CrewOrders.Install(Logger);
             }
             else Log.LogInfo("NO Infantry headless mode: local menus and input disabled; simulation and networking enabled.");
@@ -365,7 +381,7 @@ namespace NOInfantry.Squads
             long frameCapture=FrameHitchCapture.EnterUpdate();
             long timing=NavigationProfiling.Begin();
             NavigationProfiling.RecordFrame();
-            FieldOperators.ReturningTick();ChimeraCompatibility.Tick();PrimroseCompatibility.Tick();KarTransport.Tick();MortarSettings.Tick();if(hasLocalPresentation)CargoSelectionRefresh.Tick();
+            FieldOperators.ReturningTick();ChimeraCompatibility.Tick();PrimroseCompatibility.Tick();KarTransport.Tick();CompactAirTransport.Tick();MortarSettings.Tick();if(hasLocalPresentation)CargoSelectionRefresh.Tick();
             TargetReservations.Tick();MapRoutes.Maintenance();if(hasLocalPresentation)CommandLandingZones.Tick();
             NavigationProfiling.End("Plugin maintenance",timing);
             timing=NavigationProfiling.Begin();
@@ -374,7 +390,7 @@ namespace NOInfantry.Squads
             ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
             NavigationProfiling.End("Infantry network and drop planning",timing);
             timing=NavigationProfiling.Begin();
-            Transport.Tick();GroundTransportEditor.Tick();GroundTransport.Tick();
+            Transport.Tick();GroundTransportEditor.Tick();GroundTransport.Tick();AirfieldGuards.Tick();
             NavigationProfiling.End("Transport maintenance",timing);
             timing=NavigationProfiling.Begin();
             SFRescue.Tick();CSAR.Tick();

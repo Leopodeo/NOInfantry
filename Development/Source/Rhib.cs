@@ -358,6 +358,11 @@ namespace NOInfantry.Squads
         const float ShoreProbeInterval=.2f, ShoreProbeHeight=8f, FootOffset=.08f;
         float retryAt, nextShoreProbe, shoreSince=-1f;
         int retries;
+        // Water legs use the same small hull rather than a landing craft sea lane
+        // when there is a directly navigable corridor to the ordered point.
+        readonly RaycastHit[] waterLegHits=new RaycastHit[24];
+        float nextWaterLegProbe;
+        bool waterLegClear;
         static readonly System.Reflection.FieldInfo destination=AccessTools.Field(typeof(ShipAI),"destination");
 
         void Awake(){ ship=GetComponent<Ship>(); landingAI=GetComponent<LandingCraftAI>(); }
@@ -365,7 +370,7 @@ namespace NOInfantry.Squads
 
         internal void Order(GlobalPosition point)
         {
-            goal=point; ordered=true; retryAt=0;
+            goal=point; ordered=true; retryAt=0; nextWaterLegProbe=0; waterLegClear=false;
             if(!retrying) retries=0;
         }
         void FixedUpdate()
@@ -391,6 +396,7 @@ namespace NOInfantry.Squads
             var input=ship.GetInputs();
             if(ship.disabled || ai.state==ShipAI.ShipAIState.holding)
             { input.throttle=input.steering=0; return false; }
+            if(ai.state==ShipAI.ShipAIState.navigating&&ordered&&SteerWaterLeg(ai))return false;
             if(ai.state!=ShipAI.ShipAIState.landing) return true;
             Vector3 point=((GlobalPosition)destination.GetValue(ai)).ToLocalPosition();
             Vector3 delta=point-transform.position; delta.y=0;
@@ -425,6 +431,51 @@ namespace NOInfantry.Squads
                 }
             }
             return false;
+        }
+
+        // Preserve the stock pathfinder for blocked water legs and shore approach.
+        // The small boat may turn in place and does not inherit the stock craft's
+        // 100m+ arrival radius or reverse throttle during open-water map orders.
+        bool SteerWaterLeg(LandingCraftAI ai)
+        {
+            var delta=goal.ToLocalPosition()-transform.position;delta.y=0f;
+            float distance=delta.magnitude;
+            if(Time.time>=nextWaterLegProbe)
+            {
+                nextWaterLegProbe=Time.time+.5f;
+                waterLegClear=ClearWaterLeg(delta,distance);
+            }
+            if(!waterLegClear)return false;
+            var input=ship.GetInputs();
+            float remaining=Mathf.Max(0f,distance-P.WaterArrivalRadius);
+            if(remaining<=0f)
+            {
+                input.throttle=input.steering=0f;
+                var velocity=ship.rb.velocity;
+                if(P.Stopped(velocity.x*velocity.x+velocity.z*velocity.z))Hold(ai);
+                return true;
+            }
+            float yaw=Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.forward,Vector3.up),delta,Vector3.up);
+            input.steering=Mathf.Clamp(-yaw*.10f,-1f,1f);
+            float speed=Mathf.Min(P.ForwardSpeed,Mathf.Sqrt(9f*remaining));
+            input.throttle=speed/P.ForwardSpeed*Mathf.Clamp01(1f-Mathf.Abs(yaw)/65f);
+            return true;
+        }
+
+        bool ClearWaterLeg(Vector3 delta,float distance)
+        {
+            if(distance<=P.WaterArrivalRadius)return true;
+            var origin=transform.position;origin.y=Datum.LocalSeaY+.35f;
+            int count=Physics.SphereCastNonAlloc(origin,Rhib.Definition.width*.5f,delta/distance,
+                waterLegHits,distance,PhysicsLayers.StaticsMask|PhysicsLayers.ShipsMask,QueryTriggerInteraction.Ignore);
+            // A full buffer is inconclusive, so retain the native route planner.
+            if(count>=waterLegHits.Length)return false;
+            for(int i=0;i<count;i++)
+            {
+                var hit=waterLegHits[i].collider;
+                if(hit!=null&&hit.attachedRigidbody!=ship.rb&&!hit.transform.IsChildOf(transform))return false;
+            }
+            return true;
         }
 
         void CheckStoppedAtShore()

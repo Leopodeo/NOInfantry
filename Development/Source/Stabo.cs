@@ -74,7 +74,7 @@ namespace NOInfantry.Squads
 
         internal static string Request(Aircraft aircraft, bool allowSetDown = true)
         {
-            if (!Supported(aircraft)) return "STABO requires an Ibis or Tarantula.";
+            if (!Supported(aircraft)) return "STABO requires a compatible hover transport.";
             var squad = Attached(aircraft);
             if (squad != null)
                 return allowSetDown ? SetDown(squad, aircraft, false) :

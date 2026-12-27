@@ -28,10 +28,11 @@ internal static Dictionary<int,int> Preview(Aircraft a,DoorOperation op,IEnumera
   var row=rows[winner];result[row.Key]=door;loads[door]+=row.Value;rows.RemoveAt(winner);
  }return result;
 }
-internal static int Pick(Aircraft a,DoorOperation op,Squad s){Dictionary<int,int> plan;int p;if(plans.TryGetValue(a.persistentID.Id,out plan)&&plan.TryGetValue(s.SeatOffset,out p))return p;
+internal static int Pick(Aircraft a,DoorOperation op,Squad s){return PickSeats(a,op,s,s.SeatOffset,s.AliveCount);}
+internal static int PickSeats(Aircraft a,DoorOperation op,Squad s,int seat,int count){Dictionary<int,int> plan;int p;if(plans.TryGetValue(a.persistentID.Id,out plan)&&plan.TryGetValue(seat,out p))return p;
  var doors=DoorRouting.Options(a,op);if(doors.Length==0)throw new InvalidOperationException("No permitted deployment entrance.");
  var load=doors.ToDictionary(d=>d,d=>Squad.Live.Where(t=>t!=null&&t!=s&&t.CarrierId==a.persistentID.Id).Sum(t=>op==DoorOperation.Ground&&t.Mode==SquadMode.Deploying&&t.Deployment!=null&&t.Deployment.Portal==d?t.AliveCount:op==DoorOperation.Air&&t.Mode==SquadMode.Paradropping&&t.Flight!=null&&t.Flight.Portal==d?t.Flight.Waiting:0));
- return doors.OrderBy(d=>load[d]).ThenBy(d=>Distance(a,s.SeatOffset,s.AliveCount,d)).First();
+ return doors.OrderBy(d=>load[d]).ThenBy(d=>Distance(a,seat,count,d)).First();
 }
 internal static int Pickup(Aircraft aircraft,Squad squad)
 {

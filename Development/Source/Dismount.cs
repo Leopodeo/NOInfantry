@@ -27,6 +27,75 @@ namespace NOInfantry.Squads
         private BayDoor[] heldDoors;
         internal RampSurface RampSupport;
         private ExitWalk[] walks;
+        // A QS-46 seat and its own hatch have a fixed relationship. Store
+        // the second row in squad space so movement of a released aircraft
+        // never drags passengers back. Clients infer the row from the same
+        // transmitted seat coordinates, without a new movement packet.
+        private bool divided,wideHatch;
+        private Vector3[] narrowAisle;
+        private Vector3 secondEntry,secondExit,secondFoot;
+        private int opposite;
+        private void BindRows(Squad s,Aircraft a)
+        {
+            if(Portal==0||CabinStarts==null||wideHatch||narrowAisle!=null)return;
+            if(CompactAirTransport.Vepr(a.definition))
+            {
+                narrowAisle=new Vector3[CabinStarts.Length];
+                for(int i=0;i<CabinStarts.Length;i++)
+                {
+                    var seat=a.transform.InverseTransformPoint(s.transform.TransformPoint(CabinStarts[i]));
+                    var step=CompactAirTransport.Passage(a,seat,s.transform.TransformPoint(Entry),false);
+                    narrowAisle[i]=s.transform.InverseTransformPoint(step);
+                }
+                return;
+            }
+            if(!CompactAirTransport.Vandal(a.definition))return;
+            wideHatch=true;
+            if(CargoBayOccupancy.Doors(a)!=6)return;
+            divided=true;
+            Vector3 axis=PathRight;
+            var middle=Entry-axis*(Portal*.47f);
+            for(int i=0;i<CabinStarts.Length;i++)
+                if(Vector3.Dot(CabinStarts[i]-middle,axis)*Portal<0)opposite|=1<<i;
+            secondEntry=Entry-axis*(.94f*Portal);
+            secondExit=Exit-axis*(2.44f*Portal);
+            secondFoot=StepOff-axis*(4.84f*Portal);
+            if(DoorRouting.Geometry(a,-Portal,true,out var inside,out var lip,out var foot,s.Vehicle))
+            {
+                secondEntry=s.transform.InverseTransformPoint(inside);
+                secondExit=s.transform.InverseTransformPoint(lip);
+                secondFoot=s.transform.InverseTransformPoint(foot);
+            }
+        }
+        private bool Across(int i)=>divided&&(opposite&(1<<i))!=0;
+        internal int PortalFor(int i)=>Across(i)?-Portal:Portal;
+        // The entire QS-46 side panel opens. Step straight out of the
+        // assigned seat to the sill, then converge on the checked foot.
+        // Using the central anchor inside the bay walks through seated neighbours.
+        private Vector3 RowShift(int i)
+        {
+            if(!wideHatch||CabinStarts==null)return Vector3.zero;
+            var inner=Across(i)?secondEntry:Entry;
+            return CompactAirTransport.RowShift(CabinStarts[i],inner,PathRight);
+        }
+        private Vector3 EntryFor(int i)=>narrowAisle!=null&&i<narrowAisle.Length?narrowAisle[i]:
+            (Across(i)?secondEntry:Entry)+RowShift(i);
+        private Vector3 ExitFor(int i)=>(Across(i)?secondExit:Exit)+RowShift(i);
+        internal Vector3 FootFor(int i)=>Across(i)?secondFoot:StepOff;
+        private Vector3 Around(int i)
+        {
+            return VandalCorner(FootFor(i),PathRight,PortalFor(i));
+        }
+        private static Vector3 VandalCorner(Vector3 step,Vector3 right,int side) =>
+            step+right*(side*1.15f)+Vector3.Cross(Vector3.up,right).normalized*6f;
+
+        internal static bool ClearFirstLeg(Aircraft a,Vector3 step,int side,out Vector3 corner)
+        {
+            // Validate the same dogleg as the actual walk on both sides.
+            var guess=VandalCorner(step,ParaFlight.Horizontal(a.transform.right).normalized,side);
+            return WalkSurface.GroundNear(guess,null,a,.04f,4f,5f,out corner)&&ClearLeg(step,corner,a);
+        }
+
         internal Vector3?[] LocalFeet;
         internal void SetFoot(Squad s,int i,Vector3 local)
         {
@@ -40,6 +109,8 @@ namespace NOInfantry.Squads
             if(previous==null||previous.BatchId!=BatchId||previous.GroundCarrier!=GroundCarrier||previous.Portal!=Portal)
             {if(previous!=null)previous.CancelPresentation();return;}
             walks=previous.walks;
+            narrowAisle=previous.narrowAisle;wideHatch=previous.wideHatch;divided=previous.divided;opposite=previous.opposite;secondEntry=previous.secondEntry;
+            secondExit=previous.secondExit;secondFoot=previous.secondFoot;
             LocalFeet=previous.LocalFeet;
             nextDoorRefresh=previous.nextDoorRefresh;
             prepRanks=previous.prepRanks;heldDoors=previous.heldDoors;
@@ -54,13 +125,23 @@ namespace NOInfantry.Squads
         internal static bool Supported(Aircraft a)
         {return a!=null&&Transport.Supported(a.definition);}
         internal static bool Enabled(Aircraft a)
-        {return Supported(a)&&!PrimroseCompatibility.Is(a.definition)&&(KarTransport.Is(a.definition)||(Transport.IsIbis(a.definition)?Plugin.AnimatedIbisDismount.Value:Plugin.AnimatedDismount.Value));}
+        {return Supported(a)&&!PrimroseCompatibility.Is(a.definition)&&(KarTransport.Is(a.definition)||(Transport.IsIbis(a.definition)?TransportPolicy.AnimatedIbisDismount:TransportPolicy.AnimatedDismount));}
         internal static BayDoor[] RampDoors(Aircraft a)
         {if(a!=null&&PrimroseCompatibility.Is(a.definition))return PrimroseCompatibility.Doors(a);var cached=DeploymentGeometry.For(a);return cached==null?new BayDoor[0]:cached.Doors;}
         internal static bool TryAnchors(Aircraft a,out Vector3 entry,out Vector3 exit)
         {
             if(a!=null&&PrimroseCompatibility.Is(a.definition))return PrimroseCompatibility.Anchors(a,out entry,out exit);
             if(a!=null&&KarTransport.Is(a.definition))return KarTransport.Anchors(a,out entry,out exit);
+            if(a!=null&&CompactAirTransport.Is(a.definition))
+            {
+                entry=exit=Vector3.zero;
+                int allowed=CargoBayOccupancy.Doors(a);
+                int side=(allowed&2)!=0?-1:1;
+                if(allowed==0||!IbisDoors.Portal(a,side,out var point))return false;
+                entry=point-a.transform.right*(side*.45f);
+                exit=point+a.transform.right*(side*.30f);
+                return true;
+            }
             entry=exit=Vector3.zero;var e=DeploymentGeometry.For(a);
             if(e==null||e.Normal==null||e.Ramp==null||e.Mesh==null)return false;
             entry=e.Normal.position;float rearZ=float.MaxValue;
@@ -91,26 +172,14 @@ namespace NOInfantry.Squads
             return Mathf.Max(.15f,(high-low)*.5f-.32f);
         }
 
-        internal static bool Begin(Squad s,Aircraft carrier)
+        internal static bool Begin(Squad s,Aircraft carrier,int portal)
         {
             if(!s.Server||!Enabled(carrier)||!Transport.GroundSafe(carrier)||s.Mode==SquadMode.Deploying)return false;
-            Vector3 entry,exit,step;int portal=Motorbikes.Is(s.Spec)?0:DoorAssignments.Pick(carrier,DoorOperation.Ground,s);
+            Vector3 entry,exit,step;
             if(Motorbikes.Is(s.Spec)&&!Motorbikes.RampAvailable(carrier))return false;
             if(!DoorRouting.Geometry(carrier,portal,false,out entry,out exit,out step))
             {Plugin.Log.LogWarning(carrier.definition.unitName+" ramp anchors unavailable; retained safe ground deployment.");return false;}
-            if(portal!=0)
-            {
-                Vector3 inside,outside,landing;
-                if(DoorRouting.Geometry(carrier,portal,true,out inside,out outside,out landing))
-                {
-                    float radius=1;for(int i=0;i<s.Members.Length;i++)radius=Mathf.Max(radius,GroundFormation.CompactSlot(i,s.Members.Length).magnitude);
-                    var outward=carrier.transform.right*portal;var tangent=carrier.transform.forward;Vector3 center;
-                    var desired=landing+outward*(radius+8)+tangent*((NextSector(carrier)/3)*Mathf.Max(7,radius*2));
-                    if(WalkSurface.GroundNear(desired,s.Vehicle,carrier,Plugin.GroundHeight.Value,2,3,out center)&&WalkSurface.Free(center,s.Vehicle,carrier))
-                    {var feet=s.Members.Select(m=>m.Part.transform.position).ToArray();var yaw=s.Members.Select(m=>m.Part.transform.rotation).ToArray();s.Vehicle.rb.position=center;s.transform.position=center;Cabin.PreserveWorldPoses(s,feet,yaw);}
-                    else throw new InvalidOperationException("Side-door regroup area blocked; reposition the aircraft.");
-                }
-            }
+            // The chosen exit and the reserved regroup position are a single decision.
             DoorRouting.Open(carrier,portal);
             var cabinStarts=Array.ConvertAll(s.Members,m=>s.transform.InverseTransformPoint(m.Part.transform.position));
             var standing=Array.ConvertAll(s.Members,m=>m.CabinStanding);
@@ -126,8 +195,9 @@ namespace NOInfantry.Squads
                 }
             }
             catch(Exception e){Plugin.Log.LogWarning("Ground cabin layout unavailable; retaining current positions: "+e.Message);}
-            s.Deployment=new Dismount{Portal=portal,Entry=s.transform.InverseTransformPoint(entry),Exit=s.transform.InverseTransformPoint(exit),Started=Time.time,Interval=DeploymentTempo.Duration(Plugin.DismountInterval.Value),Speed=Motorbikes.Is(s.Spec)?3f:DeploymentTempo.Walking,DoorDelay=DefaultDoorDelay,CoverSector=NextSector(carrier),CabinStarts=cabinStarts,Standing=standing,CabinRight=s.transform.InverseTransformDirection(carrier.transform.right)};
+            s.Deployment=new Dismount{Portal=portal,Entry=s.transform.InverseTransformPoint(entry),Exit=s.transform.InverseTransformPoint(exit),Started=Time.time,Interval=DeploymentTempo.Duration(TransportPolicy.DismountInterval),Speed=Motorbikes.Is(s.Spec)?3f:DeploymentTempo.Walking,DoorDelay=DefaultDoorDelay,CoverSector=NextSector(carrier),CabinStarts=cabinStarts,Standing=standing,CabinRight=s.transform.InverseTransformDirection(carrier.transform.right)};
             s.SetMode(SquadMode.Deploying,carrier.persistentID.Id,s.SeatOffset);
+            s.Deployment.BindRows(s,carrier);
             UnloadBatches.Register(s);
             s.ProtectFrom(carrier);
             return true;
@@ -167,6 +237,7 @@ namespace NOInfantry.Squads
             // All ground exit positions are squad-local. PathRight is the carrier's
             // LOCAL right axis expressed in squad space. Never use world X to
             // decide which direction a left/right covering guard should take.
+            if(divided)return Around(member)+PathRight*(PortalFor(member)*1.75f);
             return StepOff+ExitRight*(GuardSides[member]*(HotDrop?5.5f:2.8f))+RearDirection*(HotDrop?2.2f:1.1f);
         }
         private Vector3 TrailPoint(int member)
@@ -177,14 +248,14 @@ namespace NOInfantry.Squads
             return path/Mathf.Max(.1f,Speed);
         }
         private float AssemblyDistance(Squad squad,int member)
-        {var goal=GroundFormation.DeploymentSlot(squad,member);return RampDistance+(HotDrop?Vector3.Distance(StepOff+ExitRight*(LaneOffset(squad,member)*1.8f),TrailPoint(member))+Vector3.Distance(TrailPoint(member),goal):Vector3.Distance(StepOff,goal));}
+        {var goal=GroundFormation.DeploymentSlot(squad,member);if(divided)return RampDistance+Vector3.Distance(FootFor(member),Around(member))+Vector3.Distance(Around(member),goal);return RampDistance+(HotDrop?Vector3.Distance(StepOff+ExitRight*(LaneOffset(squad,member)*1.8f),TrailPoint(member))+Vector3.Distance(TrailPoint(member),goal):Vector3.Distance(StepOff,goal));}
         private float Distance(int member){return Ready&&ReleaseTimes!=null&&ReleaseTimes[member]>=0?Mathf.Max(0,Time.time-ReleaseTimes[member])*Speed:0;}
         internal float CabinLength(int member)
         {
             if(CabinStarts==null)return 0;
-            float lane=GuardSides!=null&&member<GuardSides.Length&&GuardSides[member]!=0?
+            float lane=!wideHatch&&narrowAisle==null&&GuardSides!=null&&member<GuardSides.Length&&GuardSides[member]!=0?
                 GuardSides[member]*Mathf.Clamp(RampClearance*.70f,.12f,.55f):0f;
-            return Cabin.WalkLength(CabinStarts[member],Entry+ExitRight*lane,PathRight);
+            return Cabin.WalkLength(CabinStarts[member],EntryFor(member)+ExitRight*lane,PathRight);
         }
         internal Vector3 ExitRight{get{var delta=Exit-Entry;delta.y=0;return Portal==0?PathRight:Vector3.Cross(delta.normalized,Vector3.up);}}
         internal Vector3 PathRight {get{return CabinRight.sqrMagnitude>.01f?CabinRight:Vector3.Cross(Vector3.up,Exit-Entry).normalized;}}
@@ -202,7 +273,7 @@ namespace NOInfantry.Squads
         {return Standing!=null&&Standing[member]?1f:!Ready?PreparationStand(member):Ready?Mathf.Clamp01((Time.time-WalkStart(member))/Mathf.Max(.01f,StandDuration(member))):0f;}
         internal float RampDistance {get{return Vector3.Distance(Entry,Exit)+Vector3.Distance(Exit,StepOff);}}
         private float CoverDistance(int member)
-        {return RampDistance+Vector3.Distance(StepOff,GuardPoint(member));}
+        {return RampDistance+Vector3.Distance(FootFor(member),GuardPoint(member));}
         internal bool Covering(int member)
         {return Ready&&GuardSides!=null&&GuardSides[member]!=0&&(RegroupAt<0||Time.time<RegroupAt)&&Distance(member)>=CoverDistance(member);}
         internal bool Outside(int member){return Ready&&ReleaseTimes!=null&&ReleaseTimes[member]>=0&&Time.time>=ReleaseTimes[member]&&Distance(member)>=RampDistance;}
@@ -218,26 +289,35 @@ namespace NOInfantry.Squads
         {return Enumerable.Range(0,squad.Members.Length).Count(i=>!squad.Members[i].Model.Dead&&squad.Members[i].Part.hitPoints>0&&!Outside(i));}
         private static bool ClearLeg(Vector3 from,Vector3 to,Aircraft carrier)
         {
-            int steps=Mathf.Max(1,Mathf.CeilToInt(Vector2.Distance(new Vector2(from.x,from.z),new Vector2(to.x,to.z))));Vector3 previous=Vector3.zero;
-            for(int step=0;step<=steps;step++)
+            // Preflight previously compared points a metre apart to a fixed .65 m
+            // rise. It could refuse a continuous deck slope that every walker fits.
+            // Use the same supported short steps, blockers and exact foot height
+            // that the live walk will use, including on the far side of the pad.
+            if(!WalkSurface.GroundNear(from,null,carrier,.04f,1.3f,2.4f,out var foot)||
+               !WalkSurface.Free(foot,null,carrier))return false;
+            int legs=Mathf.Max(1,Mathf.CeilToInt(ParaFlight.Horizontal(to-from).magnitude/19f));
+            for(int j=1;j<=legs;j++)
             {
-                Vector3 point=Vector3.Lerp(from,to,(float)step/steps),ground;
-                if(!WalkSurface.Ground(point,null,carrier,.04f,out ground)||!WalkSurface.Free(ground,null,carrier))return false;
-                if(step>0&&(Mathf.Abs(ground.y-previous.y)>.65f||!WalkSurface.Segment(previous,ground,null,carrier)))return false;
-                previous=ground;
+                var goal=Vector3.Lerp(from,to,(float)j/legs);
+                if(!WalkSurface.Step(foot,goal,null,carrier,.04f,out var end))return false;
+                foot=end;
             }
-            return true;
+            return WalkSurface.Free(foot,null,carrier)&&Mathf.Abs(foot.y-to.y)<2.5f;
         }
         internal static bool ClearAssemblyPaths(Aircraft carrier,Vector3 staging,int members)
         {
             Vector3 entry,exit;if(!TryAnchors(carrier,out entry,out exit))return false;
+            return ClearAssemblyFrom(carrier,exit,staging,members,0);
+        }
+        internal static bool ClearAssemblyFrom(Aircraft carrier,Vector3 exit,Vector3 staging,int members,int portal)
+        {
             var rotation=Quaternion.Euler(0,carrier.transform.eulerAngles.y,0);
             for(int member=0;member<members;member++)
             {
                 Vector3 end=staging+rotation*GroundFormation.CompactSlot(member,members);
                 if(!ClearLeg(exit,end,carrier))return false;
             }
-            foreach(int side in new[]{-1,1})if(!ClearLeg(exit,exit+rotation*new Vector3(side*2.8f,0,-1.8f),carrier))return false;
+            if(portal==0&&Transport.HotDrop(carrier))for(int side=-1;side<=1;side+=2)if(!ClearLeg(exit,exit+rotation*new Vector3(side*2.8f,0,-1.8f),carrier))return false;
             return true;
         }
         internal static Vector3 Point(Vector3 entry,Vector3 exit,Vector3 destination,float distance,out Vector3 direction)
@@ -273,7 +353,7 @@ namespace NOInfantry.Squads
         internal void PrepareTurns(Squad squad)
         {
             TurnSeconds=new float[squad.Members.Length];
-            for(int i=0;i<squad.Members.Length;i++){Vector3 direction;Cabin.Walk(CabinStarts[i],Entry+ExitRight*LaneOffset(squad,i),PathRight,0,out direction);direction.y=0;TurnSeconds[i]=direction.sqrMagnitude<.001f?0:Vector3.Angle(squad.Members[i].Part.transform.forward,squad.transform.TransformDirection(direction))/180f+.08f;}
+            for(int i=0;i<squad.Members.Length;i++){Vector3 direction;Cabin.Walk(CabinStarts[i],EntryFor(i)+ExitRight*LaneOffset(squad,i),PathRight,0,out direction);direction.y=0;TurnSeconds[i]=direction.sqrMagnitude<.001f?0:Vector3.Angle(squad.Members[i].Part.transform.forward,squad.transform.TransformDirection(direction))/180f+.08f;}
         }
         private void PrepareCabin(Squad squad, bool hiddenCabin)
         {
@@ -294,16 +374,27 @@ namespace NOInfantry.Squads
                 }
                 if(prepRanks[i]<0)continue;
                 float stand=PreparationStand(i),walk=Mathf.Max(0,Time.time-Started-prepRanks[i]*.35f-DeploymentTempo.Duration(.8f)-.8f)*Speed;
-                float side=Vector3.Dot(CabinStarts[i]-Entry,PathRight)<0?-1:1;var rear=Exit-Entry;rear.y=0;rear=rear.sqrMagnitude>.01f?rear.normalized:-Vector3.forward;var threshold=Entry-rear*.65f;Vector3 direction;
+                float side=Vector3.Dot(CabinStarts[i]-Entry,PathRight)<0?-1:1;var rear=Exit-Entry;rear.y=0;rear=rear.sqrMagnitude>.01f?rear.normalized:-Vector3.forward;var threshold=wideHatch||narrowAisle!=null?EntryFor(i):Entry-rear*.65f;Vector3 direction;
                 m.Part.transform.localPosition=Cabin.Walk(CabinStarts[i],threshold,PathRight,walk,out direction);direction.y=0;
                 if(stand>=1&&direction.sqrMagnitude>.001f)m.Part.transform.localRotation=Quaternion.RotateTowards(m.Part.transform.localRotation,Quaternion.LookRotation(direction),240*Time.deltaTime);
                 SoldierModel.Animate(m.Model,walk*4,stand<1||walk<=0?0:1,false,false);
             }
         }
         private float LaneOffset(Squad squad,int i)
-        {return GuardSides[i]!=0?GuardSides[i]*Mathf.Clamp(RampClearance*.70f,.12f,.55f):ExitFlow.GroundOffset(squad.Vehicle.persistentID.Id,BatchId,i,Plugin.GroundExitSpread.Value,RampClearance);}
+        {return wideHatch||narrowAisle!=null?0f:GuardSides[i]!=0?GuardSides[i]*Mathf.Clamp(RampClearance*.70f,.12f,.55f):ExitFlow.GroundOffset(squad.Vehicle.persistentID.Id,BatchId,i,TransportPolicy.GroundExitSpread,RampClearance);}
         private Vector3 GroundPath(Squad s,int i,Vector3 goal,float distance,float lane,out Vector3 direction,bool guard)
         {
+            if(wideHatch||narrowAisle!=null)
+            {
+                var lip=ExitFor(i);var inside=EntryFor(i);var floor=FootFor(i);
+                if(distance<RampDistance)
+                {
+                    var path=Vector3.Distance(inside,lip)+Vector3.Distance(lip,floor);
+                    return ExitFlow.GroundPoint(inside,lip,floor,goal,path*distance/Mathf.Max(.1f,RampDistance),0,out direction);
+                }
+                if(guard||!divided){direction=(goal-floor).normalized;return Vector3.MoveTowards(floor,goal,distance-RampDistance);}
+                return Point(floor,Around(i),goal,distance-RampDistance,out direction);
+            }
             if(!HotDrop||guard)return ExitFlow.GroundPoint(Entry,Exit,StepOff,goal,distance,lane,out direction,guard);
             var trail=TrailPoint(i);
             if(distance<RampDistance)return ExitFlow.GroundPoint(Entry,Exit,StepOff,trail,distance,lane,out direction,false);
@@ -330,6 +421,7 @@ namespace NOInfantry.Squads
                 if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out remoteUnit))
                 {
                     var remoteCarrier=remoteUnit as Aircraft;
+                    if(remoteCarrier!=null&&!wideHatch&&narrowAisle==null)BindRows(s,remoteCarrier);
                     if(remoteCarrier!=null&&Portal==0&&GameManager.IsLocalAircraft(remoteCarrier))
                     {
                         // The owning client must unlatch and hold its own physical AeroPart.
@@ -339,7 +431,7 @@ namespace NOInfantry.Squads
                     }
                     if(remoteCarrier!=null&&Time.time>=nextDoorRefresh)
                     {
-                        if(Portal!=0)IbisDoors.Hold(remoteCarrier,Portal);
+                        if(Portal!=0)DoorRouting.Open(remoteCarrier,Portal);
                         else foreach(var door in RampDoors(remoteCarrier))if(!(door is CargoRamp))door.OpenDoor(3f);
                         nextDoorRefresh=Time.time+1;
                     }
@@ -370,7 +462,7 @@ namespace NOInfantry.Squads
                         {int seat=Transport.ReturnSeat(carrier,s);s.Deployment=null;s.SetMode(SquadMode.Carried,carrier.persistentID.Id,seat);RecoveredCargo.Sync();return;}
                         Finish(s);Plugin.Log.LogWarning("Dismount interrupted before aircraft clearance; legacy staging recovery used. Remain landed until the all-clear notice.");return;
                     }
-                    if(Portal==0){if(heldDoors==null)heldDoors=RampDoors(carrier);Transport.HoldDeploymentDoors(heldDoors);}else IbisDoors.Hold(carrier,Portal);
+                    if(Portal==0){if(heldDoors==null)heldDoors=RampDoors(carrier);Transport.HoldDeploymentDoors(heldDoors);}else DoorRouting.Open(carrier,Portal);
                     if(!Ready)UnloadBatches.Prepare(s,carrier);
                 }
                 else heldDoors=null;
@@ -407,7 +499,7 @@ namespace NOInfantry.Squads
                 float rampOffset=LaneOffset(s,i);
                 bool regrouping=guard&&RegroupAt>=0&&Time.time>=RegroupAt;
                 bool inCabin=Time.time<ReleaseTimes[i]&&CabinStarts!=null;
-                var p=inCabin?Cabin.Walk(CabinStarts[i],Entry+(guard?ExitRight*rampOffset:Vector3.zero),PathRight,
+                var p=inCabin?Cabin.Walk(CabinStarts[i],EntryFor(i)+(guard?ExitRight*rampOffset:Vector3.zero),PathRight,
                     Mathf.Max(0,Time.time-WalkStart(i)-StandDuration(i)-TurnDuration(i))*Speed,out direction):
                     regrouping?Vector3.MoveTowards(cover,destination,Mathf.Max(0,Time.time-RegroupAt)*Speed):
                     GroundPath(s,i,cover,distance,rampOffset,out direction,guard);
@@ -434,7 +526,7 @@ namespace NOInfantry.Squads
                 if(!inCabin&&(regrouping||distance>=RampDistance))
                 {
                     new PersistentID{Id=s.CarrierId}.TryGetUnit(out Unit carrier);
-                    var point=walks[i].Advance(s,i,!guard||regrouping,carrier,s.transform.TransformPoint(StepOff),
+                    var point=walks[i].Advance(s,i,!guard||regrouping,carrier,s.transform.TransformPoint(FootFor(i)),
                         s.transform.TransformPoint(p),s.transform.TransformPoint(regrouping?destination:cover),
                         Speed*Time.deltaTime*1.25f,Covering(i)||ready&&m.Turret.GetTarget()!=null,ref arrived,ref direction);
                     p=s.transform.InverseTransformPoint(point);

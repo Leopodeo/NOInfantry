@@ -162,6 +162,7 @@ namespace NOInfantry.Squads
             foreach(var query in pending)query.Cancelled=true;
             pending.Clear();cursor=0;
             GroundAircraftClearance.Reset();
+            WalkSurface.ClearOwners();
         }
         internal static Query Request(Unit owner,Vector3 start,Vector3 goal,float radius,float offset,Unit carrier=null,Func<Vector3,bool> corridor=null,bool shortWalk=false,bool refine=false)
         {var query=new Query(owner,start.ToGlobalPosition(),goal.ToGlobalPosition(),radius,offset,carrier,corridor,shortWalk,refine);pending.Add(query);return query;}

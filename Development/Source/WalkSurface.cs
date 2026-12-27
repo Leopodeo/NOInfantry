@@ -13,20 +13,63 @@ namespace NOInfantry.Squads
         private static readonly RaycastHit[] supportHits=new RaycastHit[48];
         internal static int Mask{get{return PhysicsLayers.StaticsMask|PhysicsLayers.ShipsMask|PhysicsLayers.DefaultMask;}}
         internal static Unit Owner(Collider collider)
-        {var part=collider.GetComponentInParent<UnitPart>();return part!=null?part.parentUnit:collider.GetComponentInParent<Unit>();}
+        {
+            if(collider==null)return null;
+            // Many feet hit the same terrain, apron or street mesh in a
+            // simulation step. Cache only hierarchy lookups, never the position,
+            // collision result, destruction flags or dynamic occupancy of a tile.
+            int slot=collider.GetInstanceID()&255;
+            ref var entry=ref owners[slot];int frame=Time.frameCount;
+            if(entry.Frame==frame&&ReferenceEquals(entry.Shape,collider)&&
+               (ReferenceEquals(entry.Parent,null)||entry.Parent!=null))return entry.Parent;
+            var part=collider.GetComponentInParent<UnitPart>();
+            var unit=part!=null?part.parentUnit:collider.GetComponentInParent<Unit>();
+            entry.Frame=frame;entry.Shape=collider;entry.Parent=unit;
+            return unit;
+        }
+        private struct OwnerEntry {internal Collider Shape;internal Unit Parent;internal int Frame;}
+        private static readonly OwnerEntry[] owners=new OwnerEntry[256];
         internal static bool Ignore(Collider collider,Unit owner,Unit carrier)
-        {var unit=Owner(collider);var pilot=unit as PilotDismounted;return unit!=null&&(unit==owner||unit==carrier||unit.GetComponent<Squad>()!=null||pilot!=null&&(CSAR.Controlled(pilot)||SFRescue.Controlled(pilot)));}
+        {return IgnoredUnit(Owner(collider),owner,carrier);}
+        internal static void ClearOwners()=>System.Array.Clear(owners,0,owners.Length);
+        private static bool IgnoredUnit(Unit unit,Unit owner,Unit carrier)
+        {return unit!=null&&(unit==owner||unit==carrier||unit.TryGetComponent<Squad>(out _)||
+            unit is PilotDismounted pilot&&(CSAR.Controlled(pilot)||SFRescue.Controlled(pilot)));}
+        private static float lastSlope=float.NaN,normalY,steepest;
+        private static void Slope()
+        {
+            float grade=Plugin.InfantrySlopeLimit.Value;
+            if(lastSlope==grade)return;
+            lastSlope=grade;
+            normalY=Mathf.Cos(grade*Mathf.Deg2Rad);steepest=Mathf.Tan(grade*Mathf.Deg2Rad);
+        }
+        // A stock pad has a ring of short, bevelled approach triangles. Some
+        // are slightly steeper than open terrain, but no steeper than a supported
+        // step. Give only a low flight-deck apron a small slope allowance. A wall,
+        // upper roof, obstacle or unconnected layer still fails the capsule tests.
+        private static bool SupportedGrade(RaycastHit hit, Unit owner)
+        {
+            Slope();float grade=lastSlope;
+            if(hit.normal.y+.00001f>=normalY)return true;
+            if(!(owner is Building structure)||hit.normal.y<Mathf.Cos(Mathf.Min(55f,grade+5f)*Mathf.Deg2Rad))return false;
+            var hangar=structure.GetComponentInChildren<Hangar>();
+            var deck=hangar==null?null:hangar.GetSpawnTransform();
+            if(deck==null)return false;
+            float below=deck.position.y-hit.point.y;
+            return below>=-.05f&&below<=2.25f;
+        }
         internal static bool Ground(Vector3 guess,Unit owner,Unit carrier,float offset,out Vector3 point)
         {
             point=guess;float closest=float.MaxValue;RaycastHit best=default(RaycastHit);
             int count=Physics.RaycastNonAlloc(guess+Vector3.up*4,Vector3.down,rayHits,12,Mask,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)
             {
-                var hit=rayHits[i];if(Ignore(hit.collider,owner,carrier))continue;
-                var unit=Owner(hit.collider);if(unit is Aircraft||unit is GroundVehicle||WalkerClearance.Wreck(hit.collider))continue;
+                var hit=rayHits[i];var shape=hit.collider;if(!shape)continue;
+                var unit=Owner(shape);
+                if(unit is Aircraft||unit is GroundVehicle||IgnoredUnit(unit,owner,carrier)||WalkerClearance.Wreck(shape))continue;
                 if(hit.distance<closest){closest=hit.distance;best=hit;}
             }
-            if(closest==float.MaxValue||best.point.y<Datum.LocalSeaY-.05f||best.normal.y+.00001f<Mathf.Cos(Plugin.InfantrySlopeLimit.Value*Mathf.Deg2Rad))return false;
+            if(closest==float.MaxValue||best.point.y<Datum.LocalSeaY-.05f||!SupportedGrade(best,Owner(best.collider)))return false;
             point=best.point+Vector3.up*offset;return true;
         }
         // Select support near the soldier's ACTUAL foot elevation, not the
@@ -38,11 +81,12 @@ namespace NOInfantry.Squads
             int count=Physics.RaycastNonAlloc(guess-Vector3.up*offset+Vector3.up*(maxRise+.15f),Vector3.down,rayHits,maxRise+maxDrop+.3f,Mask,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)
             {
-                var hit=rayHits[i];if(hit.collider==null||Ignore(hit.collider,owner,carrier))continue;
-                var unit=Owner(hit.collider);if(unit is Aircraft||unit is GroundVehicle||WalkerClearance.Wreck(hit.collider))continue;
+                var hit=rayHits[i];var shape=hit.collider;if(!shape)continue;
+                var unit=Owner(shape);
+                if(unit is Aircraft||unit is GroundVehicle||IgnoredUnit(unit,owner,carrier)||WalkerClearance.Wreck(shape))continue;
                 float delta=hit.point.y+offset-guess.y;
                 if(delta>maxRise+.02f||delta< -maxDrop-.02f||hit.point.y<Datum.LocalSeaY-.05f||
-                    hit.normal.y+.00001f<Mathf.Cos(Plugin.InfantrySlopeLimit.Value*Mathf.Deg2Rad))continue;
+                    !SupportedGrade(hit,unit))continue;
                 float distance=highest?hit.distance:Mathf.Abs(delta);
                 if(distance<bestDistance){bestDistance=distance;point=hit.point+Vector3.up*offset;found=true;}
             }
@@ -127,6 +171,23 @@ namespace NOInfantry.Squads
         // when they cut into the standing capsule. A walker could step straight
         // back into the hull immediately after escaping. Test the union once
         // and retain the original curb allowance for terrain and low scenery.
+        private static bool ClearStride(Vector3 from,Vector3 to,Unit owner,Unit carrier,float run)
+        {
+            // Conservative broad phase for a short ordinary step. The larger
+            // capsule encloses BOTH the .29 m horizontal sweep at chest height
+            // and the destination body. Even a single potential obstacle falls
+            // back to the exact checks below (including curbs and wrecks).
+            Vector3 bottom=(from+to)*.5f;
+            Vector3 top=bottom;
+            bottom.y=Mathf.Min(to.y+.50f,from.y+.90f);
+            top.y=Mathf.Max(to.y+1.75f,from.y+.90f);
+            int n=Physics.OverlapCapsuleNonAlloc(bottom,top,.292f+run*.5f,overlaps,Mask,QueryTriggerInteraction.Ignore);
+            if(n>=overlaps.Length)return false;
+            for(int i=0;i<n;++i)
+                if(!Ignore(overlaps[i],owner,carrier))return false;
+            return true;
+        }
+
         private static bool StepClear(Vector3 point,Unit owner,Unit carrier)
         {
             int n=Physics.OverlapCapsuleNonAlloc(point+Vector3.up*.5f,point+Vector3.up*1.75f,.29f,overlaps,Mask,QueryTriggerInteraction.Ignore);
@@ -230,7 +291,7 @@ namespace NOInfantry.Squads
             // a long ray enough to jump onto an unrelated roof or lower bridge.
             if(distance>24f)return false;
             int samples=Mathf.Max(1,Mathf.CeilToInt(distance/.30f));
-            float grade=Mathf.Tan(Plugin.InfantrySlopeLimit.Value*Mathf.Deg2Rad);
+            Slope();float grade=steepest;
             Vector3 last=from;
             for(int i=1;i<=samples;i++){
                 var at=from+horizontal*((float)i/samples);at.y=last.y;Vector3 support;
@@ -238,9 +299,10 @@ namespace NOInfantry.Squads
                 // Validate the same rounded coordinate the walker will store.
                 // A tangent pose rounded into a wall cannot start another step.
                 if(i==samples)support=support.ToGlobalPosition().ToLocalPosition();
-                if(!StepClear(support,owner,carrier))return false;
                 float run=new Vector2(support.x-last.x,support.z-last.z).magnitude;
                 float rise=support.y-last.y;bool lip=Mathf.Abs(rise)>run*grade+.025f;
+                if(!lip&&ClearStride(last,support,owner,carrier,run)){last=support;continue;}
+                if(!StepClear(support,owner,carrier))return false;
                 if(lip){
                     // A real, low upward curb is permitted with body clearance.
                     // Both directions need nearby physical support; gaps and tall ledges fail.

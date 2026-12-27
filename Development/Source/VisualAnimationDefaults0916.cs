@@ -6,7 +6,7 @@ namespace NOInfantry.Squads
     internal static class VisualAnimationDefaults0916
     {
         internal const float Distance=5000f;
-        internal const int WalkFrames=12;
+        internal const int WalkFrames=20;
         private const double Turn=2*Math.PI;
         internal static int WalkPoseIndex(float phase,float movement)
         {

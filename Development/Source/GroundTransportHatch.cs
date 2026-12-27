@@ -8,6 +8,9 @@ namespace NOInfantry.Squads
     {
         internal const float OpeningSeconds = .82f;
         private const float OpenAngle = -117f;
+        private HullAperture opening;
+        private MeshCollider chassis;
+        private bool inspected;
         private Transform hinge, surround;
         private MeshRenderer surroundRenderer, rampRenderer;
         private MaterialPropertyBlock paintBlock;
@@ -82,6 +85,8 @@ namespace NOInfantry.Squads
         {
             var mesh = collider.sharedMesh;
             if (mounts.TryGetValue(mesh, out var saved)) return saved;
+            if(HullAperture.Measured(collider,out var measured))
+            {mounts[mesh]=measured;return measured;}
             var bounds = mesh.bounds;
             bool tracked = carrier.definition.jsonKey.StartsWith("Linebreaker_");
             float bottom = Mathf.Lerp(bounds.min.y, bounds.max.y, tracked ? .31f : .28f);
@@ -225,8 +230,9 @@ namespace NOInfantry.Squads
 
         private void Build(MeshCollider hull, Mount mount)
         {
-            // The closed visual uses the original painted hull. Show the
-            // animated overlay only while the rear access is opening or open.
+            // Defer reading any GPU buffers until this particular model opens.
+            // Unsupported third-party bodies keep the conservative generic hatch.
+            chassis=hull;
             float width = mount.Width;
             float height = mount.Height;
             closedAngle = mount.Tilt;
@@ -287,7 +293,6 @@ namespace NOInfantry.Squads
             }));
             rampRenderer=panel;
             panel.transform.localScale = new Vector3(width, height, 1f);
-            RefreshPaint();
             surround.gameObject.SetActive(false);
             hinge.gameObject.SetActive(false);
         }
@@ -378,21 +383,48 @@ namespace NOInfantry.Squads
             if(rampRenderer!=null)rampRenderer.SetPropertyBlock(paintBlock);
         }
 
-        private void OnDestroy(){if(paintAtlas!=null)Destroy(paintAtlas);}
+        private void OnDestroy()
+        {
+            opening?.Dispose();
+            if(paintAtlas!=null)Destroy(paintAtlas);
+            if(hinge)Destroy(hinge.gameObject);
+            if(surround)Destroy(surround.gameObject);
+        }
 
         private void LateUpdate()
         {
             if (hinge == null || carrier == null) return;
-            if (carrier.disabled) { enabled = false; return; }
+            if (carrier.disabled)
+            {
+                opening?.Animate(0,closedAngle);
+                hinge.gameObject.SetActive(false);
+                surround.gameObject.SetActive(false);
+                enabled=false;return;
+            }
             float target = Time.time < openUntil ? 1f : 0f;
-            if((target>0f||Fraction>0f)&&Time.unscaledTime>=refreshPaintAt){refreshPaintAt=Time.unscaledTime+.55f;RefreshPaint();}
+            if(!inspected&&target>0&&chassis)
+            {
+                inspected=true;
+                opening=HullAperture.Prepare(chassis);
+                if(opening!=null)
+                {
+                    surroundRenderer.enabled=false;
+                    rampRenderer.GetComponent<MeshFilter>().sharedMesh=TroopBayDetail.Tread;
+                }
+            }
+            if(opening==null&&(target>0f||Fraction>0f)&&Time.unscaledTime>=refreshPaintAt){refreshPaintAt=Time.unscaledTime+.55f;RefreshPaint();}
             if (Fraction == target) return;
             bool fullyClosed=Fraction<=0;
             if(fullyClosed&&target>0)FieldAudio.Play(Recording.HatchOpen,hinge.position,FieldAudio.Bus.Hardware,.56f,66f,.92f,.075f);
             Fraction = Mathf.MoveTowards(Fraction, target, Time.deltaTime / (target > 0f ? OpeningSeconds : .94f));
-            hinge.localRotation = Quaternion.Euler(Mathf.SmoothStep(closedAngle,openAngle,Fraction),0f,0f);
+            float angle=Mathf.SmoothStep(closedAngle,openAngle,Fraction);
+            opening?.Animate(Fraction,angle);
+            bool slide=opening!=null&&opening.SideHinge;
+            hinge.localRotation=Quaternion.Euler(slide?openAngle:angle,0f,0f);
             var size=rampRenderer.transform.localScale;
-            size.y=Mathf.SmoothStep(panelHeight,extendedHeight,Fraction);
+            // Twin outward-swing doors use a sliding tread, not a second door.
+            size.y=slide?extendedHeight*Mathf.Max(.002f,Mathf.SmoothStep(0f,1f,
+                Mathf.InverseLerp(.23f,1f,Fraction))):Mathf.SmoothStep(panelHeight,extendedHeight,Fraction);
             rampRenderer.transform.localScale=size;
             if(!fullyClosed&&Fraction==0f)FieldAudio.Play(Recording.HatchClose,hinge.position,FieldAudio.Bus.Hardware,.72f,88f,.94f,.065f);
             if(Fraction==0f){hasLanding=false;openAngle=OpenAngle;extendedHeight=panelHeight;}

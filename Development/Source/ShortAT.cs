@@ -32,11 +32,12 @@ namespace NOInfantry.Squads
         }
         internal static void Add(Squad squad,Turret rifle,Turret at,Turret aa)
         {
-            if(FieldEmplacements.Crew(squad.Spec))return;
+            if(FieldEmplacements.Crew(squad.Spec)||squad.Spec.Key==FieldSpotter.Key)return;
             bool specialist=squad.Members.Any(m=>m.Role==Role.AntiTank||m.Role==Role.GuidedAntiTank||m.Role==Role.Manpads);
             for(int i=0;i<squad.Members.Length;i++)
             {
                 var member=squad.Members[i];
+                if(member.Role==Role.Mortar&&SupportTeams.Cannon(squad.Spec)){AddMember(squad,member,at);continue;}
                 if(squad.Spec.Key=="PARATROOPER"&&i<2&&member.Role==Role.Rifle){AddMember(squad,member,at,true);continue;}
                 if(member.Role==Role.Grenadier||member.Role==Role.Demolition)
                 {AddMember(squad,member,rifle);continue;}
@@ -83,6 +84,7 @@ namespace NOInfantry.Squads
             foreach(var station in F.Get<WeaponStation[]>(turret,"weaponStations"))
             {station.WeaponInfo=weapon.info;station.Turrets=new List<Turret>();foreach(var w in station.Weapons)w.attachedUnit=squad.Vehicle;}
             member.Secondary=weapon;member.SecondaryTurret=turret;
+            InfantryTurretIndex.Register(member);
         }
         internal static void Configure(Gun gun,Transform elevation,int rounds,bool light=false)
         {
@@ -134,9 +136,15 @@ namespace NOInfantry.Squads
     {
         private static bool Prefix(Turret __instance,Unit __0,ref float __1)
         {
+            // Non-launcher primaries make up the bulk of assessments. Unity
+            // allocates a managed string whenever Object.name is requested.
+            bool registered=InfantryTurretIndex.Registered(__instance,out var member);
+            if(registered&&member.SecondaryTurret!=__instance)return true;
             if(__instance.name!="Secondary launcher")return true;
-            var s=__instance.GetComponentInParent<Squad>();var member=s==null?null:s.Members.FirstOrDefault(m=>m.SecondaryTurret==__instance);
-            if(member!=null&&!(member.Secondary is DemolitionWeapon)&&LauncherLoadout.Appropriate(member,__0)&&ManpadsCoordination.Allows(s,member,__0))return true;
+            if(!registered)member=InfantryTurretIndex.Find(__instance);
+            if(member!=null&&member.SecondaryTurret!=__instance)member=null;
+            var s=member?.Owner;
+            if(member!=null&&!CannonRules.IsLauncher(member)&&!(member.Secondary is DemolitionWeapon)&&LauncherLoadout.Appropriate(member,__0)&&ManpadsCoordination.Allows(s,member,__0))return true;
             __1=0;return false;
 
         }

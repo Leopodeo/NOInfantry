@@ -101,7 +101,7 @@ namespace NOInfantry.Squads
             byte action=bytes[4];
             if(action==ReleaseSupply||action==ReleaseSupplyAtContact)
             {
-                if(bytes.Length!=22||player.Aircraft==null||player.Aircraft.HQ.Value!=player.HQ||
+                if(bytes.Length!=22||!SquadNet.Controls(player,player.Aircraft)||
                     player.Aircraft.persistentID.Id!=BitConverter.ToUInt32(bytes,5))return result;
                 using var reader=new BinaryReader(new MemoryStream(bytes,10,12));
                 result.Requested=1;
@@ -111,7 +111,7 @@ namespace NOInfantry.Squads
             }
             if(action==SupplyPoint||action==ClearSupplyPoint)
             {
-                if(bytes.Length!=(action==SupplyPoint?17:5))return result;
+                if(bytes.Length!=(action==SupplyPoint?17:5)||!SquadNet.Controls(player,player.Aircraft))return result;
                 using var reader=new BinaryReader(new MemoryStream(bytes,5,bytes.Length-5));
                 GlobalPosition? mark=action==SupplyPoint?SupplyGlideDelivery.ReadPoint(reader):null;
                 result.Requested=1;

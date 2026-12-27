@@ -53,10 +53,9 @@ namespace NOInfantry.Squads
             RecoveredCargo.Sync();await UniTask.Delay(300,ignoreTimeScale:true);
             var slot=a.GetComponentsInChildren<RecoveredCargo>(true).Single(c=>c.Squad==team);
             var station=slot.Station;Check(station!=null&&slot.Available&&station.Cargo&&station.GetAmmoTotal()==1,"Passenger selector not registered");
-            bool originalThrows=false;try{station.GetNextCargo();}catch(InvalidCastException){originalThrows=true;}
-            Check(originalThrows,"Native cast no longer reproduces reported condition");
+            Check(station.GetNextCargo()==null,"A living passenger must not return to native cargo inventory");
             Check(RecoveredPassengerReadout0911.DisplayDefinition(station)==passengerDef,"Passenger readout definition is not original identity");
-            Note("PASS original native cast reproduces, physical pickup complete; passenger readout resolves native squad definition without cast.");
+            Note("PASS native inventory skips the living passenger. The HUD resolves the squad without a cast.");
             a.weaponManager.SetActiveStation(station.Number);
             Check(F.Get<WeaponStation>(a.weaponManager,"currentWeaponStation")==station,"Native passenger station did not become selected");
             var hud=UnityEngine.Object.FindObjectsOfType<WeaponStatus>(true).FirstOrDefault(x=>x!=null&&F.Get<TMP_Text>(x,"nameText")!=null);

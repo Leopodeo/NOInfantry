@@ -428,7 +428,7 @@ namespace NOInfantry.Squads
     {
         internal const byte LaunchKind = 44, StateKind = 45;
         internal const string NoReachableContact = "No clear and reachable supply landing zone near the selected contact.";
-        private const byte PointState=1,Released=2,Finished=3,Ammo=4,Rollout=5;
+        private const byte PointState=1,Released=2,Finished=3,Ammo=4,Rollout=5,Observed=6;
         private const int MaxFlights = 48;
         private static readonly Dictionary<Aircraft, GlobalPosition> points = new();
         private static readonly List<SupplyGlideFlight> flying = new();
@@ -436,12 +436,18 @@ namespace NOInfantry.Squads
         private readonly struct FlightState
         {
             internal readonly SupplyGlidePath Path;
-            internal readonly float Age, Received;
-            internal FlightState(SupplyGlidePath path,float age){Path=path;Age=age;Received=Time.time;}
+            internal readonly float Age, Received, Terminal, JetTime;
+            internal readonly uint NetId;
+            internal FlightState(SupplyGlidePath path,float age,uint netId=0,float terminal=0,float jetTime=0)
+            {
+                Path=path;Age=age;Received=Time.time;
+                NetId=netId;Terminal=terminal;JetTime=jetTime;
+            }
         }
         private static readonly Dictionary<uint,FlightState> awaitingUnit=new();
         private static readonly List<uint> processed=new();
         private static bool missionActive;
+        private static float nextObservers,nextBinding;
 
         internal static bool TryGetPoint(Aircraft carrier, out GlobalPosition point) => points.TryGetValue(carrier, out point);
 
@@ -611,9 +617,11 @@ namespace NOInfantry.Squads
             }
             var flight=missile.GetComponent<SupplyGlideFlight>();
             flight.ClearMarker=clearMarker;
+            // Capture delivery provenance once; later carrier ownership/removal cannot alter cache lifetime.
+            flight.AICache=carrier!=null && carrier.Player==null;
             flight.Initialize(path,0f);
             flying.Add(flight);
-            BroadcastFlight(Released,writer=>WriteFlight(writer,flight));
+            UpdateObservers();
             message=$"Grasshopper released. Landing in about {Mathf.CeilToInt(path.Seconds)} seconds.";
             return true;
         }
@@ -720,12 +728,13 @@ namespace NOInfantry.Squads
                 Vector3.Distance(land.ToLocalPosition(), flight.Path.Land.ToLocalPosition()) < .55f)
                 cache=FieldStructures.Spawn(0,faction,land.ToLocalPosition(),Quaternion.identity);
             bool landed=cache!=null;
+            if(landed && flight.AICache) cache.GetComponent<FieldStructure>()?.MarkAIDelivered();
             float yaw=Vector3.SignedAngle(Vector3.forward,
                 Vector3.ProjectOnPlane(flight.Path.Land-flight.Path.Bend,Vector3.up),Vector3.up);
             var contact=landed||arrived?flight.Path.Land:collision;
             bool parachute=flight.Age>=flight.Path.Terminal;
             if(contact.HasValue)GrasshopperModel.Impact(contact.Value.ToLocalPosition(),yaw,flight.Id,parachute);
-            BroadcastFlight(Finished, writer =>
+            var finished=Packet(Finished, writer =>
             {
                 writer.Write(flight.Id);
                 writer.Write(contact.HasValue?(parachute?(byte)2:(byte)1):(byte)0);
@@ -735,6 +744,18 @@ namespace NOInfantry.Squads
                     writer.Write(yaw);
                     writer.Write(landed?cache.persistentID.Id:0u);
                 }
+            });
+            // A visible impact does not disclose the ID of an enemy cache.
+            byte[] impact=finished;
+            if(landed)
+            {
+                impact=(byte[])finished.Clone();
+                Array.Clear(impact,impact.Length-4,4);
+            }
+            SquadNet.ForConnected((peer,player)=>
+            {
+                if(player?.HQ!=null&&SquadNet.VisibleTo(peer,flight.Round))
+                    SquadNet.SendAuthenticated(peer,StateKind,player.HQ==flight.Round.HQ.Value?finished:impact);
             });
             if(landed)FollowDeliveredCache(flight.Id,cache);
             var carrier=flight.Carrier;
@@ -771,10 +792,14 @@ namespace NOInfantry.Squads
                 points.Clear();
                 flying.Clear();
                 awaitingUnit.Clear();
+                nextObservers=nextBinding=0f;
+                StoreInventory.Clear();
             }
             missionActive = running;
-            if(running&&awaitingUnit.Count>0)
+            if(running&&flying.Count!=0&&Time.unscaledTime>=nextObservers)UpdateObservers();
+            if(running&&awaitingUnit.Count>0&&Time.unscaledTime>=nextBinding)
             {
+                nextBinding=Time.unscaledTime+.1f;
                 processed.Clear();
                 foreach(var pending in awaitingUnit)
                 {
@@ -788,9 +813,6 @@ namespace NOInfantry.Squads
 
         private static void Broadcast(FactionHQ faction, byte action, Action<BinaryWriter> payload) =>
             SquadNet.BroadcastFaction(faction, StateKind, Packet(action, payload));
-        private static void BroadcastFlight(byte action,Action<BinaryWriter> payload) =>
-            SquadNet.BroadcastAuthenticated(StateKind,Packet(action,payload));
-
         private static byte[] Packet(byte action, Action<BinaryWriter> payload)
         {
             using var stream = new MemoryStream();
@@ -800,23 +822,60 @@ namespace NOInfantry.Squads
             return stream.ToArray();
         }
 
-        private static void WriteFlight(BinaryWriter writer, SupplyGlideFlight flight)
+        private static byte[] FlightPacket(SupplyGlideFlight flight,byte kind)=>Packet(kind,writer=>
         {
             writer.Write(flight.Id);
+            // Other observers already have a MissileNetworkTransform.
+            // They only need the model's animation clock, never the route.
+            if(kind==Observed)
+            {
+                writer.Write(flight.Round.NetId);
+                writer.Write(flight.Age);
+                writer.Write(flight.Path.Terminal);
+                writer.Write(flight.Path.JetTime);
+                return;
+            }
             WritePoint(writer, flight.Path.Start);
             WritePoint(writer, flight.Path.Bend);
             WritePoint(writer, flight.Path.Land);
             writer.Write(flight.Path.Seconds);
             writer.Write(flight.Path.ReleaseSpeed);
             writer.Write(flight.Age);
+        });
+
+        // The native spawn and the infantry handshake can arrive in either
+        // order. Send once on visibility gain, including a change of faction.
+        // The regular hello also repairs a profile lost during scene loading.
+        private static void UpdateObservers()
+        {
+            nextObservers=Time.unscaledTime+.4f;
+            if(SquadNet.HasRemotePeers)SquadNet.ForConnected(RefreshObserver);
         }
+
+        private static void RefreshObserver(INetworkPlayer peer,Player player)=>Share(peer,player,false);
 
         internal static void ShareFlights(INetworkPlayer peer)
         {
+            if(PlayerHelper.TryGetPlayer<Player>(peer,out var player)&&player!=null&&player.Owner==peer)
+                Share(peer,player,true);
+        }
+
+        private static void Share(INetworkPlayer peer,Player player,bool refresh)
+        {
             foreach (var flight in flying)
             {
-                if (flight == null || flight.Round.disabled) continue;
-                peer.Send(new InfantryPacket { Kind = StateKind, Data = Packet(Released, writer => WriteFlight(writer, flight)) }, Channel.Reliable);
+                if(!flight||!flight.Round||flight.Round.disabled)continue;
+                var round=flight.Round;
+                if(player?.HQ==null||round.HQ.Value==null||!SquadNet.VisibleTo(peer,round))
+                {
+                    flight.Announced?.Remove(peer);
+                    continue;
+                }
+                byte kind=player.HQ==round.HQ.Value?Released:Observed;
+                var sent=flight.Announced??=new Dictionary<INetworkPlayer,byte>();
+                if(!refresh&&sent.TryGetValue(peer,out var previous)&&previous==kind)continue;
+                sent[peer]=kind;
+                SquadNet.SendAuthenticated(peer,StateKind,FlightPacket(flight,kind));
             }
         }
 
@@ -825,7 +884,13 @@ namespace NOInfantry.Squads
             if (carrier.HQ.Value is not FactionHQ faction) return;
             int index = station.Weapons.IndexOf(store);
             if (index < 0 || index > byte.MaxValue) return;
-            Broadcast(faction, Ammo, writer =>
+            StoreInventory.Remember(carrier);
+            SquadNet.BroadcastFaction(faction, StateKind, AmmoPacket(carrier, station, store, index));
+        }
+
+        internal static byte[] AmmoPacket(Aircraft carrier, WeaponStation station, SupplyGlideStore store, int index)
+        {
+            return Packet(Ammo, writer =>
             {
                 writer.Write(carrier.persistentID.Id);
                 writer.Write(station.Number);
@@ -836,17 +901,24 @@ namespace NOInfantry.Squads
 
         internal static void ShareRollout(Aircraft carrier,WeaponStation station,byte phase)
         {
-            BroadcastFlight(Rollout,writer=>
+            var data=Packet(Rollout,writer=>
             {
                 writer.Write(carrier.persistentID.Id);
                 writer.Write(station.Number);
                 writer.Write(phase);
             });
+            SquadNet.ForConnected((peer,player)=>
+            {
+                if(player?.HQ!=null&&SquadNet.VisibleTo(peer,carrier))
+                    SquadNet.SendAuthenticated(peer,StateKind,data);
+            });
         }
 
         internal static void Receive(byte[] data)
         {
-            if (data == null || data.Length < 5 || !GameManager.GetLocalPlayer<Player>(out var player) || player?.HQ == null) return;
+            if (data == null || data.Length < 5) return;
+            if (data[0] == Ammo) { StoreInventory.Receive(data, true); return; }
+            GameManager.GetLocalPlayer<Player>(out var player);
             using var stream = new MemoryStream(data);
             using var reader = new BinaryReader(stream);
             byte action = reader.ReadByte();
@@ -854,7 +926,7 @@ namespace NOInfantry.Squads
             if (id == 0) return;
             if (action == PointState && (data.Length == 6 || data.Length == 18))
             {
-                if (player.Aircraft == null || player.Aircraft.persistentID.Id != id) return;
+                if (player?.HQ==null||player.Aircraft == null || player.Aircraft.persistentID.Id != id) return;
                 bool hasPoint = reader.ReadBoolean();
                 if (hasPoint && data.Length == 18)
                 {
@@ -869,17 +941,26 @@ namespace NOInfantry.Squads
                 var bend = ReadPoint(reader);
                 var land = ReadPoint(reader);
                 float seconds=reader.ReadSingle(),speed=reader.ReadSingle(),age=reader.ReadSingle();
-                if(Finite(start)&&Finite(bend)&&Finite(land)&&seconds>=9f&&seconds<=355f&&speed>=0f&&speed<=125f&&age>=0f&&age<seconds)
+                if(Finite(start)&&Finite(bend)&&Finite(land)&&seconds>0f&&seconds<=355f&&speed>=0f&&speed<=125f&&age>=0f&&age<seconds)
                 {
                     var path=new SupplyGlidePath(start,bend,land,speed);
                     if(!path.Valid||Mathf.Abs(path.Seconds-seconds)>.3f)return;
-                    var state=new FlightState(path,age);
-                    if(!Bind(id,state)&&awaitingUnit.Count<MaxFlights)awaitingUnit[id]=state;
+                    ReceiveFlight(id,new FlightState(path,age));
                 }
+            }
+            else if(action==Observed&&data.Length==21)
+            {
+                uint netId=reader.ReadUInt32();
+                float age=reader.ReadSingle(),terminal=reader.ReadSingle(),jet=reader.ReadSingle();
+                if(netId!=0&&age>=0f&&age<=355f&&terminal>0f&&terminal<=355f&&jet>=0f&&jet<=terminal)
+                    ReceiveFlight(id,new FlightState(default,age,netId,terminal,jet));
             }
             else if (action == Finished && (data.Length == 6 || data.Length == 26))
             {
                 awaitingUnit.Remove(id);
+                if(new PersistentID{Id=id}.TryGetUnit(out var round)&&SupplyGlideMunition.Is(round)&&!round.IsServer)
+                    round.GetComponent<SupplyGlideFlight>()?.StopReplica();
+                if(player?.HQ==null)return;
                 byte fx=reader.ReadByte();
                 if(fx>0&&fx<=2&&data.Length==26)
                 {
@@ -891,33 +972,34 @@ namespace NOInfantry.Squads
                         FollowDeliveredCache(id,cache);
                 }
             }
-            else if(action==Rollout&&data.Length==7&&new PersistentID{Id=id}.TryGetUnit(out var unitWithRamp)&&
-                unitWithRamp is Aircraft transport)
+            else if(action==Rollout&&data.Length==7&&player?.HQ!=null&&new PersistentID{Id=id}.TryGetUnit(out var unitWithRamp)&&
+                unitWithRamp is Aircraft transport&&!transport.IsServer&&!transport.disabled&&transport.weaponStations!=null)
             {
                 byte number=reader.ReadByte(),phase=reader.ReadByte();
-                var mount=transport.weaponStations.FirstOrDefault(s=>s.Number==number);
-                if(phase<=3&&mount!=null)
+                var mount=transport.weaponStations.FirstOrDefault(s=>s!=null&&s.Number==number);
+                if(phase<=3&&mount?.Weapons!=null)
                     foreach(var weapon in mount.Weapons)if(weapon is SupplyGlideStore store)store.MirrorRoll(phase);
             }
-            else if (action == Ammo && data.Length == 8 && new PersistentID { Id = id }.TryGetUnit(out var unit) &&
-                unit is Aircraft carrier && carrier.HQ.Value == player.HQ)
-            {
-                byte number = reader.ReadByte(), index = reader.ReadByte(), ammo = reader.ReadByte();
-                var station = carrier.weaponStations.FirstOrDefault(s => s.Number == number);
-                if (ammo <= 1 && station != null && index < station.Weapons.Count && station.Weapons[index] is SupplyGlideStore store)
-                {
-                    store.ammo = ammo;
-                    if(ammo>0)store.MirrorRoll(0);
-                    store.UpdateStation(station);
-                }
-            }
+        }
+
+        private static void ReceiveFlight(uint id,FlightState state)
+        {
+            awaitingUnit.Remove(id);
+            if(!Bind(id,state)&&awaitingUnit.Count<MaxFlights)awaitingUnit[id]=state;
         }
 
         private static bool Bind(uint id,FlightState state)
         {
-            if(!new PersistentID{Id=id}.TryGetUnit(out var unit)||!SupplyGlideMunition.Is(unit))return false;
+            if(!MissionManager.IsRunning||!new PersistentID{Id=id}.TryGetUnit(out var unit)||!unit||unit.NetId==0)return false;
+            if(!SupplyGlideMunition.Is(unit)||unit.IsServer||unit.disabled||
+                state.NetId!=0&&unit.NetId!=state.NetId)return true;
+            if(!unit.IsClient||!GameManager.GetLocalPlayer<Player>(out var player)||player?.HQ==null||
+               unit.HQ.Value==null||!unit.rb||(player.HQ==unit.HQ.Value)!=state.Path.Valid)return false;
             var flight=unit.GetComponent<SupplyGlideFlight>();
-            if(!unit.disabled&&!flight.Ready)flight.Initialize(state.Path,state.Age+Time.time-state.Received);
+            if(!flight)return false;
+            float age=state.Age+(Time.time-state.Received);
+            if(!state.Path.Valid)flight.Observe(age,state.Terminal,state.JetTime);
+            else if(age<state.Path.Seconds)flight.Initialize(state.Path,age);
             return true;
         }
 
@@ -941,28 +1023,91 @@ namespace NOInfantry.Squads
         internal Missile Round {get;private set;}
         internal bool Ready {get;private set;}
         internal bool ClearMarker;
+        internal bool AICache;
         internal SupplyGlidePath Path;
         internal float Age;
         internal Vector3 Velocity {get;private set;}
+        internal Dictionary<INetworkPlayer,byte> Announced;
         private Rigidbody body;
         private GrasshopperModel model;
+        private bool wasKinematic,usedGravity,wasTangible;
+        private GlobalPosition lastSeen;
+        private Vector3 heading;
+        private float terminal,jetTime,pitch;
 
         private void Awake()=>Round=GetComponent<Missile>();
 
         internal void Initialize(SupplyGlidePath path,float age)
         {
-            if(Ready)return;
+            if(Ready&&Path.Valid)return;
             Path = path;
             Age = age;
+            body=Round.rb;
+            wasKinematic=body.isKinematic;
+            usedGravity=body.useGravity;
+            wasTangible=Round.IsTangible();
             Round.SetTangible(true);
             Round.rb.isKinematic=true;
             Round.rb.useGravity=false;
-            body=Round.rb;
             DroneWeaponVelocity.RegisterSupply(body,this);
-            model=GrasshopperModel.Create(transform);
+            ShowModel();
+            Pose();
+        }
+
+        private void ShowModel()
+        {
+            if(!model)model=GrasshopperModel.Create(transform);
+            model.transform.localRotation=Quaternion.identity;
+            model.gameObject.SetActive(true);
             GrasshopperAudio.Preload();
             Ready=true;
-            Pose();
+        }
+
+        // An observer outside the owner's faction uses the game's own position
+        // stream. Only the model rotates. Do not write the missile transform,
+        // change its body or simulate a second flight.
+        internal void Observe(float age,float opening,float cutoff)
+        {
+            if(Round.IsServer||Ready&&!Path.Valid)return;
+            if(Ready)StopReplica();
+            Age=age;terminal=opening;jetTime=cutoff;pitch=0f;
+            lastSeen=transform.position.ToGlobalPosition();
+            heading=Vector3.ProjectOnPlane(transform.forward,Vector3.up).normalized;
+            if(heading.sqrMagnitude<.01f)heading=Vector3.forward;
+            ShowModel();
+            PoseObserved();
+        }
+
+        private void PoseObserved()
+        {
+            var now=transform.position.ToGlobalPosition();
+            var delta=now-lastSeen;
+            lastSeen=now;
+            var flat=Vector3.ProjectOnPlane(delta,Vector3.up);
+            if(flat.sqrMagnitude>.0001f)
+            {
+                heading=flat.normalized;
+                pitch=Mathf.Clamp(-Mathf.Atan2(delta.y,flat.magnitude)*Mathf.Rad2Deg,-24f,32f);
+            }
+            float canopy=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(terminal,terminal+1.55f,Age));
+            model.transform.rotation=Quaternion.LookRotation(heading,Vector3.up)*Quaternion.Euler(Mathf.Lerp(pitch,87f,canopy),0,0);
+            model.Airborne(Age,terminal,jetTime,heading);
+        }
+
+        internal void StopReplica()
+        {
+            if(!Ready||Round.IsServer)return;
+            if(body)
+            {
+                DroneWeaponVelocity.UnregisterSupply(body);
+                body.isKinematic=wasKinematic;
+                body.useGravity=usedGravity;
+                if(!Round.disabled)Round.SetTangible(wasTangible);
+                body=null;
+            }
+            if(model)model.gameObject.SetActive(false);
+            Path=default;
+            Ready=false;
         }
 
         private void Pose()
@@ -997,11 +1142,19 @@ namespace NOInfantry.Squads
 
         private void Update()
         {
-            if(!Ready||!MissionManager.IsRunning)return;
+            if(!Ready)return;
+            if(!MissionManager.IsRunning){StopReplica();return;}
             if(Round.disabled)
             {
                 if(Round.IsServer)SupplyGlideDelivery.Complete(this,false);
+                else StopReplica();
                 return;
+            }
+            if(!Round.IsServer)
+            {
+                if(!Round.IsClient||!GameManager.GetLocalPlayer<Player>(out var player)||player?.HQ==null||
+                   (Round.HQ.Value==player.HQ)!=Path.Valid){StopReplica();return;}
+                if(!Path.Valid){Age+=Time.deltaTime;PoseObserved();return;}
             }
             float next = Age + Time.deltaTime;
             if(Round.IsServer&&SupplyGlideDelivery.Sweep(Path.Position(Age/Path.Seconds),
@@ -1015,6 +1168,7 @@ namespace NOInfantry.Squads
             if (Age >= Path.Seconds)
             {
                 if(Round.IsServer)SupplyGlideDelivery.Complete(this,true);
+                else StopReplica();
                 return;
             }
             Pose();

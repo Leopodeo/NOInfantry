@@ -20,7 +20,7 @@ namespace NOInfantry.Squads
             if(action>=3&&action<=5||action==20)
             {
                 var a=player.Aircraft;
-                if(a==null||s.Mode!=SquadMode.Carried||s.CarrierId!=a.persistentID.Id)return "The selected squad must be aboard your transport.";
+                if(!SquadNet.Controls(player,a)||s.Mode!=SquadMode.Carried||s.CarrierId!=a.persistentID.Id)return "The selected squad must be aboard your transport.";
                 Insertion mode=action==20?Insertion.Auto:(Insertion)(action-3);string reason;
                 if(mode==Insertion.Auto&&!AutomaticInsertion.Choose(a,s,out mode,out reason))return reason;
                 MenuFlightSafety.ArmFor(a);

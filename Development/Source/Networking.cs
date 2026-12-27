@@ -43,16 +43,23 @@ namespace NOInfantry.Squads
         internal AirDrop Flight;
         internal Embark Boarding;
         internal StaboFlight External;
-        internal static SquadState Capture(Squad s)
+        internal static SquadState Capture(Squad s)=>Fill(s,null);
+
+        // A writer owns these five scratch arrays, one set per squad size.
+        // Never reuse a reader's state or a retained gameplay record.
+        internal static SquadState Fill(Squad s,SquadState state)
         {
             int n=s.Members.Length;
-            var state=new SquadState{Id=s.Vehicle.persistentID.Id,Carrier=s.CarrierId,Seat=s.SeatOffset,Mode=s.Mode,CommandOwner=s.CommandOwner,DugIn=s.DugIn,Health=new ushort[n],Loaded=new int[n],Reserve=new int[n],Reload=new float[n],Secondary=new int[n]};
+            if(state==null||state.Health.Length!=n)
+                state=new SquadState{Health=new ushort[n],Loaded=new int[n],Reserve=new int[n],Reload=new float[n],Secondary=new int[n]};
+            state.Id=s.Vehicle.persistentID.Id;state.Carrier=s.CarrierId;state.Seat=s.SeatOffset;
+            state.Mode=s.Mode;state.CommandOwner=s.CommandOwner;state.DugIn=s.DugIn;
             for(int i=0;i<n;i++)
             {
                 var member=s.Members[i];state.Health[i]=(ushort)Mathf.Clamp(Mathf.RoundToInt(member.Model.Dead?0:member.Part.hitPoints*100),0,10000);
                 var gun=member.Weapon as Gun;
                 if(gun!=null){state.Loaded[i]=F.Get<int>(gun,"bulletsLoaded");state.Reserve[i]=F.Get<int>(gun,"magazines");state.Reload[i]=F.Get<float>(gun,"timeUntilReload");}
-                else state.Loaded[i]=member.Weapon.ammo;
+                else {state.Loaded[i]=member.Weapon.ammo;state.Reserve[i]=0;state.Reload[i]=0f;}
                 state.Secondary[i]=ShortAT.Remaining(member.Secondary);
             }
             state.BikeRiding=s.BikeRiding;state.HoldFire=s.HoldFire;state.OptionalParachutes=s.OptionalParachutes;state.EditorHold=s.EditorHold;state.AutoRescue=s.AutoRescue;state.MortarAutomatic=s.MortarAutomatic;state.AutonomousObjectives=s.AutonomousObjectives;state.ManualDestination=s.ManualDestination;state.HasDestination=s.HasDestination;
@@ -76,18 +83,25 @@ namespace NOInfantry.Squads
             if(s.Server||Health.Length!=s.Members.Length)return;
             s.CommandOwner=CommandOwner;
             if(OptionalParachutes)ParachuteKit.Equip(s);
+            bool layoutChanged=MagazineLayout.Apply(s);
             for(int i=0;i<Health.Length;i++)
             {
                 var member=s.Members[i];member.Part.hitPoints=Health[i]/100f;
                 var gun=member.Weapon as Gun;
-                if(gun!=null){F.Set(gun,"bulletsLoaded",Loaded[i]);F.Set(gun,"magazines",Reserve[i]);F.Set(gun,"timeUntilReload",Reload[i]);gun.ammo=SquadSupply.GunAmmo(gun);}
+                if(gun!=null){F.Set(gun,"bulletsLoaded",Loaded[i]);F.Set(gun,"magazines",Reserve[i]);F.Set(gun,"timeUntilReload",Reload[i]);ReplicaFire.Reload(member,gun,Reload[i]);gun.ammo=SquadSupply.GunAmmo(gun);}
                 else member.Weapon.ammo=Loaded[i];
                 if(member.Secondary!=null&&Secondary!=null)ShortAT.Restore(member.Secondary,Secondary[i]);
             }
+            if(layoutChanged&&s.Vehicle.weaponStations!=null)
+                foreach(var station in s.Vehicle.weaponStations)
+                    if(station!=null){station.AssessAmmo();station.AccountAmmo();}
             s.RefreshCasualties(false);
             if(s.Mode==SquadMode.Deploying&&Mode==SquadMode.Deploying&&s.CarrierId==Carrier&&Deployment!=null)
                 Deployment.AdoptRemotePresentation(s.Deployment);
             else if(s.Deployment!=null)s.Deployment.CancelPresentation();
+            if(Mode==SquadMode.Boarding&&Boarding!=null)
+                Boarding.AdoptBoardingPose(s,s.Mode==SquadMode.Boarding&&s.CarrierId==Carrier?s.Boarding:null);
+            else if(s.Boarding!=null)s.Boarding.Clean();
             s.Deployment=Deployment;s.Boarding=Boarding;
             if(Mode==SquadMode.Paradropping&&Flight!=null)
             {if(s.Flight==null)s.Flight=Flight;else s.Flight.CopyFrom(Flight);}
@@ -111,13 +125,19 @@ namespace NOInfantry.Squads
         private const byte AircraftNoticeKind=46;
         internal const int RecordsPerPacket=24;
         internal static bool Dirty;
+        internal static bool HasRemotePeers => peers.Count != 0;
+        internal static bool RemoteClient => clientHandler != null && serverHandler == null;
         private static MessageHandler serverHandler,clientHandler;
         private static readonly HashSet<INetworkPlayer> peers=new HashSet<INetworkPlayer>();
         private static readonly HashSet<INetworkPlayer> cockpitNoticePeers=new HashSet<INetworkPlayer>();
         private static readonly Dictionary<INetworkPlayer,float> requestTimes=new Dictionary<INetworkPlayer,float>();
         private static readonly Dictionary<uint,SquadState> pending=new Dictionary<uint,SquadState>();
-        private static float nextHello,nextState,nextRopeState,nextCSAR;
+        private static float nextHello,nextState,nextRopeState,nextCSAR,nextTransit,nextDirty;
         private static bool helloAcknowledged;
+        private static bool massUpdate;
+        internal static void PendingMassRefresh()=>massUpdate=true;
+        private static float lastPilotSnapshot;
+        private static bool hadPilots;
 
         // Native callback runs for both listen and dedicated servers. Do not wait
         // for the next failed send to discard the disconnected session.
@@ -128,7 +148,7 @@ namespace NOInfantry.Squads
             {
                 peers.Remove(__0);
                 cockpitNoticePeers.Remove(__0);
-                requestTimes.Remove(__0);
+                requestTimes.Remove(__0);TransportControls.Forget(__0);
             }
         }
         internal static void InstallSerializers()
@@ -145,11 +165,16 @@ namespace NOInfantry.Squads
         }
         internal static void Tick()
         {
-            if(!NetworkManagerNuclearOption.IsLoaded)return;
+            if(!NetworkManagerNuclearOption.IsLoaded){ReplicaFire.Clear();CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;serverHandler=null;massUpdate=false;return;}
+            CargoReceipt.Tick();StoreInventory.Tick();TransportControls.Tick();
+            // Twenty-four squads per packet may mean several full rosters in
+            // this frame. Recompute aircraft masses once after all have arrived.
+            if(massUpdate){massUpdate=false;Transport.UpdateMasses();}
             var net=NetworkManagerNuclearOption.i;
             if(net.Server.Active&&net.Server.MessageHandler!=serverHandler)
             {
-                serverHandler=net.Server.MessageHandler;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();
+                CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();TransportSession.Clear();MagazineLayout.Clear();hadPilots=false;lastPilotSnapshot=nextCSAR=0f;
+                TransportSession.ResetPublisher();ReplicaFire.Clear();serverHandler=net.Server.MessageHandler;nextState=nextDirty=nextTransit=0;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();GroundReplicaPose.ResetServer();
                 serverHandler.RegisterHandler<InfantryPacket>(ServerMessage,true);
                 net.SetModdedServer(true);
                 if(GameManager.IsHeadless)
@@ -157,11 +182,12 @@ namespace NOInfantry.Squads
             }
             if(net.Client.Active&&net.Client.MessageHandler!=clientHandler)
             {
-                clientHandler=net.Client.MessageHandler;helloAcknowledged=false;nextHello=0;
+                if(!net.Server.Active){CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();}
+                TransportSession.Clear();MagazineLayout.Clear();pending.Clear();clientHandler=net.Client.MessageHandler;helloAcknowledged=false;nextHello=0;GroundReplicaPose.ResetClient();
                 clientHandler.RegisterHandler<InfantryPacket>(ClientMessage,true);
             }
-            if(!net.Server.Active){serverHandler=null;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();}
-            if(!net.Client.Active){clientHandler=null;helloAcknowledged=false;pending.Clear();}
+            if(!net.Server.Active){serverHandler=null;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();GroundReplicaPose.ResetServer();}
+            if(!net.Client.Active){TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;helloAcknowledged=false;pending.Clear();GroundReplicaPose.ResetClient();}
             if(net.Client.Active&&!net.Server.Active&&Time.unscaledTime>=nextHello)
             {
                 nextHello=Time.unscaledTime+(helloAcknowledged?15f:2f);
@@ -172,29 +198,143 @@ namespace NOInfantry.Squads
                 }
                 catch(InvalidOperationException){}
             }
-            if(net.Server.Active&&MissionManager.IsRunning&&(Dirty||Time.unscaledTime>=nextState))
+            if(net.Server.Active && MissionManager.IsRunning && peers.Count!=0)
             {
-                nextState=Time.unscaledTime+(Squad.Live.Any(s=>s!=null&&(s.Mode==SquadMode.Paradropping||s.Mode==SquadMode.Boarding||s.Mode==SquadMode.Deploying||s.Mode==SquadMode.Ejected||s.Mode==SquadMode.ExternalLift))?.1f:3f);Dirty=false;
-                if(peers.Count>0)foreach(var packet in Snapshot())foreach(var peer in peers.ToArray())try{peer.Send(packet,Channel.Reliable);}catch(Exception){peers.Remove(peer);}
+                var settings=TransportSession.Changed(Time.unscaledTime);
+                if(settings!=null)
+                {
+                    var update=new InfantryPacket{Kind=TransportSession.Kind,Data=settings};
+                    foreach(var peer in peers.ToArray())
+                        try{peer.Send(update,Channel.Reliable);}catch(Exception){peers.Remove(peer);}
+                }
+                ReplicaFire.Publish(peers);
+                float now=Time.unscaledTime;
+                // Keep the 3 s full refresh, and fast updates for physically changing
+                // passengers. A single boarding squad no longer serializes an army
+                // and every emplacement to every player ten times a second.
+                bool heartbeat=now>=nextState;
+                bool full=heartbeat||Dirty&&now>=nextDirty;
+                if(full||now>=nextTransit)
+                {
+                    if(heartbeat)nextState=now+3f;
+                    if(full){nextDirty=now+.06f;Dirty=false;}
+                    nextTransit=now+.1f;
+                    var recipients=peers.ToArray();
+                    foreach(var packet in Snapshot(!full,full&&!heartbeat,true))
+                        foreach(var peer in recipients)try{peer.Send(packet,Channel.Reliable);}catch(Exception){peers.Remove(peer);}
+                }
             }
+            else ReplicaFire.Clear();
             if(net.Server.Active&&peers.Count>0&&Time.unscaledTime>=nextRopeState){nextRopeState=Time.unscaledTime+.2f;foreach(var packet in PhysicalRopes.Packets())foreach(var peer in peers.ToArray())try{peer.Send(packet,Channel.Reliable);}catch(Exception){peers.Remove(peer);}}
-            if(net.Server.Active&&peers.Count>0&&Time.unscaledTime>=nextCSAR){nextCSAR=Time.unscaledTime+.2f;var packet=new InfantryPacket{Kind=9,Data=CSAR.Snapshot()};foreach(var peer in peers.ToArray())try{peer.Send(packet,Channel.Reliable);}catch(Exception){peers.Remove(peer);}}
-            if(!MissionManager.IsRunning&&Squad.Live.Count==0)pending.Clear();
-        }
-        private static IEnumerable<InfantryPacket> Snapshot()
-        {
-            yield return new InfantryPacket{Kind=14,Data=DoorRouting.Snapshot()};
-            yield return new InfantryPacket{Kind=33,Data=FieldEmplacements.Snapshot()};
-            yield return new InfantryPacket{Kind=36,Data=FieldCabin.Snapshot()};
-            var squads=Squad.Live.Where(s=>s!=null&&s.Initialized&&s.Vehicle!=null&&!s.Vehicle.disabled).ToArray();
-            // Eight-member deployment records are larger. Batch without silently dropping squads.
-            for(int offset=0;offset<Math.Max(1,squads.Length);offset+=RecordsPerPacket)
-            using(var stream=new MemoryStream())using(var writer=new BinaryWriter(stream))
+            if(net.Server.Active&&peers.Count>0&&Time.unscaledTime>=nextCSAR)
             {
-                int count=Math.Min(RecordsPerPacket,squads.Length-offset);writer.Write((ushort)count);
-                for(int i=0;i<count;i++)WriteState(writer,SquadState.Capture(squads[offset+i]));
-                yield return new InfantryPacket{Kind=2,Data=stream.ToArray()};
+                nextCSAR=Time.unscaledTime+.2f;
+                bool pilots=CSAR.PassengerCount!=0;
+                // Always send an explicit empty record on the transition to zero.
+                if(pilots||hadPilots||Time.unscaledTime>=lastPilotSnapshot+3f)
+                {
+                    BroadcastAuthenticated(9,CSAR.Snapshot());lastPilotSnapshot=Time.unscaledTime;
+                }
+                hadPilots=pilots;
             }
+            if(net.Server.Active&&MissionManager.IsRunning&&peers.Count>0&&GroundReplicaPose.Due)GroundReplicaPose.Publish(peers.ToArray());
+            if(!MissionManager.IsRunning&&Squad.Live.Count==0){pending.Clear();GroundReplicaPose.ResetServer();GroundReplicaPose.ResetClient();}
+        }
+        private static bool Transiting(Squad s)
+        {
+            switch(s.Mode)
+            {
+                case SquadMode.Paradropping:case SquadMode.Boarding:case SquadMode.Deploying:
+                case SquadMode.Ejected:case SquadMode.ExternalLift:return true;
+                default:return false;
+            }
+        }
+        // Dirty notifications can arrive in bursts during large battles. A
+        // change to one vehicle must not force a full reliable broadcast of
+        // every idle company. Compare the exact wire data, no lossy hash or
+        // field list. The guaranteed refresh and new-player sends are complete.
+        private static bool SameRecord(Squad squad,byte[] buffer,int start,int length)
+        {
+            var old=squad.LastReliableRecord;
+            if(old!=null&&old.Length==length)
+            {
+                int i=0;
+                while(i<length&&old[i]==buffer[start+i])i++;
+                if(i==length)return true;
+            }
+            else old=squad.LastReliableRecord=new byte[length];
+            Buffer.BlockCopy(buffer,start,old,0,length);
+            return false;
+        }
+        private static IEnumerable<InfantryPacket> Snapshot(bool transitOnly=false,bool changesOnly=false,bool remember=false)
+        {
+            if(!transitOnly)
+            {
+                yield return new InfantryPacket{Kind=14,Data=DoorRouting.Snapshot()};
+                yield return new InfantryPacket{Kind=33,Data=FieldEmplacements.Snapshot()};
+                yield return new InfantryPacket{Kind=36,Data=FieldCabin.Snapshot()};
+            }
+            // Never rely on the average soldier count. A ten-member parachute
+            // record can include more data than an entire small ground squad.
+            // Retain the protocol 76 record layout and the original batch bound.
+            MemoryStream stream=null;
+            BinaryWriter writer=null;
+            SquadState[] scratch=null;
+            int count=0;
+            try
+            {
+                foreach(var squad in Squad.Live)
+                {
+                    if(squad==null||!squad.Initialized||squad.Vehicle==null||squad.Vehicle.disabled||
+                        transitOnly&&!squad.PushWeaponState&&!Transiting(squad))continue;
+                    var layout=MagazineLayout.For(squad,!remember);
+                    if(layout!=null)yield return new InfantryPacket{Kind=MagazineLayout.Kind,Data=layout};
+                    if(stream==null)
+                    {
+                        stream=new MemoryStream(2048);
+                        writer=new BinaryWriter(stream);
+                        writer.Write((ushort)0);
+                    }
+                    int start=(int)stream.Position;
+                    if(scratch==null)scratch=new SquadState[Catalog.MaxMembers+1];
+                    int members=squad.Members.Length;
+                    WriteState(writer,scratch[members]=SquadState.Fill(squad,scratch[members]));
+                    if(remember)
+                    {
+                        squad.PushWeaponState=false;
+                        // Transitions into and out of a transfer must be sent,
+                        // even if the final ground state equals the pre-flight one.
+                        if(Transiting(squad))squad.LastReliableRecord=null;
+                        else if(SameRecord(squad,stream.GetBuffer(),start,(int)stream.Position-start)&&changesOnly)
+                        {
+                            stream.SetLength(start);stream.Position=start;continue;
+                        }
+                    }
+                    if(stream.Length>24000||count>=RecordsPerPacket)
+                    {
+                        int extra=(int)stream.Position-start;
+                        if(extra>23998)throw new InvalidDataException("Single infantry state exceeds the network payload limit.");
+                        var packet=Batch(stream,start,count);
+                        Buffer.BlockCopy(stream.GetBuffer(),start,stream.GetBuffer(),2,extra);
+                        stream.SetLength(2+extra);
+                        stream.Position=2+extra;
+                        count=0;
+                        yield return packet;
+                    }
+                    count++;
+                }
+                if(count>0)yield return Batch(stream,(int)stream.Length,count);
+                else if(!transitOnly&&!changesOnly)yield return new InfantryPacket{Kind=2,Data=new byte[2]};
+            }
+            finally{writer?.Dispose();}
+        }
+        private static InfantryPacket Batch(MemoryStream stream,int length,int count)
+        {
+            var bytes=new byte[length];
+            Buffer.BlockCopy(stream.GetBuffer(),0,bytes,0,length);
+            bytes[0]=(byte)count;
+            bytes[1]=(byte)(count>>8);
+            return new InfantryPacket{Kind=2,Data=bytes};
         }
         private static void WriteCoverPoses(BinaryWriter writer,byte[] poses)
         {foreach(byte pose in poses)writer.Write(pose);}
@@ -270,7 +410,10 @@ namespace NOInfantry.Squads
         private static void WriteFlight(BinaryWriter w,AirDrop f)
         {
             WriteVector(w,new Vector3(f.Origin.x,f.Origin.y,f.Origin.z));w.Write(f.Yaw);w.Write(Time.time-f.Started);w.Write(f.Interval);w.Write(f.Gathering);w.Write(f.RopeMode);w.Write((sbyte)f.Portal);w.Write(f.JumpMode);w.Write(f.HasLZ);WriteVector(w,new Vector3(f.LZ.x,f.LZ.y,f.LZ.z));w.Write((byte)f.Members.Length);
-            foreach(var m in f.Members){w.Write((byte)m.Phase);WriteVector(w,m.Position);WriteVector(w,m.Velocity);w.Write(m.Age);w.Write(m.CabinStand);w.Write(m.CabinSpeed);w.Write(m.CabinYaw);WriteVector(w,m.CarrierLocal);w.Write((sbyte)m.ExitLane);}
+            foreach(var m in f.Members){w.Write((byte)m.Phase);WriteVector(w,m.Position);WriteVector(w,m.Velocity);w.Write(m.Age);w.Write(m.CabinStand);
+                // At the maximum walking multiplier a subtraction of two
+                // accumulated distances can yield 8.00001 on an 8 m/s step.
+                w.Write(Mathf.Clamp(m.CabinSpeed,0f,8f));w.Write(m.CabinYaw);WriteVector(w,m.CarrierLocal);w.Write((sbyte)m.ExitLane);}
         }
         private static AirDrop ReadFlight(BinaryReader r,int members)
         {
@@ -295,7 +438,7 @@ namespace NOInfantry.Squads
         {
             var s=new SquadState{Id=reader.ReadUInt32(),CommandOwner=reader.ReadUInt64(),Mode=(SquadMode)reader.ReadByte(),Carrier=reader.ReadUInt32(),Seat=reader.ReadInt32(),DugIn=reader.ReadBoolean(),HoldFire=reader.ReadBoolean(),BikeRiding=reader.ReadBoolean(),MortarAutomatic=reader.ReadBoolean(),AutoRescue=reader.ReadBoolean(),FieldRescueCredit=reader.ReadBoolean(),AutonomousObjectives=reader.ReadBoolean(),ManualDestination=reader.ReadBoolean(),HasDestination=reader.ReadBoolean(),EditorHold=reader.ReadBoolean(),OptionalParachutes=reader.ReadBoolean(),AdaptiveGroundFormation=reader.ReadBoolean(),AdaptiveFormationScale=reader.ReadSingle()};
             if(!Finite(s.AdaptiveFormationScale)||s.AdaptiveFormationScale<.29f||s.AdaptiveFormationScale>1.01f)throw new InvalidDataException("Invalid adaptive formation scale.");
-            int count=reader.ReadByte();if(count<1||count>Catalog.MaxMembers||s.Mode>SquadMode.ExternalLift||s.Seat<0||s.Seat>100)throw new InvalidDataException("Malformed squad state.");
+            int count=reader.ReadByte();if(count<1||count>Catalog.MaxMembers||s.Mode>SquadMode.ExternalLift||s.Seat<0||s.Seat>=CargoSlotLayout.MercatorMaximum)throw new InvalidDataException("Malformed squad state.");
             s.UnderFire=reader.ReadBoolean();
             if(s.UnderFire)
             {s.CombatCover=ReadVector(reader,20f);s.Flanking=reader.ReadUInt16();s.Prone=reader.ReadUInt16();s.CombatReturning=reader.ReadBoolean();}
@@ -339,7 +482,9 @@ namespace NOInfantry.Squads
             for(int i=0;i<count;i++)
             {
                 s.Health[i]=reader.ReadUInt16();s.Loaded[i]=reader.ReadInt32();s.Reserve[i]=reader.ReadInt32();s.Reload[i]=reader.ReadSingle();
-                s.Secondary[i]=reader.ReadInt32();if(s.Secondary[i]<0||s.Secondary[i]>(count==12?40:20))throw new InvalidDataException("Invalid secondary equipment supply.");
+                // This is an authoritative per-member inventory metadata value, not a squad-size limit.
+                // The same bounded integer range as other carried item counts avoids rejecting valid passenger states.
+                s.Secondary[i]=reader.ReadInt32();if(s.Secondary[i]<0||s.Secondary[i]>200)throw new InvalidDataException("Invalid secondary equipment supply.");
                 if(s.Health[i]>10000||s.Loaded[i]<0||s.Loaded[i]>200||s.Reserve[i]<0||s.Reserve[i]>100||float.IsNaN(s.Reload[i])||float.IsInfinity(s.Reload[i]))throw new InvalidDataException("Invalid soldier state.");
             }
             if(s.Mode==SquadMode.Carried)s.GroundAutoDismount=reader.ReadBoolean();
@@ -387,6 +532,19 @@ namespace NOInfantry.Squads
         private static void ClientMessage(INetworkPlayer sender,InfantryPacket packet)
         {
             if(NetworkManagerNuclearOption.i.Server.Active)return;
+            if(packet.Kind==FieldSpotter.Kind){FieldSpotter.Receive(packet.Data);return;}
+            if(packet.Kind==ReplicaFire.Kind){ReplicaFire.Receive(packet.Data);return;}
+            if(packet.Kind==MagazineLayout.Kind){MagazineLayout.Receive(packet.Data);return;}
+            if(packet.Kind==TransportControls.Kind){TransportControls.Receive(packet.Data);return;}
+            if(packet.Kind==CargoReceipt.Kind){CargoReceipt.Receive(packet.Data);return;}
+            if(packet.Kind==TransportSession.Kind)
+            {
+                // Successful receipt is an acknowledgement even on a map with
+                // zero squads. Never leave a new peer polling the whole scene.
+                if(TransportSession.Receive(packet.Data))helloAcknowledged=true;
+                return;
+            }
+            if(packet.Kind==GroundReplicaPose.Kind){GroundReplicaPose.Receive(packet.Data);return;}
             if(packet.Kind==MoraleCloud.PacketKind){MoraleCloud.Receive(packet.Data);return;}
             if(packet.Kind==MapOrderReceipt.ReceiptKind)
             {
@@ -394,7 +552,7 @@ namespace NOInfantry.Squads
                 return;
             }
             if(packet.Kind==SupplyGlideDelivery.StateKind){SupplyGlideDelivery.Receive(packet.Data);return;}
-            if(packet.Kind==DroneNetwork.RackKind){DroneNetwork.ReceiveRack(packet.Data);return;}
+            if(packet.Kind==DroneNetwork.RackKind){StoreInventory.Receive(packet.Data,false);return;}
             if(packet.Kind==DroneNetwork.StateKind){DroneNetwork.Receive(packet.Data);return;}
             if(packet.Kind==FieldLoadout.ConsumedKind){FieldLoadout.ConfirmConsumed(packet.Data);return;}
             if(packet.Kind==36){FieldCabin.Mirror(packet.Data);return;}
@@ -435,18 +593,27 @@ namespace NOInfantry.Squads
                 {
                     var state=ReadState(reader);Unit unit;
                     var squad=new PersistentID{Id=state.Id}.TryGetUnit(out unit)&&unit!=null?unit.GetComponent<Squad>():null;
-                    if(squad!=null&&squad.Initialized)state.Apply(squad);else if(pending.Count<250)pending[state.Id]=state;
+                    if(squad!=null&&squad.Initialized)
+                    {
+                        pending.Remove(state.Id);
+                        bool mass=state.Carrier!=0||squad.CarrierId!=0;
+                        state.Apply(squad);
+                        massUpdate|=mass;
+                    }
+                    else if(pending.Count<1024||pending.ContainsKey(state.Id))pending[state.Id]=state;
                 }
             }
-            Transport.UpdateMasses();
         }
         internal static void BroadcastMortarPoint(FactionHQ hq,byte[] data)
         {BroadcastFaction(hq,21,data);}
         internal static void BroadcastFaction(FactionHQ hq,byte kind,byte[] data)
         {
             var net=NetworkManagerNuclearOption.i;if(hq==null||net==null||!net.Server.Active)return;
+            // The lobby list can already be empty after launching a mission.
+            // Resolve the live connected player exactly as we do for incoming
+            // orders, including the identity and current faction checks.
             foreach(var peer in peers.ToArray())
-            {var player=net.GamePlayers.FirstOrDefault(p=>p!=null&&p.Owner==peer);if(player?.HQ==hq)try{peer.Send(new InfantryPacket{Kind=kind,Data=data},Channel.Reliable);}catch(Exception){peers.Remove(peer);}}
+                if (ResolvePlayer(peer)?.HQ == hq) SendAuthenticated(peer,kind,data);
         }
         internal static void BroadcastAuthenticated(byte kind,byte[] data)
         {
@@ -456,8 +623,37 @@ namespace NOInfantry.Squads
                 try{peer.Send(new InfantryPacket{Kind=kind,Data=data},Channel.Reliable);}
                 catch(Exception){peers.Remove(peer);}
         }
+        internal static void SendAuthenticated(INetworkPlayer peer,byte kind,byte[] data)
+        {
+            if(peer==null||!peers.Contains(peer))return;
+            try{peer.Send(new InfantryPacket{Kind=kind,Data=data},Channel.Reliable);}
+            catch(Exception){peers.Remove(peer);cockpitNoticePeers.Remove(peer);requestTimes.Remove(peer);TransportControls.Forget(peer);}
+        }
         internal static void ApplyPending(Squad squad)
-        {SquadState state;if(!squad.Server&&pending.TryGetValue(squad.Vehicle.persistentID.Id,out state)){pending.Remove(state.Id);state.Apply(squad);}}
+        {SquadState state;if(!squad.Server&&pending.TryGetValue(squad.Vehicle.persistentID.Id,out state)){pending.Remove(state.Id);state.Apply(squad);massUpdate|=state.Carrier!=0;}}
+        internal static bool VisibleTo(INetworkPlayer peer,Unit unit) =>
+            peer!=null && peers.Contains(peer) && unit!=null && unit.IsServer &&
+            unit.NetId!=0 && unit.Identity!=null && unit.Identity.observers.Contains(peer);
+
+        internal static void ForConnected(Action<INetworkPlayer,Player> visitor)
+        {
+            if(visitor==null||peers.Count==0||!NetworkManagerNuclearOption.IsLoaded||
+                !NetworkManagerNuclearOption.i.Server.Active)return;
+            // A failed send can discard a connection. Visit a consistent snapshot.
+            foreach(var peer in peers.ToArray())
+            {
+                var player=ResolvePlayer(peer);
+                if(player!=null&&peers.Contains(peer))visitor(peer,player);
+            }
+        }
+
+        // A pilot can leave the aircraft or switch team while an order is in
+        // flight. Check both ownership links on the server at execution time.
+        internal static bool Controls(Player pilot,Aircraft aircraft) =>
+            pilot!=null && pilot.HQ!=null && aircraft!=null && aircraft.IsServer &&
+            !aircraft.disabled && aircraft.Player==pilot && pilot.Aircraft==aircraft &&
+            aircraft.HQ.Value==pilot.HQ;
+
         private static Player ResolvePlayer(INetworkPlayer sender)
         {
             // Use the same authoritative connection identity as the native map RPC.
@@ -493,7 +689,7 @@ namespace NOInfantry.Squads
             {
                 if(!peers.Contains(sender)||packet.Data.Length!=1)return;
                 var pilot=ResolvePlayer(sender);
-                if(pilot?.HQ==null||pilot.Aircraft==null||pilot.Aircraft.HQ.Value!=pilot.HQ||!TakeOrderSlot(sender,.15f))return;
+                if(!Controls(pilot,pilot?.Aircraft)||!TakeOrderSlot(sender,.15f))return;
                 Reply(sender,SupplyGlideStore.Launch(pilot.Aircraft,packet.Data[0]));
                 return;
             }
@@ -501,7 +697,7 @@ namespace NOInfantry.Squads
             {
                 if(!peers.Contains(sender))return;
                 var controller=ResolvePlayer(sender);
-                if(controller==null)return;
+                if(controller==null||packet.Kind==DroneNetwork.LaunchKind&&!Controls(controller,controller.Aircraft))return;
                 if(!TakeOrderSlot(sender,.12f))return;
                 if(packet.Kind==DroneNetwork.OrderKind)Reply(sender,DroneNetwork.Command(controller,packet.Data));
                 else if(packet.Data.Length==1)Reply(sender,ReconDroneRack.Launch(controller.Aircraft,packet.Data[0],controller));
@@ -521,25 +717,37 @@ namespace NOInfantry.Squads
             if(packet.Kind==0)
             {
                 if(Encoding.UTF8.GetString(packet.Data)!=Plugin.Version){Reply(sender,"All players need NO Infantry "+Plugin.Version+".");return;}
-                peers.Add(sender);
+                bool joined=peers.Add(sender);
+                // Late joins can precede the aircraft's own network spawn by
+                // more than one load screen. The exact receipt is idempotent.
+                CargoReceipt.Share(sender);
+                sender.Send(new InfantryPacket{Kind=TransportSession.Kind,Data=TransportSession.Limits()},Channel.Reliable);
                 var player=ResolvePlayer(sender);
                 if(player?.HQ!=null)
                 {
-                    DroneNetwork.ShareUsedRacks(sender,player.HQ);
+                    StoreInventory.Share(sender,player.HQ);
                     SupplyGlideDelivery.ShareFlights(sender);
                 }
                 IndirectFire.SendSnapshot(sender,player);
-                // Snapshot already includes the current door assignments.
-                foreach(var packetPart in Snapshot())sender.Send(packetPart,Channel.Reliable);
-                foreach(var ropePacket in PhysicalRopes.Packets(true))sender.Send(ropePacket,Channel.Reliable);
+                // The repeated hello refreshes session settings and the flight
+                // overlays. Existing peers receive full manifests every 3 s and
+                // live pose/rope packets. Avoid streaming a whole battle again
+                // when a client refreshes its settings during a deployment.
+                if(joined)
+                {
+                    foreach(var packetPart in Snapshot())sender.Send(packetPart,Channel.Reliable);
+                    GroundReplicaPose.Share(sender);
+                    TransportControls.Share(sender);
+                    foreach(var ropePacket in PhysicalRopes.Packets(true))sender.Send(ropePacket,Channel.Reliable);
+                }
                 return;
             }
             if(packet.Kind==12&&peers.Contains(sender)&&packet.Data.Length==8)
             {
                 var player=ResolvePlayer(sender);
-                if(player==null||player.Aircraft==null||player.Aircraft.persistentID.Id!=BitConverter.ToUInt32(packet.Data,0)||packet.Data[7]>3)return;
-                var station=player.Aircraft.weaponStations.FirstOrDefault(s=>s.Number==packet.Data[4]);int index=BitConverter.ToUInt16(packet.Data,5);
-                if(station==null||index>=station.Weapons.Count||!(station.Weapons[index] is MountedUnit))return;
+                if(!Controls(player,player?.Aircraft)||player.Aircraft.persistentID.Id!=BitConverter.ToUInt32(packet.Data,0)||packet.Data[7]>3||player.Aircraft.weaponStations==null)return;
+                var station=player.Aircraft.weaponStations.FirstOrDefault(s=>s!=null&&s.Number==packet.Data[4]);int index=BitConverter.ToUInt16(packet.Data,5);
+                if(station?.Weapons==null||index>=station.Weapons.Count||!(station.Weapons[index] is MountedUnit mount)||mount==null||mount.attachedUnit!=player.Aircraft||!Catalog.Is(mount.definition))return;
                 ReplyAircraft(sender,player.Aircraft,InfantryManifest.ReleaseFresh(player.Aircraft,(MountedUnit)station.Weapons[index],(Insertion)packet.Data[7]));return;
             }
             if(packet.Kind==8&&peers.Contains(sender)&&packet.Data.Length==9)
@@ -553,7 +761,13 @@ namespace NOInfantry.Squads
                 return;
             }
             if(packet.Kind!=1||!peers.Contains(sender)||(packet.Data.Length!=5&&packet.Data.Length!=9))return;
-            if(!TakeOrderSlot(sender,.5f))return;
+            // Controls have their own bounded allowance. Keep the existing
+            // checks on actual releases, pickup, combat and movement requests.
+            if(TransportControls.IsChoice(packet.Data[0]))
+            {
+                if(packet.Data.Length!=5||!TransportControls.Accept(sender))return;
+            }
+            else if(!TakeOrderSlot(sender,.5f))return;
             using(var stream=new MemoryStream(packet.Data))using(var reader=new BinaryReader(stream))
             {
                 byte action=reader.ReadByte();uint carrierId=reader.ReadUInt32();
@@ -566,7 +780,7 @@ namespace NOInfantry.Squads
                     if(player.HQ!=null)sender.Send(new InfantryPacket{Kind=4,Data=new byte[]{(byte)carrierId}},Channel.Reliable);
                     return;
                 }
-                if(player==null||player.Aircraft==null||player.Aircraft.persistentID.Id!=carrierId){Reply(sender,"You must be flying the transport issuing this order.");return;}
+                if(!Controls(player,player?.Aircraft)||player.Aircraft.persistentID.Id!=carrierId){Reply(sender,"You must be flying the transport issuing this order.");return;}
                 if(action==9)
                 {
                     if(stream.Length-stream.Position!=4)return;
@@ -576,15 +790,6 @@ namespace NOInfantry.Squads
                 // requests now only apply to the F6 transport system.
                 if(action>4&&action!=7&&action!=10&&action!=11&&action!=12&&action!=13&&action!=14&&action!=15&&action!=16&&action!=17&&action!=18&&action!=19&&action!=20&&action!=21&&action!=37&&action!=FieldCabin.UnloadAction&&action!=FieldCabin.UnloadOneAction&&action!=Stabo.Action&&(action<30||action>33))return;
                 ReplyAircraft(sender,player.Aircraft,Transport.Execute(player.Aircraft,action));
-                if(action>=30&&action<=33)foreach(var peer in peers)peer.Send(new InfantryPacket{Kind=14,Data=DoorRouting.Snapshot()},Channel.Reliable);
-                if(action==19||action==20){var bytes=new byte[5];Array.Copy(BitConverter.GetBytes(player.Aircraft.persistentID.Id),bytes,4);bytes[4]=(byte)((IbisDoors.Manual(player.Aircraft)?1:0)|(TransportReadiness.Ordered(player.Aircraft)?2:0));foreach(var peer in peers)peer.Send(new InfantryPacket{Kind=11,Data=bytes},Channel.Reliable);}
-                if(action==10||action==17)
-                {
-                    var aircraft=player.Aircraft;
-                    var bytes=new byte[5];Array.Copy(BitConverter.GetBytes(aircraft.persistentID.Id),0,bytes,0,4);
-                    bytes[4]=action==10?Transport.AirdropPattern(aircraft):(byte)(Transport.HotDrop(aircraft)?1:0);
-                    sender.Send(new InfantryPacket{Kind=(byte)(action==10?5:6),Data=bytes},Channel.Reliable);
-                }
             }
         }
         private static void Reply(INetworkPlayer peer,string text)

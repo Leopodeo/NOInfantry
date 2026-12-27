@@ -36,6 +36,48 @@ namespace NOInfantry.Squads
 
         }
 
+        // A menu/network command already chose a mode. Native trigger presses
+        // without such a command continue to use automatic insertion. Scope the
+        // choice to this one rail (a second aircraft can fire in the same frame).
+        private static MountedUnit requestedCargo;
+        private static Insertion requestedMode;
+        private static void FireSelected(Aircraft a, MountedUnit cargo,WeaponStation station,Insertion mode)
+        {
+            var previous=requestedCargo;
+            var oldMode=requestedMode;
+            requestedCargo=cargo;
+            requestedMode=mode;
+            try{cargo.Fire(a,null,a.rb.velocity,station,default(GlobalPosition));}
+            finally{requestedCargo=previous;requestedMode=oldMode;}
+        }
+
+        internal static bool RailMode(Aircraft a,MountedUnit c,out Insertion mode,out string message)
+        {
+            if(c!=requestedCargo)return AutomaticInsertion.Choose(a,c,out mode,out message);
+            mode=requestedMode;
+            if(mode==Insertion.Parachute)
+            {
+                if(!ParachuteKit.Available(c)){message=ParachuteKit.Missing;return false;}
+                if(a.IsLanded()){message="Take off before ordering a jump.";return false;}
+                return AirDrop.Validate(a,out message,c.definition.unitPrefab.GetComponent<Squad>().Spec);
+            }
+            if(mode==Insertion.Rope)return FastRope.Validate(a,out message);
+            if(mode==Insertion.Ground&&!Transport.GroundSafe(a))
+            {message="Land and stop before unloading infantry.";return false;}
+            // Retain native checks for ground-only units, ramps and motorbikes.
+            return AutomaticInsertion.Choose(a,c,out mode,out message);
+        }
+
+        private static string Conflict(Aircraft a,Insertion mode)
+        {
+            if(Squad.Live.Any(s=>s!=null&&s.CarrierId==a.persistentID.Id&&s.Mode==SquadMode.Boarding))
+                return "Finish boarding before beginning an insertion.";
+            if(Squad.Live.Any(s=>s!=null&&s.CarrierId==a.persistentID.Id&&
+               s.Mode==SquadMode.Paradropping&&s.Flight!=null&&(s.Flight.Waiting>0||s.Flight.Roping>0)&&s.Flight.RopeMode!=(mode==Insertion.Rope)))
+                return "Finish the current insertion before changing deployment method.";
+            if(mode==Insertion.Parachute&&a.IsLanded())return "Take off before ordering a jump.";
+            return null;
+        }
         internal static string ReleaseFresh(Aircraft a,MountedUnit cargo,Insertion mode)
 
         {
@@ -48,6 +90,8 @@ namespace NOInfantry.Squads
             string reason;
 
             if(mode==Insertion.Auto&&!AutomaticInsertion.Choose(a,cargo,out mode,out reason))return reason;
+            var conflict=Conflict(a,mode);
+            if(conflict!=null)return conflict;
             MenuFlightSafety.ArmFor(a);
 
             if(mode==Insertion.Rope){if(Motorbikes.Is(cargo.definition.unitPrefab.GetComponent<Squad>().Spec))return "Motorbike squads unload through a rear ramp on the ground.";if(!FastRope.Validate(a,out reason))return reason;}
@@ -63,11 +107,7 @@ namespace NOInfantry.Squads
 
             var station=F.Get<WeaponStation>(cargo,"weaponStation");if(station==null)return "Cargo station unavailable.";
 
-            if(mode==Insertion.Rope)Transport.freshRopeRelease.Add(a.persistentID.Id);
-
-            try{cargo.Fire(a,null,a.rb.velocity,station,default(GlobalPosition));}
-
-            finally{Transport.freshRopeRelease.Remove(a.persistentID.Id);}
+            FireSelected(a,cargo,station,mode);
 
             if(cargo.ammo!=0)return "Squad still aboard. Wait for a clear exit.";
             return mode==Insertion.Rope?"Squad on the ropes. Hold your hover.":
@@ -107,15 +147,11 @@ namespace NOInfantry.Squads
                 bool anyChutes=fresh.Any(ParachuteKit.Available)||existing.Any(ParachuteKit.Available);
                 return Release(a,anyChutes?Insertion.Parachute:Insertion.Rope,squadFilter);
             }
+            var conflict=Conflict(a,mode);
+            if(conflict!=null)return conflict;
             MenuFlightSafety.ArmFor(a);
 
             if(CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a))==0)return "Cargo is blocking the troop compartment.";
-
-            if(Squad.Live.Any(s=>s!=null&&s.CarrierId==a.persistentID.Id&&s.Mode==SquadMode.Boarding))return "Finish boarding before beginning an insertion.";
-
-            if(Squad.Live.Any(s=>s!=null&&s.CarrierId==a.persistentID.Id&&s.Mode==SquadMode.Paradropping&&s.Flight!=null&&(s.Flight.Waiting>0||s.Flight.Roping>0)&&s.Flight.RopeMode!=(mode==Insertion.Rope)))
-
-                return "Finish the current insertion before changing deployment method.";
 
             string reason;
 
@@ -139,18 +175,34 @@ namespace NOInfantry.Squads
 
             // a missing station remains aboard; do not invent a replacement.
 
-            try{if(mode!=Insertion.Rope)for(int i=0;i<fresh.Length+existing.Length;i++)Transport.DropPosition(a,mode==Insertion.Parachute,i);}
+            try
+            {
+                foreach(var c in fresh)
+                    if(Transport.RailSeat(a,c)<0)return "The aircraft is still preparing its infantry stations.";
+                if(mode==Insertion.Ground)
+                {
+                    int slot=0;
+                    foreach(var c in fresh)
+                    {
+                        var body=c.definition.unitPrefab.GetComponent<Squad>();
+                        PassengerExit.Position(a,slot++,Transport.RailSeat(a,c),body.Members.Length,Motorbikes.Is(body.Spec),null,out _);
+                    }
+                    foreach(var s in existing)
+                        PassengerExit.Position(a,slot++,s.SeatOffset,s.Members.Length,Motorbikes.Is(s.Spec),s,out _);
+                }
+            }
 
             catch(InvalidOperationException ex){return ex.Message;}
 
-            int cursor=CargoBayOccupancy.FirstSeat(a,CargoBayOccupancy.ForLoadout(a));
-
-            foreach(var cargo in allFresh){var preview=cargo.GetComponent<CabinPassengers>();if(preview!=null)preview.SeatBase=cursor;cursor+=Motorbikes.Spaces(cargo.definition.unitPrefab.GetComponent<Squad>().Spec);}
-
-            if(mode!=Insertion.Rope){var plan=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int,int>>();foreach(var c in fresh){var preview=c.GetComponent<CabinPassengers>();plan.Add(new System.Collections.Generic.KeyValuePair<int,int>(preview==null?0:preview.SeatBase,c.definition.unitPrefab.GetComponent<Squad>().Members.Length));}foreach(var team in existing)plan.Add(new System.Collections.Generic.KeyValuePair<int,int>(team.SeatOffset,team.AliveCount));DoorAssignments.Plan(a,mode==Insertion.Parachute?DoorOperation.Air:DoorOperation.Ground,plan);}
-            int started=0;uint id=a.persistentID.Id;
-
-            if(mode==Insertion.Rope)Transport.freshRopeRelease.Add(id);
+            if(mode!=Insertion.Rope)
+            {
+                var plan=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int,int>>();
+                foreach(var c in fresh)plan.Add(new System.Collections.Generic.KeyValuePair<int,int>(
+                    Transport.RailSeat(a,c),c.definition.unitPrefab.GetComponent<Squad>().Members.Length));
+                foreach(var team in existing)plan.Add(new System.Collections.Generic.KeyValuePair<int,int>(team.SeatOffset,team.AliveCount));
+                DoorAssignments.Plan(a,mode==Insertion.Parachute?DoorOperation.Air:DoorOperation.Ground,plan);
+            }
+            int started=0;
 
             try
 
@@ -162,7 +214,7 @@ namespace NOInfantry.Squads
 
                     var station=F.Get<WeaponStation>(cargo,"weaponStation");if(station==null)continue;
 
-                    cargo.Fire(a,null,a.rb.velocity,station,default(GlobalPosition));
+                    FireSelected(a,cargo,station,mode);
 
                     if(cargo.ammo==0)started++;
 
@@ -186,7 +238,7 @@ namespace NOInfantry.Squads
 
             }
 
-            finally{Transport.freshRopeRelease.Remove(id);DoorAssignments.Clear(a);CargoSelectionRefresh.Request(a);}
+            finally{DoorAssignments.Clear(a);CargoSelectionRefresh.Request(a);}
 
             if(started==0)return "Troops still aboard. Wait for a clear exit.";
             string squads=started==1?"Squad":$"{started} squads";

@@ -7,7 +7,7 @@ namespace NOInfantry.Squads
     internal static class Economy
     {
         internal static float Dollars(float dollars){return dollars/1000000f;}
-        internal static readonly int[] Prices={11000,15000,6500,13500,6000,28000,42000,48000,58000,18000,95000,32000,24000,68000,22000,650000,450000,350000,250000,850000,750000,650000,15000,56000,31000};
+        internal static readonly int[] Prices={11000,15000,6500,13500,6000,28000,42000,48000,58000,18000,95000,32000,24000,68000,22000,650000,450000,350000,250000,850000,750000,650000,15000,56000,31000,22000};
         internal static float SquadPrice(int index){return Dollars((CombatBalance.Enabled?(CombatBalance.Agreed?CombatBalance.Prices[index]:CombatBalance.Draft051Prices[index]):Prices[index])*(Plugin.SquadPriceMultiplier?.Value??1f));}
     }
     [HarmonyPatch(typeof(HUDOptions),"ApplySettings")]

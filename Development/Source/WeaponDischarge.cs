@@ -112,6 +112,8 @@ namespace NOInfantry.Squads
             float sq=(cam.transform.position-muzzle).sqrMagnitude;
             float range=launcher?245f:132f;
             if(sq>range*range)return;
+            // Nearby scenery illumination is independent of the smoke/brass particle budget.
+            DischargeIllumination.Pulse(muzzle,launcher,heavy);
             if(frame!=Time.frameCount){shots=0;frame=Time.frameCount;}
             if(++shots>14)return;
             if(smudge==null)smudge=SystemFor("Infantry propellant residue",216,false,false);

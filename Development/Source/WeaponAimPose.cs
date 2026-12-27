@@ -7,9 +7,11 @@ namespace NOInfantry.Squads
     internal sealed class WeaponAimPose
     {
         private readonly Transform weapon, muzzle, leftGrip, rightGrip, sling, magazine, stock, shoulderPocket;
-        private readonly Transform primaryMuzzle, secondaryMuzzle;
+        private readonly Transform primaryMuzzle, secondaryMuzzle, receiver;
+        private readonly Vector3 slideTravel;
+        private bool movingSlide;
         private readonly Transform[] arms = new Transform[2], forearms = new Transform[2], hands = new Transform[2];
-        private readonly Transform root,head,spine;
+        private readonly Transform root,head,spine,face;
         private readonly Transform tubeHarness;
         private readonly Quaternion torsoAxes;
         private readonly float tubeHeight;
@@ -23,7 +25,7 @@ namespace NOInfantry.Squads
         private float shoulderBlend;
         private bool operatorStowed;
         internal bool LauncherRaised=>shoulderBlend>.001f;
-        internal bool AtLauncherRest(bool holding)=>holding?shoulderBlend>=.999f:shoulderBlend<=.001f;
+        internal bool AtLauncherRest(bool holding)=>!movingSlide && (holding?shoulderBlend>=.999f:shoulderBlend<=.001f);
         private GameObject flash;
         private float flashAt = -100f;
         private readonly bool heavyGun;
@@ -42,6 +44,7 @@ namespace NOInfantry.Squads
                     .FirstOrDefault(renderer=>renderer.sharedMesh!=null&&renderer.sharedMesh.name.EndsWith("_IbisWeapons"));
             var bones = visual.GetComponentsInChildren<Transform>(true);
             head = bones.FirstOrDefault(t=>t.name=="Head");
+            face = bones.FirstOrDefault(t=>t.name=="Ibis soldier head");
             spine=bones.FirstOrDefault(t=>t.name=="Spine");
             torsoAxes=spine==null?Quaternion.identity:Quaternion.Inverse(spine.rotation)*root.rotation;
             weapon = bones.FirstOrDefault(t=>t.name=="Weapon");
@@ -57,10 +60,14 @@ namespace NOInfantry.Squads
             secondaryMuzzle = NativeMuzzle(member.Secondary);
             if (weapon == null || muzzle == null || leftGrip == null || rightGrip == null) return;
 
-            if(member.Weapon.info.shortName=="7.62 DMR")DMRVisual.Add(weapon,muzzle,stock,root.up);
+            if(member.Weapon!=null&&member.Weapon.info!=null&&member.Weapon.info.shortName=="7.62 DMR"&&
+               (ibisWeaponRenderer==null||!FieldWeapons.Fit(ibisWeaponRenderer,ibisWeaponRenderer.bones,member.Role,true)))
+                DMRVisual.Add(weapon,muzzle,stock,root.up);
             weaponScale=weapon.localScale;
             var bore = boreRear==null ? root.forward : muzzle.position-boreRear.position;
             weaponAxes = Quaternion.Inverse(Quaternion.LookRotation(bore,root.up))*weapon.rotation;
+            receiver=weapon.Find("ReceiverMotion");
+            if(receiver!=null)slideTravel=weapon.InverseTransformVector(-bore.normalized*(heavyGun?.055f:.046f));
             for (int i=0;i<2;i++)
             {
                 string side = i==0 ? "L" : "R";
@@ -114,6 +121,18 @@ namespace NOInfantry.Squads
             return Quaternion.LookRotation(forward,up);
         }
 
+        // The fallback walk has a shoulder tuck baked into the helmet.
+        // Leave the native sight alone. Only settle the unoccupied gaze
+        // while walking or running with the primary held low.
+        internal void TravelLook(float speed,float turn,float phase)
+        {
+            if(!face||!head||shoulderBlend>.001f||speed<=.2f)return;
+            var yaw=Mathf.Clamp(turn/Mathf.Max(.014f,Time.deltaTime)*.058f,-13f,13f);
+            float look=Mathf.SmoothStep(0f,.88f,Mathf.InverseLerp(.22f,1.21f,speed));
+            var level=root.rotation*Quaternion.Euler(3.2f+1.4f*Mathf.Cos(phase*4f*Mathf.PI),yaw,Mathf.Sin(phase*2f*Mathf.PI)*.82f);
+            head.rotation=Quaternion.Slerp(face.rotation,level,look)*Quaternion.Inverse(face.rotation)*head.rotation;
+        }
+
         internal bool CanCrouch()
         {
             return shoulderPocket!=null && stock!=null && primaryMuzzle!=null &&
@@ -125,30 +144,59 @@ namespace NOInfantry.Squads
             return contact-rotation*(Quaternion.Inverse(item.rotation)*(mount.position-item.position));
         }
 
-        private void CarryLauncher()
+        private void CarryLauncher(float cabin=0,float threshold=0)
         {
             if (launcher==null)return;
             var back=spine==null?root.rotation:spine.rotation*torsoAxes;
             var p=spine==null?root.TransformPoint(Vector3.up):spine.position;
             float side=shoulderPocket==null?1:Mathf.Sign(Vector3.Dot(shoulderPocket.position-p,back*Vector3.right));
             var mount=p+back*new Vector3(-side*.177f,0,-.213f);
-            if(tubeHarness!=null)tubeHarness.SetPositionAndRotation(mount+back*Vector3.up*.218f,back);
-            launcher.transform.SetPositionAndRotation(mount+back*Vector3.up*tubeHeight,
+            var cradle=mount+back*Vector3.up*.218f;
+            // Tilt the tube and both retainers about the same point on the
+            // pack, instead of letting the muzzle poke through a low hatch.
+            if(cabin>0)
+            {
+                float angle=Vector3.Angle(root.up,back*Vector3.up);
+                float clearance=Mathf.Lerp(31f,64f,threshold);
+                float tilt=Mathf.Clamp(clearance-angle,0f,56f);
+                back=Quaternion.AngleAxis(tilt*cabin,root.right)*back;
+                cradle-=root.up*cabin*Mathf.Lerp(.064f,.122f,threshold);
+            }
+            if(tubeHarness!=null)tubeHarness.SetPositionAndRotation(cradle,back);
+            launcher.transform.SetPositionAndRotation(cradle+back*Vector3.up*(tubeHeight-.218f),
                 back*Quaternion.Euler(-90f,0,-side*10f));
         }
 
         internal void Settle()
         {
             if(flash!=null)flash.SetActive(false);
+            if(movingSlide&&receiver){receiver.localPosition=Vector3.zero;movingSlide=false;}
             if(launcher==null||spine==null)return;
             CarryLauncher();
             launcher.transform.SetParent(spine,true);
             if(tubeHarness!=null)tubeHarness.SetParent(spine,true);
         }
 
+        // Sampling at low frame rates must still show at least one open
+        // frame for each confirmed primary shot. No timers run on idle guns.
+        private void ActionCycle(bool reload,float progress)
+        {
+            if(!receiver)return;
+            float age=Time.time-flashAt;
+            if(!reload&&!movingSlide&&(secondaryShot||age>.1f))return;
+            float amount=0;
+            if(reload)
+                amount=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.08f,.23f,progress))*
+                    (1-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.74f,.79f,progress)));
+            else if(!secondaryShot&&age>=0&&age<.1f)
+                amount=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.018f,heavyGun?.094f:.074f,age));
+            receiver.localPosition=slideTravel*amount;
+            movingSlide=amount>.0001f;
+        }
         internal void Apply(bool aimPrimary,bool shoulder,bool reload,bool crew,bool forceShoulder,float kick,
             bool activeLauncher,float speed,float reloadProgress,bool braceHand=false)
         {
+            ActionCycle(reload,reloadProgress);
             shoulderBlend = forceShoulder ? 1f : Mathf.MoveTowards(shoulderBlend,shoulder ? 1f : 0f,Time.deltaTime*7f);
             float raised=Mathf.SmoothStep(0f,1f,shoulderBlend);
             if (launcher != null)
@@ -224,12 +272,19 @@ namespace NOInfantry.Squads
                 float glance=activeLauncher?raised:1f;
                 // Draw the eye in towards the stock instead of lifting the bore.
                 // Legacy animation samples each transform before the IK pass.
-                if(gloves!=null&&Vector3.Dot(root.up,head.position-shoulderPocket.position)<.13f)
+                if(gloves!=null&&shoulderPocket!=null&&Vector3.Dot(root.up,head.position-shoulderPocket.position)<.13f)
                 {
-                    head.position+=((activeLauncher?.014f:.063f)*root.right+root.forward*.04f-root.up*(activeLauncher?0f:.028f))*glance;
-                    head.rotation=Quaternion.AngleAxis(-9f*glance,root.forward)*head.rotation;
+                    head.position+=((activeLauncher?.009f:.044f)*root.right+root.forward*.029f-root.up*(activeLauncher?0f:.017f))*glance;
                 }
-                head.rotation=Quaternion.AngleAxis(yaw*glance,root.up)*
+                if(face!=null && Vector3.Dot(root.up,Vector3.up)>.65f)
+                {
+                    // The authored head bone is canted in Aim and carries a
+                    // second local axis correction. Align the actual visor once.
+                    var neutral=root.rotation*Quaternion.Euler(-pitch+2f,yaw,activeLauncher?-2f:-5f);
+                    head.rotation=Quaternion.Slerp(face.rotation,neutral,glance*.95f)*
+                        Quaternion.Inverse(face.rotation)*head.rotation;
+                }
+                else head.rotation=Quaternion.AngleAxis(yaw*glance,root.up)*
                     Quaternion.AngleAxis(-pitch*glance,root.right)*head.rotation;
             }
             if(ejectOnPose||flash!=null&&flash.activeSelf)
@@ -318,10 +373,13 @@ namespace NOInfantry.Squads
             var rotation=Quaternion.LookRotation(root.forward*.25f+root.right*.25f-root.up,root.forward)*weaponAxes;
             weapon.SetPositionAndRotation(MountedPosition(weapon,stock,rotation,sling.position),rotation);
         }
-        internal void Carry(string action)
+        internal void Carry(string action,float cabin=0,float threshold=0)
         {
+            // Entering a seat or a rope can interrupt a magazine change.
+            // Never freeze the visual action half open on a slung weapon.
+            if(movingSlide&&receiver){receiver.localPosition=Vector3.zero;movingSlide=false;}
             shoulderBlend=0;
-            CarryLauncher();
+            CarryLauncher(cabin,threshold);
             if(weapon==null||muzzle==null||leftGrip==null||rightGrip==null)return;
             weapon.localScale=weaponScale;
             if(action=="Freefall"||action=="Parachute"||action=="FastRope"||action=="BraceLand"||
@@ -340,6 +398,9 @@ namespace NOInfantry.Squads
             var native=secondary?secondaryMuzzle:primaryMuzzle;
             if(native==null||operatorStowed||weapon==null||muzzle==null||rightGrip==null)return;
             flashAt=Time.time;
+            // Do not blend through the previous weapon after the native gun
+            // has fired. Normal switching still uses the shoulder transition.
+            if(!secondary)shoulderBlend=0f;
             flashBore=AimRotation(native);
             secondaryShot=secondary;
             // Smoke and brass still use the final pose if a graphics preset
@@ -351,6 +412,17 @@ namespace NOInfantry.Squads
             flash.transform.SetPositionAndRotation(native.position,flashBore*Quaternion.Euler(0,0,360*RecordingBank.Variation()));
             flash.transform.localScale=Vector3.one*flashSize;
             flash.SetActive(true);
+        }
+
+        // The small figure uses the native outlet. Its hidden detailed
+        // rifle can still be in the pose from the previous close-up view.
+        internal void DistantShot(bool secondary)
+        {
+            Shot(secondary);
+            if(!ejectOnPose)return;
+            ejectOnPose=false;
+            var source=secondary?secondaryMuzzle:primaryMuzzle;
+            if(source!=null)WeaponDischarge.Emit(source.position,source.position,flashBore,secondary,heavyGun);
         }
 
         internal void UpdateFlash()

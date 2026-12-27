@@ -24,7 +24,7 @@ namespace NOInfantry.Squads
             // Append only: preserving indices 0-7 keeps existing saved mission unit identifiers stable.
             // Rescue uses the shared native pilot escort/cargo workflow.
             new TeamSpec("CSAR_SF", "Special Forces Squad", "Eight-person search-and-rescue team with reconnaissance, rifles, HEDP grenades, demolition charges, heavy machine gun, AT-145 and marksman. Use the pickup command to rescue friendly ejected pilots and return them to a friendly base.", Role.Recon, Role.Recon, Role.Grenadier, Role.Rifle, Role.Demolition, Role.MachineGun, Role.GuidedAntiTank, Role.Sniper),
-            new TeamSpec("SNIPER_TEAM", "Heavy Sniper Team", "Two stealthy soldiers: a low-rate .50 precision rifle shooter and a rifle-equipped spotter. Primary precision rifle and spotting equipment; no universal RPG loadout.",Role.Sniper,Role.Recon),
+            new TeamSpec("SNIPER_TEAM", "Heavy Sniper Team", "Two soldiers with a low-rate .50 precision rifle shooter and a rifle-equipped spotter. Primary precision rifle and spotting equipment; no universal RPG loadout.",Role.Sniper,Role.Recon),
             new TeamSpec("PARATROOPER", "Paratrooper Infantry Squad", "Ten HALO/HAHO paratroopers with four 7.62 DMRs and specialist primary carbines, two compact guided AT launchers, two light machine guns, MANPADS, HEDP grenades, a light RPG and demolition charges.",Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.LightMachineGun,Role.LightMachineGun,Role.Manpads,Role.Grenadier,Role.AntiTank,Role.Demolition),
             new TeamSpec("PARA_AA", "Paratrooper AA Team", "Five-person airborne AA support preset with a deployable 23 mm cannon and a MANPADS operator. Select before deployment instead of the mortar team.",Role.MachineGun,Role.Manpads,Role.Rifle,Role.Rifle,Role.Recon),
             new TeamSpec("GROUND_MORTAR", "Mortar Team", "Four soldiers: mortar gunner, spotter, rifleman and MANPADS operator. Sets up when stationary and holds position by default.",Role.Mortar,Role.Recon,Role.Rifle,Role.Manpads),
@@ -35,12 +35,13 @@ namespace NOInfantry.Squads
             new TeamSpec("MOTORBIKE_4", "Motorbike Assault Team (4)", "Four assault riders for the Ibis: rifleman, RPG specialist, HEDP grenadier and demolition specialist. Primary rifles for all. Same 100 km/h riding and instant dismount behavior; ramp-only transport,16 troop spaces.",Role.Rifle,Role.AntiTank,Role.Grenadier,Role.Demolition),
             new TeamSpec("PARA_SUPPLY", "Paratrooper Supply Team", "Six airborne logisticians with carbines, MANPADS and600kg of finite native ammunition supply. HALO/HAHO capable; ground-only rearming within45m.",Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Manpads,Role.Recon),
             new TeamSpec("SUPPLY_TEAM", "Supply Team", "Four soldiers with rifles and400kg finite native ammunition supply. Ground transport only; not parachute-equipped.",Role.Rifle,Role.Rifle,Role.Rifle,Role.Manpads),
-            new TeamSpec("PARA_CANNON120", "Paratrooper 120mm Gun Team", "Six airborne soldiers with a deployable120mm AT/artillery cannon and25 rounds. Variable-charge mortar fire missions, point fire and native shell damage.",Role.Mortar,Role.Rifle,Role.Rifle,Role.Rifle,Role.Manpads,Role.Recon),
-            new TeamSpec("CANNON120", "120mm Gun Team", "Eight-person ground gun crew with a120mm AT/artillery cannon and25 rounds; rifles, machine gun, MANPADS and spotter. Ground transport only; not parachute-equipped.",Role.Mortar,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.MachineGun,Role.Manpads,Role.Recon),
+            new TeamSpec("PARA_CANNON120", "Paratrooper 120mm Gun Team", "Six airborne soldiers, one 120 mm AT gun, 25 shells and four AT missiles. Indirect fire requires a Field Spotter.",Role.Mortar,Role.Rifle,Role.Rifle,Role.Rifle,Role.Manpads,Role.Recon),
+            new TeamSpec("CANNON120", "120mm Gun Team", "Eight-person 120 mm AT team with 25 shells, four AT missiles and MANPADS. Indirect fire requires a Field Spotter. Ground transport only.",Role.Mortar,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.MachineGun,Role.Manpads,Role.Recon),
             new TeamSpec("ENGINEER", "Engineer Squad", "Twelve rifle-equipped engineers carrying 480 construction supplies. Select Build in the native map INF tab to place a project.",Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle),
             new TeamSpec("CREWMEN", "Crewman Team", "Three inexpensive trained operators. Each can independently operate a friendly emplacement with faster traverse, acquisition and reload than ordinary infantry.",Role.Rifle,Role.Rifle,Role.Rifle),
             new TeamSpec(GroundTransportEditor.MechanizedSquad, "Mechanized Infantry Squad", "Nine soldiers for APCs: four riflemen, two machine gunners, HEDP grenadier, RPG specialist and AT-145 operator.", Role.Rifle,Role.MachineGun,Role.Rifle,Role.Rifle,Role.MachineGun,Role.Rifle,Role.Grenadier,Role.AntiTank,Role.GuidedAntiTank),
-            new TeamSpec(GroundTransportEditor.MechanizedTeam, "Mechanized Infantry Team", "Six soldiers for IFVs: three riflemen, machine gunner, HEDP grenadier and RPG specialist.", Role.Rifle,Role.MachineGun,Role.Rifle,Role.Rifle,Role.Grenadier,Role.AntiTank)
+            new TeamSpec(GroundTransportEditor.MechanizedTeam, "Mechanized Infantry Team", "Six soldiers for IFVs: three riflemen, machine gunner, HEDP grenadier and RPG specialist.", Role.Rifle,Role.MachineGun,Role.Rifle,Role.Rifle,Role.Grenadier,Role.AntiTank),
+            new TeamSpec("FIELD_SPOTTER", "Field Spotter Team", "Two low-profile observers. Automatically designates visible enemy units for the faction. Enables indirect 120 mm fire on observed targets and points.",Role.Recon,Role.Rifle)
         };
         internal static readonly List<VehicleDefinition> Definitions = new List<VehicleDefinition>();
         internal static readonly List<WeaponMount> CargoMounts = new List<WeaponMount>();
@@ -103,7 +104,7 @@ namespace NOInfantry.Squads
                 }
                 Definitions.AddRange(created); e.vehicles.AddRange(created); e.weaponMounts.AddRange(InfantryMounts);
                 try{FieldEmplacements.Build(e,chassis);}catch(Exception fieldError){Plugin.Log.LogError("Field gun unavailable; existing infantry retained: "+fieldError);}
-                foreach (var a in e.aircraft)if(Transport.Supported(a)&&!KarTransport.Is(a))InjectTransport(a);
+                foreach (var a in e.aircraft)if(Transport.Supported(a)&&!KarTransport.Is(a)&&!CompactAirTransport.Is(a))InjectTransport(a);
                 Plugin.Log.LogInfo("Registered "+Specs.Length+" infantry types in dedicated Infantry category " + Category + ".");
             }
             catch (Exception ex)
@@ -189,7 +190,7 @@ namespace NOInfantry.Squads
             rb.constraints |= RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             var squad = prefab.AddComponent<Squad>(); squad.Vehicle = v; squad.SpecIndex = index;
-            if(spec.Key=="RECON" || spec.Key=="CSAR_SF")foreach(var detector in prefab.GetComponentsInChildren<TargetDetector>(true))
+            if(spec.Key=="RECON" || spec.Key=="CSAR_SF" || spec.Key=="FIELD_SPOTTER")foreach(var detector in prefab.GetComponentsInChildren<TargetDetector>(true))
             {F.Set(detector,"visualRange",Mathf.Max(F.Get<float>(detector,"visualRange"),3500f));F.Set(detector,"magnification",2f);}
             foreach(var inheritedRadar in prefab.GetComponentsInChildren<Radar>(true)) Object.DestroyImmediate(inheritedRadar);
             if(ReconGSR.Eligible(spec.Key))prefab.AddComponent<ReconGSR>();

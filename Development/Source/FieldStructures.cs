@@ -120,19 +120,61 @@ namespace NOInfantry.Squads
     internal sealed class FieldStructure:MonoBehaviour
     {
         public GroundVehicle Vehicle;public GameObject Visual;public BoxCollider Shape;public Rearmer Station;private float next;
+        private readonly CacheInactivity inactivity = new CacheInactivity();
+        internal void MarkAIDelivered()
+        {
+            if(Vehicle!=null && Vehicle.IsServer && Station!=null && !Vehicle.disabled)
+                inactivity.Arm(true,Time.time,Station.Capacity);
+        }
+        internal void ObserveStock(Rearmer station)
+        {
+            if(Vehicle!=null && Vehicle.IsServer && !Vehicle.disabled && Station==station && inactivity.Armed)
+                inactivity.Observe(Time.time,station.Capacity);
+        }
         // These are anchored construction, so do not run the chassis' driving
         // controller/jobs. Native damage, identity, RPCs and Rearmer remain.
         private void Start(){Vehicle.enabled=false;Vehicle.onDisableUnit+=Disabled;}
         private void OnDestroy(){if(Vehicle!=null)Vehicle.onDisableUnit-=Disabled;}
-        private void Disabled(Unit unit){Plugin.Log.LogInfo("Field structure disabled: "+Vehicle.definition.jsonKey+" at="+transform.position+" hp="+Vehicle.GetAllParts().Where(p=>p!=null).Sum(p=>p.hitPoints)+" damageSources="+string.Join(",",F.Get<System.Collections.Generic.Dictionary<PersistentID,float>>(Vehicle,"damageCredit").Keys.Select(id=>id.Id.ToString()).ToArray()));}
+        private void Disabled(Unit unit)
+        {
+            // Ordinary networked retirement has no optional damage record;
+            // keep lifecycle diagnostics independent of that metadata.
+            if(Vehicle!=null)Plugin.Log.LogInfo("Field structure disabled: "+(Vehicle.definition?.jsonKey??"unknown")+" at="+transform.position);
+        }
         private void Update()
         {
             if(Vehicle==null||Time.time<next)return;next=Time.time+.5f;bool alive=!Vehicle.disabled;
             if(Visual!=null)Visual.SetActive(alive);if(Shape!=null)Shape.enabled=alive;
-            if(Station!=null){Station.Range=alive?45:0;Station.AvailableForMission=alive&&Station.Capacity>0;}
+            if(Station!=null)
+            {
+                Station.Range=alive?45:0;Station.AvailableForMission=alive&&Station.Capacity>0;
+                if(alive && Vehicle.IsServer && MissionManager.IsRunning && inactivity.Armed)
+                {
+                    inactivity.Observe(Time.time,Station.Capacity); // Also covers direct native stock changes.
+                    if(inactivity.Expired(Time.time))
+                    {
+                        // Same ordinary networked entity removal as the game's RemoveUnitOutcome.
+                        // Disable now (remove from play/map), destroy after the native two-second cleanup delay.
+                        Station.AvailableForMission=false;
+                        Vehicle.DisableUnit();
+                        Object.Destroy(Vehicle.gameObject,2f);
+                    }
+                }
+            }
         }
     }
 
+    // Observe native stock metadata updates as they happen, including a withdrawal
+    // and refill between the FieldStructure's periodic maintenance ticks.
+    [HarmonyPatch(typeof(Rearmer),"SetCapacity")]
+    internal static class AICacheStockObservation
+    {
+        private static void Postfix(Rearmer __instance)
+        {
+            if(__instance!=null && __instance.attachedUnit!=null && __instance.attachedUnit.IsServer &&
+               __instance.TryGetComponent<FieldStructure>(out var structure)) structure.ObserveStock(__instance);
+        }
+    }
     [HarmonyPatch(typeof(GroundVehicle),"UnitCommand_ProcessSetDestination")]
     internal static class FixedFieldStructure
     {

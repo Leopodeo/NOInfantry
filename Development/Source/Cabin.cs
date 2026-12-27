@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
         {
             internal float Floor,Rear,Front,HalfWidth,Pitch;
             internal int Rows {get{return Mathf.Max(1,Mathf.FloorToInt((Front-Rear-.2f)/Pitch)+1);}}
-            internal bool DoubleBenches;
+            internal bool DoubleBenches, Outboard;
             internal int Seats {get{return Rows*(DoubleBenches?4:2);}}
             internal int StandingColumns {get{return DoubleBenches?0:HalfWidth>1.6f?2:Mathf.Max(0,Mathf.FloorToInt((HalfWidth*2-.5f)/.52f)+1-2);}}
             // With a split hold the narrow Ibis needs one extra standing
@@ -29,6 +29,7 @@ namespace NOInfantry.Squads
             {
                 // Keep left/right parity for the exit scheduler. Face the two
                 // pairs of benches toward their respective aisle.
+                if(Outboard)return new Vector3(seat%2==0?-.423f:.423f,Floor,Rear+.1f+(seat/2)*Pitch);
                 if(DoubleBenches)
                 {
                     float lateral=seat%4<2?.65f:Mathf.Min(2.85f,HalfWidth-.38f);
@@ -48,7 +49,7 @@ namespace NOInfantry.Squads
             {
                 // Side benches face the aisle. Central overflow faces the REAR RAMP (-Z),
                 // even though the overflow positions themselves begin near the cockpit.
-                if(DoubleBenches&&seat%4<2)return seat%2==0?270f:90f;
+                if(Outboard||DoubleBenches&&seat%4<2)return seat%2==0?270f:90f;
                 return seat>=Seats?180f:seat%2==0?90f:270f;
             }
         }
@@ -67,6 +68,7 @@ namespace NOInfantry.Squads
             Layout layout;if(layouts.TryGetValue(a.definition,out layout))return layout;
             if(PrimroseCompatibility.Is(a.definition))return layouts[a.definition]=PrimroseCompatibility.PayloadLayout(a);
             if(MercatorCompatibility.Is(a.definition))return layouts[a.definition]=MercatorCompatibility.CabinLayout(a);
+            if(CompactAirTransport.Is(a.definition))return layouts[a.definition]=CompactAirTransport.Layout(a);
             if(KarTransport.Is(a.definition))return layouts[a.definition]=KarTransport.CabinLayout();
             Vector3 min=new Vector3(float.MaxValue,float.MaxValue,float.MaxValue),max=-min;bool found=false;
             // Loadout previews may not have initialized the native part registry.
@@ -183,6 +185,7 @@ namespace NOInfantry.Squads
         private MountedUnit cargo;
         private GameObject[] views;
         private Animation[] animations;
+        private CompactPassage[] confined;
         internal int SeatBase=-1;
         private Aircraft carrier;
         private TeamSpec spec;
@@ -219,12 +222,8 @@ namespace NOInfantry.Squads
                 int index=Catalog.Definitions.FindIndex(d=>d==cargo.definition);if(index<0)return;
                 spec=Catalog.Specs[index];cachedDefinition=cargo.definition;haveLook=false;
             }
-            if(SeatBase<0)
-            {
-                var fresh=force?carrier.weaponStations.SelectMany(s=>s.Weapons).OfType<MountedUnit>().Where(c=>c!=null&&Catalog.Is(c.definition)&&c.gameObject.activeInHierarchy).Distinct().ToArray():Transport.Fresh(carrier);int found=Array.IndexOf(fresh,cargo);if(found<0)return;
-                SeatBase=CargoBayOccupancy.FirstSeat(carrier,CargoBayOccupancy.ForLoadout(carrier));
-                for(int i=0;i<found;i++)SeatBase+=Motorbikes.Spaces(fresh[i].definition.unitPrefab.GetComponent<Squad>().Spec);
-            }
+            if(SeatBase<0&&Transport.RailSeat(carrier,cargo)<0)return;
+            if(!hasRendered)CompactBench.Attach(carrier);
             // On a remote aircraft, the native spent-cargo packet and the squad
             // snapshot may arrive out of order. An exact carrier, seat, and team
             // match means the real dismounting squad owns the presentation now.
@@ -259,11 +258,12 @@ namespace NOInfantry.Squads
             {
                 int place=Motorbikes.Slot(spec,SeatBase,views.Length-1-i);
                 seats.At(spec,place,out var local,out float yaw,out bool standing);
-                if(views[i]==null)
+                bool created=views[i]==null;
+                if(created)
                 {
                     if(!CabinVisualBudget0910.Begin(force,out long visualMark))continue;
                     try{
-                    views[i]=SoldierAppearance.CreateVisual(spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i],transform,look,special);
+                    views[i]=SoldierAppearance.SquadVisual(spec,spec.Members[i],transform,look,special);
                     if(views[i]==null)continue;
                     if(Motorbikes.Is(spec))Motorbikes.Preview(views[i]);
                     animations[i]=views[i].GetComponentInChildren<Animation>();
@@ -289,6 +289,15 @@ namespace NOInfantry.Squads
                 }
                 if(animations[i]!=null&&(seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f)){var clip=animations[i];clip.Play("StandUp");clip["StandUp"].speed=0;clip["StandUp"].normalizedTime=readiness;clip.Sample();clip.Stop();if(readiness==0){clip.Play(standing?"Idle":"Sit");clip.Sample();clip.Stop();}}
                 views[i].transform.SetPositionAndRotation(carrier.transform.TransformPoint(local),carrier.transform.rotation*Quaternion.Euler(0,yaw,0));
+                if(CompactAirTransport.Is(carrier.definition)&&
+                   (created||seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f))
+                {
+                    if(confined==null||confined.Length!=views.Length)confined=new CompactPassage[views.Length];
+                    if(confined[i]==null||!confined[i].Matches(views[i]))confined[i]=new CompactPassage(views[i]);
+                    bool low=CompactAirTransport.Vepr(carrier.definition);
+                    confined[i].Fit(low,1f,0f,local.y,carrier.transform.up,Mathf.Abs(local.x));
+                    confined[i].Tuck(low,1f);
+                }
             }
             lastFieldLayout=layoutThisFrame;lastReadiness=readiness;hasRendered=true;lastCarrierPosition=carrier.transform.position;
             lastCarrierRotation=carrier.transform.rotation;lastSeatBase=SeatBase;
@@ -303,19 +312,7 @@ namespace NOInfantry.Squads
                 int team=Catalog.Definitions.FindIndex(d=>d==cargo.definition);
                 if(team<0)return;spec=Catalog.Specs[team];
             }
-            if(SeatBase<0)
-            {
-                var mounts=Transport.Fresh(aircraft);int index=Array.IndexOf(mounts,cargo);
-                if(index<0)return;
-                try{SeatBase=CargoBayOccupancy.FirstSeat(aircraft,CargoBayOccupancy.ForLoadout(aircraft));}
-                catch(InvalidOperationException){SeatBase=0;}
-                for(int i=0;i<index;i++)
-                {
-                    var definition=mounts[i].definition;
-                    var preset=definition.unitPrefab?.GetComponent<Squad>();
-                    if(preset!=null)SeatBase+=Motorbikes.Spaces(preset.Spec);
-                }
-            }
+            if(SeatBase<0&&Transport.RailSeat(aircraft,cargo)<0)return;
             // Native spent-cargo packet and actual squad snapshot can be
             // reordered. A preview already handed off is not another squad.
             bool handedOff=Squad.Live.Any(s=>s!=null&&s.CarrierId==aircraft.persistentID.Id&&
@@ -336,8 +333,7 @@ namespace NOInfantry.Squads
                         // Crash effect is not conditional on preview budget or
                         // camera visibility. Instantiate the exact role/faction
                         // at its seat, or at the mounted cabin origin if hidden.
-                        Role role=spec.Members[i]==Role.Sniper&&spec.Key!="SNIPER_TEAM"?Role.Rifle:spec.Members[i];
-                        rig=SoldierAppearance.CreateVisual(role,transform,FactionUniform.For(aircraft),FactionUniform.Special(spec));
+                        rig=SoldierAppearance.SquadVisual(spec,spec.Members[i],transform,FactionUniform.For(aircraft),FactionUniform.Special(spec));
                         if(rig==null)continue;
                         var clip=rig.GetComponentInChildren<Animation>();
                         if(clip!=null&&clip["Idle"]!=null){clip.Play("Idle");clip.Sample();clip.Stop();}

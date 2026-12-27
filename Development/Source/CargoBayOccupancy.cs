@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
     // Unknown native cargo remains incompatible rather than guessing its location.
     internal static class CargoBayOccupancy
     {
-        [Flags] internal enum Bays { None=0, Front=1, Rear=2, Unknown=4 }
+        [Flags] internal enum Bays { None=0, Front=1, Rear=2, Unknown=4, Port=8, Starboard=16 }
         internal static bool Native(HardpointSet set,WeaponMount mount)
         {
             if(set==null||mount==null||Catalog.InfantryMount(mount)||CargoConfiguration.Extra(set)||MercatorCompatibility.DropBay(set))return false;
@@ -72,17 +72,25 @@ namespace NOInfantry.Squads
             if(sets==null)return Bays.None;
             Bays bays=Bays.None;
             for(int i=0;i<Math.Min(sets.Length,selected.mounts.Count);i++)
-                if(Native(sets[i],selected.mounts[i]))bays|=Bay(sets[i]);
+                {
+                var slot=selected.mounts[i];
+                if(CompactAirTransport.Is(a.definition)){
+                    if(slot.MountType!=MountType.Cargo||slot.CargoLoad?.CarriedUnits?.Count>0)
+                        bays|=CompactAirTransport.Occupied(a,sets[i],slot.WeaponMount);
+                }
+                else if(Native(sets[i],slot))bays|=Bay(sets[i]);
+            }
             return bays;
         }
         internal static bool Supported(Bays bays)
-        {return (bays&Bays.Unknown)==0&&bays!=(Bays.Front|Bays.Rear);}
+        {return bays==Bays.None||bays==Bays.Front||bays==Bays.Rear||bays==Bays.Port||bays==Bays.Starboard;}
         internal static int MaxInfantry(Aircraft a,Bays bays)
         {
             int full=CargoConfiguration.Limit(a);
             var arranged=FieldCabin.Passengers(a);
             if(arranged!=null)return Mathf.Min(full,arranged.Count);
             if(bays==Bays.None)return full;
+            if(CompactAirTransport.Is(a.definition))return bays==Bays.Port||bays==Bays.Starboard?full/2:0;
             return Supported(bays)&&!(bays==Bays.Rear&&DoorRouting.RearRampOnly(a.definition))?Mathf.Min(full/2,SeatMap(a,bays).Length):0;
         }
         // Seat index 0 begins at the back of the cabin; using the upper half
@@ -112,18 +120,24 @@ namespace NOInfantry.Squads
                 seat=slot;return true;
             }
             if(slot>=MaxInfantry(a,bays))return false;
-            seat=SeatMap(a,bays)[slot];return true;
+            seat=PhysicalSeat(a,slot,bays);return true;
         }
 
         internal static int PhysicalSeat(Aircraft a,int slot)=>PhysicalSeat(a,slot,ForLoadout(a));
         // Presentation callers may reuse the verified loadout snapshot for one pose pass.
-        internal static int PhysicalSeat(Aircraft a,int slot,Bays bays){if(bays==Bays.None)return slot;var map=SeatMap(a,bays);if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");return map[slot];}
+        internal static int PhysicalSeat(Aircraft a,int slot,Bays bays){
+            if(bays==Bays.None)return slot;
+            if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");
+            if(bays==Bays.Port||bays==Bays.Starboard)return slot*2+(bays==Bays.Port?1:0);
+            return SeatMap(a,bays)[slot];
+        }
         internal static int Doors(Aircraft a)
         {
             if(a==null)return 7;
             if(FieldCabin.BlocksTroopRamp(a))return 0;
             var bays=FieldCabin.HasLoad(a)||FieldCabin.RampBusy(a)?ForLoadout(a):NativeLoadout(a,a.loadout);
             if(FieldCabin.HasLoad(a))return FieldCabin.Passengers(a)?.Count>0?6:0;
+            if(CompactAirTransport.Is(a.definition))return CompactAirTransport.Sides(a,bays);
             if(bays==Bays.Front)return 1; // free rear half: rear ramp
             if(bays==Bays.Rear)return DoorRouting.RearRampOnly(a.definition)?0:6; // free front: side doors
             if(!Supported(bays))return 0;
@@ -132,6 +146,8 @@ namespace NOInfantry.Squads
         internal static string Description(Bays bays)
         {
             if(bays==Bays.None)return "Full infantry cabin";
+            if(bays==Bays.Port)return "Left bay occupied. Right-side seats and exit only.";
+            if(bays==Bays.Starboard)return "Right bay occupied. Left-side seats and exit only.";
             if(bays==Bays.Front)return "Front native cargo: rear-half infantry, ramp only";
             if(bays==Bays.Rear)return "Rear native cargo: front-half infantry, side doors only (if supported)";
             return "Cannot mix: both bays occupied or unrecognized native cargo selector";

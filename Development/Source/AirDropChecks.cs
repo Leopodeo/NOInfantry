@@ -190,7 +190,7 @@ namespace NOInfantry.Squads
             Record("Early landing observations: moved="+sawEarlyMove+", rifle/MG fire eligibility="+sawEarlyFire);
             Check(sawEarlyMove&&sawEarlyFire,"Early landers did not begin moving and enable appropriate weapons while others descended: moved="+sawEarlyMove+", fire="+sawEarlyFire);
             Record("PASS: landed rifle/machine gunners walk and become eligible for native firing while later members descend; airborne/landing members remain inhibited. Live target response remains a separate combat test.");
-            Check(NativeCanopy.NativeInstances-nativeViewsBefore>=count,"Native pilot canopy mesh was not used for every soldier.");
+            Check(NativeCanopy.NativeInstances-nativeViewsBefore>=count,"Round fabric canopy was not created for every soldier.");
             Check(F.Get<int>(gun,"bulletsLoaded")==savedLoaded&&F.Get<int>(gun,"magazines")==savedReserve,"Airdrop replenished ammunition.");
             Check(squad.DugIn&&squad.Vehicle.rb.isKinematic&&Transport.SeatsUsed(carrier)==count,"Assembly failed to resume ground state or clear airborne passenger seats.");
             Record("PASS "+airframe+": paired exits, individual native-canopy descents and separate landings, early walking assembly, one retained squad/controller, partial ammunition and passenger seat accounting.");

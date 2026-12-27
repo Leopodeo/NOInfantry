@@ -9,7 +9,7 @@ namespace NOInfantry.Squads
         private float stationarySince;private bool usingScope;
         internal SpottingScopePose(GameObject visual,Member m)
         {
-            member=m;root=visual.transform;if(m.Role!=Role.Recon||m.Owner.Spec.Key!="SNIPER_TEAM")return;
+            member=m;root=visual.transform;if(m.Role!=Role.Recon||m.Owner.Spec.Key!="SNIPER_TEAM"&&m.Owner.Spec.Key!=FieldSpotter.Key)return;
             var bones=visual.GetComponentsInChildren<Transform>(true);
             for(int i=0;i<2;i++){string suffix=i==0?"L":"R";arms[i]=bones.FirstOrDefault(t=>t.name=="Arm_"+suffix);forearms[i]=bones.FirstOrDefault(t=>t.name=="Forearm_"+suffix);palms[i]=bones.FirstOrDefault(t=>t.name=="Palm_"+suffix);}
             view=new GameObject("Spotter field telescope");view.transform.SetParent(root,false);
@@ -28,6 +28,15 @@ namespace NOInfantry.Squads
             }));view.SetActive(false);
         }
         internal bool Active=>usingScope;
+        internal void Lower(Animation animation)
+        {
+            if(view==null)return;
+            stationarySince=0;
+            if(!usingScope)return;
+            usingScope=false;
+            view.SetActive(false);
+            if(animation!=null)animation.enabled=true;
+        }
         internal void Apply(WeaponAimPose weapon,Animation animation)
         {
             if(view==null)return;

@@ -134,7 +134,7 @@ namespace NOInfantry.Squads
             int doors=CargoBayOccupancy.Doors(aircraft);
             bool ground=!pods&&doors!=0,air=!kar&&(pods||doors!=0);
             bool sides=ground&&!kar&&!DoorRouting.RearRampOnly(aircraft.definition)&&(doors&6)!=0;
-            bool rope=ground&&!kar&&!DoorRouting.RearRampOnly(aircraft.definition)&&Plugin.FastRopeEnabled.Value;
+            bool rope=ground&&!kar&&!DoorRouting.RearRampOnly(aircraft.definition)&&TransportPolicy.FastRopeEnabled;
             if(showManifest)
             {
                 RefreshManifest(entries,ground,air,rope,destination,jump.HasLZ);

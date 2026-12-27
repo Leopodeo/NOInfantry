@@ -10,8 +10,12 @@ namespace NOInfantry.Squads
         private static bool Prefix(Gun __instance)
         {
             var unit=__instance.attachedUnit;
-            if(unit==null||F.Get<float>(unit,"displayDetail")<1f)return false;
+            if(unit==null||ReplicaFire.Emission(__instance))return false;
+            // Unit detail is updated in batches by the camera. It can lag a
+            // spectator cut by seconds. Positional reports have a real listener,
+            // finite range and voice pool. Only the native fallback needs LOD.
             if(FieldAudio.ReplaceReport(__instance))return false;
+            if(unit.displayDetail<1f)return false;
             var sources=F.Get<AudioSource[]>(__instance,"sources");
             if(sources==null||sources.Length==0||sources[0]==null)return false;
 

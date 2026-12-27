@@ -35,12 +35,9 @@ namespace NOInfantry.Squads
         internal static bool TurretCanDamage(Squad squad,Turret turret,Unit target)
         {
             if(!(target is Building)&&!(target is GroundVehicle)||target.GetComponent<Squad>()!=null)return true;
-            foreach(var member in squad.Members)
-            {
-                if(member.Turret==turret)return CanDamage(member.Weapon,target);
-                if(member.SecondaryTurret==turret)return CanDamage(member.Secondary,target);
-            }
-            return true;
+            var member=turret==null?null:InfantryTurretIndex.Find(turret);
+            if(member==null||member.Owner!=squad)return true;
+            return CanDamage(member.Turret==turret?member.Weapon:member.Secondary,target);
         }
     }
 }

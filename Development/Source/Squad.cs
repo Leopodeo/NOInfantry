@@ -13,6 +13,9 @@ namespace NOInfantry.Squads
     {
         public UnitPart Part;
         public Squad Owner;
+        [NonSerialized] internal int RuntimeIndex;
+        [NonSerialized] internal ReplicaFire.Display RemoteEffects;
+        [NonSerialized] internal int ReportFrame=-4;
         public CapsuleCollider Hitbox;
         internal bool CombatProne;
         internal IndividualCoverPose CoverPose;
@@ -23,6 +26,7 @@ namespace NOInfantry.Squads
         public Weapon Weapon;
         public Weapon Secondary;
         public Turret SecondaryTurret;
+        internal float BreechReadyAt;
         public bool CabinStanding;
         public ModelRig Model;
         public Role Role;
@@ -31,10 +35,25 @@ namespace NOInfantry.Squads
     {
         public GroundVehicle Vehicle;
         public Member[] Members;
+        // Faction changes propagate on the next visual frame. Resolve names once
+        // per squad, including when a mission changes its faction during play.
+        private int factionFrame=-1;
+        private InfantryFactionLook appearance;
+        internal InfantryFactionLook VisualFaction()
+        {
+            if(factionFrame!=Time.frameCount){factionFrame=Time.frameCount;appearance=FactionUniform.For(Vehicle);}
+            return appearance;
+        }
         public int SpecIndex;
+        [NonSerialized] internal byte[] LastReliableRecord;
+        [NonSerialized] internal byte[] PublishedLayout;
+        [NonSerialized] internal uint EmissionBits,LastEmission;
+        [NonSerialized] internal bool PushWeaponState;
         internal static readonly HashSet<Squad> Live = new HashSet<Squad>();
         internal SquadMode Mode;
         internal readonly InfantryCombat Combat=new InfantryCombat();
+        internal readonly EngagementMovementPause EngagementPause=new EngagementMovementPause();
+        internal bool StationaryForPose=>!HasDestination||EngagementPause.Active;
         internal Dismount Deployment;
         internal AirDrop Flight;
         internal Embark Boarding;
@@ -121,7 +140,7 @@ namespace NOInfantry.Squads
         private readonly HashSet<long> ignoredPairKeys=new HashSet<long>();
         private GameObject passengers;
         private bool destructionReported;
-        private float nextStatus, airborneSince, nextView;
+        private float nextStatus, airborneSince;
         // Stable-idle budgets are presentation/maintenance only. They do not
         // change commands, collision ownership, squad IDs, or network packets.
         private float idleGroundSince, nextIdleFormation, nextIdleStragglers;
@@ -141,8 +160,6 @@ namespace NOInfantry.Squads
         internal float NextObjectiveDiagnostic;
         private BoxCollider railCollider;
         private float originalRCS;
-        private Vector3 viewPosition;
-        private bool distantGaitActive;
         private bool pendingInitialAirborne;
         private void Awake(){Bind();}
         internal void Bind()
@@ -168,8 +185,9 @@ namespace NOInfantry.Squads
                     : Array.Find(allWeapons,w=>w is Gun||w is MissileLauncher);
                 if(weapon==null)throw new InvalidOperationException("Infantry member missing primary weapon: "+prefix);
                 var secondary=part.transform.Find("Secondary launcher")??part.transform.Find("Secondary short-range AT");
-                Members[i]=new Member{Owner=this,Part=part,Hitbox=part.GetComponent<CapsuleCollider>(),Turret=turret,Weapon=weapon,Secondary=secondary==null?null:Array.Find(secondary.GetComponentsInChildren<Weapon>(true),w=>w is Gun||w is MissileLauncher||w is DemolitionWeapon),SecondaryTurret=secondary==null?null:secondary.GetComponent<Turret>(),Role=Spec.Members[i],Model=SoldierModel.Bind(part.transform,turret,Spec.Members[i])};
+                Members[i]=new Member{Owner=this,RuntimeIndex=i,Part=part,Hitbox=part.GetComponent<CapsuleCollider>(),Turret=turret,Weapon=weapon,Secondary=secondary==null?null:Array.Find(secondary.GetComponentsInChildren<Weapon>(true),w=>w is Gun||w is MissileLauncher||w is DemolitionWeapon),SecondaryTurret=secondary==null?null:secondary.GetComponent<Turret>(),Role=Spec.Members[i],Model=SoldierModel.Bind(part.transform,turret,Spec.Members[i])};
                 if(SupportTeams.Engineer(Spec))Members[i].Secondary=part.GetComponent<ConstructionSupplies>();
+                InfantryTurretIndex.Register(Members[i]);
             }
         }
         internal int AliveCount
@@ -297,7 +315,7 @@ namespace NOInfantry.Squads
             ignoredPairs.Clear();ignoredPairKeys.Clear();collisionProtectedCarrier=null;
         }
         internal void RestoreHold(){HasDestination=false;ManualDestination=false;StalledSeconds=0;SetDugIn(true);}
-        private void OnDestroy() { UrbanShelter.Release(this);FieldOperators.Cleanup(this); SFRescue.Cancel(this);RocketFireControl.Clear(this);CombatIdleBudget.Clear(this);CrashEjection.Clean(this);MemberNavigation.Clear(this);AssemblyAreas.Remove(this);if(LocalPath!=null)LocalPath.Cancelled=true;if(Flight!=null)Flight.Clean();if(Boarding!=null)Boarding.Clean();if(External!=null)External.Clean();RestoreCollisions();Live.Remove(this); }
+        private void OnDestroy() { GroundReplicaPose.Forget(this);UrbanShelter.Release(this);FieldOperators.Cleanup(this); SFRescue.Cancel(this);RocketFireControl.Clear(this);CombatIdleBudget.Clear(this);CrashEjection.Clean(this);MemberNavigation.Clear(this);AssemblyAreas.Remove(this);if(LocalPath!=null)LocalPath.Cancelled=true;if(Flight!=null)Flight.Clean();if(Boarding!=null)Boarding.Clean();if(External!=null)External.Clean();RestoreCollisions();Live.Remove(this); }
         internal Member Find(UnitPart part)
         { if(Members!=null)foreach(var m in Members)if(m.Part==part)return m;return null; }
         internal bool CanFire(Weapon w)
@@ -319,6 +337,7 @@ namespace NOInfantry.Squads
                 if(m.Secondary==w)
                 {
                     var secondaryTarget=m.SecondaryTurret==null?null:m.SecondaryTurret.GetTarget();
+                    if(CannonRules.IsLauncher(m))return CannonRules.AuthorizeMissile(this,m,w,secondaryTarget);
                     return Mode==SquadMode.Ground&&!LauncherLoadout.PreferMortar(m)&&ShortAT.Remaining(m.Secondary)>0&&
                         secondaryTarget!=null&&secondaryTarget.HQ.Value!=null&&secondaryTarget.HQ.Value!=Vehicle.HQ.Value&&
                         LauncherLoadout.Appropriate(m,secondaryTarget,true)&&LauncherLoadout.InRange(m,secondaryTarget)&&
@@ -339,6 +358,7 @@ namespace NOInfantry.Squads
                 if(m.Role==Role.Mortar)
                 {
                     if(!IndirectFire.Authorize(this))return false;
+                    if(SupportTeams.Cannon(Spec)&&!CannonRules.AllowedNow(this,m))return false;
                     var target=m.Turret.GetTarget();Vector3 aim;float charge;
                     var muzzles=F.Get<Transform[]>(m.Weapon,"muzzles");
                     GlobalPosition point;
@@ -473,6 +493,14 @@ namespace NOInfantry.Squads
             if(Mode==SquadMode.Ground)
             {
                 AIDeliveredInfantry.GroundReady(this);
+                // Authoritative multiplayer avatar presentation must not compete with local foot simulation.
+                if(!Server&&GroundReplicaPose.Apply(this))
+                {
+                    // Host feet replace local navigation, but the replicated
+                    // crouch/lean must still be applied and released locally.
+                    IndividualCoverPose.Update(this);
+                    return;
+                }
                 bool idle=!HasDestination&&WalkingSpeed<=.1f&&!CatchingUp()&&
                     Time.time>=SafeDropUntil;
                 if(!idle)
@@ -555,7 +583,8 @@ namespace NOInfantry.Squads
                 if(!takingCover&&!Combat.WalkingToCover)VehicleEngagement.Tick(this);
                 long movement=NavigationProfiling.Begin();
                 Motorbikes.Tick(this);
-                if(takingCover)WalkingSpeed=Vehicle.speed=0f;
+                bool engagementHold=EngagementLocomotion.Tick(this);
+                if(takingCover||engagementHold)WalkingSpeed=Vehicle.speed=0f;
                 else
                 {
                     GroundMovement.Tick(this,Time.fixedDeltaTime);
@@ -603,6 +632,7 @@ namespace NOInfantry.Squads
         private void LateUpdate()
         {
             if(!Initialized||Vehicle.disabled||Mode==SquadMode.Carried||Mode==SquadMode.Deploying||Mode==SquadMode.Paradropping||Mode==SquadMode.Boarding||Mode==SquadMode.Ejected||Mode==SquadMode.ExternalLift)return;
+            if(!Server&&Mode==SquadMode.Ground)GroundReplicaPose.Apply(this);
             if(!Server&&Mode==SquadMode.Ground&&hasLastClientPosition)
             {
                 var displacement=transform.position-lastClientPosition.ToLocalPosition();displacement.y=0;
@@ -612,11 +642,6 @@ namespace NOInfantry.Squads
             hasLastClientPosition=true;
             if(Server&&Mode==SquadMode.Ground){GroundPose.Apply(this,"render entry");MemberNavigation.Present(this);}
             if(IdleMaintenance.Quiet(this)){if(Time.time<NextQuietView)return;NextQuietView=Time.time+.3f+(Vehicle.persistentID.Id%7)*.01f;}
-            if(Time.unscaledTime>=nextView)
-            {
-                nextView=Time.unscaledTime+.6f;
-                viewPosition=InfantryViewCache.Position;
-            }
             // Equipment visibility is gameplay state, not a limb-animation budget.
             // Apply it for every crew-served member, including Assault's mortar.
             for(int i=0;i<Members.Length;i++)
@@ -625,45 +650,52 @@ namespace NOInfantry.Squads
                 bool deployed=Emplacements.Deployed(this,Members[i],MemberNavigation.Speed(this,i));
                 if(Members[i].Model.Tripod.activeSelf!=deployed)Members[i].Model.Tripod.SetActive(deployed);
             }
+            InfantryGaitPass.Schedule(this);
+        }
+        internal void RenderGait()
+        {
+            if(!Initialized||Vehicle.disabled||(Mode!=SquadMode.Ground&&Mode!=SquadMode.Airborne))return;
             float animationRange=Plugin.AnimationDistance.Value;
-            if((viewPosition-transform.position).sqrMagnitude>animationRange*animationRange)
-            {
-                // In-range walking is not frozen mid-stride at the distance cutoff.
-                if(distantGaitActive)
-                {
-                    foreach(var member in Members)SoldierModel.AnimateDistant(member.Model,0f,0f);
-                    distantGaitActive=false;
-                }
-                return;
-            }
-            bool detailed=InfantryViewCache.DetailedPose(transform.position,animationRange,3f);
-            // At long range use the cached one-renderer gait, without evaluating
-            // high detail limb transforms for every infantryman in a dense mission.
-            if(!detailed&&Plugin.OffscreenAnimationBudget.Value&&
-                !InfantryViewCache.Visible(transform.position,animationRange,60f))return;
-            distantGaitActive=true;
+            bool cull=Plugin.OffscreenAnimationBudget.Value;
+            bool walking=Plugin.WalkingAnimation.Value&&Mode==SquadMode.Ground&&GameManager.gameState!=GameState.Editor;
             float speed=Mode==SquadMode.Ground?WalkingSpeed:Vehicle.rb==null?0:new Vector2(Vehicle.rb.velocity.x,Vehicle.rb.velocity.z).magnitude;
-            float movement=Plugin.WalkingAnimation.Value&&Mode==SquadMode.Ground&&GameManager.gameState!=GameState.Editor?Mathf.Clamp01(speed/1.5f):0;
             for(int i=0;i<Members.Length;i++)
             {
-                if(FieldOperators.Detached(Members[i]))continue;
+                var member=Members[i];
+                if(member.Model.Dead||FieldOperators.Detached(member))continue;
+                // A formation can straddle the range limit or the edge of a
+                // narrow optic. Test the rendered feet, never the squad root.
+                var at=member.Part.transform.position;
+                if(!InfantryViewCache.Near(at,animationRange))
+                {
+                    if(member.Model.DistantPose>=0)SoldierModel.AnimateDistant(member.Model,0f,0f);
+                    continue;
+                }
+                bool detailed=InfantryViewCache.DetailedPose(at,animationRange,2.8f);
+                if(!detailed&&cull&&!InfantryViewCache.Visible(at,animationRange))continue;
                 float individualSpeed=Mode==SquadMode.Ground?MemberNavigation.Speed(this,i):speed;
-                float individualWalk=Plugin.WalkingAnimation.Value&&Mode==SquadMode.Ground&&
-                    GameManager.gameState!=GameState.Editor?Mathf.Clamp01(individualSpeed/1.5f):0;
+                float individualWalk=walking?Mathf.Clamp01(individualSpeed/1.5f):0;
                 // Phase stays member-specific, and the legs only swing when
                 // that actual soldier moved, rather than every soldier sharing
                 // the native root's one animation speed.
                 float phase=Mode==SquadMode.Ground?MemberNavigation.AnimationPhase(this,i):
                     Time.time*Mathf.Clamp(individualSpeed,1.2f,7f)*3.8f+i*.65f;
-                if(detailed)SoldierModel.Animate(Members[i].Model,phase,individualWalk,
-                    Emplacements.Deployed(this,Members[i],individualSpeed),Mode==SquadMode.Airborne);
-                else SoldierModel.AnimateDistant(Members[i].Model,phase,individualWalk);
+                if(detailed)SoldierModel.Animate(member.Model,phase,individualWalk,
+                    Emplacements.Deployed(this,member,individualSpeed),Mode==SquadMode.Airborne);
+                else SoldierModel.AnimateDistant(member.Model,phase,individualWalk);
             }
         }
         internal void SetMode(SquadMode mode,uint carrier,int seatOffset)
         {
             bool changed=Mode!=mode||CarrierId!=carrier;
-            if(!changed)return;
+            if(!changed)
+            {
+                // Compacting passengers after a prior dismount can change
+                // the seat without changing this squad's identity or mode.
+                if(!Server&&carrier!=0&&seatOffset!=SeatOffset)SeatOffset=seatOffset;
+                return;
+            }
+            EngagementPause.Clear();
             if(Server&&(mode==SquadMode.Deploying||mode==SquadMode.Paradropping))FieldOperators.RecallForDeployment(this);
             var previousMode=Mode;
             if(previousMode==SquadMode.Ground&&mode!=SquadMode.Ground)
@@ -696,6 +728,7 @@ namespace NOInfantry.Squads
             if(Mode==SquadMode.Boarding&&mode!=SquadMode.Boarding&&Boarding!=null){Boarding.Clean();Boarding=null;}
             RecentDeployments.Record(this,mode,carrier);
             Mode=mode;CarrierId=carrier;SeatOffset=seatOffset;
+            if(mode!=SquadMode.Ground)GroundReplicaPose.Forget(this);
             hasLastClientPosition=false;
             if(mode!=SquadMode.Ground){MemberNavigation.Clear(this);HasGroundPose=false;}
             CombatIdleBudget.Clear(this);
@@ -717,7 +750,7 @@ namespace NOInfantry.Squads
             {
                 CabinPhysics.Transition(this);
                 Vehicle.StopImmediately();Vehicle.SetHoldPosition(true);Vehicle.enabled=false;
-                Vehicle.rb.isKinematic=true;Vehicle.rb.useGravity=false;
+                if(Vehicle.rb!=null){Vehicle.rb.isKinematic=true;Vehicle.rb.useGravity=false;}
                 if(passengers!=null)passengers.SetActive(false);
                 foreach(var m in Members){if(FieldOperators.Detached(m))continue;Dismount.Visibility(m,true);if(m.Model.Dead)continue;m.Weapon.enabled=false;m.Turret.SetStowed(true);}
             }
@@ -792,9 +825,9 @@ namespace NOInfantry.Squads
                 }
                 if(mode==SquadMode.Airborne)airborneSince=Time.time;
             }
-            SquadNet.Dirty=true;
+            if(Server)SquadNet.Dirty=true;
             UpdateExposure();
-            Transport.UpdateMasses();
+            if(Server)Transport.UpdateMasses();else SquadNet.PendingMassRefresh();
         }
         private void BuildPassengers()
         {
@@ -845,16 +878,16 @@ namespace NOInfantry.Squads
             if(airborne&&!ParachuteKit.Available(this))throw new InvalidOperationException(ParachuteKit.Missing);
             if(airborne&&AirDrop.Eligible(this))
             {string reason;if(!AirDrop.Validate(carrier,out reason,Spec))throw new InvalidOperationException(reason);}
-            var pos=Transport.DropPosition(carrier,airborne,slot);
+            int portal=0;var pos=airborne?Transport.DropPosition(carrier,true,slot):PassengerExit.Position(carrier,slot,SeatOffset,Members.Length,Motorbikes.Is(Spec),this,out portal);
             var positions=Array.ConvertAll(Members,m=>m.Part.transform.position);
             var rotations=Array.ConvertAll(Members,m=>m.Part.transform.rotation);
             Vehicle.rb.position=pos;Vehicle.rb.rotation=Quaternion.Euler(0,carrier.transform.eulerAngles.y,0);
             transform.SetPositionAndRotation(pos,Vehicle.rb.rotation);
             Cabin.PreserveWorldPoses(this,positions,rotations);
             if(airborne&&AirDrop.Eligible(this)){AirDrop.Begin(this,carrier);return;}
-            if(!airborne&&Dismount.Enabled(carrier)&&Dismount.Begin(this,carrier)){return;}
+            if(!airborne&&Dismount.Enabled(carrier)&&Dismount.Begin(this,carrier,portal)){return;}
             SetMode(airborne?SquadMode.Airborne:SquadMode.Ground,0,0);
-            if(!airborne){ActivateGroundController();Dismount.Begin(this,carrier);}
+            if(!airborne){ActivateGroundController();Dismount.Begin(this,carrier,portal);}
             if(airborne)Vehicle.rb.velocity=carrier.rb.velocity*.65f;
             if(airborne)Vehicle.rb.velocity+=Vector3.down*2;
             ProtectFrom(carrier);
@@ -931,16 +964,23 @@ namespace NOInfantry.Squads
         {
             var targetSquad=__0==null?null:__0.GetComponent<Squad>();
             if(targetSquad!=null&&(targetSquad.Mode==SquadMode.Carried||!targetSquad.Exposed)){__1=0;return false;}
-            var owner=__instance.GetComponentInParent<Squad>();
-            if(owner!=null&&!BuildingDamage.TurretCanDamage(owner,__instance,__0)){__1=0;return false;}
-            if(owner!=null&&Array.Exists(owner.Members,m=>m.Turret==__instance&&m.Role==Role.Sniper)&&targetSquad==null&&!(__0 is Aircraft)){__1=0;return false;}
-            if(owner!=null&&targetSquad!=null&&Array.Exists(owner.Members,m=>m.Turret==__instance&&m.Role==Role.Sniper)&&
-               !NativeContacts.KnownEnemy(owner.Vehicle.HQ.Value,__0))return false;
-            if(owner!=null&&Plugin.AircraftTargetPriority!=null&&Plugin.AircraftTargetPriority.Value&&!(__0 is Aircraft)&&!(__0 is Missile))
+            // The former three member scans captured a new delegate for each
+            // candidate. Bind weapon ownership once, then read the live state.
+            var member=InfantryTurretIndex.Find(__instance);
+            if(member==null)return true;
+            var owner=member.Owner;
+            bool primary=member.Turret==__instance;
+            if(targetSquad==null&&(__0 is Building||__0 is GroundVehicle)&&
+                !BuildingDamage.CanDamage(primary?member.Weapon:member.Secondary,__0)){__1=0;return false;}
+            if(!primary)return true;
+            if(member.Role==Role.Sniper)
             {
-                var cannon=owner.Members.FirstOrDefault(m=>m.Turret==__instance&&AirDefense.HasCannon(owner.Spec,m.Role));
-                if(cannon!=null&&owner.Vehicle!=null&&owner.Vehicle.HQ.Value!=null&&AirDefense.NearbyAircraft(owner,cannon.Weapon.info.targetRequirements.maxRange)){__1=0;return false;}
+                if(targetSquad==null&&!(__0 is Aircraft)){__1=0;return false;}
+                if(targetSquad!=null&&!NativeContacts.KnownEnemy(owner.Vehicle.HQ.Value,__0))return false;
             }
+            if(Plugin.AircraftTargetPriority?.Value==true&&!(__0 is Aircraft)&&!(__0 is Missile)&&
+               AirDefense.HasCannon(owner.Spec,member.Role)&&owner.Vehicle!=null&&owner.Vehicle.HQ.Value!=null&&
+               AirDefense.NearbyAircraft(owner,member.Weapon.info.targetRequirements.maxRange)){__1=0;return false;}
             return true;
         }}
 }

@@ -28,6 +28,7 @@ namespace NOInfantry.Squads
             var check = asm.GetType("PlayableVehicles.ControlRegistry")?.GetMethod("IsControlled", new[]{typeof(Unit)});
             if (check != null && check.IsStatic && check.ReturnType == typeof(bool))
                 controlled = (Func<Unit, bool>)check.CreateDelegate(typeof(Func<Unit, bool>));
+            PassengerDeployCompatibility.Install(patches,asm);
             Plugin.Log.LogInfo("Playable Vehicles integration active.");
         }
 
