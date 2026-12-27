@@ -1,39 +1,62 @@
+# NOInfantry
+
+**Nuclear Option 0.35.4 · Early Access · 0.9.22**
+
+Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, air drops, field engineering and resupply to Nuclear Option. Three missions are included.
+
+**[Download 0.9.22 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+
+Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.1. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
+
+> **Updating from an older version?** Replace the entire `NOInfantry` folder and keep `BepInEx/config`. Complete includes AMMDD 0.6.12 and no longer needs a restart executable. Update the multiplayer host and all clients together.
+
 ## GREEN SMOKE | NOInfantry cinematic trailer
 
 [![Play GREEN SMOKE on YouTube](images/green-smoke-video-preview.svg)](https://youtu.be/ccVhKjzPO_8)
 
 [Watch GREEN SMOKE](https://youtu.be/ccVhKjzPO_8)
 
-# NOInfantry
+## What's new in 0.9.22
 
-**An infantry and combined-arms expansion for Nuclear Option.** Early Access for Nuclear Option 0.35.4.
+These changes cover the releases since **0.9.11**.
 
-**Three missions included:** Population, Extraction and Operation Broomstick (work in progress). They install automatically with NOInfantry on startup; no separate Workshop subscription or mission download is needed.
+### Airfield defenders and spotting
 
-**[Download NOInfantry 0.9.22](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Source code](Development/) · [Discord](https://discord.gg/nkkTasDyQF)
+- Faction-owned, capturable airfields start with defenders beside approach roads and inside the perimeter. Larger fields can receive more squads. The defaults cap new defenders at eight squads per field and 48 per mission. Hosts can adjust density and limits or disable garrisons under **F1 → Airbase infantry**.
+- Infantry can spot exposed enemy soldiers at twice their normal optical range. This affects infantry observing infantry. Vehicle detection and radar range stay the same.
+- Ordinary squads now use the field gun's visibility profile, including recon, sniper and airborne teams. Special Forces and Field Spotters have a 25% shorter optical detection distance by default and no extra visibility when firing. Adjust these values under **F1 → Visibility**.
+- The new **Field Spotter Team** pairs a scout with a rifleman. The team automatically reports and laser-designates visible enemies for its faction, including stock artillery and MLRS where their targeting rules allow. Both 120 mm teams can now switch between direct anti-tank fire and [spotter-assisted artillery](#field-spotters-and-indirect-fire).
 
-**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
+### Transport, resupply and multiplayer
 
-**Included:** AMMDD (Automatic Modded Mission Dependency Downloader) 0.6.12 is bundled inside the NOInfantry folder. No additional download is needed. [Code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Source.zip).
+- **SAH-24 Wild Vepr** and **QS-46 Vandal** support infantry when their separate aircraft mods are installed. The Vepr carries up to eight soldiers through its port hatch when the cabin is clear. The Vandal seats four per side. A supply load in one compartment leaves the other available.
+- Soldiers queue clear of busy fast ropes, step over low helipad edges and look for reachable regrouping positions on the correct floor. The SF08 RHIB can turn in place and cross clear water directly, with a 4 m arrival radius.
+- AI Grasshopper flights can deliver supplies ahead of moving units along their route. AI ammunition caches expire after 20 in-game minutes without a withdrawal. Refilling alone does not reset the timer. Player-built caches are exempt.
+- Fixed cases where aircraft spawned with the wrong loadout, mixed cargo disappeared or ejected pilots left aircraft that failed to despawn. Boarding groups reserve seats while they approach.
+- Hosts now share transport limits and deployment timing. Late joiners receive door states, ready-up, hot drop, airdrop patterns and current magazine information. Remote firing and reload animations follow the host.
+- Fixed drone errors outside the nearby physics simulation. Remote drone bodies and hitboxes stay together across detail changes. Grasshopper observers see the flight without receiving an opponent's private supply destination.
+- PlayableVehicles users can deploy passengers through its existing deploy/gear control and supported radial menu.
 
-**Standalone companion mods:** [AMMDD 0.6.12](https://github.com/Leopodeo/AMMDD/releases/tag/ammdd-v0.6.12) ([repository](https://github.com/Leopodeo/AMMDD)) and [NO Editor Tools 0.8.9](https://github.com/Leopodeo/NOEditorTools/releases/tag/noeditortools-v0.8.9) ([repository](https://github.com/Leopodeo/NOEditorTools)). Both are AI-assisted compatibility playtests. AMMDD is already included with NOInfantry Complete; standalone installation is only needed without that bundle.
+### Models, movement and sound
 
-**NOMM:** [Registry submission](https://github.com/KopterBuzz/NOMNOM/pull/686) was accepted. NOInfantry is available through NOMM; its catalog refreshes periodically. Direct downloads remain available.
+- Reworked gun models, hand placement, recoil and reloads. Boots follow the ground through each step. Nearby muzzle flashes briefly light surrounding surfaces. Updated vehicle interiors and animated hatches make boarding and dismounting easier to follow.
+- Round parachutes have 20 sewn panels and a vented crown. Steerable canopies have nine cells with shaped inlets. Both use woven fabric textures, grouped suspension lines and hand controls.
+- **37 character voices** across BDF and PALA deliver **481 calls and reactions**, from boarding and landing to taking cover and rescuing pilots. Each soldier keeps the same voice.
+- **127 sound effects** cover footsteps, equipment, parachutes and more. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, boots, equipment, gunfire and reflections.
 
-NOInfantry adds functional infantry squads, aircraft and ground transport, individual soldiers, command interfaces and tools for mission creators. The mod is actively developed and available for early-access testing.
+### Large battles
 
-**AI disclosure:** AI was used under my direction to develop the mod, including its codebase, custom 3D models, animations, UI, voices and sound effects.
+Walking animations remain visible out to **5 km** by default. Distant soldiers share lighter animations for movement, firing and reloading. Zooming in restores detailed models.
 
-## 0.9.22 update
+| 300-soldier scene | Previous average frame time | Updated average frame time |
+| --- | ---: | ---: |
+| Idle | 40.66 ms | 17.89 ms |
+| Moving | 55.08 ms | 31.98 ms |
+| Opening engagement | 89.55 ms | 53.58 ms |
 
-- Airfields can start with infantry defending the perimeter, road approaches and interior. Garrison size scales with the airfield.
-- Field Spotters can designate visible enemies for friendly units. The 120 mm gun has 25 shells and four AT missiles. Use it directly against ground vehicles, or keep a friendly Field Spotter in sight of a target to call indirect fire.
-- Multiplayer fixes cover mixed cargo, boarding, late joins, door movement, remote animations and aircraft returns. Update the host and all clients together.
-- The optional SAH-24 Wild Vepr and QS-46 Vandal now support infantry. The aircraft mods are separate downloads.
-- Updated parachutes, weapons, walking animations, long-range detail and performance. The sound update adds 37 character voices, new footsteps, equipment sounds and canopy openings.
-- AMMDD now runs as a single BepInEx DLL. After a dependency install, choose **Quit & resume**, then press **Play** in Steam within 10 minutes. **Later** keeps the files and skips automatic mission start.
+Lower is better. These development builds ran on the same laptop at 1280 × 720 with VSync off and a 60 FPS cap. Results vary by mission and hardware.
 
-[Read the complete changes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22)
+[Release notes and downloads](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Compare the source changes since 0.9.11](https://github.com/Leopodeo/NOInfantry/compare/ce5cc98...22c5ba6)
 
 ## Features
 
@@ -70,7 +93,7 @@ NOInfantry adds functional infantry squads, aircraft and ground transport, indiv
 - Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. Select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding.
 - Field engineering, supported emplacement crews, supply delivery and the Grasshopper supply glider.
 - Place infantry squads directly in the mission editor, configure starting waypoints and supported aircraft deployment modes, and build missions around the infantry gameplay.
-- Loadout and command UI integrates with the game where supported; the 0.8.38 Mercator cargo picker saves and restores up to 60 two-person teams.
+- Loadout and command UI integrates with the game where supported; the Mercator cargo picker saves and restores up to 60 two-person teams.
 
 | Current loadout screen | Engineering |
 | --- | --- |
@@ -192,6 +215,20 @@ The UI distinguishes having parachutes equipped from having an assigned LZ. Assi
 
 ![Parachute descent in the game](images/canopy-formation.jpg)
 
+### Field Spotters and indirect fire
+
+Deploy a **Field Spotter Team** where it can see the target. Its default observation radius is 6 km. Terrain and the target's visibility affect what the team can actually see. A spotter loses its designation when it loses sight, boards a vehicle or leaves the field.
+
+| Weapon | Without a Field Spotter | With a Field Spotter watching the target |
+| --- | --- | --- |
+| Both 120 mm teams | Direct fire against visible ground vehicles, up to 4 km by default | Indirect missions against targets or ground points up to 30 km from the gun |
+| Mortars and howitzers | Slight accuracy penalty unless a friendly laser marks the target | Normal accuracy |
+| Stock artillery and MLRS | Standard game rules | Can use the team's laser designation under the game's targeting rules |
+
+Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode the gun can choose missiles against vehicles from 600 m, or closer if it runs out of shells. Both weapons share a loading delay.
+
+**If a 120 mm mission is unavailable**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock indirect fire for the 120 mm.
+
 ### Ground vehicles, engineers, logistics and rescue
 
 - **Ground transport:** supported APCs and IFVs have infantry capacity and dismount orders. Select the carrier to inspect or dismount cargo; select the infantry to request boarding again. Compatible KAR vehicles can use the integration when installed.
@@ -223,7 +260,7 @@ For an issue, share the exact game and NOInfantry versions, your mod list, repro
 
 ## Source code
 
-The supplied 0.9.22 C# source snapshot and build script are included in [Development](Development/) and the source ZIP. Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
+The supplied 0.9.22 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
 
 ## Installation
 
@@ -234,6 +271,14 @@ The supplied 0.9.22 C# source snapshot and build script are included in [Develop
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
+
+The version numbers on `NOInfantryVisuals_0.8.35.nobp` and `VisualBake_0.9.10` are intentional. Keep both from the Complete ZIP. The 164 Ogg files contain 37 indexed voice recordings and 127 individual effects.
+
+### Mission dependencies
+
+[AMMDD 0.6.12](https://github.com/Leopodeo/AMMDD/releases/tag/ammdd-v0.6.12) checks mission dependencies and runs as a single BepInEx DLL. Complete already includes it. After installing missing dependencies, select **Quit & resume** and press **Play** in Steam within 10 minutes. AMMDD checks the requirements again and starts the same single-player mission. Choose **Later** to keep the files and skip automatic mission start.
+
+Mission authors can also download [NO Editor Tools 0.8.9](https://github.com/Leopodeo/NOEditorTools/releases/tag/noeditortools-v0.8.9). Both companion mods are AI-assisted compatibility playtests.
 
 ### KAR compatibility
 
@@ -252,6 +297,8 @@ Report bugs in the [Discord](https://discord.gg/nkkTasDyQF), including the exact
 The screenshots above are from actual Nuclear Option gameplay and staged cinematic footage on earlier 0.35 development builds, with the 0.8.38 Mercator loadout screenshot taken from its verified offline test. The combined-arms image is promotional artwork based on in-game imagery.
 
 ## Credits and disclaimer
+
+**AI disclosure:** AI was used under my direction to develop the mod, including its codebase, custom 3D models, animations, UI, voices and sound effects.
 
 This project is an unofficial community modification and is not affiliated with, sponsored by, or endorsed by Shockfront Studios Pty Ltd. Original Nuclear Option assets, vehicle designs, audio, and code are Copyright Shockfront Studios Pty Ltd 2026. All rights reserved.
 
