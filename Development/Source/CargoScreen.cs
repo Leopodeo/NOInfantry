@@ -27,9 +27,8 @@ namespace NOInfantry.Squads
 
     internal sealed partial class NativeCargoView
     {
-        private static readonly Color Ink=new Color32(5,16,18,255), Row=new Color32(14,29,32,255),
-            Tile=new Color32(26,48,52,255), Mint=new Color32(111,255,194,255),
-            Muted=new Color32(165,197,196,255), Lit=new Color32(29,77,65,255);
+        private static readonly Color Ink=FlightStyle.Panel, Row=FlightStyle.Row,
+            Tile=FlightStyle.Key, Mint=FlightStyle.Accent, Muted=FlightStyle.Muted, Lit=FlightStyle.Active;
         private const int Loaded=6;
         private readonly Button[] filters=new Button[7];
         private readonly string[] filterText={"INFANTRY","Ground squads","Weapon teams","Support","Recon & rescue","Airborne","Loaded"};
@@ -38,11 +37,13 @@ namespace NOInfantry.Squads
         private Button fieldTab;
         internal Button UndoClear;
         private TMP_Text entryText,head,free,empty,tip,fieldInfo;
+        private CargoEntryFit entryFit;
         private int activeTab;
         private bool canEdit=true;
         internal bool DropOnly, GroundOnly;
         internal Action OnSectionChanged,Restore;
-        private Image[] rows;
+        private Image[] rows,loadedBars;
+        private readonly TMP_Text[] totals=new TMP_Text[7];
         private bool[] addable;
         private int[] grouped,amounts;
         internal Action OnOpen;
@@ -59,13 +60,12 @@ namespace NOInfantry.Squads
         }
         internal static void Tint(Button b,Color normal)
         {
-            var c=b.colors;c.normalColor=normal;c.highlightedColor=Color.Lerp(normal,Mint,.24f);
-            c.pressedColor=Lit;c.selectedColor=normal;c.disabledColor=Row;c.colorMultiplier=1;c.fadeDuration=.07f;b.colors=c;
+            FlightStyle.Tint(b,normal);
         }
         private Button Key(Transform parent,string label,Action action,float size=16)
         {
             var b=Button(parent,label,action);b.image.color=Color.white;Tint(b,Tile);
-            var t=Label(b);t.fontSize=size;t.color=Color.white;t.enableWordWrapping=false;
+            var t=Label(b);t.fontSize=size;t.color=FlightStyle.Ink;t.enableWordWrapping=false;
             return b;
         }
         private static TMP_Text Label(Button b)=>b.GetComponentInChildren<TMP_Text>(true);
@@ -80,40 +80,21 @@ namespace NOInfantry.Squads
         {
             Action finish=()=>{close();Root.SetActive(false);};
             EntrySlot=Rect("Infantry Cargo layout slot",host);
-            EntrySlot.sizeDelta=new Vector2(132,26);
-            Entry=Key(EntrySlot,"INFANTRY CARGO",()=>{
+            Entry=Button(EntrySlot,"INFANTRY CARGO",()=>{
                 if(Root.activeSelf){finish();return;}
                 activeTab=0;OnOpen?.Invoke();Root.SetActive(true);Root.transform.SetAsLastSibling();Choose(0);
             });
-            // The stock horizontal layout can stretch its children to row height.
-            // Let the layout stretch the invisible slot while the button stays compact.
-            var entry=Box(Entry);
-            entry.anchorMin=new Vector2(0,.5f);
-            entry.anchorMax=new Vector2(1,.5f);
-            entry.anchoredPosition=Vector2.zero;
-            entry.sizeDelta=new Vector2(0,26);
-            var slot=EntrySlot.gameObject.AddComponent<LayoutElement>();
-            slot.preferredWidth=132;slot.minWidth=100;
-            slot.preferredHeight=26;slot.minHeight=26;
-            slot.flexibleWidth=0;slot.flexibleHeight=0;
             entryText=Label(Entry);
-            entryText.color=Mint;
-            entryText.enableAutoSizing=true;
-            entryText.fontSizeMin=10;
-            entryText.fontSizeMax=14;
-            entryText.margin=new Vector4(7,0,5,0);
-            var edge=Rect("Cargo accent",Entry.transform);
-            edge.anchorMin=Vector2.zero;
-            edge.anchorMax=Vector2.up;
-            edge.offsetMin=Vector2.zero;
-            edge.offsetMax=new Vector2(2,0);
-            Paint(edge,Mint);
+            entryFit=EntrySlot.gameObject.AddComponent<CargoEntryFit>();
+            entryFit.Bind(Entry,entryText,Text(EntrySlot,"Infantry",18),host as RectTransform);
             Root=Rect("Infantry cargo menu",canvas.transform).gameObject;Root.SetActive(false);
             Stretch(Box(Root.transform));Paint(Box(Root.transform),new Color(0,0,0,.68f),true);
             panel=Rect("Cargo panel",Root.transform);panel.anchorMin=panel.anchorMax=panel.pivot=new Vector2(.5f,.5f);Paint(panel,Ink,true);
             var frame=Root.AddComponent<CargoFrame>();frame.Panel=panel;frame.Resize();
-            head=Caption(panel,"INFANTRY CARGO",24,Mint);Place(head.rectTransform,22,-11,-425,-46);
-            Summary=Caption(panel,"Choose a squad to load",16,Muted);Place(Summary.rectTransform,23,-47,-386,-75);
+            var header=Rect("Loadout header",panel);Place(header,0,0,0,-85);Paint(header,Row);
+            var rail=Rect("Categories",panel);Stretch(rail);rail.offsetMin=new Vector2(12,82);rail.offsetMax=new Vector2(-875,-92);Paint(rail,Row);
+            head=Caption(panel,"INFANTRY CARGO",24,Mint);head.enableAutoSizing=true;head.fontSizeMin=16;head.fontSizeMax=24;Place(head.rectTransform,22,-11,-425,-46);
+            Summary=Caption(panel,"Choose a squad to load",16,Muted);Summary.enableAutoSizing=true;Summary.fontSizeMin=12;Summary.fontSizeMax=16;Place(Summary.rectTransform,23,-47,-386,-75);
             free=Caption(panel,"",18,Color.white);Right(free.rectTransform,-405,-12,380,34);free.alignment=TextAlignmentOptions.Right;
             var track=Rect("Seat capacity",panel);Right(track,-388,-55,360,7);Paint(track,Tile);
             meter=Rect("Used",track);Stretch(meter);Paint(meter,Mint);
@@ -122,7 +103,10 @@ namespace NOInfantry.Squads
             {
                 int id=j;var b=Key(panel,filterText[id],()=>Choose(id),16);filters[id]=b;
                 Fixed(Box(b),22,101+id*47+(id==Loaded?10:0),193,41);
-                var l=Label(b);l.alignment=TextAlignmentOptions.MidlineLeft;l.margin=new Vector4(13,0,6,0);
+                var l=Label(b);l.alignment=TextAlignmentOptions.MidlineLeft;l.margin=new Vector4(10,0,39,0);
+                l.enableAutoSizing=true;l.fontSizeMin=12;l.fontSizeMax=16;
+                var number=totals[id]=Caption(b.transform,"",15,Muted);
+                number.alignment=TextAlignmentOptions.MidlineRight;Right(number.rectTransform,-36,0,27,41);
             }
             BuildRoster(change,toggle);frame.Redraw=UpdateTrack;
             if(fieldCount!=null&&fieldChange!=null)BuildFieldPage(fieldCount,fieldChange,variant,setVariant,mode,swap);
@@ -131,7 +115,7 @@ namespace NOInfantry.Squads
             ResetButton=Key(panel,"RESET INFANTRY",reset);Bottom(Box(ResetButton),22,18,193,42);
             UndoClear=Key(panel,"UNDO RESET",()=>Restore?.Invoke());Bottom(Box(UndoClear),22,18,193,42);UndoClear.gameObject.SetActive(false);
             BackButton=Key(panel,"DONE  [ESC]",finish,17);Bottom(Box(BackButton),897,18,179,42);
-            Tint(BackButton,new Color32(16,87,68,255));Label(BackButton).color=Color.white;
+            Tint(BackButton,Lit);Label(BackButton).color=Color.white;
             Choose(0);
         }
 
@@ -150,16 +134,17 @@ namespace NOInfantry.Squads
             empty=Caption(viewport,"",18,Muted);Stretch(empty.rectTransform);empty.alignment=TextAlignmentOptions.Center;empty.enableWordWrapping=true;
             int n=Catalog.Specs.Length;
             Quantities=new TMP_Text[n];PlusButtons=new Button[n];MinusButtons=new Button[n];ChuteButtons=new Button[n];
-            rows=new Image[n];grouped=new int[n];amounts=new int[n];addable=new bool[n];
+            rows=new Image[n];loadedBars=new Image[n];grouped=new int[n];amounts=new int[n];addable=new bool[n];
             int group=0;
             foreach(int i in CargoRosterOrder.Indices)
             {
                 if(CargoRosterOrder.Header(i)!=null)group++;
                 grouped[i]=group;addable[i]=true;
                 var spec=Catalog.Specs[i];var row=Rect(spec.Name,content);rows[i]=Paint(row,Row);
+                var strip=Rect("On board",row);Fixed(strip,0,0,3,85);loadedBars[i]=Paint(strip,Mint);loadedBars[i].enabled=false;
                 var icon=Rect("Squad icon",row);Fixed(icon,10,9,38,38);
                 var art=Paint(icon,Color.white);art.sprite=ModelAssets.IconFor(i);art.preserveAspect=true;art.enabled=art.sprite!=null;
-                var title=Caption(row,spec.Name,19,Color.white);Place(title.rectTransform,58,-4,-327,-31);
+                var title=Caption(row,spec.Name,19,FlightStyle.Ink);title.enableAutoSizing=true;title.fontSizeMin=14;title.fontSizeMax=19;Place(title.rectTransform,58,-4,-327,-31);
                 var details=CombatBalance.Summary(i).Replace(" | Ground deployment","").Replace(" | HOLD by default"," | HOLD");
                 int newline=details.IndexOf('\n');int seats=Motorbikes.Spaces(spec);
                 string seatsLabel=seats==spec.Members.Length?seats+" seats":spec.Members.Length+" riders / "+seats+" spaces";
@@ -281,19 +266,22 @@ namespace NOInfantry.Squads
                 var b=filters[i];bool active=i==activeTab;
                 Tint(b,active?Lit:Tile);var t=Label(b);
                 t.color=active?Mint:visible[i]>0||i==0?Color.white:Muted;
-                t.text=i==Loaded?"Loaded   "+visible[i]:filterText[i];
+                t.text=i==0?"All squads":filterText[i];
+                totals[i].text=visible[i].ToString();
+                totals[i].color=active?Mint:Muted;
             }
             roster.content.sizeDelta=new Vector2(0,Mathf.Max(0,y-6));
             UpdateTrack();
             empty.gameObject.SetActive(y==0);
-            if(y==0)empty.text=activeTab==Loaded?"No squads loaded. Choose INFANTRY to add one.":
-                activeTab==0?"No squads fit the available space. Check the aircraft loadout.":"No squads fit in this category. Choose INFANTRY or review Loaded.";
+            if(y==0)empty.text=activeTab==Loaded?"No squads loaded. Choose All squads to add one.":
+                activeTab==0?"No squads fit the available space. Check the aircraft loadout.":"No squads fit in this category. Choose All squads or review Loaded.";
         }
         internal void ShowSquad(int id,int count,int chutes,bool available,bool editable)
         {
             if(rows[id]==null)return;
             amounts[id]=count;addable[id]=available;
-            rows[id].color=count>0?new Color32(16,45,43,255):Row;
+            loadedBars[id].enabled=count>0;
+            rows[id].color=count>0?Color.Lerp(Row,Lit,.40f):Row;
             Quantities[id].text=count>0?count.ToString():"";
             var minus=MinusButtons[id];var plus=PlusButtons[id];
             minus.gameObject.SetActive(count>0&&editable);plus.gameObject.SetActive(available);
@@ -306,13 +294,14 @@ namespace NOInfantry.Squads
         {
             canEdit=editable;UpdateHint();
             head.text="INFANTRY CARGO   /   "+aircraft;
-            Summary.text=squads+" / "+slots+" squads     "+people+" personnel     "+spaces+" / "+capacity+" spaces used";
+            Summary.text=squads+" squads    "+people+" personnel    "+spaces+" / "+capacity+" spaces";
             double cost=0;
             for(int i=0;i<amounts.Length&&i<Catalog.Definitions.Count;i++)
                 if(amounts[i]>0)cost+=amounts[i]*(double)Catalog.Definitions[i].value;
             if(cost>0)Summary.text+="     $"+(cost*1000000).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);
+            free.color=capacity<spaces?new Color32(255,172,111,255):FlightStyle.Ink;
             free.text=capacity==spaces?"FULL":capacity<spaces?"OVER CAPACITY":squads>=slots?"SQUAD LIMIT":(capacity-spaces)+" SPACES FREE";
-            entryText.text="INF CARGO  "+spaces+"/"+capacity;
+            entryFit.SetCount(spaces,capacity);
             meter.anchorMax=new Vector2(capacity>0?Mathf.Clamp01((float)spaces/capacity):0,1);
             ResetButton.gameObject.SetActive(editable&&squads>0);
             UndoClear.gameObject.SetActive(editable&&squads==0&&undo);

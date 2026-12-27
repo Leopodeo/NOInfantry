@@ -18,7 +18,7 @@ namespace NOInfantry.Squads
     {
         internal static bool Enabled=true; // Isolated before/after damage fixture only.
         internal static bool CorrectObserved=true;
-        private sealed class TrackedBody{internal Unit Target;internal Member Member;internal float VisibilityUntil;internal bool Clear;}
+        private sealed class TrackedBody{internal Unit Target;internal Member Member;internal float VisibilityUntil;internal bool Clear,Prone;}
         private static readonly ConditionalWeakTable<AimSolver,TrackedBody> tracked=new ConditionalWeakTable<AimSolver,TrackedBody>();
         private static readonly string[] correctionFields={
             "aimCorrection","simCorrection","lastSimCorrection","simCorrectionRate","simCorrectionSmoothed","correctionSmoothingVel"
@@ -55,11 +55,22 @@ namespace NOInfantry.Squads
         // relative member offset. No new knowledge of a Unit is introduced.
         internal static bool KnownMemberPosition(FactionHQ hq,Unit unit,out GlobalPosition position,AimSolver solver)
         {
+            // During spawn, faction handover or despawn a turret may still
+            // have a target while its owner has no contact database.
+            if(hq==null||unit==null){position=default;return false;}
             if(!hq.TryGetKnownPosition(unit,out position))return false;
             if(!Enabled||unit==null||solver==null)return true;
+            // Stock direct-fire guns were still tracking the empty centre of a
+            // formation. Preserve the game's reported position and only shift
+            // its offset for a known infantry target, never an indirect mission.
+            if(!Catalog.Is(unit.definition)||unit.GetComponent<Squad>()==null)return true;
             var owner=F.Get<Unit>(solver,"attachedUnit");
-            if(owner==null||owner.GetComponent<Squad>()==null)return true;
-            if(unit.GetComponent<Squad>()==null)return true;
+            if(owner==null)return true;
+            if(owner.GetComponent<Squad>()==null)
+            {
+                var weapon=F.Get<WeaponInfo>(solver,"weaponInfo");
+                if(weapon==null||!weapon.gun||weapon.missile||F.Get<bool>(solver,"artillery"))return true;
+            }
             var root=unit.transform.position.ToGlobalPosition();
             position=position+(MemberPosition(unit,solver)-root);
             return true;
@@ -77,9 +88,10 @@ namespace NOInfantry.Squads
             var selected=tracked.GetValue(solver,_=>new TrackedBody());
             bool precision=info.shortName==".50"||info.shortName=="7.62 DMR";
             var owner=F.Get<Unit>(solver,"attachedUnit");
-            if(selected.Target==unit&&Alive(selected.Member))
+            if(selected.Target==unit&&Alive(selected.Member)&&selected.Prone==selected.Member.CombatProne)
             {
-                var current=selected.Member.Hitbox.bounds.center;
+                var hitbox=selected.Member.Hitbox;
+                var current=hitbox.transform.TransformPoint(hitbox.center);
                 if(!precision)return current.ToGlobalPosition();
                 if(Time.time>=selected.VisibilityUntil)
                 {selected.Clear=ShotPath.Segment(muzzle.position,current,owner,unit);selected.VisibilityUntil=Time.time+.15f;}
@@ -95,6 +107,7 @@ namespace NOInfantry.Squads
                 if(distance<best){best=distance;next=member;}
             }
             selected.Target=unit;selected.Member=next;selected.Clear=next!=null;selected.VisibilityUntil=Time.time+.15f;
+            selected.Prone=next!=null&&next.CombatProne;
             // A body change is a new aim point within the same native Unit. Discard
             // the previous body's observed-shot correction before it biases the next.
             F.Set(solver,"observedBullet",null);
@@ -130,7 +143,7 @@ namespace NOInfantry.Squads
         {
             if(AirDefense.AimPoint(unit,solver,false,out var airAim))return airAim.ToGlobalPosition();
             TrackedBody selected;
-            if(Enabled&&CorrectObserved&&tracked.TryGetValue(solver,out selected)&&selected.Target==unit&&Alive(selected.Member))
+            if(Enabled&&CorrectObserved&&tracked.TryGetValue(solver,out selected)&&selected.Target==unit&&Alive(selected.Member)&&selected.Prone==selected.Member.CombatProne)
                 return selected.Member.Hitbox.transform.TransformPoint(selected.Member.Hitbox.center).ToGlobalPosition();
             return unit.transform.position.ToGlobalPosition();
         }

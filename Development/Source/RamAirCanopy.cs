@@ -28,6 +28,15 @@ namespace NOInfantry.Squads
         private Vector3[] vertices,normals;
         private Vector3 lastLeft,lastRight,lastAnchor;
         private bool valid;
+        private Vector3 inflation=Vector3.one;
+        internal void Inflate(Vector3 dimensions)
+        {
+            if(inflation==dimensions)return;
+            inflation=dimensions;
+            valid=false;
+        }
+        private Vector3 Rim(int i)=>Vector3.Scale(ChuteTextiles.Skirt(i),inflation);
+        private Vector3 Rib(float span,int row)=>Vector3.Scale(RamAirCanopy.Attachment(span,row),inflation);
         private Mesh mesh;
         private Transform soldier,leftAnchor,rightAnchor;
         private Vector3 lastShoulderL,lastShoulderR;
@@ -163,14 +172,14 @@ namespace NOInfantry.Squads
                 float side=quadrant==0||quadrant==3?1:-1;
                 float fore=quadrant<2?1:-1;
                 Vector3 shoulder=(side<0?lastShoulderL:lastShoulderR)+transform.InverseTransformVector(soldier.forward)*(fore*.053f);
-                var junction=Vector3.Lerp(shoulder,ChuteTextiles.Skirt(quadrant*5+2),.19f);
+                var junction=Vector3.Lerp(shoulder,Rim(quadrant*5+2),.19f);
                 if(fore>0)
                 {
                     Vector3 grip=side<0?left:right;
                     Tube(shoulder,grip,.016f);Tube(grip,junction,.016f);
                 }
                 else Tube(shoulder,junction,.016f);
-                for(int line=0;line<5;line++)Tube(junction,ChuteTextiles.Skirt(quadrant*5+line),.0075f);
+                for(int line=0;line<5;line++)Tube(junction,Rim(quadrant*5+line),.0075f);
             }
             mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();
         }
@@ -197,16 +206,16 @@ namespace NOInfantry.Squads
                 Vector3 shoulder=i==0?lastShoulderL:lastShoulderR;
                 for(int row=0;row<2;row++)
                 {
-                    Vector3 inner=RamAirCanopy.Attachment(side*.27f,row);
-                    Vector3 outer=RamAirCanopy.Attachment(side*.94f,row);
+                    Vector3 inner=Rib(side*.27f,row);
+                    Vector3 outer=Rib(side*.94f,row);
                     Vector3 riser=Vector3.Lerp(shoulder,(inner+outer)*.5f,.25f);
                     var harness=shoulder+transform.InverseTransformVector(soldier.forward)*(row==0?.053f:-.053f);
                     Tube(harness,riser,.014f);
                     Tube(riser,inner,.007f);
-                    Tube(riser,RamAirCanopy.Attachment(side*.62f,row),.007f);
+                    Tube(riser,Rib(side*.62f,row),.007f);
                     Tube(riser,outer,.007f);
                 }
-                var brake=RamAirCanopy.Attachment(side*.78f,2);
+                var brake=Rib(side*.78f,2);
                 var toggle=hand+(brake-hand).normalized*.065f;
                 var across=transform.InverseTransformDirection(soldier.right)*(side*.027f);
                 Tube(toggle,brake,.008f);

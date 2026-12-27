@@ -9,12 +9,8 @@ namespace NOInfantry.Squads
 {
     internal sealed partial class SquadCommandUI
     {
-        private static readonly Color PanelTone=new Color(.025f,.051f,.065f,1f);
-        private static readonly Color PaneTone=new Color(.033f,.074f,.085f,1f);
-        private static readonly Color LineTone=new Color(.11f,.23f,.27f,1f);
-        private static readonly Color InkTone=new Color(.84f,.92f,.93f,1f);
-        private static readonly Color MutedTone=new Color(.63f,.75f,.79f,1f);
-        private static readonly Color AccentTone=new Color(.47f,.92f,.83f,1f);
+        private static readonly Color PanelTone=FlightStyle.Panel, PaneTone=FlightStyle.Row,
+            LineTone=FlightStyle.Line,InkTone=FlightStyle.Ink,MutedTone=FlightStyle.Muted,AccentTone=FlightStyle.Accent;
 
         private sealed class ActionSection
         {
@@ -50,21 +46,8 @@ namespace NOInfantry.Squads
 
         private static void ButtonTheme(Button b,bool selected=false)
         {
-            if(b.targetGraphic is Image image)
-            {
-                image.sprite=null;
-                image.color=Color.white;
-            }
-            var colors=b.colors;
-            colors.normalColor=selected?new Color(.105f,.32f,.33f,1f):new Color(.075f,.145f,.172f,1f);
-            colors.highlightedColor=selected?new Color(.14f,.39f,.39f,1f):new Color(.12f,.245f,.276f,1f);
-            colors.pressedColor=new Color(.16f,.37f,.40f,1f);
-            colors.selectedColor=colors.normalColor;
-            colors.disabledColor=new Color(.055f,.12f,.14f,.65f);
-            colors.colorMultiplier=1;
-            // Let Selectable preserve hover/pressed state across live refreshes.
-            colors.fadeDuration=.065f;
-            b.colors=colors;
+            if(b.targetGraphic is Image image)image.color=Color.white;
+            FlightStyle.Tint(b,selected?FlightStyle.Active:FlightStyle.Key);
             var label=b.GetComponentInChildren<TMP_Text>(true);
             if(label!=null)label.color=InkTone;
         }

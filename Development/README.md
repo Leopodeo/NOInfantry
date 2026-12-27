@@ -1,6 +1,6 @@
-# NOInfantry 0.9.22 source code
+# NOInfantry 0.9.24 source code
 
-This snapshot contains the C# source and PowerShell build script for the 0.9.22 release. Get the [Complete package](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip) to play.
+This snapshot contains the C# source and PowerShell build script for the 0.9.24 release. Get the [Complete package](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Complete.zip) to play.
 
 The build script uses PowerShell 7, a local Nuclear Option 0.35.4 installation, BepInEx 5 and the separate authoring resource `SF08.bin`. The public code-only snapshot omits that binary resource, game assemblies, test profiles, development notes and authoring projects. It cannot build independently without those local dependencies.
 

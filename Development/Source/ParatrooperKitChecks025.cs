@@ -112,8 +112,131 @@ namespace NOInfantry.Squads
             Record("PASS: custom carbine, LMG, grenade, RPG, MANPADS and zero-charge capacities; exact snapshot, partial rearm and support carbine checks.");
         }
 
+        private static bool MissionSpawn(ref GameState __result)
+        {
+            __result=GameState.SinglePlayer;
+            return false;
+        }
+
+        // Isolated host: --infantry-lifecycle-test --infantry-parakit025 --infantry-charge-hangar
+        // Exercise the same SOF weapon, native shelter and network spawn path
+        // used by a completed plant, without requiring the approach animation.
+        private static async UniTask HangarCheck()
+        {
+            File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"parakit025.txt"),"SOF hardened shelter charge check.\n");
+            var own=HQ("Friendly charge test");var enemy=HQ("Opposing shelter");
+            foreach(var hq in new[]{own,enemy})
+            {
+                var supply=hq.gameObject.AddComponent<RearmMissionController>();
+                supply.enabled=false;
+                F.Set(hq,"RearmMissionController",supply);
+                var stats=hq.gameObject.AddComponent<MissionStatsTracker>();
+                stats.enabled=false;hq.missionStatsTracker=stats;
+            }
+            var height=Mathf.Max(550f,Datum.LocalSeaY+550f);
+            var site=new Vector3(100,height,150);
+            var shelter=Encyclopedia.i.buildings.First(d=>string.Equals(d.jsonKey,"shelter1",StringComparison.OrdinalIgnoreCase));
+            int index=Array.FindIndex(Catalog.Specs,s=>s.Key=="CSAR_SF");
+            var squad=Spawner.i.SpawnVehicle(Catalog.Definitions[index].unitPrefab,(site+Vector3.left*65).ToGlobalPosition(),
+                Quaternion.identity,Vector3.zero,null,"SOF charge check",1,true,null).GetComponent<Squad>();
+            squad.Vehicle.HQ.Value=own;
+            squad.enabled=false;
+            // The offline test HQ isn't a live remote peer. It must not
+            // broadcast radar contact updates from the test shooter's GSR.
+            foreach(var radar in squad.GetComponentsInChildren<ReconGSR>(true))radar.enabled=false;
+            UnitRegistry.persistentUnitLookup[squad.Vehicle.persistentID]=new PersistentUnit(squad.Vehicle,squad.Vehicle.persistentID);
+            foreach(var turret in squad.GetComponentsInChildren<Turret>(true))turret.enabled=false;
+            var building=(Building)Spawner.i.SpawnUnit(shelter,site,Quaternion.identity,Vector3.zero,null,null);
+            building.HQ.Value=enemy;
+            var report=Report(own,building);
+            await UniTask.Delay(150);
+            Physics.SyncTransforms();
+            var weapon=(DemolitionWeapon)squad.Members.Single(m=>m.Role==Role.Demolition).Secondary;
+            int ammo=weapon.ammo;
+            var point=Vector3.zero;
+            var surfaceNormal=Vector3.zero;
+            bool wallFound=false;
+            for(int i=0;i<8;i++)
+            {
+                var from=building.transform.position+Vector3.up*1.1f+Quaternion.Euler(0,45*i,0)*Vector3.left*75;
+                if(!Demolition.Wall(building,from,out var wall,out var normal))continue;
+                point=wall-normal*.03f;surfaceNormal=normal;wallFound=true;break;
+            }
+            Check(wallFound,"No wall found on "+shelter.unitName);
+            Record("Planting at "+shelter.unitName+" "+point+" inventory="+ammo);
+            var position=point.ToGlobalPosition();
+            // Missile.OnEnable turns off all projectile motion and disables the
+            // missile in Encyclopedia. Only the synchronous spawn needs the
+            // in-mission path. Keep all actual object, position and fuse logic.
+            var spawn=new Harmony("NOInfantry.OfflineChargeSpawn");
+            spawn.Patch(AccessTools.PropertyGetter(typeof(GameManager),"gameState"),
+                prefix:new HarmonyMethod(typeof(ParatrooperKitChecks025),nameof(MissionSpawn)));
+            try{Check(weapon.Plant(squad,building,point,surfaceNormal),"SOF Plant rejected the native shelter.");}
+            finally{spawn.UnpatchSelf();}
+            var planted=UnityEngine.Object.FindObjectsByType<Missile>(FindObjectsSortMode.None)
+                .Single(m=>m.definition==InfantryProjectiles.Charge);
+            var fuse=planted.GetComponent<DemolitionFuse>();
+            var deadline=F.Get<float>(fuse,"expires");
+            Record("Spawned server="+planted.IsServer+" armed="+planted.IsArmed()+" active="+planted.enabled+
+                " position="+planted.rb.position+" anchor="+F.Get<GlobalPosition>(fuse,"anchor").ToLocalPosition()+
+                " kinematic="+planted.rb.isKinematic+" fuse="+(deadline-Time.time));
+            float expected=Mathf.Max(DemolitionFuse.Delay,Demolition.WithdrawalDistance/Mathf.Max(1f,Plugin.MoveSpeed.Value)*1.5f+8f);
+            Check(Mathf.Abs(deadline-Time.time-expected)<.1f,"Withdrawal fuse was not armed.");
+            squad.transform.position+=Vector3.left*20;
+            for(int i=0;i<60;i++)
+            {
+                await UniTask.WaitForFixedUpdate();
+                Update(report,building);
+                Demolition.Tick(squad);
+                Check(planted!=null,"Charge disappeared at tick "+i);
+                Check(planted.IsArmed(),"Charge not armed at tick "+i);
+                Check((planted.rb.position-position.ToLocalPosition()).sqrMagnitude<.0025f,
+                    "Charge drift at tick "+i+": position "+planted.rb.position+" expected "+position.ToLocalPosition());
+            }
+            fuse.StartFuse();
+            Check(fuse!=null&&F.Get<float>(fuse,"expires")==deadline&&weapon.ammo==ammo-1&&
+                planted.ownerID==squad.Vehicle.persistentID&&planted.targetID==building.persistentID&&
+                UnityEngine.Object.FindObjectsByType<DemolitionFuse>(FindObjectsSortMode.None).Length==1,
+                "Unexpected charge count, owner, target, inventory or fuse reset.");
+            Record("PASS one planted charge over 60 physics ticks. Owner, target, anchor, extended fuse and remaining ammo verified.");
+            if(!Environment.GetCommandLineArgs().Contains("--infantry-charge-detonate"))return;
+            // Advance the actual server clock without rewriting the fuse deadline.
+            float previous=Time.timeScale;
+            float hp=Health(building);
+            // ExplosionAudio.Start always requires a native manager. The
+            // Encyclopedia scene lacks this service even in rendered runs.
+            GameObject audio=null;
+            if(ExplosionAudioManager.i==null)
+            {
+                audio=new GameObject("Offline blast audio receiver");
+                audio.SetActive(false);
+                ExplosionAudioManager.i=audio.AddComponent<ExplosionAudioManager>();
+            }
+            try
+            {
+                Time.timeScale=4f;
+                while(Time.time<deadline-.1f)
+                {
+                    Check(planted!=null&&!planted.disabled&&building!=null&&Health(building)==hp,"Charge detonated early.");
+                    await UniTask.WaitForFixedUpdate();
+                }
+                while(Time.time<deadline+4f&&building!=null&&!building.disabled&&Health(building)>=hp)
+                    await UniTask.Yield();
+                Check(planted==null||planted.disabled,"Charge failed to detonate at fuse expiry.");
+                Check(building==null||building.disabled||Health(building)<hp,"No shelter damage after detonation.");
+                Record("PASS native delayed detonation and shelter damage.");
+            }
+            finally
+            {
+                Time.timeScale=previous;
+                if(audio!=null){ExplosionAudioManager.i=null;UnityEngine.Object.Destroy(audio);}
+            }
+        }
+
         internal static async UniTask Run()
         {
+            if(Environment.GetCommandLineArgs().Contains("--infantry-charge-hangar"))
+            {await HangarCheck();return;}
             var fixture=new Harmony("NOInfantry.ParaKitFixture");
             fixture.Patch(AccessTools.Method(typeof(FactionHQ),"CheckEscalation"),
                 prefix:new HarmonyMethod(typeof(ParatrooperKitChecks025),nameof(SkipEscalation)));
@@ -218,7 +341,7 @@ namespace NOInfantry.Squads
                 Check(planted!=null&&planted.IsArmed(),"Planted charge did not spawn or arm.");
                 var plantedPosition=planted.transform.position.ToGlobalPosition();
                 float plantedAt=Time.time;
-                deadline=plantedAt+DemolitionFuse.Delay+4f;
+                deadline=F.Get<float>(planted.GetComponent<DemolitionFuse>(),"expires")+4f;
                 while(Time.time<deadline&&Health(target)>=hp)await UniTask.Yield();
                 Check(Health(target)<hp&&Time.time-plantedAt>=DemolitionFuse.Delay-.25f,
                     "Timed charge produced no native building damage or detonated early.");

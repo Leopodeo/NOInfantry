@@ -303,7 +303,7 @@ namespace NOInfantry.Squads
         }
         private WeaponAimPose weaponPose;private SpottingScopePose spotterPose;
         private AnimationState movingLauncher;
-        private float bodyGlideBank,proneBlend;
+        private float proneBlend;
         internal void Adopt(GameObject value)
         {
             if(visual!=null&&visual!=value)UnityEngine.Object.Destroy(visual);
@@ -380,8 +380,9 @@ namespace NOInfantry.Squads
                 if (current!=null && animation.IsPlaying(current) && clip!="Sit")
                 {
                     fadingBase=current;
-                    baseFadeUntil=Time.time+.16f;
-                    animation.CrossFade(clip,.14f);
+                    float duration=clip=="Freefall"?.31f:clip=="Parachute"&&current=="Freefall"?.43f:.14f;
+                    baseFadeUntil=Time.time+duration+.02f;
+                    animation.CrossFade(clip,duration);
                 }
                 else
                 {
@@ -718,8 +719,14 @@ namespace NOInfantry.Squads
                 memberSlot=Array.IndexOf(squad.Members,member);
             if(memberSlot<0)return;
             int index=memberSlot;
+            uint oldFrame=previousMotionFrame;
             Vector3 displacement=VisualDisplacement(index);
-            float turn=Mathf.DeltaAngle(previousYaw,transform.eulerAngles.y);previousYaw=transform.eulerAngles.y;
+            // A banking or turning aircraft moves everyone aboard together.
+            // Don't play pivot steps and clothing rustles for that movement.
+            float yaw=motionCarrier!=null&&motionCarrier is Aircraft?
+                (Quaternion.Inverse(motionCarrier.transform.rotation)*transform.rotation).eulerAngles.y:
+                transform.eulerAngles.y;
+            float turn=oldFrame==previousMotionFrame?Mathf.DeltaAngle(previousYaw,yaw):0f;previousYaw=yaw;
             sounds.Track(squad,member,index,transform,displacement,turn,previousMotionFrame!=0,motionCarrier is Aircraft);
             if(visual==null)return;
             var look=squad.VisualFaction();bool special=FactionUniform.Special(squad.Spec);
@@ -816,7 +823,13 @@ namespace NOInfantry.Squads
             bool confined=smallAircraft!=null&&CompactAirTransport.Is(smallAircraft.definition);
             bool crossingDoor=!detached && (confined||rearDoor!=null &&
                 (squad.Mode==SquadMode.Deploying||squad.Mode==SquadMode.Boarding));
-            if(closeSampling&&!confined&&(!portable&&!crossingDoor||!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,modelSize)))
+            var airborne=squad.Mode==SquadMode.Paradropping&&squad.Flight!=null?squad.Flight.Members[index]:null;
+            bool launchWindow=airborne!=null&&
+                (airborne.Phase==FlightPhase.Falling&&airborne.Age<1.6f||
+                 airborne.Phase==FlightPhase.Chute&&airborne.Age<1.35f||
+                 airborne.Phase==FlightPhase.Waiting&&airborne.CabinSpeed>.1f||
+                 airborne.Phase==FlightPhase.Landing);
+            if(closeSampling&&!launchWindow&&!confined&&(!portable&&!crossingDoor||!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,modelSize)))
                 SetCloseSampling(false);
             weaponPose?.OperatorVisibility(atControls||portable);
             if(detached)
@@ -838,7 +851,7 @@ namespace NOInfantry.Squads
             if(!drawn&&!confined)
             {
                 if(!InfantryViewCache.Near(atRig,radius))return;
-                if(!sounds.Near&&Plugin.OffscreenAnimationBudget.Value&&!InfantryViewCache.Visible(atRig,radius))return;
+                if(!launchWindow&&!sounds.Near&&Plugin.OffscreenAnimationBudget.Value&&!InfantryViewCache.Visible(atRig,radius))return;
             }
             // Ordinary distant walking is handled by the single-renderer low
             // LOD in SoldierModel. Only run imported clips and IK if the
@@ -859,7 +872,9 @@ namespace NOInfantry.Squads
                 return;
             }
             // The first visible render may resample the crouch over our hand pose.
-            if(portable||crossingDoor)SetCloseSampling(true);
+            // A soldier leaves the camera frustum between the cabin camera
+            // and the external view. Keep the two short handoffs continuous.
+            if(portable||crossingDoor||launchWindow)SetCloseSampling(true);
             bool launcherReady=member.Secondary!=null&&
                 (InfantryProjectiles.IsRocket(member.Secondary.info)||member.Secondary is MissileLauncher)&&
                 ShortAT.Remaining(member.Secondary)>0&&!Emplacements.CrewServed(squad,member);
@@ -896,12 +911,20 @@ namespace NOInfantry.Squads
             // A single missing movement tick is not a stop. Do not select
             // a stationary turn or shoulder a launcher for that frame.
             // Weapon safety and emplacement checks still read measured speed.
-            poseSpeed=Mathf.Lerp(poseSpeed,speed,1f-Mathf.Exp(-23f*Time.deltaTime));
+            bool onDeck=motionCarrier is Aircraft;
+            if(onDeck&&squad.Mode==SquadMode.Paradropping&&squad.Flight!=null)
+            {
+                var waiting=squad.Flight.Members[index];
+                // Weight the measured travel over the networked cadence so a
+                // missed packet never immediately switches feet to idle.
+                speed=Mathf.Lerp(speed,waiting.CabinSpeed,.35f);
+            }
+            poseSpeed=Mathf.Lerp(poseSpeed,speed,1f-Mathf.Exp(-(onDeck?15f:23f)*Time.deltaTime));
             bool atRest=speed<.26f&&poseSpeed<=.26f;
             bool inTransfer=squad.Mode==SquadMode.Deploying||squad.Mode==SquadMode.Boarding;
             bool gettingIn=squad.Mode==SquadMode.Boarding;
             byte stage=squad.Boarding==null?(byte)0:squad.Boarding.Phases[index];
-            bool outside=gettingIn?stage==0||stage==6||stage==7:
+            bool outside=gettingIn?stage==0||stage>=6:
                 squad.Deployment==null||squad.Deployment.Outside(index);
             bool groundVehicle=gettingIn?squad.Boarding?.GroundCarrier==true:squad.Deployment?.GroundCarrier==true;
             string clip=squad.Mode==SquadMode.Airborne?"Parachute":
@@ -935,8 +958,9 @@ namespace NOInfantry.Squads
                 switch(passenger.Phase)
                 {
                     case FlightPhase.Waiting:
-                        speed=passenger.CabinSpeed;stand=passenger.CabinStand;
-                        clip=stand>0f&&stand<1f?"StandUp":speed>.2f?"Dismount":stand>=1f?"Idle":"Sit";
+                        stand=passenger.CabinStand;
+                        clip=stand>0f&&stand<1f?"StandUp":stand<1f?"Sit":
+                            poseSpeed>(current=="Dismount"?.12f:.24f)?"Dismount":"Idle";
                         break;
                     case FlightPhase.Roping:clip="FastRope";break;
                     case FlightPhase.Falling:clip="Freefall";break;
@@ -998,7 +1022,14 @@ namespace NOInfantry.Squads
                 clip=authoredProne?(proneBlend>=.999f?"Prone":"GoProne"):"Aim";
                 aim=true;shoulder=false;
             }
-            bool turnAllowed=squad.Mode==SquadMode.Ground||squad.Mode==SquadMode.Deploying&&stand>=1||squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&squad.Flight.Members[index].Phase==FlightPhase.Waiting&&stand>=1;
+            // Longer strides for brisk straight stretches. Keep the compact
+            // board / dismount gait on tight turns and in the small airframes.
+            if(onDeck&&!confined&&(clip=="Dismount"||clip=="Board")&&
+                poseSpeed>(current=="Run"?2.45f:2.85f)&&animation["Run"]!=null)
+                clip="Run";
+            bool turnAllowed=squad.Mode==SquadMode.Ground||squad.Mode==SquadMode.Deploying&&stand>=1||
+                onDeck&&gettingIn&&stage!=4||
+                squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&squad.Flight.Members[index].Phase==FlightPhase.Waiting&&stand>=1;
             if(turnAllowed&&!watch&&atRest&&speed<.18f&&Mathf.Abs(turn)>15f*Time.deltaTime&&clip!="Crouch"&&!portable&&!aim&&!shoulder&&!reloading&&animation[turn<0?"TurnLeft":"TurnRight"]!=null)clip=turn<0?"TurnLeft":"TurnRight";
             bool proceduralSeat=proceduralSeating&&Plugin.SeatedIKCorrection.Value&&
                 (clip=="Sit"||clip=="StandUp"||clip=="Crouch"||clip=="Land");
@@ -1079,25 +1110,13 @@ namespace NOInfantry.Squads
             if(!portable)visual.transform.localRotation=Quaternion.RotateTowards(visual.transform.localRotation,desired,(proneBlend>0f?240f:watch?42f:180f)*Time.deltaTime);
             if(squad.Mode==SquadMode.Paradropping&&squad.Flight!=null)
             {
-                var flight=squad.Flight.Members[index];
-                var canopy=squad.Flight.CanopyFor(index);
-                float pitch=flight.Phase==FlightPhase.Falling?85:flight.Phase==FlightPhase.Chute?Mathf.Lerp(85,0,Mathf.Clamp01(flight.Age/.35f)):0;
-                float bank=0f;
-                if(squad.Flight.JumpMode>0&&flight.Phase==FlightPhase.Falling)
+                var phase=squad.Flight.Members[index].Phase;
+                var motion=squad.Flight.JumpView(index);
+                if((phase==FlightPhase.Falling||phase==FlightPhase.Chute)&&motion!=null)
                 {
-                    float horizontal=ParaFlight.Horizontal(flight.Velocity).magnitude;
-                    float dive=Mathf.Atan2(Mathf.Max(0,-flight.Velocity.y),Mathf.Max(1f,horizontal))*Mathf.Rad2Deg;
-                    pitch=Mathf.Lerp(78f,116f,Mathf.InverseLerp(20f,70f,dive));
-                    bodyGlideBank=Mathf.Lerp(bodyGlideBank,Mathf.Clamp(-turn/Mathf.Max(Time.deltaTime,.02f)*.3f,-25f,25f),Time.deltaTime*6f);
-                    bank=bodyGlideBank;
+                    visual.transform.localRotation=motion.Tilt;
+                    visual.transform.localPosition=motion.Offset;
                 }
-                else if(squad.Flight.JumpMode>0&&flight.Phase==FlightPhase.Chute&&canopy!=null)
-                {
-                    float slope=Mathf.Atan2(Mathf.Max(0,-flight.Velocity.y),Mathf.Max(1f,ParaFlight.Horizontal(flight.Velocity).magnitude))*Mathf.Rad2Deg;
-                    pitch=Mathf.Lerp(72f,Mathf.Clamp(4f+(slope-12f)*.35f,0f,25f),Mathf.SmoothStep(0f,1f,Mathf.Clamp01(flight.Age/.55f)));
-                    bank=canopy.BankAngle*.56f;
-                }
-                if(flight.Phase!=FlightPhase.Waiting)visual.transform.localRotation=Quaternion.Euler(pitch,0,bank);
             }
             if(stepping&&!combat&&!portable&&!Motorbikes.Riding(squad))
                 strideSupport.Balance(visual.transform,pelvisBone,jacket,headBone,footstepPhase,poseSpeed,turn,clip,false,previousMotionFrame!=0);
@@ -1166,6 +1185,23 @@ namespace NOInfantry.Squads
             if(cabinBlend>0 && (squad.Mode!=SquadMode.Paradropping||
                squad.Flight!=null&&squad.Flight.Members[index].Phase==FlightPhase.Waiting))
                 compactCabin.Tuck(CompactAirTransport.Vepr(smallAircraft.definition),cabinBlend);
+            if(squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&
+                squad.Flight.Members[index].Phase==FlightPhase.Falling)
+            {
+                animation.Sample();
+                var jump=squad.Flight.JumpView(index);
+                weaponPose?.SlingPrimary(JumpMotion.Ease(0f,.30f,jump?.Age??1f));
+                if(jump!=null&&jump.Step>0f&&leftThigh&&leftShin&&leftFoot&&rightThigh&&rightShin&&rightFoot)
+                {
+                    // Push off with one leg while the lead knee clears the lip.
+                    bool left=(index&1)==0;
+                    var f=visual.transform.forward;var up=visual.transform.up;
+                    AlignBone(left?leftThigh:rightThigh,left?leftShin:rightShin,f*.31f-up*.26f,jump.Step);
+                    AlignBone(left?leftShin:rightShin,left?leftFoot:rightFoot,-up*.39f-f*.15f,jump.Step);
+                    AlignBone(left?rightThigh:leftThigh,left?rightShin:leftShin,-f*.14f-up*.36f,jump.Step);
+                    AlignBone(left?rightShin:leftShin,left?rightFoot:leftFoot,-f*.27f-up*.31f,jump.Step);
+                }
+            }
             if(ropePose!=null&&squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&
                 squad.Flight.Members[index].Phase==FlightPhase.Chute)
             {

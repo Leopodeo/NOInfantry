@@ -11,13 +11,13 @@ using UnityEngine.UI;
 
 namespace NOInfantry.Squads
 {
-    internal static class CargoStyleChecks
+    internal static partial class CargoStyleChecks
     {
         private static void Check(bool ok,string text){if(!ok)throw new Exception(text);}
         internal static async UniTask Run()
         {
             string output=Path.Combine(BepInEx.Paths.GameRootPath,"cargo-style-validation.txt");
-            File.WriteAllText(output,"Native game button/font factory test; ordinary loadout placement and visual approval remain player acceptance.\n");
+            File.WriteAllText(output,"Native selector hierarchy, slot bounds, font fit and control actions.\n");
             if(NuclearOption.UIStyleSystem.ThemeManager.Active==null)NuclearOption.UIStyleSystem.ThemeManager.InitThemeManager();
             File.WriteAllLines(Path.Combine(BepInEx.Paths.GameRootPath,"native-build-scenes.txt"),Enumerable.Range(0,UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings).Select(UnityEngine.SceneManagement.SceneUtility.GetScenePathByBuildIndex));
             await UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("GameWorld",UnityEngine.SceneManagement.LoadSceneMode.Additive);
@@ -36,14 +36,7 @@ namespace NOInfantry.Squads
                 var integrated=F.Get<NativeCargoView>(attached,"view");var host=F.Get<Transform>(loadout,"backgroundTransform");
                 Check(integrated!=null&&integrated.EntrySlot.parent==host&&integrated.Entry.transform.parent==integrated.EntrySlot,"Cargo entry escaped the native loadout panel.");
                 Check(host.GetComponentsInChildren<Button>(true).Count(b=>b.name=="INFANTRY CARGO")==1,"Aircraft switching duplicated the cargo entry.");
-                var entryRect=(RectTransform)integrated.Entry.transform;
-                var entryLayout=integrated.EntrySlot.GetComponent<LayoutElement>();
-                Check(entryRect.rect.width<=132&&entryRect.rect.height<=26&&
-                    entryLayout.preferredWidth==132&&entryLayout.preferredHeight==26,
-                    aircraftName+" Infantry Cargo entry did not fit the compact layout.");
-                integrated.EntrySlot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,70);
-                Check(Mathf.Approximately(entryRect.rect.height,26),"Stock row stretch enlarged the cargo button.");
-                integrated.EntrySlot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,26);
+                await CheckEntry(host,integrated,aircraftName,output);
                 integrated.Entry.onClick.Invoke();Check(integrated.Root.activeSelf,"Native loadout entry failed to open.");
                 var nativeRows=F.Get<System.Collections.Generic.List<WeaponSelector>>(loadout,"weaponSelectors");
                 await CargoPicture(integrated,"cargo-"+aircraftName+".png");
@@ -149,7 +142,7 @@ namespace NOInfantry.Squads
                     Check(F.Get<int[]>(attached,"counts")[team]==available,"Reopening lost Mercator squads.");
                     attached.ResetInfantry(false);
                     integrated.Entry.onClick.Invoke();
-                    File.AppendAllText(output,"PASS: Mercator loaded, saved and restored "+available+" two-person squads and rendered a 132 x 26 cargo button.\n");
+                    File.AppendAllText(output,"PASS: Mercator loaded, saved and restored "+available+" two-person squads with a responsive cargo selector.\n");
                 }
                 integrated.PlusButtons[5].onClick.Invoke();
                 integrated.PlusButtons[11].onClick.Invoke();

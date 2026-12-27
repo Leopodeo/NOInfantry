@@ -72,6 +72,16 @@ namespace NOInfantry.Squads
         private float[] retryAt,noProgress;
         private GlobalPosition[] progress;
         private byte[] failures;
+        // Host only. Once over the threshold each walker follows a path
+        // fixed to the cabin, including the last turn into their own row.
+        private struct SeatApproach
+        {
+            internal Cabin.WalkRoute Route;
+            internal Quaternion SeatRotation;
+            internal float Remaining;
+            internal bool Assigned;
+        }
+        private SeatApproach[] seatApproaches;
         private float nextBlockedDiagnostic;
         private static readonly float[] avoidTurns={55f,-55f,90f,-90f,135f,-135f,180f};
         internal int InsideCount(Squad s){return Enumerable.Range(0,Phases.Length).Count(i=>!FieldOperators.Detached(s.Members[i])&&Phases[i]>=2&&Phases[i]<=5&&!s.Members[i].Model.Dead&&s.Members[i].Part.hitPoints>0);}
@@ -264,6 +274,34 @@ namespace NOInfantry.Squads
                 aft?rear.z-1.45f:Mathf.Max(local.z,rear.z+1.0f)));
         }
 
+        private void FinishWalk(Squad s,Aircraft carrier,int i,Member member,float dt)
+        {
+            ref var path=ref seatApproaches[i];
+            var toSquad=Quaternion.Inverse(s.transform.rotation)*carrier.transform.rotation;
+            if(path.Remaining>0f)
+            {
+                path.Route.At(path.Remaining,out var facing);
+                facing=toSquad*(-facing);
+                facing.y=0;
+                var yaw=facing.sqrMagnitude>.0001f?Quaternion.LookRotation(facing).eulerAngles.y:Yaws[i];
+                var error=Mathf.Abs(Mathf.DeltaAngle(member.Part.transform.localEulerAngles.y,yaw));
+                Yaws[i]=Mathf.MoveTowardsAngle(Yaws[i],yaw,210f*dt);
+                float step=DeploymentTempo.Walking*1.2f*dt*Mathf.SmoothStep(1,0,Mathf.InverseLerp(40,105,error));
+                path.Remaining=Mathf.Max(0f,path.Remaining-step);
+                if(path.Remaining<=path.Route.SeatRow)Phases[i]=5;
+            }
+            else
+            {
+                // Turn in place before sitting. Keep following the airframe
+                // while the rest board, even as the suspension settles.
+                float seatYaw=(toSquad*path.SeatRotation).eulerAngles.y;
+                Yaws[i]=Mathf.MoveTowardsAngle(Yaws[i],seatYaw,210f*dt);
+                if(Mathf.Abs(Mathf.DeltaAngle(member.Part.transform.localEulerAngles.y,seatYaw))<5f)Phases[i]=4;
+            }
+            var cabin=path.Route.At(path.Remaining,out _);
+            Positions[i]=s.transform.InverseTransformPoint(carrier.transform.TransformPoint(cabin));
+        }
+
         internal void Tick(Squad s,float dt)
         {
             Unit unit;Aircraft carrier=null;if(new PersistentID{Id=s.CarrierId}.TryGetUnit(out unit))carrier=unit as Aircraft;
@@ -277,6 +315,11 @@ namespace NOInfantry.Squads
             for(int i=0;i<s.Members.Length;i++)
             {
                 var member=s.Members[i];if(FieldOperators.Detached(member)){Phases[i]=4;continue;}if(member.Model.Dead||member.Part.hitPoints<=0)continue;
+                if(Phases[i]>=3&&Phases[i]<=5&&seatApproaches!=null&&seatApproaches[i].Assigned)
+                {
+                    FinishWalk(s,carrier,i,member,dt);
+                    continue;
+                }
                 var world=s.transform.TransformPoint(Positions[i]);Vector3 target;
                 int portal=Portals==null?0:Portals[i];Vector3 doorstep;
                 if(!DoorRouting.Geometry(carrier,portal,true,out entry,out exit,out doorstep))
@@ -400,27 +443,15 @@ namespace NOInfantry.Squads
                     // Actual ramp edge then cargo-bay doorway, traversed forward.
                     target=laneExit;
                     if(Vector3.Distance(world,laneExit)<.25f||Vector3.Dot(world-laneExit,-outward)>.05f)target=laneEntry;
-                    if(Vector3.Distance(world,laneEntry)<.2f){Phases[i]=3;continue;}
-                }
-                else if(Phases[i]==3)
-                {
-                    // Follow the cabin's LENGTHWISE aisle to the seat row.
-                    // The old implementation changed seat.x to a temporary lane,
-                    // then teleported to the actual wall seat when boarding ended.
-                    var finalSeat=carrier.transform.TransformPoint(Motorbikes.Seat(carrier,s.Spec,seatNumber));
-                    target=Cabin.Aisle(finalSeat,laneEntry,carrier.transform.right);
-                    if(Vector3.Distance(world,target)<.15f){Phases[i]=5;continue;}
-                }
-                else if(Phases[i]==5)
-                {
-                    // Sidestep from the aisle to the REAL allocated seat.
-                    // No artificial timer or second positioning animation.
-                    target=carrier.transform.TransformPoint(Motorbikes.Seat(carrier,s.Spec,seatNumber));
-                    if(Vector3.Distance(world,target)<.025f)
+                    if(Vector3.Distance(world,laneEntry)<.2f)
                     {
-                        float seatYaw=(Quaternion.Inverse(s.transform.rotation)*carrier.transform.rotation*Quaternion.Euler(0,Motorbikes.SeatYaw(carrier,s.Spec,seatNumber),0)).eulerAngles.y;
-                        Yaws[i]=Mathf.MoveTowardsAngle(Yaws[i],seatYaw,180f*dt);
-                        if(Mathf.Abs(Mathf.DeltaAngle(member.Part.transform.localEulerAngles.y,seatYaw))<7f)Phases[i]=4;
+                        if(seatApproaches==null)seatApproaches=new SeatApproach[s.Members.Length];
+                        var route=new Cabin.WalkRoute(Motorbikes.Seat(carrier,s.Spec,seatNumber),
+                            carrier.transform.InverseTransformPoint(world),Vector3.right);
+                        seatApproaches[i]=new SeatApproach{Route=route,Remaining=route.Length,Assigned=true,
+                            SeatRotation=Quaternion.Euler(0,Motorbikes.SeatYaw(carrier,s.Spec,seatNumber),0)};
+                        Phases[i]=3;
+                        FinishWalk(s,carrier,i,member,dt);
                         continue;
                     }
                 }
@@ -654,7 +685,8 @@ namespace NOInfantry.Squads
                     (!hiddenCabin||Phases[i]<2||Phases[i]>5));
                 member.Hitbox.enabled=!member.Model.Dead&&(Phases[i]<2||Phases[i]==6||Phases[i]==7||Phases[i]==8);
                 member.Part.transform.localPosition=blend>=1f?Positions[i]:Vector3.LerpUnclamped(displayFrom[i],Positions[i],blend);
-                member.Part.transform.localRotation=Quaternion.RotateTowards(member.Part.transform.localRotation,Quaternion.Euler(0,Yaws[i],0),(GroundCarrier?245f:120f)*Time.deltaTime);
+                float turnRate=GroundCarrier?245f:Phases[i]>=3&&Phases[i]<=5?210f:120f;
+                member.Part.transform.localRotation=Quaternion.RotateTowards(member.Part.transform.localRotation,Quaternion.Euler(0,Yaws[i],0),turnRate*Time.deltaTime);
                 // SetMode already stows the mount on entry. Repeating that native
                 // transition every render frame can touch a destroyed passenger's mount.
                 if (member.Weapon != null) {member.Weapon.enabled=false;CombatSafety.ReleaseTrigger(member.Weapon);}

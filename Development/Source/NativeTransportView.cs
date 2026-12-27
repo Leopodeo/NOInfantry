@@ -51,7 +51,7 @@ namespace NOInfantry.Squads
             if(surface!=null)
             {background.sprite=surface.sprite;background.type=surface.type;
                 NativeCargoView.CopyStyle<NuclearOption.UIStyleSystem.ImageStyleApplier>(surface,view.Root);}
-            var backdrop=NativeCargoView.Rect("Readable dark command background",panel);NativeCargoView.Stretch(backdrop);backdrop.gameObject.AddComponent<Image>().color=new Color(.025f,.04f,.035f,.97f);backdrop.SetAsFirstSibling();
+            var backdrop=NativeCargoView.Rect("Readable dark command background",panel);NativeCargoView.Stretch(backdrop);backdrop.gameObject.AddComponent<Image>().color=FlightStyle.Panel;backdrop.SetAsFirstSibling();
             RectTransform R(Component component)=>(RectTransform)component.transform;
             // Keep the native menu sprites, font and colour states. Labels can shrink
             // slightly to accommodate a player's own longer key combinations.
@@ -59,9 +59,9 @@ namespace NOInfantry.Squads
             {
                 var control=factory.Button(parent,label,action);
                 control.image.color=Color.white;
-                NativeCargoView.Tint(control,new Color32(23,42,46,255));
+                NativeCargoView.Tint(control,FlightStyle.Key);
                 var caption=control.GetComponentInChildren<TMP_Text>(true);
-                caption.enableAutoSizing=true;caption.fontSizeMin=14;caption.fontSizeMax=17;
+                caption.color=FlightStyle.Ink;caption.enableAutoSizing=true;caption.fontSizeMin=14;caption.fontSizeMax=17;
                 caption.margin=new Vector4(6,1,6,1);
                 return control;
             }
@@ -75,7 +75,7 @@ namespace NOInfantry.Squads
             NativeCargoView.Place(view.title.rectTransform,24,-14,-245,-53);
             view.modeButton=Key(panel,"ADVANCED",()=>{Plugin.F6LowUI.Value=!Plugin.F6LowUI.Value;view.Reflow();});
             NativeCargoView.Place(R(view.modeButton),PanelWidth-230,-14,-24,-53);
-            view.title.color=new Color32(111,255,194,255);
+            view.title.color=FlightStyle.Accent;
             view.Status=Label(panel,"",18);
             NativeCargoView.Place(view.Status.rectTransform,24,-59,-24,-88);
             view.Policy=Label(panel,"",16);
@@ -90,8 +90,8 @@ namespace NOInfantry.Squads
             });
             view.traceButton=Key(panel,"TRACE 30S",()=>FrameHitchCapture.Start());
             view.closeButton=Key(panel,"CLOSE (ESC)",close);
-            NativeCargoView.Tint(view.squadOrders,new Color32(26,68,71,255));
-            view.Policy.color=new Color32(182,208,210,255);
+            NativeCargoView.Tint(view.squadOrders,FlightStyle.Active);
+            view.Policy.color=FlightStyle.Muted;
             // The action section has its own viewport. Use constant-height
             // content so Unity's dynamic TMP sizing never reflows over buttons.
             var scrollArea=NativeCargoView.Rect("Aircraft action scroll",panel);
@@ -114,7 +114,7 @@ namespace NOInfantry.Squads
             track.offsetMin=new Vector2(-14,0);track.offsetMax=Vector2.zero;
             track.gameObject.AddComponent<Image>().color=new Color(.05f,.08f,.10f,.85f);
             var grip=NativeCargoView.Rect("Scroll handle",track);NativeCargoView.Stretch(grip);
-            var gripImage=grip.gameObject.AddComponent<Image>();gripImage.color=sourceText.color;
+            var gripImage=grip.gameObject.AddComponent<Image>();gripImage.color=FlightStyle.Muted;
             var bar=track.gameObject.AddComponent<Scrollbar>();bar.direction=Scrollbar.Direction.BottomToTop;
             bar.handleRect=grip;bar.targetGraphic=gripImage;bar.value=1;
             scroll.verticalScrollbar=bar;scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
@@ -124,7 +124,7 @@ namespace NOInfantry.Squads
             void Header(string label)
             {
                 var t=Label(content,label,16);
-                t.fontStyle|=FontStyles.Bold;t.color=new Color32(111,255,194,255);
+                t.fontStyle|=FontStyles.Bold;t.color=FlightStyle.Accent;
                 view.layoutHeaders[label]=t.rectTransform;
                 var rule=NativeCargoView.Rect("Section divider",t.transform);
                 NativeCargoView.Place(rule,0,0,0,-1);
@@ -136,7 +136,7 @@ namespace NOInfantry.Squads
             view.pickup=ActionKey("PICK UP",0);
             view.StaboButton=ActionKey("STABO EXTRACT",Stabo.Action);
             foreach(var primary in new[]{view.automatic,view.pickup,view.StaboButton})
-                NativeCargoView.Tint(primary,new Color32(16,87,68,255));
+                NativeCargoView.Tint(primary,FlightStyle.Active);
             view.FieldUnload=ActionKey("UNLOAD EMPLACEMENTS",FieldCabin.UnloadAction);
             view.dropPilotButton=ActionKey("RETURN PILOTS AT BASE",21);
             view.ground=ActionKey("GROUND UNLOAD",14);

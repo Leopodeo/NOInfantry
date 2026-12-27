@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using UnityEngine;
 
@@ -22,12 +23,13 @@ namespace NOInfantry.Squads
         // squad order, so native turret AI has no trigger for this equipment.
         public override void Fire(Unit owner,Unit target,Vector3 velocity,WeaponStation station,GlobalPosition aimpoint){}
 
-        internal bool Plant(Squad squad,Building target,Vector3 point)
+        internal bool Plant(Squad squad,Building target,Vector3 point,Vector3 surfaceNormal=default)
         {
             if(!squad.Server||ammo<=0||InfantryProjectiles.Charge==null||!BuildingDamage.CanDamage(this,target))return false;
             var planted=Spawner.i.SpawnMissile(InfantryProjectiles.Charge,point,Quaternion.identity,Vector3.zero,target,squad.Vehicle);
             if(planted==null)return false;
             var fuse=planted.GetComponent<DemolitionFuse>();fuse.StartFuse();
+            fuse.SetSurfaceNormal(surfaceNormal);
             float seconds=Mathf.Max(DemolitionFuse.Delay,Demolition.WithdrawalDistance/Mathf.Max(1f,Plugin.MoveSpeed.Value)*1.5f+8f);
             fuse.Extend(seconds);
             InfantryDiagnostics.Event("charge_fuse",squad,"native Auger power; fuse_s="+seconds.ToString("F0")+" withdrawal_m="+Demolition.WithdrawalDistance.ToString("F0"));
@@ -44,38 +46,84 @@ namespace NOInfantry.Squads
         private static readonly System.Reflection.MethodInfo detonate=AccessTools.Method(typeof(Missile),"Detonate");
         private Missile round;
         private GlobalPosition anchor;
+        private Vector3 wallNormal=Vector3.up;
         private float expires;
         private bool armed;
 
         public override void Initialize(Unit target,GlobalPosition point)=>StartFuse();
         public override void Seek(){}
 
-        internal void StartFuse()
+        internal void StartFuse()=>StartFuse(transform.position.ToGlobalPosition());
+
+        internal void StartFuse(GlobalPosition spawn)
         {
             if(armed)return;
             round=GetComponent<Missile>();
-            if(round.rb==null)return;
-            // The spawn position is synchronized. Native missile initialization
-            // may first place a late joiner's copy relative to the moving owner.
-            anchor=F.Get<GlobalPosition>(round,"startPosition");
-            round.rb.velocity=Vector3.zero;
+            if(round==null||round.rb==null)return;
+            // 0.35 no longer has Missile.startPosition. LocalStart's aim point
+            // is far ahead of the owner, so use the actual spawn pose instead.
+            anchor=spawn;
+            if(!round.rb.isKinematic)round.rb.linearVelocity=Vector3.zero;
             round.rb.useGravity=false;
             round.rb.constraints=RigidbodyConstraints.FreezeAll;
+            PinToWall();
             if(round.IsServer)round.Arm();
             expires=Time.time+Delay;
             armed=true;
+            if(round.IsServer)AfterNativeLaunch().Forget();
+        }
+
+        // StartMissile queues a second owner-relative launch correction on
+        // the next fixed step. The squad can already be withdrawing there.
+        // Queue after that correction and replace both the immediate pose
+        // and the pending MovePosition before physics commits it.
+        private async UniTask AfterNativeLaunch()
+        {
+            await UniTask.Yield(PlayerLoopTiming.FixedUpdate);
+            if(this!=null&&armed&&round!=null&&!round.disabled&&round.rb!=null)PinToWall();
+        }
+
+        private void PinToWall()
+        {
+            var point=anchor.ToLocalPosition();
+            round.transform.position=point;
+            round.rb.position=point;
+            round.rb.MovePosition(point);
         }
 
         internal void Extend(float seconds){expires=Mathf.Max(expires,Time.time+seconds);}
+        internal void SetSurfaceNormal(Vector3 normal)
+        {
+            if(normal.sqrMagnitude>.0001f)wallNormal=normal.normalized;
+        }
 
         private void FixedUpdate()
         {
-            if(!armed||round==null||round.disabled)return;
+            if(!armed||round==null||round.disabled||round.rb==null)return;
             var point=anchor.ToLocalPosition();
-            if((round.rb.position-point).sqrMagnitude>.01f)round.rb.position=point;
+            if((round.rb.position-point).sqrMagnitude>.0001f)PinToWall();
             if(!round.IsServer||Time.time<expires)return;
             armed=false;
-            detonate.Invoke(round,new object[]{point,true,false});
+            // Detonate takes a contact normal. The game reads the blast
+            // position from the missile itself, relative to the structure.
+            detonate.Invoke(round,new object[]{wallNormal,true,false});
+        }
+    }
+
+    // Non-authoritative clients don't run Missile.LocalStart. The game also
+    // moves a new missile next to its owner in StartMissile. Preserve the
+    // replicated wall position before that happens, including on late join.
+    [HarmonyPatch(typeof(Missile),"StartMissile")]
+    internal static class PlantedChargeSpawn
+    {
+        private static void Prefix(Missile __instance,out GlobalPosition? __state)
+        {
+            __state=InfantryProjectiles.Charge!=null&&__instance.definition==InfantryProjectiles.Charge&&!__instance.IsServer
+                ?__instance.transform.position.ToGlobalPosition():(GlobalPosition?)null;
+        }
+        private static void Postfix(Missile __instance,GlobalPosition? __state)
+        {
+            if(__state.HasValue&&__instance.TryGetComponent<DemolitionFuse>(out var fuse))fuse.StartFuse(__state.Value);
         }
     }
 
@@ -205,8 +253,10 @@ namespace NOInfantry.Squads
             if((hand-contact).sqrMagnitude>3f*3f||!ShotPath.Segment(hand,contact,squad.Vehicle,task.target))
             {NavigationPolicy.Hold(squad);return;}
             var chargePoint=contact-normal*.03f;
-            if(!weapon.Plant(squad,task.target,chargePoint)){NavigationPolicy.Hold(squad);return;}
+            // Consume the order before spawning. Even if a native callback
+            // fails after the spawn, the following tick must not plant again.
             squad.ChargeOrder=null;
+            if(!weapon.Plant(squad,task.target,chargePoint,normal)){NavigationPolicy.Hold(squad);return;}
             GroundMovement.SetDestination(squad,task.retreat,true);
             InfantryDiagnostics.Event("demolition_planted",squad,"planted one native charge; withdrawal ordered");
         }

@@ -353,7 +353,16 @@ namespace NOInfantry.Squads
         internal void PrepareTurns(Squad squad)
         {
             TurnSeconds=new float[squad.Members.Length];
-            for(int i=0;i<squad.Members.Length;i++){Vector3 direction;Cabin.Walk(CabinStarts[i],EntryFor(i)+ExitRight*LaneOffset(squad,i),PathRight,0,out direction);direction.y=0;TurnSeconds[i]=direction.sqrMagnitude<.001f?0:Vector3.Angle(squad.Members[i].Part.transform.forward,squad.transform.TransformDirection(direction))/180f+.08f;}
+            for(int i=0;i<squad.Members.Length;i++)
+            {
+                // Match the exact path used below. Only guards fan out before
+                // the threshold. Other passengers pick their lane on the ramp.
+                var entry=EntryFor(i);
+                if(GuardSides[i]!=0)entry+=ExitRight*LaneOffset(squad,i);
+                Cabin.Walk(CabinStarts[i],entry,PathRight,0,out var direction);
+                direction.y=0;
+                TurnSeconds[i]=direction.sqrMagnitude<.001f?0:Vector3.Angle(squad.Members[i].Part.transform.forward,squad.transform.TransformDirection(direction))/180f+.08f;
+            }
         }
         private void PrepareCabin(Squad squad, bool hiddenCabin)
         {
@@ -517,7 +526,11 @@ namespace NOInfantry.Squads
                 bool arrived=guard?regrouping&&Vector3.Distance(p,destination)<.03f:distance>=AssemblyDistance(s,i);
                 if(regrouping)direction=(destination-cover).normalized;
                 else if(Covering(i))direction=GuardDirection(i);
-                else if(inCabin){ /* direction already computed by the common cabin path */ }
+                else if(inCabin)
+                {
+                    if(Time.time>WalkStart(i)+StandDuration(i)+TurnDuration(i))
+                        direction=Cabin.FaceExit(direction,ExitFor(i)-EntryFor(i),(ReleaseTimes[i]-Time.time)*Speed,Speed);
+                }
                 else GroundPath(s,i,cover,distance,rampOffset,out direction,guard);
                 // Keep the side-wall seat's original inward-facing yaw throughout
                 // Sit and StandUp. Only turn toward the aisle once fully upright.

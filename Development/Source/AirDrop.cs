@@ -29,6 +29,9 @@ namespace NOInfantry.Squads
         // Calculated by the server; clients receive actual pose snapshots.
         internal float MinimumExitAt;
         internal float CabinStand,CabinSpeed,CabinYaw;
+        // Host display only. Never replicated or used to decide release.
+        internal Vector3 CabinDisplayFrom;
+        internal float CabinDisplayTick,CabinDisplayWeight,CabinHeading;
         internal bool StartedStanding;
         // Server-only: release a member only after completing their cabin walk.
         internal bool CabinReady,StagingWarningSent;
@@ -62,6 +65,8 @@ namespace NOInfantry.Squads
         private BayDoor[] doors;
         private bool unsafeNotice;
         private readonly Dictionary<int,CanopyPresentation> canopies=new Dictionary<int,CanopyPresentation>();
+        private JumpMotion[] jumpViews;
+        internal JumpMotion JumpView(int i)=>jumpViews!=null&&i>=0&&i<jumpViews.Length?jumpViews[i]:null;
         private readonly Dictionary<int,LineRenderer> ropeViews=new Dictionary<int,LineRenderer>();
         private readonly Dictionary<int,GlobalPosition> ropeFeet=new Dictionary<int,GlobalPosition>();
         private readonly Dictionary<int,FastRope.Lane> ropeLanes=new Dictionary<int,FastRope.Lane>();
@@ -169,6 +174,8 @@ namespace NOInfantry.Squads
                 m.CabinStand=m.StartedStanding?1:0;
                 m.CabinYaw=(Quaternion.Inverse(s.transform.rotation)*(cabin!=null?
                     carrier.transform.rotation*Quaternion.Euler(0,Cabin.SeatYaw(carrier,seat),0):s.Members[i].Part.transform.rotation)).eulerAngles.y;
+                m.CabinHeading=cabin!=null?Cabin.SeatYaw(carrier,seat):
+                    (Quaternion.Inverse(carrier.transform.rotation)*s.Members[i].Part.transform.rotation).eulerAngles.y;
                 m.CarrierLocal=m.CabinStart;
                 m.Position=s.transform.InverseTransformPoint(carrier.transform.TransformPoint(m.CabinStart));
                 float correction=Vector3.Distance(world,carrier.transform.TransformPoint(m.CabinStart));
@@ -777,7 +784,8 @@ namespace NOInfantry.Squads
                 }
                 if(!RopeMode)RampPath(m,FileWidth,rampLaneLimit,wideAisles,carrier.transform.right,ref inside,ref portal);
                 inside=CompactAirTransport.Passage(carrier,m.CabinStart,inside,RopeMode);
-                float cabinLength=Cabin.WalkLength(start,inside,carrier.transform.right);
+                var walkRoute=new Cabin.WalkRoute(start,inside,carrier.transform.right);
+                float cabinLength=walkRoute.Length;
                 float total=cabinLength+Vector3.Distance(inside,portal);
                 float moveAt=m.CabinExitAt-total/pace;
                 float standAt=Mathf.Max(0,moveAt-(m.StartedStanding?0:DeploymentTempo.Duration(.8f))-.45f);
@@ -834,7 +842,9 @@ namespace NOInfantry.Squads
                 }
                 // Queue release must not convert elapsed waiting time into a one-frame leap.
                 distance=active?Mathf.Max(m.LastCabinDistance,Mathf.Min(distance,m.LastCabinDistance+pace*dt)):m.LastCabinDistance;
-                var world=distance<cabinLength?Cabin.Walk(start,inside,carrier.transform.right,distance,out direction):Dismount.Point(inside,portal,portal,Mathf.Min(total,distance)-cabinLength,out direction);
+                var world=distance<cabinLength?walkRoute.At(distance,out direction):Dismount.Point(inside,portal,portal,Mathf.Min(total,distance)-cabinLength,out direction);
+                if(distance<cabinLength&&distance>.01f)
+                    direction=Cabin.FaceExit(direction,portal-inside,cabinLength-distance,pace);
                 if(hasPrior&&distance>m.LastCabinDistance)
                 {
                     var next=(carrier.transform.InverseTransformPoint(world)-prior).sqrMagnitude;
@@ -860,20 +870,42 @@ namespace NOInfantry.Squads
                         world.y=Mathf.Lerp(world.y,supported.y,blend);
                     }
                 }
-                direction.y=0;
                 m.CabinStand=m.StartedStanding?1:Mathf.Clamp01((cabinClock-standAt)/DeploymentTempo.Duration(.8f));
-                m.CabinSpeed=active&&distance>m.LastCabinDistance+.001f&&distance<total?
-                    (distance-m.LastCabinDistance)/Mathf.Max(.001f,dt):0;
+                // Turn in the moving cabin frame. A seat facing away from a
+                // side door must finish the pivot before the first step.
+                var heading=carrier.transform.InverseTransformDirection(direction);
+                heading.y=0;
+                if(m.CabinStand>=1f&&heading.sqrMagnitude>.001f)
+                {
+                    float yaw=Quaternion.LookRotation(heading).eulerAngles.y;
+                    m.CabinHeading=Mathf.MoveTowardsAngle(m.CabinHeading,yaw,240f*dt);
+                    if(m.LastCabinDistance<=.001f&&distance>.001f&&Mathf.Abs(Mathf.DeltaAngle(m.CabinHeading,yaw))>60f)
+                    {
+                        distance=0f;
+                        world=start;
+                    }
+                }
+                m.CabinYaw=(Quaternion.Inverse(s.transform.rotation)*carrier.transform.rotation*
+                    Quaternion.Euler(0,m.CabinHeading,0)).eulerAngles.y;
+                var local=carrier.transform.InverseTransformPoint(world);
+                var step=local-m.CarrierLocal;
+                step.y=0f;
+                // Queue distance includes extra time to turn. Compute cadence
+                // from the actual travel on deck instead of that virtual length.
+                m.CabinSpeed=active&&distance>m.LastCabinDistance?
+                    Mathf.Min(pace,step.magnitude/Mathf.Max(.001f,dt)):0f;
+                m.CabinDisplayFrom=m.CarrierLocal;
+                m.CabinDisplayTick=Time.fixedTime;
+                // Ease out the one-tick display delay before the launch pose.
+                m.CabinDisplayWeight=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.06f,.06f+pace*.16f,total-distance));
                 m.LastCabinDistance=distance;
                 // No jump from a position that never reached the exit; safety
                 // pauses also invalidate readiness until staging resumes.
                 m.CabinReady=active&&exitOpen&&distance>=total-.06f&&m.CabinStand>=.99f;
                 if(active&&!m.CabinReady&&cabinClock>m.CabinExitAt+3f&&!m.StagingWarningSent)
                 {m.StagingWarningSent=true;Plugin.Log.LogWarning("Airdrop staging delayed: squad="+s.Vehicle.persistentID.Id+", soldier="+i+", remaining="+Mathf.Max(0,total-distance).ToString("F2")+"m. Waiting rather than teleporting to exit.");}
-                if(m.CabinStand>=1f&&direction.sqrMagnitude>.001f)
-                    m.CabinYaw=Mathf.MoveTowardsAngle(m.CabinYaw,Quaternion.LookRotation(s.transform.InverseTransformDirection(direction)).eulerAngles.y,300f*dt);
                 m.Velocity=s.transform.InverseTransformDirection((world-s.transform.TransformPoint(m.Position))/Mathf.Max(dt,.001f));
-                m.CarrierLocal=carrier.transform.InverseTransformPoint(world);
+                m.CarrierLocal=local;
                 m.Position=s.transform.InverseTransformPoint(world);
             }
         }
@@ -1360,13 +1392,15 @@ namespace NOInfantry.Squads
                 smoothPositions=new Vector3[Members.Length];smoothVelocities=new Vector3[Members.Length];
                 smoothPhases=new FlightPhase[Members.Length];smoothInitialized=new bool[Members.Length];
             }
-            if(!smoothInitialized[index]||smoothPhases[index]!=phase||
+            bool opening=smoothPhases[index]==FlightPhase.Falling&&phase==FlightPhase.Chute;
+            if(!smoothInitialized[index]||smoothPhases[index]!=phase&&!opening||
                 (smoothPositions[index]-target).sqrMagnitude>400f)
             {
                 smoothInitialized[index]=true;smoothPositions[index]=target;
                 smoothVelocities[index]=Vector3.zero;smoothPhases[index]=phase;
                 return target;
             }
+            smoothPhases[index]=phase;
             smoothPositions[index]=Vector3.SmoothDamp(smoothPositions[index],target,
                 ref smoothVelocities[index],phase==FlightPhase.Waiting?.075f:.055f,
                 Mathf.Infinity,Mathf.Max(0,dt));
@@ -1399,6 +1433,11 @@ namespace NOInfantry.Squads
                     // This is the crucial moving-airframe fix: do not use 10Hz
                     // world-position snapshots for seated/walking passengers.
                     var cabinPose=SmoothPose(i,m.Phase,m.CarrierLocal,Time.deltaTime,!s.Server);
+                    if(s.Server&&m.CabinDisplayWeight>0f)
+                    {
+                        float remaining=1f-Mathf.Clamp01((Time.time-m.CabinDisplayTick)/Time.fixedDeltaTime);
+                        cabinPose=Vector3.LerpUnclamped(cabinPose,m.CabinDisplayFrom,remaining*m.CabinDisplayWeight);
+                    }
                     pos=s.transform.InverseTransformPoint(carrier.transform.TransformPoint(cabinPose));
                 }
                 else
@@ -1421,7 +1460,24 @@ namespace NOInfantry.Squads
                 }
                 soldier.Part.transform.localPosition=pos;
                 var flat=m.Velocity;flat.y=0;
-                if(m.Phase==FlightPhase.Waiting||m.Phase==FlightPhase.Falling&&JumpMode==0||m.Phase==FlightPhase.Roping)soldier.Part.transform.localRotation=Quaternion.RotateTowards(soldier.Part.transform.localRotation,Quaternion.Euler(0,m.CabinYaw,0),160*Time.deltaTime);
+                bool inAir=m.Phase==FlightPhase.Falling||m.Phase==FlightPhase.Chute;
+                if(inAir)
+                {
+                    if(jumpViews==null||jumpViews.Length!=Members.Length)jumpViews=new JumpMotion[Members.Length];
+                    var jump=jumpViews[i]??(jumpViews[i]=new JumpMotion());
+                    jump.Present(m,soldier.Part.transform,JumpMode,s.Server,ReceivedAt,
+                        carrier!=null&&!RopeMode&&!VerticalSpawnDescent&&!PrimroseCompatibility.Is(carrier.definition),i,CanopyFor(i));
+                }
+                else if(m.Phase==FlightPhase.Waiting&&cabinVisible)
+                {
+                    // Keep the seat and boots aligned with a banking deck.
+                    // Clients still receive the same squad-relative yaw field.
+                    float localYaw=s.Server?m.CabinHeading:
+                        (Quaternion.Inverse(carrier.transform.rotation)*s.transform.rotation*Quaternion.Euler(0,m.CabinYaw,0)).eulerAngles.y;
+                    var target=carrier.transform.rotation*Quaternion.Euler(0,localYaw,0);
+                    soldier.Part.transform.rotation=Quaternion.RotateTowards(soldier.Part.transform.rotation,target,240f*Time.deltaTime);
+                }
+                else if(m.Phase==FlightPhase.Roping)soldier.Part.transform.localRotation=Quaternion.RotateTowards(soldier.Part.transform.localRotation,Quaternion.Euler(0,m.CabinYaw,0),160*Time.deltaTime);
                 else if(flat.sqrMagnitude>.01f)soldier.Part.transform.localRotation=Quaternion.RotateTowards(soldier.Part.transform.localRotation,Quaternion.LookRotation(flat),180*Time.deltaTime);
                 bool ready=CombatReady(i);if(!ready)CombatSafety.ReleaseTrigger(soldier.Weapon);
                 soldier.Weapon.enabled=ready;soldier.Turret.SetStowed(!ready);
@@ -1436,7 +1492,7 @@ namespace NOInfantry.Squads
                 if (canopy!=null)
                 {
                     var velocity=s.transform.TransformDirection(m.Velocity);
-                    if (chute) canopy.Bank(velocity);
+                    if (chute) canopy.Bank(velocity,jumpViews[i].Age,jumpViews[i].Interpolation);
                     else if (m.Phase==FlightPhase.Landing || m.Phase==FlightPhase.Assembling || m.Phase==FlightPhase.Ready)
                     {
                         canopy.Release();

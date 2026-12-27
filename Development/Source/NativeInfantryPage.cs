@@ -125,7 +125,7 @@ namespace NOInfantry.Squads
                     display.pivot=new Vector2(side=="right"?1f:0f,.5f);
                     display.sizeDelta=new Vector2(404,736);
                     var surface=display.gameObject.AddComponent<Image>();
-                    surface.color=new Color32(6,19,21,250);
+                    surface.color=FlightStyle.Panel;
                     var page=display.gameObject.AddComponent<NativeInfantryPage>();
                     page.panel=display;
                     page.Build(new NativeCargoView{template=button,textTemplate=text});
@@ -159,7 +159,7 @@ namespace NOInfantry.Squads
             TMP_Text Label(Transform parent,string title,int size,int top,int height)
             {
                 var label=factory.Text(parent,title,size);
-                label.color=new Color(.81f,.92f,.94f,1f);
+                label.color=FlightStyle.Ink;
                 NativeCargoView.Place(label.rectTransform,14,-top,-14,-top-height);
                 return label;
             }
@@ -181,7 +181,7 @@ namespace NOInfantry.Squads
                 return button;
             }
             deskTitle=Label(panel,"INFANTRY ORDERS",20,6,30);var title=deskTitle;
-            title.color=new Color(.47f,.94f,.78f,1f);
+            title.color=FlightStyle.Accent;
             summary=Label(panel,"",16,79,51);summary.enableAutoSizing=true;summary.fontSizeMin=13;summary.fontSizeMax=16;
             squadActions=NativeCargoView.Rect("Selected infantry orders",panel).gameObject;
             NativeCargoView.Stretch((RectTransform)squadActions.transform);
@@ -449,7 +449,7 @@ namespace NOInfantry.Squads
             RefreshDesk(selected,fields,indirectUnits,drones.Length,aboard?aircraft:null,transports.Length,ref help);
             if(localFeedback==null||noticeFeedback)
             {
-                feedback.color=new Color(.81f,.92f,.94f,1f);
+                feedback.color=FlightStyle.Ink;
                 feedback.text=localFeedback??(tool==MapTool.None?help:help+" Right-click cancels.");
             }
             else

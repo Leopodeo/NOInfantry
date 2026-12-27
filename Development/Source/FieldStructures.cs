@@ -31,6 +31,10 @@ namespace NOInfantry.Squads
                 d.friendlyIcon=d.hostileIcon=d.mapIcon=MapSymbol(kind==0);
                 var prefab=Object.Instantiate(FieldEmplacements.Definition.unitPrefab,Catalog.Templates.transform,false);prefab.name=d.name;d.unitPrefab=prefab;prefab.GetComponent<NetworkIdentity>().PrefabHash=1280298250+kind;var v=prefab.GetComponent<GroundVehicle>();v.definition=d;
                 var field=prefab.GetComponent<FieldWeapon>();Object.DestroyImmediate(field);
+                // The donor is a pushable gun. Static cover and caches have no
+                // carriage, and must not run its FixedUpdate during editor drags.
+                var mobility=prefab.GetComponent<FieldMobility>();if(mobility!=null)Object.DestroyImmediate(mobility);
+                var crew=prefab.GetComponent<FieldCannonCrew>();if(crew!=null)Object.DestroyImmediate(crew);
                 foreach(var turret in prefab.GetComponentsInChildren<Turret>(true))Object.DestroyImmediate(turret.gameObject);
                 // A cloned initializer may retain serialized particle references from removed child objects.
                 // Prune null and out-of-template references before Unity invokes Start on templates or network clones.
@@ -131,9 +135,18 @@ namespace NOInfantry.Squads
             if(Vehicle!=null && Vehicle.IsServer && !Vehicle.disabled && Station==station && inactivity.Armed)
                 inactivity.Observe(Time.time,station.Capacity);
         }
-        // These are anchored construction, so do not run the chassis' driving
-        // controller/jobs. Native damage, identity, RPCs and Rearmer remain.
-        private void Start(){Vehicle.enabled=false;Vehicle.onDisableUnit+=Disabled;}
+        private void Start()
+        {
+            // NewUnitPanel disables the cursor clone's colliders. Re-enabling
+            // one here or in Update makes the next placement ray hit the clone
+            // and walk it toward the camera. The editor spawns a separate unit
+            // on commit and owns its selection, visibility and deletion too.
+            if(GameManager.gameState==GameState.Editor){enabled=false;return;}
+            // In play these structures have native damage, identity and RPCs,
+            // but no driving controller or suspension jobs.
+            Vehicle.enabled=false;
+            Vehicle.onDisableUnit+=Disabled;
+        }
         private void OnDestroy(){if(Vehicle!=null)Vehicle.onDisableUnit-=Disabled;}
         private void Disabled(Unit unit)
         {

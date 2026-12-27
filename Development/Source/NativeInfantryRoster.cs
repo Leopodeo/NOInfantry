@@ -30,7 +30,7 @@ namespace NOInfantry.Squads
             var search=NativeCargoView.Rect("Search friendly units",roster.Area);
             NativeCargoView.Place(search,0,0,0,-34);
             var background=search.gameObject.AddComponent<Image>();
-            background.color=new Color(.07f,.15f,.17f,1f);
+            background.color=FlightStyle.Row;
             var searchText=factory.Text(search,"",15);
             rosterPlaceholder=factory.Text(search,"Find unit by name or #ID",15);
             foreach(var text in new[]{searchText,rosterPlaceholder})
@@ -199,7 +199,7 @@ namespace NOInfantry.Squads
                 var tab=rosterCategories[i];
                 tab.interactable=i!=rosterFilter;
                 tab.GetComponentInChildren<TMP_Text>(true).color=i==rosterFilter?
-                    new Color(.47f,.94f,.78f):new Color(.82f,.92f,.94f);
+                    FlightStyle.Accent:FlightStyle.Ink;
             }
             var units=icons.Where(pair=>pair.Value!=null).Select(pair=>pair.Key).Where(unit=>{
                 int type=UnitCategory(unit,player);
@@ -237,7 +237,7 @@ namespace NOInfantry.Squads
                 bool active=selected!=null&&selected(unit);
                 SetRow(rosterRows,row,roster.Content,(active?"[+] ":"")+label(unit),()=>choose(unit));
                 var text=rosterRows[row++].GetComponentInChildren<TMP_Text>(true);
-                text.color=active?new Color(.47f,.96f,.78f):new Color(.86f,.93f,.96f);
+                text.color=active?FlightStyle.Accent:FlightStyle.Ink;
                 text.margin=new Vector4(7,0,6,0);
                 text.alignment=TextAlignmentOptions.MidlineLeft;
                 text.enableAutoSizing=true;

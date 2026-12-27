@@ -63,6 +63,52 @@ namespace NOInfantry.Squads
         internal static IEnumerable<Passenger> Passengers{get{return passengers.Values;}}
         internal static bool Controlled(PilotDismounted pilot){return pilot!=null&&passengers.ContainsKey(pilot.persistentID.Id);}
         internal static int Count(Aircraft a,bool aboard=false){return passengers.Values.Count(p=>p.Pilot!=null&&!p.Pilot.disabled&&p.Carrier==a&&p.Phase!=4&&(!aboard||p.Phase==3));}
+
+        // The game uses Capture both for passive proximity and for explicit
+        // winch recovery. Only the latter should bypass the CSAR handover.
+        // Keep the stock joint, winch, message and server-side player credit.
+        [HarmonyPatch(typeof(SlingloadHook),"RescuePilot")]
+        private static class WinchRescue
+        {
+            private static bool Prefix(SlingloadHook __instance, Aircraft ___aircraft,
+                PilotDismounted __0, out uint? __state)
+            {
+                __state=null;
+                var pilot=__0;
+                if(pilot==null||___aircraft==null)return false;
+                if(!Plugin.CSAREnabled.Value||pilot.HQ.Value!=___aircraft.HQ.Value)return true;
+                if(!___aircraft.IsServer||___aircraft.disabled||!pilot.IsServer||pilot.disabled||
+                    pilot.HQ.Value==null||pilot.IsOnEjectionRail||Controlled(pilot)||
+                    !pilot.IsSlung()||__instance.GetSuspendedUnit()!=pilot||
+                    F.Get<bool>(pilot,"captured")||F.Get<float>(pilot,"hitPoints")<=0||
+                    MessageManager.i==null)return false;
+                uint id=pilot.persistentID.Id;
+                if(!completing.Add(id))return false;
+                __state=id;
+                return true;
+            }
+
+            private static void Finalizer(uint? __state)
+            {
+                // Native Capture destroys the pilot. Release by saved ID even
+                // when another plugin has interrupted the callback.
+                if(__state.HasValue)completing.Remove(__state.Value);
+            }
+        }
+
+        // A passenger walking up a ramp, seated, or already on STABO belongs
+        // to that transport until released. Never give it a second carrier.
+        [HarmonyPatch(typeof(Aircraft),"SetSlingLoadAttachment")]
+        private static class PassengerHookGuard
+        {
+            private static bool Prefix(Unit __0,SlingloadHook.DeployState __1)
+            {
+                return !(__0 is PilotDismounted pilot)||
+                    (__1!=SlingloadHook.DeployState.Connected&&__1!=SlingloadHook.DeployState.RescuePilot)||
+                    !Controlled(pilot);
+            }
+        }
+
         internal static bool CanCapture(PilotDismounted pilot,Unit unit)
         {
             if(completing.Contains(pilot.persistentID.Id))return true;

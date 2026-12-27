@@ -35,7 +35,7 @@ namespace NOInfantry.Squads
         {
             var left=ControlHand(0,canopy,torso);
             var right=ControlHand(1,canopy,torso);
-            gloves?.Handles(torso.rotation);
+            if(canopy.GripWeight>.6f)gloves?.Handles(torso.rotation);
             canopy.Controls(left,right,arms[0],arms[1]);
         }
 
@@ -46,7 +46,7 @@ namespace NOInfantry.Squads
             if(arms[i]==null||forearms[i]==null||palms[i]==null)return fallback;
             float pull=Mathf.Clamp01(canopy.BankAngle*side/22f);
             var grip=arms[i].position+torso.right*(side*.18f)+torso.forward*.17f+torso.up*Mathf.Lerp(.34f,.15f,pull);
-            Solve(arms[i],forearms[i],palms[i],grip,torso.right*side-torso.up*.65f);
+            Solve(arms[i],forearms[i],palms[i],Vector3.Lerp(palms[i].position,grip,canopy.GripWeight),torso.right*side-torso.up*.65f);
             return palms[i].position;
         }
 

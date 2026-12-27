@@ -367,11 +367,12 @@ namespace NOInfantry.Squads
             if (weapon!=null) weapon.localScale=Vector3.zero;
             if (flash!=null) flash.SetActive(false);
         }
-        internal void SlingPrimary()
+        internal void SlingPrimary(float weight=1f)
         {
             if(weapon==null||stock==null||sling==null)return;
             var rotation=Quaternion.LookRotation(root.forward*.25f+root.right*.25f-root.up,root.forward)*weaponAxes;
-            weapon.SetPositionAndRotation(MountedPosition(weapon,stock,rotation,sling.position),rotation);
+            var position=MountedPosition(weapon,stock,rotation,sling.position);
+            weapon.SetPositionAndRotation(Vector3.Lerp(weapon.position,position,weight),Quaternion.Slerp(weapon.rotation,rotation,weight));
         }
         internal void Carry(string action,float cabin=0,float threshold=0)
         {

@@ -11,15 +11,54 @@ namespace NOInfantry.Squads
         private static void Check(bool value,string message){if(!value)throw new Exception(message);}
         private static void Record(string value)
         {File.AppendAllText(Path.Combine(BepInEx.Paths.GameRootPath,"combat-validation.txt"),value+"\n");Plugin.Log.LogInfo("COMBAT "+value);}
-        private static Squad Spawn(Vector3 position,string name)
+        // The isolated encyclopedia host has no mission economy. Exclude only
+        // accounting on the fixture receiver. All actual game shots still use
+        // native station, bullet simulation, health and collision handling.
+        private static MissionStatsTracker fixtureStats;
+        private static bool RealMission(MissionStatsTracker __instance)=>__instance!=fixtureStats;
+        private static FactionHQ HQ(string name)
         {
-            var squad=Spawner.i.SpawnVehicle(Catalog.Definitions[0].unitPrefab,position.ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,name,1,true,null).GetComponent<Squad>();
-            foreach(var member in squad.Members){member.Turret.enabled=false;member.Weapon.Safety=true;}
+            var go=new GameObject(name);
+            go.SetActive(false);
+            go.AddComponent<Mirage.NetworkIdentity>();
+            var hq=go.AddComponent<FactionHQ>();
+            hq.enabled=false;
+            var supply=go.AddComponent<RearmMissionController>();
+            supply.enabled=false;
+            F.Set(hq,"RearmMissionController",supply);
+            go.SetActive(true);
+            return hq;
+        }
+        private static void Observe(FactionHQ hq,Squad target)
+        {
+            IndirectChecks068.Observe(hq,target.Vehicle);
+            Check(hq.TryGetKnownPosition(target.Vehicle,out _),"Native target report was not registered.");
+        }
+        private static Squad Spawn(Vector3 position,string name,FactionHQ hq=null,int type=0)
+        {
+            var squad=Spawner.i.SpawnVehicle(Catalog.Definitions[type].unitPrefab,position.ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,name,1,true,null).GetComponent<Squad>();
+            if(hq!=null)
+            {
+                var unit=squad.Vehicle;
+                unit.HQ.Value=hq;
+                UnitRegistry.persistentUnitLookup[unit.persistentID]=new PersistentUnit(unit,unit.persistentID);
+                NavigationPolicy.Hold(squad);
+                // Keep the controlled stationary test geometry fixed between
+                // the two comparisons. Native turret, gun, collision and HP
+                // callbacks remain active independently of squad movement.
+                squad.enabled=false;
+            }
+            foreach(var member in squad.Members)
+            {
+                member.Turret.enabled=false;member.Weapon.Safety=true;
+                if(member.Secondary!=null){member.Secondary.Safety=true;if(member.SecondaryTurret!=null)member.SecondaryTurret.enabled=false;}
+            }
             return squad;
         }
         private static async UniTask<int> Shoot(Squad shooter,Squad target,Member member,bool repaired,int rounds,int stopSurvivors=0)
         {
             InfantryAimPoints.Enabled=repaired;var gun=(Gun)member.Weapon;
+            Observe((FactionHQ)shooter.Vehicle.HQ.Value,target);
             F.Set(member.Turret,"target",target.Vehicle);
             var muzzle=F.Get<Transform[]>(gun,"muzzles")[0];var solver=F.Get<AimSolver>(member.Turret,"aimSolver");
             solver.SetTarget(shooter.Vehicle,target.Vehicle,muzzle,gun.info);
@@ -37,15 +76,101 @@ namespace NOInfantry.Squads
             int fired=before-gun.GetAmmoTotal();Record((repaired?"Body":"Original root")+" aim: "+fired+" rounds, "+target.AliveCount+"/"+target.Members.Length+" survivors.");
             Check(fired>0,"Native gun never fired.");return target.Members.Length-target.AliveCount;
         }
+        // Isolated offline host: --infantry-lifecycle-test --infantry-combat-test --infantry-hit-registration
+        private static async UniTask HitRegistration()
+        {
+            var origin = new Vector3(250f, Mathf.Max(0, Datum.LocalSeaY) + 80f, 90f);
+            var squad = Spawn(origin, "Infantry hit registration");
+            await UniTask.Delay(100);
+            squad.enabled = false;
+            var m = squad.Members;
+            Check(squad.Server && m.Length >= 6, "Expected six native server damageables.");
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var offsets = new[] {
+                    new Vector3(0, 0, 30), new Vector3(0, 0, 34),
+                    new Vector3(-3, 0, 0), new Vector3(3, 0, 0),
+                    new Vector3(0, 0, -12), new Vector3(0, 0, 40)
+                };
+                var upright = m[5].Hitbox.center;
+                var width = m[5].Hitbox.radius;
+                CombatProne.Apply(squad, 1 << 5);
+                var heldYaw = m[5].Turret.transform.rotation;
+                CombatProne.FaceCheckedDirection(m[5], Vector3.right);
+                Check(Quaternion.Angle(heldYaw, m[5].Turret.transform.rotation) < .1f &&
+                    Vector3.Dot(m[5].Part.transform.forward, Vector3.right) > .999f,
+                    "Prone turn moved weapon twice or left body behind.");
+                CombatProne.Apply(squad, 0);
+                Check(m[5].Hitbox.center == upright && m[5].Hitbox.direction == 1 &&
+                    m[5].Hitbox.radius == width, "Standing capsule failed to restore.");
+                CombatProne.Apply(squad, (1 << 2) | (1 << 5));
+                for (int i = 0; i < offsets.Length; i++)
+                    m[i].Part.transform.SetPositionAndRotation(origin + offsets[i], Quaternion.identity);
+                wall.transform.position = origin + new Vector3(1.5f, 1f, 0);
+                wall.transform.localScale = new Vector3(.3f, 3f, 3f);
+                Physics.SyncTransforms();
+
+                var rifle = m[0].Weapon.info;
+                var hmg = m[2].Weapon.info;
+                Check(hmg.blastDamage == 0f, "Machine gun must remain non-explosive.");
+                var first = m[0].Hitbox.bounds.center;
+                DamageEffects.ArmorPenetrate(first - Vector3.right, Vector3.right * rifle.muzzleVelocity,
+                    rifle.muzzleVelocity, rifle.pierceDamage, 0, PersistentID.None);
+                float rifleHealth = m[0].Part.hitPoints;
+                Check(Mathf.Abs(rifleHealth - 55f) < .1f, "Expected one direct rifle hit, remaining HP=" + rifleHealth);
+                var prone = m[5].Hitbox;
+                Check(prone.enabled && prone.direction == 2 && prone.radius == width, "Prone capsule changed width or was disabled.");
+                DamageEffects.ArmorPenetrate(prone.bounds.center - Vector3.right, Vector3.right * rifle.muzzleVelocity,
+                    rifle.muzzleVelocity, rifle.pierceDamage, 0, PersistentID.None);
+                Check(Mathf.Abs(m[5].Part.hitPoints - rifleHealth) < .1f, "Prone rifle hit differed from standing hit.");
+                DamageEffects.ArmorPenetrate(m[1].Hitbox.bounds.center - Vector3.right, Vector3.right * hmg.muzzleVelocity,
+                    hmg.muzzleVelocity, hmg.pierceDamage, 0, PersistentID.None);
+                Check(m[1].Part.hitPoints <= 0f && m[0].Part.hitPoints == rifleHealth,
+                    "HMG centre hit failed or damaged a bystander.");
+                DamageEffects.BlastFrag(1f, origin + Vector3.up * .01f, PersistentID.None, PersistentID.None);
+                Check(m[2].Part.hitPoints <= 0f, "Ground-level explosion missed exposed prone capsule.");
+                Check(m[3].Part.hitPoints == 100f, "Explosion passed through a solid wall.");
+                Check(m[4].Part.hitPoints > 80f && m[4].Part.hitPoints < 90f,
+                    "Single native blast falloff expected, remaining HP=" + m[4].Part.hitPoints);
+                Check(Mathf.Abs(m[5].Part.hitPoints - rifleHealth) < .1f, "Explosion affected distant soldier.");
+                DamageEffects.ArmorPenetrate(prone.bounds.center - Vector3.right, Vector3.right * hmg.muzzleVelocity,
+                    hmg.muzzleVelocity, hmg.pierceDamage, 0, PersistentID.None);
+                Check(m[5].Part.hitPoints <= 0f, "HMG centre hit on prone soldier failed.");
+                DamageEffects.BlastFrag(1f, m[0].Hitbox.bounds.center, PersistentID.None, PersistentID.None);
+                Check(m[0].Part.hitPoints <= 0f, "Explosion inside capsule failed.");
+                Record("PASS: standing/prone rifle and HMG, pose restoration and yaw, no HMG splash, prone blast, wall, falloff, interior contact.");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(wall);
+                UnityEngine.Object.Destroy(squad.gameObject);
+            }
+        }
+
         internal static async UniTask Run()
         {
+            if (Environment.GetCommandLineArgs().Contains("--infantry-hit-registration"))
+            { await HitRegistration(); return; }
             File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"combat-validation.txt"),"Native AimSolver + native Gun/BulletSim damage fixture; controlled stationary aim, not a full mission AI engagement.\n");
             Check(Catalog.CargoMounts.Select((m,i)=>m.info.weaponIcon==ModelAssets.CargoFor(i)).All(v=>v),"Native loadout/HUD weapon info lost the infantry icon.");
             File.WriteAllBytes(Path.Combine(BepInEx.Paths.GameRootPath,"infantry-cargo-icon.png"),ModelAssets.CargoIcon.texture.EncodeToPNG());
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.name="Infantry combat fixture surface";
             for(int layer=0;layer<32;layer++)if((PhysicsLayers.StaticsMask&(1<<layer))!=0){floor.layer=layer;break;}
             float y=Mathf.Max(0,Datum.LocalSeaY)+10;floor.transform.position=new Vector3(0,y-.5f,0);floor.transform.localScale=new Vector3(300,1,300);Physics.SyncTransforms();
-            var shooter=Spawn(new Vector3(0,y+.2f,0),"Native rifle damage regression");var target=Spawn(new Vector3(0,y+.2f,30),"Native infantry damage target");
+            var own=HQ("Combat fixture friendly");var enemy=HQ("Combat fixture opposing");
+            own.missionStatsTracker=UnityEngine.Object.FindObjectsByType<MissionStatsTracker>(FindObjectsSortMode.None).FirstOrDefault(t=>t.IsServer);
+            if(own.missionStatsTracker==null)
+            {
+                fixtureStats=own.gameObject.AddComponent<MissionStatsTracker>();
+                fixtureStats.enabled=false;
+                own.missionStatsTracker=fixtureStats;
+                new HarmonyLib.Harmony("NOInfantry.OfflineAccounting").Patch(
+                    HarmonyLib.AccessTools.Method(typeof(MissionStatsTracker),"MunitionCost"),
+                    prefix:new HarmonyLib.HarmonyMethod(typeof(CombatChecks),nameof(RealMission)));
+            }
+            var shooter=Spawn(new Vector3(0,y+.2f,0),"Native rifle damage regression",own);var target=Spawn(new Vector3(0,y+.2f,30),"Native infantry damage target",enemy);
+            Check(!InfantryAimPoints.KnownMemberPosition(null,target.Vehicle,out _,null),"Missing HQ granted a contact.");
             await UniTask.Delay(200);GroundMovement.Snap(shooter);GroundMovement.Snap(target);Physics.SyncTransforms();
             var rifleInfo=shooter.Members[0].Weapon.info;var mgInfo=shooter.Members[2].Weapon.info;
             Check(rifleInfo.muzzleVelocity==830&&rifleInfo.pierceDamage==18&&Mathf.Abs(rifleInfo.massPerRound-.024f)<.0001f,"7.62 native projectile profile was not applied.");
@@ -69,10 +194,11 @@ namespace NOInfantry.Squads
                 F.Set(retarget,"aimCorrection",Vector3.one*50);float retargetRange;retarget.GetAimVector(out retargetRange);
                 Check(F.Get<Vector3>(retarget,"aimCorrection").sqrMagnitude<.001f,"A new living body inherited the dead member's shot correction.");
                 Record("PASS: selecting a survivor within the same native unit clears the dead member's shot correction.");
-                await Shoot(shooter,target,shooter.Members[2],true,20);
+                await Shoot(shooter,target,shooter.Members[2],true,20,before-1);
                 Check(target.AliveCount<before,"MG failed to retarget survivors after rifle casualties.");
                 Record("PASS: reproduced empty-root misses, native rifle body hits, dead-member exclusion and native MG survivor hits.");
-                var tracked=Spawn(new Vector3(25,y+.2f,30),"Native turret tracking target");await UniTask.Delay(100);GroundMovement.Snap(tracked);
+                var tracked=Spawn(new Vector3(25,y+.2f,30),"Native turret tracking target",enemy);await UniTask.Delay(100);GroundMovement.Snap(tracked);
+                Observe(own,tracked);
                 var member=shooter.Members[1];var gun=(Gun)member.Weapon;var muzzle=F.Get<Transform[]>(gun,"muzzles")[0];
                 var station=F.Get<WeaponStation[]>(member.Turret,"weaponStations")[0];station.AssessAmmo();gun.Safety=false;
                 F.Set(member.Turret,"currentWeaponStation",station);F.Set(member.Turret,"target",tracked.Vehicle);
@@ -90,17 +216,53 @@ namespace NOInfantry.Squads
                 Record("Native turret/station tracking: "+locks+" locked fixed ticks, "+(ammo-gun.GetAmmoTotal())+" rounds, "+tracked.AliveCount+" survivors.");
                 Check(locks>0&&tracked.AliveCount<tracked.Members.Length,"Native turret/station firing did not damage a body target.");
                 Record("PASS: native traverse/elevation and WeaponStation firing produced a casualty without rotating the muzzle in the fixture.");
-                var mortar=Spawner.i.SpawnVehicle(Catalog.Definitions[5].unitPrefab,new Vector3(-60,y+.2f,0).ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,"Mortar aim compatibility",1,true,null).GetComponent<Squad>();
+                var mortar=Spawn(new Vector3(-60,y+.2f,0),"Mortar aim compatibility",own,5);
+                Observe(own,tracked);
                 await UniTask.Delay(100);var mortarMember=mortar.Members[0];var mortarGun=(Gun)mortarMember.Weapon;
                 var mortarSolver=F.Get<AimSolver>(mortarMember.Turret,"aimSolver");
                 mortarSolver.SetTarget(mortar.Vehicle,tracked.Vehicle,F.Get<Transform[]>(mortarGun,"muzzles")[0],mortarGun.info);
                 float mortarRange;var arc=mortarSolver.GetAimVector(out mortarRange);
-                Check(arc.y>.7f&&mortarRange>70,"Body targeting disturbed the separate native mortar high-arc patch.");
-                Record("PASS: existing mortar high arc remains active with body-targeting patch installed.");
+                // The live mortar searches from 25 degrees upward. Exercise
+                // both its clear path and an actual obstruction requiring >45.
+                Check(MortarTrajectory.Try(mortarGun,tracked.Vehicle,out _,out var clear)&&
+                    Vector3.Angle(arc,clear)<.1f&&mortarRange>70&&arc.y>.4f,
+                    "Open mortar solution mismatch: "+MortarTrajectory.Problem(mortarGun));
+                Record("PASS open mortar: "+MortarTrajectory.Problem(mortarGun));
+                var barrier=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                try
+                {
+                    var start=F.Get<Transform[]>(mortarGun,"muzzles")[0].position;
+                    var end=tracked.Vehicle.transform.position;
+                    barrier.layer=floor.layer;
+                    barrier.transform.position=Vector3.Lerp(start,end,.5f)+Vector3.up*13;
+                    barrier.transform.rotation=Quaternion.LookRotation(end-start);
+                    barrier.transform.localScale=new Vector3(14,26,2);
+                    Physics.SyncTransforms();MortarTrajectory.Reset();
+                    arc=mortarSolver.GetAimVector(out mortarRange);
+                    Check(MortarTrajectory.Try(mortarGun,tracked.Vehicle,out _,out var high)&&
+                        Vector3.Angle(arc,high)<.1f&&arc.y>.7f&&mortarRange>70,
+                        "Blocked mortar solution mismatch: "+MortarTrajectory.Problem(mortarGun));
+                    Record("PASS obstructed mortar: "+MortarTrajectory.Problem(mortarGun));
+                }
+                finally{UnityEngine.Object.DestroyImmediate(barrier);MortarTrajectory.Reset();Physics.SyncTransforms();}
                 // Force native observed-shot correction on, using actual bullets and
                 // durable target parts so both comparisons keep the same body alive.
-                var durable=Spawn(new Vector3(-35,y+.2f,35),"Observed-shot correction target");await UniTask.Delay(100);GroundMovement.Snap(durable);
+                var durable=Spawn(new Vector3(-35,y+.2f,35),"Observed-shot correction target",enemy);await UniTask.Delay(100);GroundMovement.Snap(durable);
                 foreach(var soldier in durable.Members)soldier.Part.hitPoints=100000;
+                var posture=shooter.Members[1];
+                var postureSolver=F.Get<AimSolver>(posture.Turret,"aimSolver");
+                Observe(own,durable);
+                postureSolver.SetTarget(shooter.Vehicle,durable.Vehicle,F.Get<Transform[]>(posture.Weapon,"muzzles")[0],posture.Weapon.info);
+                var standing=postureSolver.GetAimVector(out _);
+                CombatProne.Apply(durable,63);Physics.SyncTransforms();
+                var lowered=postureSolver.GetAimVector(out _);
+                Check(lowered.y<standing.y-.003f,"Aiming stayed high after target went prone.");
+                var initial=durable.Members.Sum(m=>m.Part.hitPoints);
+                await Shoot(shooter,durable,posture,true,6);
+                Check(durable.Members.Sum(m=>m.Part.hitPoints)<initial,"Native fire failed on prone target.");
+                CombatProne.Apply(durable,0);Physics.SyncTransforms();
+                Check(postureSolver.GetAimVector(out _).y>lowered.y+.003f,"Aiming stayed low after target stood up.");
+                Record("PASS standing to prone, prone bullet hits, and standing again.");
                 var sample=shooter.Members[3];var sampleGun=(Gun)sample.Weapon;var sampleMuzzle=F.Get<Transform[]>(sampleGun,"muzzles")[0];
                 var sampleSolver=F.Get<AimSolver>(sample.Turret,"aimSolver");F.Set(sampleSolver,"correctShots",true);
                 float hp=durable.Members.Sum(m=>m.Part.hitPoints);InfantryAimPoints.CorrectObserved=false;

@@ -41,9 +41,41 @@ namespace NOInfantry.Squads
                 }
             }
         }
+        // Check the real cabin path independent of frame rate. Include both
+        // window seats, near-door seats, centre standing slots, and tilted decks.
+        internal static int VerifyRoutes()
+        {
+            int paths=0;
+            foreach(var rotation in new[]{Quaternion.identity,Quaternion.Euler(12,115,-20)})
+            foreach(float across in new[]{0f,.011f,.35f,1.42f,-1.15f})
+            foreach(float along in new[]{0f,.011f,.12f,1.8f,-9.6f})
+            {
+                var start=rotation*new Vector3(across,.5f,along);
+                var end=rotation*new Vector3(0,.5f,0);
+                var route=new Cabin.WalkRoute(start,end,rotation*Vector3.right);
+                if(Vector3.Distance(route.At(0,out _),start)>.0001f||
+                    Vector3.Distance(route.At(route.Length,out _),end)>.0001f)
+                    throw new Exception("Cabin walk does not reach both endpoints.");
+                if(route.Length<.001f)continue;
+                int count=Mathf.Max(80,Mathf.CeilToInt(route.Length/.005f));
+                var increment=route.Length/count;
+                var last=start;
+                for(int i=1;i<=count;i++)
+                {
+                    var point=route.At(increment*i,out var forward);
+                    var step=point-last;
+                    if(!(step.magnitude<=increment*1.003f+.00001f)||
+                       Vector3.Dot(step,forward)<-.00001f||forward.sqrMagnitude<.98f)
+                        throw new Exception("Cabin walk speed or heading discontinuity.");
+                    last=point;
+                }
+                paths++;
+            }
+            return paths;
+        }
         internal void Verify()
         {
-            string text="Cabin motion: samples="+MovingSamples+", max excess="+WorstExcess+", offending step="+WorstStep+", member="+WorstMember+", minimum moving separation="+ClosestMoving;
+            string text="Cabin motion: samples="+MovingSamples+", max excess="+WorstExcess+", offending step="+WorstStep+", member="+WorstMember+", minimum moving separation="+ClosestMoving+", verified routes="+VerifyRoutes();
             File.AppendAllText(Path.Combine(BepInEx.Paths.GameRootPath,"insertion-validation.txt"),text+"\n");
             File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"cabin-motion-validation.txt"),text+"\n");
             if(MovingSamples<20||WorstExcess>.03f||ClosestMoving<.34f)throw new Exception(text);

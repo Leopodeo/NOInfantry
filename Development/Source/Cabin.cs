@@ -155,19 +155,85 @@ namespace NOInfantry.Squads
             cabinRight.Normalize();
             return seat-cabinRight*Vector3.Dot(seat-entry,cabinRight);
         }
-        internal static float WalkLength(Vector3 start,Vector3 entry,Vector3 cabinRight)
-        {var aisle=Aisle(start,entry,cabinRight);float a=Vector3.Distance(start,aisle),b=Vector3.Distance(aisle,entry),r=Mathf.Min(.35f,Mathf.Min(a,b)*.45f);return a+b-2*r+(r<.01f?2*r:CornerTravel(r));}
-        // Slow the tight aisle corner enough for a body to turn BEFORE the
-        // next straight leg. Spatial rounding alone exceeded the yaw rate.
-        private static float CornerTravel(float radius){return Mathf.Max(radius*1.623225f,DeploymentTempo.Walking*.70f);}
-        internal static Vector3 Walk(Vector3 start,Vector3 entry,Vector3 cabinRight,float distance,out Vector3 direction)
+        // Distances on the queue clock include time to get moving and to turn.
+        // Walking backwards along the same curve is the boarding route. The
+        // actual path stays within the old seat / aisle / doorway rectangle.
+        internal readonly struct WalkRoute
         {
-            var corner=Aisle(start,entry,cabinRight);float a=Vector3.Distance(start,corner),b=Vector3.Distance(corner,entry),r=Mathf.Min(.35f,Mathf.Min(a,b)*.45f);
-            if(r<.01f)return Dismount.Point(start,corner,entry,distance,out direction);
-            var before=corner+(start-corner)*(r/a);var after=corner+(entry-corner)*(r/b);float curve=CornerTravel(r);
-            if(distance<a-r){direction=(corner-start).normalized;return Vector3.MoveTowards(start,before,Mathf.Max(0,distance));}
-            if(distance<a-r+curve){float t=Mathf.Clamp01((distance-a+r)/curve);direction=((corner-before)*(1-t)+(after-corner)*t).normalized;return before*((1-t)*(1-t))+corner*(2*(1-t)*t)+after*(t*t);}
-            direction=(entry-corner).normalized;return Vector3.MoveTowards(after,entry,distance-a+r-curve);
+            private readonly Vector3 start,entry,corner;
+            private readonly float a,b,rise,radius,turn;
+            internal readonly float Length;
+            internal float SeatRow=>radius>0?rise+a-radius+.5f*turn:Mathf.Min(a+rise,Length);
+            internal WalkRoute(Vector3 start,Vector3 entry,Vector3 right)
+            {
+                this.start=start;this.entry=entry;corner=Aisle(start,entry,right);
+                a=Vector3.Distance(start,corner);b=Vector3.Distance(corner,entry);
+                radius=Mathf.Min(.35f,Mathf.Min(a,b)*.45f);
+                if(radius<.01f)radius=0f;
+                turn=radius==0?0f:Mathf.Max(radius*1.623225f,DeploymentTempo.Walking*.70f);
+                var span=radius==0?Vector3.Distance(start,entry):a+b-2f*radius+turn;
+                rise=Mathf.Min(.16f,(radius==0?span:a-radius)*.4f);
+                Length=span+rise;
+            }
+            // Integral of smoothstep. This gives continuous speed on both
+            // sides of the bend, including very short rows in compact cabins.
+            private static float Ramp(float elapsed,float duration,float from,float to)
+            {
+                var u=elapsed/duration;
+                return elapsed*(from+(to-from)*u*u*(1f-.5f*u));
+            }
+            internal Vector3 At(float clock,out Vector3 direction)
+            {
+                float d=Mathf.Clamp(clock,0,Length);
+                d=d<2f*rise?Ramp(d,2f*rise,0f,1f):d-rise;
+                if(radius==0)
+                {
+                    direction=(entry-start).normalized;
+                    return Vector3.MoveTowards(start,entry,d);
+                }
+                var into=(corner-start)/a;var along=(entry-corner)/b;
+                float before=a-radius,after=b-radius;
+                float brake=Mathf.Min(.32f,before-rise),accelerate=Mathf.Min(.32f,after);
+                float blend=brake+accelerate,duration=turn+blend;
+                float t=d-before+brake;
+                if(t<=0){direction=into;return start+into*d;}
+                if(t>=duration){direction=along;return entry-along*Mathf.Max(0f,Length-clock);}
+                // Solve 2*blend/(1+v) + arc/v = duration. Slow before the
+                // corner, roll through a tangent quarter circle, then resume.
+                float arc=radius*Mathf.PI*.5f;
+                float k=duration-2f*blend-arc;
+                float v=2f*arc/(Mathf.Sqrt(k*k+4*duration*arc)+k);
+                float decel=2f*brake/(1+v),accel=2f*accelerate/(1+v);
+                if(t<decel)
+                {
+                    direction=into;
+                    return start+into*(before-brake+Ramp(t,decel,1f,v));
+                }
+                if(t>=duration-accel)
+                {
+                    direction=along;
+                    return corner+along*(radius+Ramp(t-duration+accel,accel,v,1f));
+                }
+                float angle=(t-decel)*v/radius,cos=Mathf.Cos(angle),sin=Mathf.Sin(angle);
+                direction=into*cos+along*sin;
+                return corner+radius*(into*(sin-1f)+along*(1f-cos));
+            }
+        }
+        internal static float WalkLength(Vector3 start,Vector3 entry,Vector3 cabinRight)
+        {return new WalkRoute(start,entry,cabinRight).Length;}
+        internal static Vector3 Walk(Vector3 start,Vector3 entry,Vector3 cabinRight,float distance,out Vector3 direction)
+        {return new WalkRoute(start,entry,cabinRight).At(distance,out direction);}
+        // The aisle often meets a short side sill at a right angle. Lead
+        // the turn with the shoulders, without sending feet through the wall.
+        internal static Vector3 FaceExit(Vector3 heading,Vector3 outwards,float remaining,float speed)
+        {
+            float lead=Mathf.Clamp(speed*.32f,.22f,.95f);
+            if(remaining>=lead)return heading;
+            heading.y=outwards.y=0f;
+            if(outwards.sqrMagnitude<.0001f)return heading;
+            if(heading.sqrMagnitude<.0001f)return outwards;
+            float turn=Vector3.SignedAngle(heading,outwards,Vector3.up);
+            return Quaternion.AngleAxis(turn*Mathf.SmoothStep(0,.62f,1f-remaining/lead),Vector3.up)*heading;
         }
         // Legacy local-axis overloads remain for standalone source fixtures.
         internal static Vector3 Aisle(Vector3 seat,Vector3 entry){return Aisle(seat,entry,Vector3.right);}

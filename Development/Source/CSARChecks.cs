@@ -15,6 +15,37 @@ namespace NOInfantry.Squads
         static string Waiting(Squad sf,Aircraft a){if(sf.Boarding==null)return "none";var b=sf.Boarding;var paths=F.Get<LocalPaths.Query[]>(b,"paths");return string.Join(";",Enumerable.Range(0,b.Phases.Length).Where(i=>b.Phases[i]!=4).Select(i=>i+":"+a.transform.InverseTransformPoint(sf.transform.TransformPoint(b.Positions[i]))+" side="+b.ApproachSides[i]+" portal="+b.Portals[i]+" offset="+F.Get<float[]>(b,"groundOffsets")[i]+" route="+(paths[i]==null?"none":paths[i].Done+"/"+paths[i].Points.Count+"/"+paths[i].Expanded)).ToArray());}
         static void CaptureSeat(PilotDismounted p,Aircraft a,Vector3 floor){var go=new GameObject("Native seated pilot review camera");var c=go.AddComponent<Camera>();c.enabled=false;c.nearClipPlane=.02f;c.fieldOfView=64;float side=a.transform.InverseTransformPoint(floor).x<0?1:-1;c.transform.position=floor+a.transform.right*(side*.95f)+a.transform.forward*.7f+a.transform.up*1.15f;c.transform.LookAt(floor+a.transform.up*.9f);var rt=new RenderTexture(1100,900,24);c.targetTexture=rt;c.Render();var prev=RenderTexture.active;RenderTexture.active=rt;var t=new Texture2D(1100,900,TextureFormat.RGB24,false);t.ReadPixels(new Rect(0,0,1100,900),0,0);t.Apply();RenderTexture.active=prev;File.WriteAllBytes(Path.Combine(BepInEx.Paths.GameRootPath,"pilot-seat018.png"),t.EncodeToPNG());c.targetTexture=null;rt.Release();UnityEngine.Object.Destroy(t);UnityEngine.Object.Destroy(rt);UnityEngine.Object.Destroy(go);}
         static bool SkipMissionMessage(){return false;}
+        // Optional isolated host check. Drive the game's actual connected and
+        // recovered transitions, moving only the test hook to the winch limit.
+        static void CheckHook(Aircraft a,PilotDismounted pilot)
+        {
+            var hook=a.weaponStations.SelectMany(s=>s.Weapons).OfType<SlingloadHook>().First();
+            var winch=F.Get<Transform>(hook,"winch");
+            var end=F.Get<Transform>(hook,"hook");
+            if(MessageManager.i==null)
+            {
+                var go=new GameObject("Winch test message manager");
+                go.SetActive(false);go.AddComponent<Mirage.NetworkIdentity>();
+                var messages=go.AddComponent<MessageManager>();go.SetActive(true);
+                AccessTools.Field(typeof(MessageManager).BaseType,"i").SetValue(null,messages);
+            }
+            new Harmony("NOInfantry.WinchFixture").Patch(AccessTools.Method(typeof(MessageManager),"RpcPilotCaptureMessage"),
+                prefix:new HarmonyMethod(typeof(CSARChecks),nameof(SkipMissionMessage)));
+            int passengers=CSAR.PassengerCount;
+            pilot.Capture(a);
+            Check(!pilot.disabled&&!F.Get<bool>(pilot,"captured"),"Proximity rescue bypassed CSAR.");
+            pilot.rb.position=winch.position-Vector3.up*5;
+            pilot.transform.position=pilot.rb.position;
+            a.SetSlingLoadAttachment(pilot,SlingloadHook.DeployState.Connected);
+            Check(pilot.IsSlung()&&hook.GetSuspendedUnit()==pilot&&!CSAR.CanCapture(pilot,a),"Hook attachment or proximity guard failed.");
+            AccessTools.Method(typeof(SlingloadHook),"SetState").Invoke(hook,null);
+            Check(F.Get<SlingloadHook.DeployState>(hook,"deployState")==SlingloadHook.DeployState.RescuePilot,"Recovery command failed.");
+            end.position=winch.position-Vector3.up*.5f;
+            AccessTools.Method(typeof(SlingloadHook),"RescuePilotState").Invoke(hook,null);
+            Check(pilot.disabled&&F.Get<bool>(pilot,"captured"),"Native winch rescue was suppressed.");
+            Check(!CSAR.CanCapture(pilot,a)&&passengers==CSAR.PassengerCount,"Winch leaked capture permission or a cabin seat.");
+            Record("PASS native winch capture at the top, no passive rescue, no cabin record.");
+        }
         internal static async UniTask Run()
         {
             File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"csar-validation.txt"),"Native ejected-pilot boarding and return fixture. Player reward and remote acceptance separate.\n");
@@ -23,6 +54,14 @@ namespace NOInfantry.Squads
             bool two=Environment.GetCommandLineArgs().Contains("--infantry-two-pilots019");int expected=two?2:1;
             bool side=Environment.GetCommandLineArgs().Contains("--infantry-csar-side");bool tarantula=Environment.GetCommandLineArgs().Contains("--infantry-csar-tarantula");
             var def=Encyclopedia.i.aircraft.First(d=>tarantula?d.unitName.Contains("Tarantula"):Transport.IsIbis(d));var loadout=new Loadout();foreach(var set in def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets)loadout.WeaponSlots().Add(null);
+            bool hookTest=Environment.GetCommandLineArgs().Contains("--infantry-csar-hook");
+            if(hookTest)
+            {
+                var sets=def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
+                int slot=Array.FindIndex(sets,s=>s.weaponOptions.Any(m=>m!=null&&m.slingloadHook));
+                Check(slot>=0,"No compatible hook on this transport.");
+                loadout.WeaponSlots()[slot]=sets[slot].weaponOptions.First(m=>m!=null&&m.slingloadHook);
+            }
             if(side){var sets=def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;int rear=Array.FindIndex(sets,set=>CargoBayOccupancy.Bay(set)==CargoBayOccupancy.Bays.Rear);loadout.WeaponSlots()[rear]=sets[rear].weaponOptions.First(m=>m!=null&&!Catalog.CargoMounts.Contains(m)&&m.name.Contains("Munitions"));}
             var a=Spawner.i.SpawnAircraft(null,def.unitPrefab,loadout,1,default(LiveryKey),(floor.point+Vector3.up*(tarantula?4.7f:2.5f)).ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,null,"CSAR carrier",1,1);a.HQ.Value=hq;
             await UniTask.Delay(200);try{a.weaponManager.InitializeWeaponManager();}catch(NullReferenceException ex){if(!ex.StackTrace.Contains("OrganizeWeaponStations"))throw;}
@@ -37,6 +76,7 @@ namespace NOInfantry.Squads
             if(two){second=Spawner.i.SpawnPilot(GameAssets.i.pilotDismounted,(floor.point+new Vector3(-6,.1f,-18)).ToGlobalPosition(),Quaternion.identity,hq,"Second CSAR pilot");second.NetworkisKinematic=true;second.rb.isKinematic=true;secondId=second.persistentID.Id;UnitRegistry.persistentUnitLookup[second.persistentID]=new PersistentUnit(second,second.persistentID);}
             Record("Native pilot ready id="+pilotId+" health="+F.Get<float>(pilot,"hitPoints")+" state="+F.Get<object>(pilot,"animationState"));
             Check(!CSAR.CanCapture(pilot,a),"Friendly proximity capture bypasses return-to-base requirement.");
+            if(hookTest){CheckHook(a,pilot);return;}
             TransportOverhaulChecks.Landed(a);
             Record("Prepickup safe="+Transport.GroundSafe(a)+" pilotRail="+pilot.IsOnEjectionRail+" pilotPos="+pilot.transform.position+" seats="+Transport.SeatsUsed(a)+" cap="+CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a))+" bay="+CargoBayOccupancy.ForLoadout(a));
             if(MissionManager.i==null){var clock=new GameObject("CSAR fixture native command clock");clock.SetActive(false);clock.AddComponent<Mirage.NetworkIdentity>();clock.AddComponent<MissionManager>().enabled=false;clock.SetActive(true);}

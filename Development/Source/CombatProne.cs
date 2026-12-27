@@ -35,10 +35,24 @@ namespace NOInfantry.Squads
                     !WalkSurface.Step(origin,origin+direction*1.7f,squad.Vehicle,null,.04f,out var head)||
                     Mathf.Abs(head.y-origin.y)>.19f||
                     !ShotPath.Segment(origin+Vector3.up*.29f,head+Vector3.up*.29f,squad.Vehicle,null))continue;
-                if(!member.CombatProne)member.Part.transform.rotation=Quaternion.LookRotation(direction);
+                FaceCheckedDirection(member,direction);
                 result|=(ushort)(1<<i);
             }
             return result;
+        }
+
+        // The native turret is a child of the soldier. Turning the parent
+        // without preserving the turret used to turn the weapon a second
+        // time, and the rendered body could turn away from the capsule.
+        // Re-align on each successful stance check, including target switches.
+        internal static void FaceCheckedDirection(Member member,Vector3 direction)
+        {
+            var body=member.Part.transform;
+            if(Vector3.Dot(body.forward,direction)>.99999f)return;
+            var turret=member.Turret.transform;
+            var heading=turret.rotation;
+            body.rotation=Quaternion.LookRotation(direction);
+            turret.rotation=heading;
         }
 
         internal static void Apply(Squad squad,ushort mask)
@@ -59,7 +73,9 @@ namespace NOInfantry.Squads
                     member.UprightHeight=box.height;
                     member.UprightRadius=box.radius;
                     member.UprightDirection=box.direction;
-                    box.direction=2;box.height=1.65f;box.radius=.19f;box.center=new Vector3(0f,.26f,.77f);
+                    // Keep the standing torso width. Lower and rotate the
+                    // capsule so it spans boots to helmet along the floor.
+                    box.direction=2;box.height=1.72f;box.radius=member.UprightRadius;box.center=new Vector3(0f,.29f,.81f);
                     turret.localPosition=new Vector3(member.UprightTurret.x,.34f,.78f);
                 }
                 else

@@ -237,13 +237,6 @@ namespace NOInfantry.Squads
             view.OnOpen=()=>{resetCounts=resetChutes=null;notice="";RefreshView();};
             view.Restore=RestoreCleared;
             view.OnSectionChanged=()=>{notice="";RefreshView();};
-            if(host.GetComponent<LayoutGroup>()==null)
-            {
-                var entry=view.EntrySlot;
-                entry.anchorMin=entry.anchorMax=new Vector2(1,0);
-                entry.pivot=new Vector2(1,0);
-                entry.anchoredPosition=new Vector2(-8,4);
-            }
             RefreshView();
         }
         private CargoBayOccupancy.Bays Bays()

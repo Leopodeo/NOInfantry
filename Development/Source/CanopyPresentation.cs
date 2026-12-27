@@ -21,6 +21,9 @@ namespace NOInfantry.Squads
         private GlobalPosition ground;
         private bool foundGround;
         private bool nativeRound;
+        private Transform cloth;
+        internal float GripWeight {get;private set;}
+        internal float Spread {get;private set;}
         private RamAirSuspension suspension;
         private Vector3 leftControl,rightControl;
         private bool hasControls;
@@ -34,13 +37,17 @@ namespace NOInfantry.Squads
         {
             restRotation=transform.localRotation;
             nativeRound=transform.Find("Parafoil fabric")==null;
+            cloth=transform.Find(nativeRound?"Round fabric":"Parafoil fabric");
             suspension=GetComponent<RamAirSuspension>();
             restPosition=transform.localPosition;
             restScale=transform.localScale;
             enabled=false;
         }
 
-        internal void Bank(Vector3 velocity)
+        // A small bundle streams from the pack, reaches line stretch and
+        // inflates against the load. Only scale the fabric. The pilot, harness
+        // and webbing must retain their original dimensions.
+        internal void Bank(Vector3 velocity,float elapsed,Vector3 interpolation)
         {
             flightVelocity=velocity;
             var flat=ParaFlight.Horizontal(velocity);
@@ -55,11 +62,28 @@ namespace NOInfantry.Squads
             }
             bank=Mathf.Lerp(bank,targetBank,1-Mathf.Exp(-5f*Time.deltaTime));
             pitch=Mathf.Lerp(pitch,nativeRound?Mathf.Clamp(flat.magnitude*.38f,0,5):Mathf.Clamp((Mathf.Atan2(Mathf.Max(0,-velocity.y),Mathf.Max(1f,flat.magnitude))*Mathf.Rad2Deg-12f)*.48f,-4f,28f),1-Mathf.Exp(-4f*Time.deltaTime));
-            transform.localRotation=Quaternion.Euler(pitch,0,bank)*restRotation;
+            float tension=JumpMotion.Ease(0f,.36f,elapsed);
+            float fill=JumpMotion.Ease(.16f,nativeRound?.72f:.83f,elapsed);
+            float time=Mathf.Max(0,elapsed-.53f);
+            float rebound=Mathf.Sin(10*time)*Mathf.Exp(-5.4f*time);
+            GripWeight=JumpMotion.Ease(.10f,.58f,elapsed);
+            Spread=.052f+.948f*fill+.088f*rebound;
+            float depth=nativeRound?Spread:.08f+.92f*JumpMotion.Ease(.10f,.65f,elapsed);
+            float height=Mathf.Lerp(.30f,1f,JumpMotion.Ease(.03f,.42f,elapsed))
+                +Mathf.Sin(Mathf.PI*fill)*(nativeRound?.24f:.85f)-.15f*rebound;
+            var dimensions=new Vector3(Spread,height,depth);
+            if(cloth!=null)cloth.localScale=dimensions;
+            suspension?.Inflate(dimensions);
+            transform.localRotation=Quaternion.Euler(pitch-32f*(1-tension),0,bank)*restRotation;
             if (transform.parent!=null)
             {
                 var body=transform.parent;
-                transform.localPosition=restPosition-body.InverseTransformDirection(flat)*.027f;
+                var trail=Vector3.ClampMagnitude(body.InverseTransformDirection(flat)*.027f,1.35f);
+                var bag=new Vector3(0,1.56f,.29f);
+                var raised=restPosition-trail;
+                var sag=Vector3.down*(.20f*rebound);
+                transform.localPosition=interpolation+Vector3.Lerp(bag,raised,tension)+sag
+                    -Vector3.forward*(.48f*Mathf.Sin(Mathf.PI*tension));
                 if(suspension!=null&&(!hasControls||Time.frameCount-controlsFrame>1))
                     suspension.UpdateLines(
                         body.TransformPoint(hasControls?leftControl:new Vector3(-.33f,1.62f,.14f)),

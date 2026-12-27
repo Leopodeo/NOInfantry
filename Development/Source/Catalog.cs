@@ -202,6 +202,13 @@ namespace NOInfantry.Squads
                 bodyObject.transform.SetParent(prefab.transform, false);
                 bodyObject.transform.localPosition = Formation(i,spec.Members.Length);
                 var part = bodyObject.AddComponent<UnitPart>(); part.parentUnit = v; part.mass = (Motorbikes.Is(spec)?210f:95f)+SupportTeams.ExtraMass(spec)/spec.Members.Length; CleanPart(part, 1f);
+                // Only the soldier's piercing resistance changes. At full impact a
+                // 62-point HMG round can incapacitate an exposed 100 HP soldier,
+                // while 18-point rifle hits still need several connections.
+                part.GetArmorProperties().pierceTolerance = .4f;
+                // UnitPart.ApplyDamage iterates this list before raising its
+                // damage event, even when the member has no damage renderer.
+                F.Set(part, "damageMaterial", new DamageMaterial());
                 F.Set(part, "criticalPart", false); F.Set(part, "structuralThreshold", -100000f); F.Set(part, "integrityThreshold", 0f);
                 var hitbox = bodyObject.AddComponent<CapsuleCollider>(); hitbox.height = 1.8f; hitbox.radius = 0.24f; hitbox.center = new Vector3(0, 0.9f, 0);
                 bool autocannon=AirDefense.HasCannon(spec,role);

@@ -94,7 +94,10 @@ namespace NOInfantry.Squads
             float recoil=phase==1?1f:phase==2?.43f:0f;
             float change=phase<3?0f:phase==3||phase==6?.37f:1f;
             float lift=prone?.309f:1.324f-.336f*crouch;
-            var back=new Vector3(.02f,lift,prone?.16f:.045f);
+            // The body transform is the boots. Anchor the distant prone mesh
+            // there too, otherwise it appears a metre behind its hitbox.
+            const float proneOffset=1.043f;
+            var back=new Vector3(.02f,lift,prone?.16f+proneOffset:.045f);
             var tilt=Quaternion.Euler(prone?66f:8+17*crouch-4*recoil,0,0);
             var waist=back+tilt*new Vector3(0,-.415f,-.015f);
             b.Box(waist,new Vector3(.33f,.203f,.235f),0,tilt);
@@ -121,10 +124,10 @@ namespace NOInfantry.Squads
                 var hand=side>0?Gun(-.063f,.195f):Vector3.Lerp(Gun(-.045f,.459f),mag,change);
                 b.Beam(back+new Vector3(side*.20f,0,0),elbow,.139f,0);
                 b.Beam(elbow,hand,.106f,0);b.Box(hand,new Vector3(.111f,.115f,.11f),2);
-                var boot=prone?new Vector3(side*.196f,.084f,-1.043f):
+                var boot=prone?new Vector3(side*.196f,.084f,0f):
                     new Vector3(side*.161f,.081f,side*.137f-.095f*crouch);
                 var half=(boot-hip)*.5f;
-                var knee=prone?new Vector3(side*.186f,.094f,-.645f):
+                var knee=prone?new Vector3(side*.186f,.094f,-.645f+proneOffset):
                     hip+half+new Vector3(0,half.z,-half.y).normalized*
                         Mathf.Sqrt(Mathf.Max(.001f,.431f*.431f-half.sqrMagnitude));
                 b.Beam(hip,knee,.15f,0);

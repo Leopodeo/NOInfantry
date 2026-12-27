@@ -8,6 +8,30 @@ static PilotDismounted[] pilots=new PilotDismounted[0];static float nextPilots;
 internal static bool Owns(Squad s){return tasks.ContainsKey(s);}
 internal static bool IsGoal(Squad s,GlobalPosition goal){Task t;return tasks.TryGetValue(s,out t)&&t.HasGoal&&t.Goal==goal;}
 internal static bool Controlled(PilotDismounted p){foreach(var t in tasks.Values)foreach(var e in t.Escorted)if(e.Pilot==p)return true;return false;}
+// Stop ground escorts from walking a pilot back under the helicopter while
+// the native winch is lifting them. Other pilots remain with their escorts.
+[HarmonyPatch(typeof(PilotDismounted),"AttachOrDetachSlingHook")]
+private static class WinchTakeover
+{
+    private static void Postfix(PilotDismounted __instance,bool __1)
+    {
+        var pilot=__instance;
+        if(!__1||!pilot.IsServer||tasks.Count==0)return;
+        foreach(var task in tasks.Values)
+        {
+            if(task.Target==pilot)task.Target=null;
+            for(int i=task.Escorted.Count-1;i>=0;i--)
+            {
+                var escort=task.Escorted[i];
+                if(escort.Pilot!=pilot)continue;
+                escort.Walk.Clear();
+                task.Escorted.RemoveAt(i);
+                if(pilot.rb!=null)pilot.rb.useGravity=true;
+                CSAR.WalkPose(pilot,0);
+            }
+        }
+    }
+}
 internal static bool Ready(PilotDismounted p,Aircraft a){foreach(var pair in tasks)if(pair.Key!=null&&pair.Key.AutoRescue&&pair.Key.Vehicle.HQ.Value==a.HQ.Value)foreach(var e in pair.Value.Escorted)if(e.Pilot==p)return true;return false;}
 internal static bool EscortsInReach(Squad squad,Vector3 anchor,float radius)
 {

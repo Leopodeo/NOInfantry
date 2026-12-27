@@ -10,8 +10,8 @@ namespace NOInfantry.Squads
 {
     internal sealed partial class NativeInfantryPage
     {
-        private static readonly Color Soft=new Color32(194,220,220,255),Accent=new Color32(111,255,194,255),
-            Tile=new Color32(23,43,47,255),Active=new Color32(23,80,68,255);
+        private static readonly Color Soft=FlightStyle.Muted,Accent=FlightStyle.Accent,
+            Tile=FlightStyle.Key,Active=FlightStyle.Active;
         private TMP_Text readiness,deskTitle,selectionHint,workStatus,fieldDetail,fireDetail,recipeSummary;
         private Button frameUnit,deselect,cancel,chooseUnits,accessAircraft,openPlan,dropQuick,moreTools,exportLog,trace,allMortars;
         private ListPage projects;
@@ -25,7 +25,7 @@ namespace NOInfantry.Squads
             b.image.color=Color.white;
             NativeCargoView.Tint(b,primary?Active:Tile);
             var t=b.GetComponentInChildren<TMP_Text>(true);
-            t.enableAutoSizing=true;t.fontSizeMax=15;t.fontSizeMin=12;t.color=Color.white;
+            t.enableAutoSizing=true;t.fontSizeMax=15;t.fontSizeMin=11;t.color=FlightStyle.Ink;
             t.alignment=TextAlignmentOptions.Center;t.margin=new Vector4(4,1,4,1);
         }
 

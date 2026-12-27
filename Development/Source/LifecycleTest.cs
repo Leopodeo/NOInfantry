@@ -131,6 +131,10 @@ namespace NOInfantry.Squads
                 {await WaterDropChecks022.Run();Record("PASS: native, F6 and F7 water release and marked-LZ HALO default.");Application.Quit(0);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-light022"))
                 {await LightRpgChecks022.Run();Record("PASS: light RPG targeting and both visual weapon switches.");Application.Quit(0);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-deck-crew")){await DeckCrewChecks.Run();Record("PASS: native flight-deck crew visuals.");Application.Quit(0);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-jump924")){await JumpMotionChecks.Run();Record("PASS: staged aircraft exits and canopy extension.");Application.Quit(0);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-aim023"))
+                {await AimChecks023.Run();Record("PASS: native fire and loaded weapon pose alignment.");Application.Quit(0);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-animation-test"))
                 {await AnimationChecks.Run();Record("PASS: loaded native recoil/death animation fixture.");Application.Quit(0);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-firstpatch-core-suite"))

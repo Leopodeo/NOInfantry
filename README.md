@@ -1,10 +1,10 @@
 # NOInfantry
 
-**Nuclear Option 0.35.4 · Early Access · 0.9.22**
+**Nuclear Option 0.35.4 · Early Access · 0.9.24**
 
 Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.22 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.24 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.1. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
 
@@ -33,6 +33,8 @@ Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases
 
 ### Aircraft transport and deployment
 
+Troops follow the moving cabin floor, round corners between seats and aisles, and keep the aircraft’s bank briefly as they jump.
+
 Load troops through **INF CARGO**. Soldiers board, take their seats and leave through the available doors or ramp. Depending on the aircraft and squad, you can land and unload, fast-rope from a hover or deliver troops by parachute. Airborne teams support HALO and HAHO jumps.
 
 | Aircraft | Passenger arrangements |
@@ -60,6 +62,10 @@ The Wild Vepr, Vandal, P220 Primrose and MC-260 Chimera are supported through se
 | Current loadout screen | Engineering |
 | --- | --- |
 | ![Mercator loadout interface with 120 passenger spaces](images/mercator-loadout.jpg) | ![Engineer squad and field construction](images/construction.jpg) |
+
+### Flight deck crews
+
+Annex and Hyperion carriers, Cursor landing ships, Dynamo destroyers and Argus frigates have animated deck crews. Look for directors signalling with batons, refueling and rearming carts, and watchstanders on observation platforms. Crew and equipment clear visually when aircraft come close. They are decorative and the game still handles servicing.
 
 ### Built-in missions
 
@@ -169,7 +175,7 @@ The INF tab, F6 and F7 work with the same game state. You can load squads in the
 
 ### Airborne deployment and landing zones (LZs)
 
-Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
+Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Soldiers push off from the aircraft, ease into freefall and reach for the controls as the parachute lines extend and the canopy inflates. Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
 
 - From F6, choose a supported jump mode and **Mark LZ on map** to set the aircraft's default plan. Read the map prompt: Ctrl + left-click clear land to mark the new point, and the configurable LZ shortcut (middle mouse by default) can mark/remove a native marker.
 - From the INF tab, open Aircraft > Cargo and airdrop plan. Select the team(s), then **Pick team LZ**, use a saved active LZ, or **Use aircraft** to return them to the shared default.
@@ -224,6 +230,11 @@ The mod adds supported infantry and equipment types to the mission editor. Selec
 
 If your mission uses NO Editor Tools or custom audio, declare the matching requirements in the mission editor. AMMDD checks these before starting a mission. Players can review and install supported packages. Audio-only repairs work immediately when the editor plugin is already loaded. [AMMDD guide](https://github.com/Leopodeo/AMMDD/tree/ammdd-v0.6.12)
 
+### Demolition and pilot recovery
+
+- Squads with demolition equipment can place a charge on a reported hostile building. The charge stays on the wall as the squad withdraws and detonates after a delay.
+- For cargo-hook rescue, target a friendly downed pilot, lower the hook and use the fire control again once attached to winch them aboard. The rescue completes at the top. Squad-assisted rescues use their own boarding and handover controls.
+
 ### Audio and animation
 
 Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 481 calls and reactions, including exits, landings, contact, injuries and rescues. The sound bank also includes 127 effects. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, footsteps, equipment, gunfire and reflections.
@@ -241,14 +252,14 @@ Use matching game and mod versions across the session. The host sets passenger l
 
 ## Source code
 
-The supplied 0.9.22 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
+The supplied 0.9.24 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
 
 ## Installation
 
 **Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.22 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.24 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
