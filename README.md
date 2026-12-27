@@ -2,13 +2,13 @@
 
 **Nuclear Option 0.35.4 · Early Access · 0.9.22**
 
-Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, air drops, field engineering and resupply to Nuclear Option. Three missions are included.
+Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.22 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Release notes](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.22 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.22/NOInfantry-0.9.22-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.1. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
 
-> **Updating from an older version?** Replace the entire `NOInfantry` folder and keep `BepInEx/config`. Complete includes AMMDD 0.6.12 and no longer needs a restart executable. Update the multiplayer host and all clients together.
+> **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
 
 ## GREEN SMOKE | NOInfantry cinematic trailer
 
@@ -16,58 +16,16 @@ Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases
 
 [Watch GREEN SMOKE](https://youtu.be/ccVhKjzPO_8)
 
-## What's new in 0.9.22
-
-These changes cover the releases since **0.9.11**.
-
-### Airfield defenders and spotting
-
-- Faction-owned, capturable airfields start with defenders beside approach roads and inside the perimeter. Larger fields can receive more squads. The defaults cap new defenders at eight squads per field and 48 per mission. Hosts can adjust density and limits or disable garrisons under **F1 → Airbase infantry**.
-- Infantry can spot exposed enemy soldiers at twice their normal optical range. This affects infantry observing infantry. Vehicle detection and radar range stay the same.
-- Ordinary squads now use the field gun's visibility profile, including recon, sniper and airborne teams. Special Forces and Field Spotters have a 25% shorter optical detection distance by default and no extra visibility when firing. Adjust these values under **F1 → Visibility**.
-- The new **Field Spotter Team** pairs a scout with a rifleman. The team automatically reports and laser-designates visible enemies for its faction, including stock artillery and MLRS where their targeting rules allow. Both 120 mm teams can now switch between direct anti-tank fire and [spotter-assisted artillery](#field-spotters-and-indirect-fire).
-
-### Transport, resupply and multiplayer
-
-- **SAH-24 Wild Vepr** and **QS-46 Vandal** support infantry when their separate aircraft mods are installed. The Vepr carries up to eight soldiers through its port hatch when the cabin is clear. The Vandal seats four per side. A supply load in one compartment leaves the other available.
-- Soldiers queue clear of busy fast ropes, step over low helipad edges and look for reachable regrouping positions on the correct floor. The SF08 RHIB can turn in place and cross clear water directly, with a 4 m arrival radius.
-- AI Grasshopper flights can deliver supplies ahead of moving units along their route. AI ammunition caches expire after 20 in-game minutes without a withdrawal. Refilling alone does not reset the timer. Player-built caches are exempt.
-- Fixed cases where aircraft spawned with the wrong loadout, mixed cargo disappeared or ejected pilots left aircraft that failed to despawn. Boarding groups reserve seats while they approach.
-- Hosts now share transport limits and deployment timing. Late joiners receive door states, ready-up, hot drop, airdrop patterns and current magazine information. Remote firing and reload animations follow the host.
-- Fixed drone errors outside the nearby physics simulation. Remote drone bodies and hitboxes stay together across detail changes. Grasshopper observers see the flight without receiving an opponent's private supply destination.
-- PlayableVehicles users can deploy passengers through its existing deploy/gear control and supported radial menu.
-
-### Models, movement and sound
-
-- Reworked gun models, hand placement, recoil and reloads. Boots follow the ground through each step. Nearby muzzle flashes briefly light surrounding surfaces. Updated vehicle interiors and animated hatches make boarding and dismounting easier to follow.
-- Round parachutes have 20 sewn panels and a vented crown. Steerable canopies have nine cells with shaped inlets. Both use woven fabric textures, grouped suspension lines and hand controls.
-- **37 character voices** across BDF and PALA deliver **481 calls and reactions**, from boarding and landing to taking cover and rescuing pilots. Each soldier keeps the same voice.
-- **127 sound effects** cover footsteps, equipment, parachutes and more. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, boots, equipment, gunfire and reflections.
-
-### Large battles
-
-Walking animations remain visible out to **5 km** by default. Distant soldiers share lighter animations for movement, firing and reloading. Zooming in restores detailed models.
-
-| 300-soldier scene | Previous average frame time | Updated average frame time |
-| --- | ---: | ---: |
-| Idle | 40.66 ms | 17.89 ms |
-| Moving | 55.08 ms | 31.98 ms |
-| Opening engagement | 89.55 ms | 53.58 ms |
-
-Lower is better. These development builds ran on the same laptop at 1280 × 720 with VSync off and a 60 FPS cap. Results vary by mission and hardware.
-
-[Release notes and downloads](https://github.com/Leopodeo/NOInfantry/releases/tag/noinfantry-v0.9.22) · [Compare the source changes since 0.9.11](https://github.com/Leopodeo/NOInfantry/compare/ce5cc98...22c5ba6)
-
 ## Features
 
 ![Infantry and armored vehicles in an in-game combined-arms scene](images/combined-arms.jpg)
 
 ### Infantry and ground transport
 
-- Specialist infantry squads, including reconnaissance, rescue, supply, engineer, mechanized and airborne teams.
-- Persistent personnel, casualties and equipment across boarding, transport and recovery.
-- Improved individual character navigation, soldier models, animations, building occupation and idle behavior.
-- Supported APCs and IFVs can carry squads, physically deploy them and recover surviving personnel. Compatible vehicles from KAR are supported, too.
+- Choose from rifle, assault, mechanized, airborne and specialist teams. Scouts, Field Spotters, engineers, weapon crews and rescue teams each have distinct roles.
+- Individual soldiers navigate around obstacles, take cover and occupy buildings. The squad retains its surviving members and equipment when it boards a transport.
+- Supported APCs and IFVs can carry squads, dismount them and pick up survivors. This includes [compatible KAR vehicles](#kar-compatibility).
+- The SF08 RHIB can turn in place and cross clear water directly. It uses the game's routing near shore or when the direct path is blocked.
 
 | Infantry in motion | Vehicle dismount |
 | --- | --- |
@@ -75,11 +33,16 @@ Lower is better. These development builds ran on the same laptop at 1280 × 720 
 
 ### Aircraft transport and deployment
 
-- Carry troops in supported aircraft, including the UH-90 Ibis, VL-49 Tarantula and C-75 Mercator. Optional P220 Primrose and MC-260 Chimera aircraft mods are supported when installed.
-- Animated boarding, seating and disembarkation, with supported ramps and doors.
-- Land and unload, fast-rope, or use parachute insertions, including HALO/HAHO for supported teams.
-- The Mercator can transport up to 120 passengers in the default configuration, with seating and cargo capacity shared between compatible loads.
-- Recover the same squad and transport downed personnel; pilot recovery and supported external extraction are available.
+Load troops through **INF CARGO**. Soldiers board, take their seats and leave through the available doors or ramp. Depending on the aircraft and squad, you can land and unload, fast-rope from a hover or deliver troops by parachute. Airborne teams support HALO and HAHO jumps.
+
+| Aircraft | Passenger arrangements |
+| --- | --- |
+| UH-90 Ibis and VL-49 Tarantula | Available seats and exits depend on the stores fitted in the cargo bays. |
+| C-75 Mercator | Up to 120 passengers by default, including configurations of up to 60 two-person teams. Equipment and other cargo share the available space. |
+| SAH-24 Wild Vepr | Up to eight soldiers use the port hatch. The aircraft's own troop package, cabin weapons and internal laser installation take priority. |
+| QS-46 Vandal | Four seats per side. A supply load in one compartment leaves the other available. Equipment spanning both compartments blocks passenger space. |
+
+The Wild Vepr, Vandal, P220 Primrose and MC-260 Chimera are supported through separate aircraft mods. Check the seat counter in **INF CARGO** for the capacity of your current loadout.
 
 ![Mercator paratrooper exit](images/mercator-airborne.jpg)
 
@@ -90,10 +53,9 @@ Lower is better. These development builds ran on the same laptop at 1280 × 720 
 
 ### Command, logistics and mission creation
 
-- Manage squads through the native INF map panel, F6 transport controls and F7 command map; inspect the squad roster and cargo manifest. Select deployed squads in F7 and right-click your own grounded aircraft to order walk-in boarding.
-- Field engineering, supported emplacement crews, supply delivery and the Grasshopper supply glider.
-- Place infantry squads directly in the mission editor, configure starting waypoints and supported aircraft deployment modes, and build missions around the infantry gameplay.
-- Loadout and command UI integrates with the game where supported; the Mercator cargo picker saves and restores up to 60 two-person teams.
+- Use **INF** on the game's tactical map to command squads. **F6** shows your aircraft's passengers and deployment controls. **F7** opens the dedicated command map.
+- Build field positions, assign emplacement crews, deliver supplies with the Grasshopper glider and recover downed pilots.
+- Place squads in the mission editor, assign starting waypoints and configure supported aircraft deployments.
 
 | Current loadout screen | Engineering |
 | --- | --- |
@@ -101,11 +63,13 @@ Lower is better. These development builds ran on the same laptop at 1280 × 720 
 
 ### Built-in missions
 
-NOInfantry 0.9.22 comes with three bundled missions: **Population**, **Extraction** and **Operation Broomstick**. All three install automatically on startup. Operation Broomstick is included as a work-in-progress mission. They appear in the game’s local mission directory; any existing player copy is kept unchanged. No separate mission download is required.
+**Population**, **Extraction** and **Operation Broomstick** install automatically in your local missions directory on startup. Existing player copies are preserved. Operation Broomstick is a work in progress.
 
 ## Player guide
 
-NOInfantry is an extension of Nuclear Option's normal aircraft, map, loadout and mission systems. You are still a pilot or commander in the game; you do not switch to a first-person infantry character. Squads are AI-controlled game units with individual visible soldiers, a roster, personnel counts and transport state. A squad can start on the ground, be loaded into a compatible aircraft or vehicle, deploy, move around the map and board again. Recovering a group does not create a replacement squad: surviving soldiers and the group's identity are retained.
+You control squads as a pilot or commander. The AI moves individual soldiers, operates their equipment and handles boarding. Use the squad roster to track survivors and the aircraft manifest to see who's aboard.
+
+[Transport a squad](#start-here-transport-a-squad-for-the-first-time) · [Landing zones](#airborne-deployment-and-landing-zones-lzs) · [Airfield defence](#airfield-defence-and-visibility) · [Field Spotters](#field-spotters-and-indirect-fire) · [Audio and animation](#audio-and-animation)
 
 ### Start here: transport a squad for the first time
 
@@ -205,7 +169,7 @@ The INF tab, F6 and F7 work with the same game state. You can load squads in the
 
 ### Airborne deployment and landing zones (LZs)
 
-An LZ is a **landing zone**, saved as a point on the in-game map. A parachute-equipped ordinary squad and a dedicated steerable parachute team may have different available jump modes.
+Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
 
 - From F6, choose a supported jump mode and **Mark LZ on map** to set the aircraft's default plan. Read the map prompt: Ctrl + left-click clear land to mark the new point, and the configurable LZ shortcut (middle mouse by default) can mark/remove a native marker.
 - From the INF tab, open Aircraft > Cargo and airdrop plan. Select the team(s), then **Pick team LZ**, use a saved active LZ, or **Use aircraft** to return them to the shared default.
@@ -215,9 +179,22 @@ The UI distinguishes having parachutes equipped from having an assigned LZ. Assi
 
 ![Parachute descent in the game](images/canopy-formation.jpg)
 
+### Airfield defence and visibility
+
+Faction-owned, capturable airfields can start with infantry beside approach roads and inside the perimeter. Larger fields can receive more defenders. Under **F1 → Airbase infantry**, the host can adjust garrison density, set limits or disable automatic placement. The default limits are eight squads per field and 48 across the mission.
+
+Infantry observers have twice their usual optical range against exposed enemy infantry. That multiplier applies only when both the observer and the target are infantry.
+
+| Squad | Default optical signature | While firing |
+| --- | ---: | --- |
+| Regular squads, including recon, snipers and airborne teams | 3,500 m | +2,000 m |
+| Special Forces and Field Spotters | 2,625 m | No increase |
+
+These values describe how visible a squad is. Actual detection depends on line of sight, magnification and the observer's sensors. **F1 → Visibility** controls the infantry spotting multiplier, the Special Forces visibility factor and the Field Spotter radius.
+
 ### Field Spotters and indirect fire
 
-Deploy a **Field Spotter Team** where it can see the target. Its default observation radius is 6 km. Terrain and the target's visibility affect what the team can actually see. A spotter loses its designation when it loses sight, boards a vehicle or leaves the field.
+A **Field Spotter Team** consists of a scout and a rifleman. Deploy the team where it can see the target. It automatically reports and laser-designates visible enemies for friendly units. Its default observation radius is 6 km. The team's designation ends when it loses sight, boards a vehicle or leaves the field.
 
 | Weapon | Without a Field Spotter | With a Field Spotter watching the target |
 | --- | --- | --- |
@@ -231,10 +208,11 @@ Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode t
 
 ### Ground vehicles, engineers, logistics and rescue
 
-- **Ground transport:** supported APCs and IFVs have infantry capacity and dismount orders. Select the carrier to inspect or dismount cargo; select the infantry to request boarding again. Compatible KAR vehicles can use the integration when installed.
-- **Engineers:** select an available engineering squad and open the context-dependent Build menu in INF or F7. The menu lists available projects, supply costs, build time and state; choose a supported item and follow the in-game placement prompt. Construction completes through the squad's game behavior, not by instantly spawning an arbitrary unit.
-- **Logistics:** compatible transports carry supply equipment, including the Grasshopper glider. The INF map's **Mark Supply Drop** and **Clear Drop Point** options appear with the relevant store. The aircraft cargo interface reports available supplies separately from people.
-- **Personnel rescue:** compatible teams and aircraft expose pilot recovery, boarding, handover and external recovery options when conditions allow. The F6 manifest shows rescued pilots aboard, and the return option appears at an appropriate friendly base.
+- **Ground transport** — Select an APC or IFV to inspect its passengers or give a dismount order. Select the dismounted squad to request boarding. With PlayableVehicles installed, you can also use its deploy/gear control or the supported radial menu.
+- **Engineers** — Select an engineer squad and open **Build** in INF or F7. Choose a project, check its supply cost and construction time, then follow the placement prompt.
+- **Grasshopper** — With a supply glider equipped, use **Mark Supply Drop** in INF to choose a delivery point. **Clear Drop Point** removes the destination. The aircraft cargo screen tracks supplies separately from passengers.
+- **AI resupply** — AI deliveries can meet moving units ahead on their route. AI ammunition caches expire after 20 in-game minutes without a withdrawal. Taking supplies resets the timer. Refilling alone does not. Player-built caches have no inactivity timer.
+- **Rescue** — Compatible teams can recover downed pilots. Check the F6 manifest for rescued pilots aboard and use the return option at a friendly base. External extraction requires a compatible hover transport.
 
 | Ground transport | Field construction |
 | --- | --- |
@@ -246,17 +224,20 @@ The mod adds supported infantry and equipment types to the mission editor. Selec
 
 If your mission uses NO Editor Tools or custom audio, declare the matching requirements in the mission editor. AMMDD checks these before starting a mission. Players can review and install supported packages. Audio-only repairs work immediately when the editor plugin is already loaded. [AMMDD guide](https://github.com/Leopodeo/AMMDD/tree/ammdd-v0.6.12)
 
-### Multiplayer and troubleshooting
+### Audio and animation
 
-NOInfantry is early access. Use matching compatible game and mod versions for everyone in a modded session. Some commands depend on faction, player ownership and host confirmation, and not every transport or multiplayer combination has been live-tested.
+Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 481 calls and reactions, including exits, landings, contact, injuries and rescues. The sound bank also includes 127 effects. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, footsteps, equipment, gunfire and reflections.
 
-- If you see no INF CARGO option, first check whether the aircraft/loadout supports it and whether the plugin and visual pack loaded.
-- If the loadout is full, remove some cargo before adding another squad. If a ramp or exit is blocked, read the transport state and verify that the aircraft is stopped on the ground for ordinary unloading/boarding.
-- If the command view won't open, check the configured shortcut and conflicting mod shortcuts. Try closing and reopening the view.
-- If a marker or model disappears, include the exact mission, map, aircraft, unit and action in a bug report. A screenshot or short recording can help.
-- Use F1 Configuration Manager if it is installed to review NOInfantry's options and Audio settings. Avoid changing shared host settings independently in multiplayer.
+Walking animations remain visible out to **5 km** by default. Distant soldiers use simpler movement, firing and reload animations. Zooming in restores detailed hand placement, recoil and footwork. You can shorten the walking animation distance in F1 for large missions.
 
-For an issue, share the exact game and NOInfantry versions, your mod list, reproduction steps and the BepInEx LogOutput.log in the Discord support channel. Export Log in F6 or INF Diagnostics can provide extra information. Do not send unrelated private files.
+### Multiplayer
+
+Use matching game and mod versions across the session. The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
+
+- Boarding squads reserve seats as they approach. Check the manifest before sending another squad to the same aircraft.
+- Players joining mid-mission receive the current cargo, door positions, ready-up state, hot-drop setting and airdrop pattern. Remote soldiers also show firing and reload animations.
+- Commands depend on faction, ownership and host confirmation. Only the controlling pilot can issue aircraft-specific cargo and supply commands.
+- Observers can see Grasshopper flights without receiving an opponent's private supply destination. Remote drones follow the game's position updates beyond the nearby physics range.
 
 ## Source code
 
@@ -282,19 +263,20 @@ Mission authors can also download [NO Editor Tools 0.8.9](https://github.com/Leo
 
 ### KAR compatibility
 
-KAR 1.1.2 is optional. NOInfantry adds infantry cargo to supported KAR AFV8 and Linebreaker loadouts; vehicle cargo configuration may limit the seats available. Earlier isolated tests verified dismounting and recovering the same team in both supported vehicles. Compatibility with every KAR vehicle and remote multiplayer is not verified.
+KAR 1.1.2 is optional. Supported AFV8 and Linebreaker loadouts accept infantry. Other vehicle cargo can reduce the available seats.
 
-## Early-access testing and feedback
+## Troubleshooting and feedback
 
-Private two-player tests on one PC exercised cargo handoff and multiplayer synchronization. An isolated two-launch check verified AMMDD single-player resume. Reports from public servers and Workshop missions are welcome.
+| Problem | What to check |
+| --- | --- |
+| INF CARGO is missing | Choose a supported transport and check that BepInEx loaded one copy of NOInfantry and Blueprinter loaded the bundled visual pack. |
+| A squad will not board | Check free seats, existing reservations and blocked exits. For ordinary boarding, stop on suitable ground. |
+| A command screen will not open | Check F6 and F7 bindings in Configuration Manager for conflicts with other mods. |
+| Models or sounds are missing | Check the [installation files](#installation), including the visual pack, baked meshes and Audio folder. Check the mix in F1. |
 
-Report bugs in the [Discord](https://discord.gg/nkkTasDyQF), including the exact game and mod versions, mission, aircraft or squad, steps to reproduce, and the relevant BepInEx log. Say whether it happened in solo or multiplayer.
+For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log`. **Export Log** in F6 or **INF Diagnostics** can provide additional details.
 
-- **No infantry menu?** Make sure there is just one NOInfantry plugin and check the BepInEx log.
-- **Missing models or visuals?** Install the correct Blueprinter version and the matching visual pack bundled with the mod.
-- **Missing sound effects?** Keep the Audio directory beside the plugin; check the mod's F1 Audio settings.
-
-The screenshots above are from actual Nuclear Option gameplay and staged cinematic footage on earlier 0.35 development builds, with the 0.8.38 Mercator loadout screenshot taken from its verified offline test. The combined-arms image is promotional artwork based on in-game imagery.
+Gameplay screenshots include staged cinematic footage and earlier development builds. The combined-arms image is promotional artwork based on in-game imagery.
 
 ## Credits and disclaimer
 
