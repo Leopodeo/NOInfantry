@@ -72,7 +72,7 @@ namespace NOInfantry.Squads
                     }
                     if(!m.CatchingUp&&ParaFlight.Horizontal(p-Goals[k/Count]).sqrMagnitude<=Arrival*Arrival)Arrived++;
                 }
-                if(Label=="opposed-door"&&t>=NextDetail)
+                if((Label=="opposed-door"||Label=="opposed-alley")&&t>=NextDetail)
                 {
                     NextDetail=t+.5f;
                     for(int i=0;i<Last.Length;i++)
@@ -80,7 +80,7 @@ namespace NOInfantry.Squads
                         var team=Teams[i/Count];
                         var state=team.MemberMotion[i%Count];
                         var here=state.GlobalWorld.ToLocalPosition()-Center;
-                        if(Mathf.Abs(here.z)>6.7f)continue;
+                        if(Mathf.Abs(here.z)>(Label=="opposed-alley"?19f:6.7f))continue;
                         var ticket=state.Door.Gate?.Describe(state)??"none";
                         Detail.AppendLine($"{t:F2} {i} {here.x:F2} {here.z:F2} {state.Speed:F2} {ticket} motion={state.Motion} blocked={state.BlockedSince>0} routed={state.Route!=null} yield={state.YieldSlot} trail={state.TrailUntil>Time.time} next={state.Door.NextProbe-Time.time:F2} command={team.HasDestination}");
                     }
@@ -159,6 +159,11 @@ namespace NOInfantry.Squads
             queue.Door(-3,-.6f,1.25f);queue.Door(4,1.5f,1.3f);
             var one=Pair("opposed-door",new Vector2(1,-21),new Vector2(-1,21),new Vector2(1,21),new Vector2(-1,-21));
             one.Door(0,.1f,crowd?.622f:1.18f);
+            if(Environment.GetCommandLineArgs().Contains("--infantry-opposed-alley"))
+            {
+                var deep=Pair("opposed-alley",new Vector2(0,-24),new Vector2(0,24),new Vector2(0,24),new Vector2(0,-24));
+                deep.Wall(-8.46f,0,16,24);deep.Wall(8.46f,0,16,24);
+            }
             Cluster(own,type,height);
             await UniTask.Delay(900);
             Physics.SyncTransforms();
@@ -180,6 +185,8 @@ namespace NOInfantry.Squads
                 Note($"{(pass?"PASS":"FAIL")} {c.Label} arrived={c.Arrived}/{c.Last.Length} t={c.Finished:F1} other={c.Gap:F3} own={c.TeamGap:F3} overlaps={c.Close} wall={c.Clipped} jumps={c.Jump}");
             }
             File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"door-passing.txt"),one.Detail.ToString());
+            foreach(var c in list)
+                if(c.Label=="opposed-alley")File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"alley-passing.txt"),c.Detail.ToString());
             Note($"Narrow openings: entered={DoorTraffic.Entered}, clear={DoorTraffic.Cleared}, released for replanning={DoorTraffic.Released}.");
             if(failures!=0)throw new InvalidOperationException(failures+" shared street checks failed.");
         }

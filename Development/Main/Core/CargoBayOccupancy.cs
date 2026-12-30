@@ -11,7 +11,8 @@ namespace NOInfantry.Squads
     // Unknown native cargo remains incompatible rather than guessing its location.
     internal static class CargoBayOccupancy
     {
-        [Flags] internal enum Bays { None=0, Front=1, Rear=2, Unknown=4, Port=8, Starboard=16 }
+        [Flags] internal enum Bays { None=0, Front=1, Rear=2, Unknown=4, Port=8, Starboard=16,
+            Shared=32, SharedFront=Shared|Front, SharedRear=Shared|Rear }
         internal static bool Native(HardpointSet set,WeaponMount mount)
         {
             if(set==null||mount==null||Catalog.InfantryMount(mount)||CargoConfiguration.Extra(set)||MercatorCompatibility.DropBay(set))return false;
@@ -30,7 +31,20 @@ namespace NOInfantry.Squads
             var mount=row.GetValue();
             if(!Native(set,mount))return false;
             if(!mount.Cargo)return true;
-            return row.TryGetUnitCargo(out var container)&&container.GetAmmoLoaded()>0;
+            return row.TryGetUnitCargo(out var container)&&container!=null&&container.GetCargoDefinitions()?.Count>0;
+        }
+
+        internal static Bays ForRows(Aircraft a,IEnumerable<WeaponSelector> rows)
+        {
+            Bays bays=Bays.None;
+            foreach(var row in rows)
+            {
+                if(!Native(row))continue;
+                var set=F.Get<HardpointSet>(row,"hardpointSet");
+                bays|=row.GetValue().Cargo&&row.TryGetUnitCargo(out var cargo)
+                    ?SharedCargo.Resolve(a,set,null,cargo.GetCargoDefinitions()):Bay(set);
+            }
+            return bays;
         }
 
         internal static Bays Bay(HardpointSet set)
@@ -78,18 +92,22 @@ namespace NOInfantry.Squads
                     if(slot.MountType!=MountType.Cargo||slot.CargoLoad?.CarriedUnits?.Count>0)
                         bays|=CompactAirTransport.Occupied(a,sets[i],slot.WeaponMount);
                 }
-                else if(Native(sets[i],slot))bays|=Bay(sets[i]);
+                else if(slot.MountType==MountType.Cargo&&selected==a.loadout&&SharedCargo.Emptied(sets[i]))continue;
+                else if(Native(sets[i],slot))bays|=slot.MountType==MountType.Cargo
+                    ?SharedCargo.Resolve(a,sets[i],slot.CargoLoad.CarriedUnits):Bay(sets[i]);
             }
             return bays;
         }
         internal static bool Supported(Bays bays)
-        {return bays==Bays.None||bays==Bays.Front||bays==Bays.Rear||bays==Bays.Port||bays==Bays.Starboard;}
+        {return bays==Bays.None||bays==Bays.Front||bays==Bays.Rear||bays==Bays.Port||bays==Bays.Starboard||
+            bays==Bays.SharedFront||bays==Bays.SharedRear;}
         internal static int MaxInfantry(Aircraft a,Bays bays)
         {
             int full=CargoConfiguration.Limit(a);
             var arranged=FieldCabin.Passengers(a);
             if(arranged!=null)return Mathf.Min(full,arranged.Count);
             if(bays==Bays.None)return full;
+            if(SharedCargo.Shared(bays))return Mathf.Min(full,SharedCargo.Seats(a,bays).Length);
             // The Super Ibis only uses its eight rear seats, even with no missile launcher.
             if(HelicopterTransport.Super(a.definition))return bays==Bays.Front?full:0;
             if(CompactAirTransport.Is(a.definition))return bays==Bays.Port||bays==Bays.Starboard?full/2:0;
@@ -131,6 +149,7 @@ namespace NOInfantry.Squads
             if(bays==Bays.None||HelicopterTransport.Super(a.definition)&&bays==Bays.Front)return slot;
             if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");
             if(bays==Bays.Port||bays==Bays.Starboard)return slot*2+(bays==Bays.Port?1:0);
+            if(SharedCargo.Shared(bays))return SharedCargo.ReservedSeat(a,slot);
             return SeatMap(a,bays)[slot];
         }
         internal static int Doors(Aircraft a)
@@ -140,6 +159,8 @@ namespace NOInfantry.Squads
             var bays=FieldCabin.HasLoad(a)||FieldCabin.RampBusy(a)?ForLoadout(a):NativeLoadout(a,a.loadout);
             if(FieldCabin.HasLoad(a))return FieldCabin.Passengers(a)?.Count>0?6:0;
             if(CompactAirTransport.Is(a.definition))return CompactAirTransport.Sides(a,bays);
+            if(bays==Bays.SharedFront)return 1;
+            if(bays==Bays.SharedRear)return 6;
             if(HelicopterTransport.RampOnly(a.definition))return bays==Bays.None||bays==Bays.Front?1:0;
             if(bays==Bays.Front)return 1; // free rear half: rear ramp
             if(bays==Bays.Rear)return DoorRouting.RearRampOnly(a.definition)?0:6; // free front: side doors
@@ -149,6 +170,8 @@ namespace NOInfantry.Squads
         internal static string Description(Bays bays)
         {
             if(bays==Bays.None)return "Full infantry cabin";
+            if(bays==Bays.SharedFront)return "Custom Cargo forward. Infantry use the rear ramp.";
+            if(bays==Bays.SharedRear)return "Custom Cargo aft. Infantry use the side doors.";
             if(bays==Bays.Port)return "Left bay occupied. Right-side seats and exit only.";
             if(bays==Bays.Starboard)return "Right bay occupied. Left-side seats and exit only.";
             if(bays==Bays.Front)return "Front native cargo: rear-half infantry, ramp only";

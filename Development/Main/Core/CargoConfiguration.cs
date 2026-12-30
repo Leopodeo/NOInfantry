@@ -137,6 +137,7 @@ namespace NOInfantry.Squads
     public sealed class InfantryCargoPanel : MonoBehaviour
     {
         private static InfantryCargoPanel active;
+        internal static bool Editing(Aircraft a)=>active!=null&&active.selector!=null&&active.Aircraft==a&&active.selector.isActiveAndEnabled;
         internal static bool IsOpen=>active!=null&&active.isActiveAndEnabled&&active.view!=null&&active.view.Root!=null&&active.view.Root.activeInHierarchy;
         private LoadoutSelector selector;
         private int[] counts,chuteCounts,resetCounts,resetChutes;
@@ -154,8 +155,7 @@ namespace NOInfantry.Squads
             return ParachutePlan.Capable(spec)||(!SupportTeams.GroundOnly(spec)&&!Motorbikes.Is(spec)&&Catalog.MountFor(index,true)!=Catalog.CargoMounts[index]);
         }
         private bool KarCarrier => Aircraft != null && KarTransport.Is(Aircraft.definition);
-        // A native front/rear bay selector can discard the currently selected
-        // infantry mounts without changing the quantity counters in this modal.
+        // The native cargo editor can change a bay without changing its mount.
         private string previousNativeCargoSignature="";
         internal bool RestoringDefaults;
         internal void Bind(LoadoutSelector value)
@@ -172,9 +172,56 @@ namespace NOInfantry.Squads
         }
         internal void SyncAppliedManifest()
         {
-            if(RestoringDefaults || pending && NativeSignature()==previousNativeCargoSignature)return;
-            if(NativeSignature()!=previousNativeCargoSignature&&(counts.Sum()>0||NativeInfantryCount()>0))ResetInfantry(true);
-            else SyncLoadedManifest();
+            if(RestoringDefaults||reconciling||selector==null||counts==null)return;
+            var signature=NativeSignature();
+            if(signature!=previousNativeCargoSignature)ReconcileCargo(signature);
+            else if(!pending)SyncLoadedManifest();
+        }
+        bool reconciling;
+        // Keep compatible selections in their original slots, including the
+        // parachute variant. Never rewrite a vehicle entry to make people fit.
+        private void ReconcileCargo(string signature)
+        {
+            if(reconciling)return;
+            reconciling=true;
+            try
+            {
+                previousNativeCargoSignature=signature;
+                resetCounts=resetChutes=null;
+                if(CargoRearmSafety.HasPassengers(Aircraft)){SyncLoadedManifest();return;}
+                int room=AvailableSeats(),used=0,removed=0;
+                var bays=Bays();
+                if(pending)
+                {
+                    for(int i=0;i<counts.Length;i++)
+                    {
+                        var spec=Catalog.Specs[i];
+                        int size=Motorbikes.Spaces(spec),keep=0;
+                        while(keep<counts[i]&&used+size<=room&&(!Motorbikes.Is(spec)||
+                            !SharedCargo.Shared(bays)&&Motorbikes.Fits(Aircraft,used,spec.Members.Length)))
+                        {used+=size;keep++;}
+                        removed+=counts[i]-keep;
+                        counts[i]=keep;chuteCounts[i]=Math.Min(keep,chuteCounts[i]);
+                    }
+                    if(removed>0)notice=removed+" squad(s) no longer fit.";
+                    RefreshView();return;
+                }
+                foreach(var row in Rows())
+                {
+                    int index=Catalog.MountIndex(row.GetValue(),out _);
+                    if(index<0)continue;
+                    var spec=Catalog.Specs[index];
+                    int size=Motorbikes.Spaces(spec);
+                    if(used+size<=room&&(!Motorbikes.Is(spec)||
+                        !SharedCargo.Shared(bays)&&Motorbikes.Fits(Aircraft,used,spec.Members.Length)))
+                    {used+=size;continue;}
+                    row.SetValue(null);removed++;
+                }
+                if(removed>0)AccessTools.Method(typeof(LoadoutSelector),"UpdateWeapons").Invoke(selector,new object[]{false});
+                notice=removed>0?removed+" squad(s) removed to fit the cargo.":"";
+                SyncLoadedManifest();
+            }
+            finally{reconciling=false;}
         }
         internal void SyncLoadedManifest()
         {
@@ -252,7 +299,8 @@ namespace NOInfantry.Squads
                 }
                 return busy;
             }
-            return CargoBayOccupancy.ForSelection(Rows().Where(CargoBayOccupancy.Native).Select(r=>new KeyValuePair<HardpointSet,WeaponMount>(F.Get<HardpointSet>(r,"hardpointSet"),r.GetValue())));}
+            return CargoBayOccupancy.ForRows(Aircraft,Rows());
+        }
         private void ChangeFieldCount(int kind,int count)
         {
             if(Aircraft==null||CargoRearmSafety.HasPassengers(Aircraft))return;
@@ -298,8 +346,13 @@ namespace NOInfantry.Squads
         }
         private string NativeSignature()
         {
-            string signature = string.Join("|",Rows().Where(CargoBayOccupancy.Native).Select(r=>
-                (F.Get<HardpointSet>(r,"hardpointSet").name??"")+":"+(r.GetValue().prefab==null?"mount":r.GetValue().prefab.name)).OrderBy(n=>n));
+            string signature = string.Join("|",Rows().Where(CargoBayOccupancy.Native).Select(r=>{
+                var value=r.GetValue();
+                var key=(F.Get<HardpointSet>(r,"hardpointSet").name??"")+":"+(value.prefab==null?"mount":value.prefab.name);
+                if(value.Cargo&&r.TryGetUnitCargo(out var container))
+                    key+=":"+string.Join(",",container.GetCargoDefinitions().Select(d=>d?.jsonKey));
+                return key;
+            }).OrderBy(n=>n));
             return KarCarrier ? SelectedKarSeats() + "|" + signature : signature;
         }
         private int SelectedKarSeats()
@@ -318,7 +371,6 @@ namespace NOInfantry.Squads
             return FieldCargoFit.PassengerCapacity(Aircraft,bays,guns);
         }
         private int SquadSlots(){return Rows().Count(r=>CargoConfiguration.Extra(F.Get<HardpointSet>(r,"hardpointSet")));}
-        private int NativeInfantryCount(){return Rows().Count(r=>Catalog.InfantryMount(r.GetValue()));}
         // Offer one-click recovery only until another edit, airframe change or close.
         private void ClearFromMenu()
         {
@@ -415,19 +467,10 @@ namespace NOInfantry.Squads
         {
             if(view==null)return;bool supported=Aircraft!=null&&Transport.Supported(Aircraft.definition);
             view.EntrySlot.gameObject.SetActive(supported);if(!supported){view.Root.SetActive(false);return;}
-            // The native front/rear cargo selectors are independent of the
-            // custom squad-count editor. If selecting them makes infantry
-            // incompatible, clear both the actual mounts and our stale counts.
-            string signature=NativeSignature();
-            // Retain v0.6.9's reset-on-changing-native-cargo rule, but after
-            // the reset allow the user to add infantry to the EMPTY cabin half.
-            if(signature!=previousNativeCargoSignature)
-            {
-                resetCounts=resetChutes=null;
-                if(counts.Sum()>0||NativeInfantryCount()>0)ResetInfantry(true);
-                else RefreshView();
+            if(!RestoringDefaults&&!reconciling){
+                string signature=NativeSignature();
+                if(signature!=previousNativeCargoSignature)ReconcileCargo(signature);
             }
-            previousNativeCargoSignature=signature;
             if(view.Root.activeSelf&&Time.unscaledTime>=nextLockPoll)
             {
                 nextLockPoll=Time.unscaledTime+.4f;

@@ -16,7 +16,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.32";
+        public const string Version = "0.9.33";
         internal static ConfigEntry<bool> CabinDefenseEnabled;
         internal static ConfigEntry<float> CabinDefenseRadius;
         public const string VisualsVersion = "0.8.35";

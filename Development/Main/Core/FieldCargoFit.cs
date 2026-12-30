@@ -109,6 +109,8 @@ namespace NOInfantry.Squads
             var kinds = Enumerable.Range(0, 4).Where(kind => (internalMask & 1 << kind) != 0)
                 .SelectMany(kind => Enumerable.Repeat(kind, counts[kind])).ToArray();
             if (kinds.Length == 0) return true;
+            if (SharedCargo.Shared(native))
+            {reason="Internal emplacements need a clear cargo hold. Use sling load or remove the vehicle.";return false;}
             if (!Supported(aircraft)) { reason = "This aircraft has no supported internal gun ramp."; return false; }
             if ((native & (CargoBayOccupancy.Bays.Rear | CargoBayOccupancy.Bays.Unknown)) != 0)
             { reason = "Clear the native rear cargo bay before carrying a gun."; return false; }

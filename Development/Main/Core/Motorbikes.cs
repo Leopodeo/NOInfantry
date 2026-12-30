@@ -28,6 +28,7 @@ namespace NOInfantry.Squads
             try
             {
                 var layout=Cabin.For(a);var bays=CargoBayOccupancy.ForLoadout(a);
+                if(SharedCargo.Shared(bays))return false;
                 for(int rank=0;rank<count;rank++)
                 {
                     var p=Seat(a,Catalog.Specs[15],Slot(Catalog.Specs[15],first,rank));

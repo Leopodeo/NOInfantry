@@ -115,6 +115,12 @@ namespace NOInfantry.Squads
             bool observeAir=Environment.GetCommandLineArgs().Contains("--infantry-air-delivery");
             bool reprisal=observeAir||Environment.GetCommandLineArgs().Contains("--infantry-reprisal413");
             var json=File.ReadAllText(path);
+            if(Environment.GetCommandLineArgs().Contains("--infantry-alley"))
+            {
+                var test=Newtonsoft.Json.Linq.JObject.Parse(json);
+                test["MapKey"]["Path"]="Terrain_naval";
+                json=test.ToString();
+            }
             if(maris)
             {
                 var world=Newtonsoft.Json.Linq.JObject.Parse(json);
@@ -253,6 +259,8 @@ namespace NOInfantry.Squads
                 {await UrbanShelterChecks716.Run(own,other);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-house032"))
                 {await BuildingAccessChecks032.Run(own);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-alley"))
+                {await WalkerMissionChecks.Alleys(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-street032"))
                 {await StreetChecks032.Run(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-door-gunners"))

@@ -19,15 +19,26 @@ namespace NOInfantry.Squads
         {
             foreach(var squad in NOInfantry.Squads.Squad.Live)
             {
-                if(squad==null||squad.Vehicle.disabled||squad.Mode!=SquadMode.Carried)continue;
+                if(squad==null||!squad.Vehicle||squad.Vehicle.disabled||squad.Mode!=SquadMode.Carried)continue;
                 Unit unit;if(!new PersistentID{Id=squad.CarrierId}.TryGetUnit(out unit))continue;
-                var carrier=unit as Aircraft;if(carrier==null||carrier.weaponManager==null||carrier.weaponStations.Count>=250)continue;
+                var carrier=unit as Aircraft;if(carrier==null||carrier.disabled||carrier.weaponManager==null)continue;
+                RecoveredCargo slot=null;
                 foreach(var old in carrier.GetComponentsInChildren<RecoveredCargo>(true))
-                    if(old.Squad==squad&&!carrier.weaponStations.Contains(old.Station))UnityEngine.Object.Destroy(old.gameObject);
-                var slot=carrier.GetComponentsInChildren<RecoveredCargo>(true).FirstOrDefault(c=>c.Squad==squad&&carrier.weaponStations.Contains(c.Station));
-                if(slot!=null)continue;
-                var hp=carrier.weaponManager.hardpointSets.Where(s=>s.weaponOptions.Any(m=>m!=null&&(m.Cargo||m.Troops))).SelectMany(s=>s.hardpoints).FirstOrDefault();
-                if(hp==null||hp.part==null||hp.part.IsDetached())continue;
+                {
+                    if(!old||old.Squad!=squad)continue;
+                    if(old.Station!=null&&carrier.weaponStations.Contains(old.Station))slot=old;
+                    else UnityEngine.Object.Destroy(old.gameObject);
+                }
+                if(slot!=null){slot.Update();continue;}
+                if(carrier.weaponStations.Count>=250)continue;
+                // Empty aircraft need no mounted payload. Prefer an intact troop
+                // anchor, even when the airframe has no stock cargo hardpoint.
+                var hp=carrier.weaponManager.hardpointSets
+                    .Where(s=>s?.hardpoints!=null&&(CargoConfiguration.Extra(s)||
+                        s.weaponOptions!=null&&s.weaponOptions.Any(m=>m!=null&&(m.Cargo||m.Troops))))
+                    .OrderByDescending(CargoConfiguration.Extra)
+                    .SelectMany(s=>s.hardpoints).FirstOrDefault(p=>p?.part!=null&&!p.part.IsDetached());
+                if(hp==null)continue;
                 var go=new GameObject("Recovered squad cargo "+squad.Vehicle.persistentID.Id);go.transform.SetParent(carrier.transform,false);
                 slot=go.AddComponent<RecoveredCargo>();slot.Squad=squad;slot.Carrier=carrier;slot.ammo=1;slot.Rearmable=false;
                 var mount=Catalog.MountFor(squad.SpecIndex,squad.OptionalParachutes);slot.info=UnityEngine.Object.Instantiate(mount.prefab.GetComponent<MountedUnit>().info);
@@ -39,16 +50,19 @@ namespace NOInfantry.Squads
                 carrier.RegisterWeaponStation(station);station.RegisterWeapon(slot,carrier,mount,hp);
                 station.TypeLookup=new Dictionary<UnitDefinition,OpportunityThreat>();station.Number=(byte)(carrier.weaponStations.Count-1);
                 station.AccountAmmo();
-                if(F.Get<WeaponStation>(carrier.weaponManager,"currentWeaponStation")==null)carrier.weaponManager.SetActiveStation(station.Number);
-                F.Get<Action>(carrier.weaponManager,"OnWeaponsLoaded")?.Invoke();
+                CargoSelectionRefresh.Boarded(carrier,station);
                 Plugin.Log.LogInfo("Registered native survivor cargo selector: carrier="+squad.CarrierId+", squad="+squad.Vehicle.persistentID.Id+", alive="+squad.AliveCount);
             }
         }
         private void Update()
         {
             int value=Available?1:0;if(ammo==value)return;ammo=value;
-            if(Station!=null){Station.AccountAmmo();Station.Updated();}CargoSelectionRefresh.Request(Carrier);
+            if(Station==null||!Carrier||!Carrier.weaponStations.Contains(Station))return;
+            Station.AccountAmmo();Station.Updated();
+            if(value>0)CargoSelectionRefresh.Boarded(Carrier,Station);
+            else CargoSelectionRefresh.Request(Carrier);
         }
+        public override int GetFullAmmo(){return 1;}
         public override void Fire(Unit owner,Unit target,Vector3 velocity,WeaponStation station,GlobalPosition aimpoint)
         {
             MenuFlightSafety.ArmFor(owner);

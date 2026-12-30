@@ -1,16 +1,12 @@
-# NOInfantry 0.9.32 and BattleSpace 0.11.0
+# NOInfantry 0.9.33 and BattleSpace 0.11.0
 
-## AH-90 Super Ibis hotfix 1
+## Aircraft, cargo and movement
 
-Install the **Complete ZIP** with the separate SolFaith Super Ibis 1.0.0 aircraft. The aircraft is optional and is not bundled. This Windows build includes BattleSpace 0.11.0 and requires BepInEx 5 and Blueprinter. It was tested with Nuclear Option 0.35.4 and Blueprinter 2.2.2.
-
-- Clear stock troops from the Infantry Bay and use **INF CARGO** for up to eight soldiers.
-- Leave the missile bay empty for side-door pickup, dismounts and dual fast ropes. With a launcher fitted, use the rear ramp for ground operations and fast roping.
-- Select **Motorbike Patrol (2)** for two riders. They use all eight spaces and require the rear ramp on the ground.
-
-**Multiplayer** — The DLL still reports 0.9.32. Match this exact hotfix on every peer because the squad catalogue changed. Multiplayer has not been tested with this hotfix.
-
-**Verification** — Five scripted offline scenarios passed, including both rope paths, pickup and redeployment, and mounted movement. One run logged a radar lookup exception in the game’s FireControl.SearchForRadar and FactionHQ.TryGetRadar. The same trace appeared during a 0.9.30 test. The triggering unit remains unknown. This hotfix leaves radar behavior unchanged.
+- The separate SolFaith AH-90 Super Ibis 1.0.0 mod supports eight infantry. Clear stock troops from Infantry Bay first. With an empty missile bay use the side doors or dual fast ropes. With a rotary launcher use the rear ramp, including for rope deployment. Motorbike Patrol (2) uses all eight spaces and the rear ramp for ground loading and unloading.
+- Use Custom Cargo for vehicles and Infantry Cargo for squads in either order. The Ibis and Tarantula keep the back of a mixed hold for vehicles, leaving side access for soldiers. The Mercator places vehicles forward and uses the rear ramp for infantry. Capacity, access and clearance still apply.
+- Changing vehicles keeps compatible squads and parachute kits. Empty Custom Cargo stays editable without taking a cockpit selector slot. A recovered squad can appear in the cockpit without displacing a selected usable weapon.
+- Infantry move through narrow passages with revised door traffic and step handling.
+- Match NOInfantry 0.9.33 and BattleSpace 0.11.0 across the lobby. Replace earlier 0.9.32 builds, including Hotfix 1. The Super Ibis aircraft itself is an optional separate download.
 
 ## Command menu and platoons
 
@@ -46,4 +42,4 @@ Press **Q** once for a cursor. Hover over a category, then click an action. **Ri
 
 ## Compatibility
 
-Use the paired core and add-on on all participating machines. BattleSpace remains optional and uses the installed NOInfantry assembly. It includes no second infantry core. The 0.9.31 core passed a separate assembly reference check. Features that require changed core behavior, including the transport flight profile, garrison firing and building progress, need 0.9.32.
+Use the paired core and add-on on all participating machines. BattleSpace remains optional and uses the installed NOInfantry assembly. It includes no second infantry core. The 0.9.31 core passed a separate assembly reference check. Features that require changed core behavior, including the transport flight profile, garrison firing and building progress, need 0.9.33.

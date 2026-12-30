@@ -40,7 +40,8 @@ namespace NOInfantry.Squads
             float pace=clip=="Run"?1f:Mathf.InverseLerp(1.8f,3.8f,speed);
             float load=weight*(cabin?.59f:1f);
             float step=phase*Mathf.PI*2;
-            float swing=Mathf.Sin(step), transfer=Mathf.Cos(step);
+            // Scale only the walk's lateral hip shift and hip/chest roll.
+            float swing=Mathf.Sin(step)*(clip=="Walk" ? .4f : 1f), transfer=Mathf.Cos(step);
             float doubleSupport=Mathf.Cos(step*2);
             float bank=Mathf.Clamp(turn/Mathf.Max(.014f,Time.deltaTime)*-.028f,-4f,4f);
             turnLean=Mathf.Lerp(turnLean,bank,1f-Mathf.Exp(-7*Time.deltaTime));
