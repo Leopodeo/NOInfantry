@@ -424,11 +424,11 @@ namespace NOInfantry.Squads
             // Neither cursor movement, stick drift nor WASD can take it off.
             if(l.ParkBrake){l.Park();return;}
             x.Turn=x.Throttle=0;x.Brake=false;
-            if(l.Helm&&!locked&&(!console||reaching))
+            if(l.Helm&&!suspended)
             {
                 // Map confirm (pad A) and cursor movement must never take
-                // the wheel away from the AI. Keyboard driving stays live.
-                var stick=map||console||overlayPointer?Vector2.zero:VcsPad.Move;
+                // the wheel away from the AI. WASD stays live through F zoom and focus.
+                var stick=map||blocked?Vector2.zero:VcsPad.Move;
                 x.Turn=Mathf.Clamp((Held(KeyCode.D)?1:0)-(Held(KeyCode.A)?1:0)+stick.x,-1,1);
                 x.Throttle=Mathf.Clamp((Held(KeyCode.W)?1:0)-(Held(KeyCode.S)?1:0)+stick.y,-1,1);
                 if(Handling(l.Ground))
@@ -436,7 +436,7 @@ namespace NOInfantry.Squads
                     x.Turn=x.Throttle=0;x.Brake=true;
                     return;
                 }
-                x.Brake=Held(KeyCode.Space)&&!SpaceFireMode||!map&&!console&&VcsPad.Jump;
+                x.Brake=!locked&&(!console||reaching)&&Held(KeyCode.Space)&&!SpaceFireMode||!map&&!console&&!locked&&VcsPad.Jump;
                 if(x.Moving)x.AutoDrive=false;
             }
             else if(l.Manual)x.Brake=true;

@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
         }
     }
 
-    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.11.0")]
+    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.11.1")]
     [BepInProcess("NuclearOption.exe")]
     [BepInDependency("leo.no.infantry","0.9.22")]
     public sealed class Vcs : BaseUnityPlugin
@@ -128,7 +128,7 @@ namespace NOInfantry.Squads
                 ready=true;
                 if(!Application.isBatchMode && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
                     VcsAtlasPixels.Warm();
-                Logger.LogInfo("NOInfantry: BattleSpace 0.11.0 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
+                Logger.LogInfo("NOInfantry: BattleSpace 0.11.1 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
             }
             catch(Exception e)
             {

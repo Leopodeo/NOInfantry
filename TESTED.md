@@ -1,5 +1,11 @@
 # BattleSpace release checks
 
+## BattleSpace 0.11.1 with NOInfantry 0.9.33
+
+Both DLLs reproduced from the source archive. The packaged build passed the private host/client ManualCrew scenario (84 steps) and the separate Focus scenario (9 steps). Simulated W and S produced forward and reverse throttle, A and D produced left and right steering with the cabin display focused. The reported public lobby version warning was not reproduced in these tests.
+
+## Previous release
+
 NOInfantry 0.9.33 and BattleSpace 0.11.0 for Nuclear Option 0.35.4 (27635720) on Windows. The Complete ZIP includes AMMDD 0.6.12. Blueprinter 2.2.2 was installed separately.
 
 ## Packaged release

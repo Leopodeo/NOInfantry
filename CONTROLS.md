@@ -1,5 +1,11 @@
 # NOInfantry: BattleSpace | Quick reference
 
+## BattleSpace 0.11.1
+
+Drivers and commanders with driving authority can use WASD while focusing the cabin display with F, including during zoom transitions. Parking brake, seat ownership and text input protections still apply.
+
+For multiplayer, install this same Complete package on the host and all clients, then restart the game. Check for **NOInfantry 0.9.33** and **BattleSpace 0.11.1**. If the lobby asks for 0.9.32, check the host's loaded core and remove duplicate or old installations. The 0.9.33 core is unchanged.
+
 ## Start with Q
 
 Open **Q** on foot, in a vehicle, aboard a transport, or on the tactical map. Q releases the mouse until the menu closes. Hover over or click a category, then click a command. You do not need Alt. Hovering briefly explains unfamiliar or disabled choices. **Right click** or **Q** closes the menu or cancels a point order. **Tab** cycles Orders, Platoon and Controls inside it. Use arrows to move between columns and entries, then **Enter** to choose. The wheel browses long lists.

@@ -1,4 +1,18 @@
-# NOInfantry 0.9.32 and BattleSpace 0.11.0
+# NOInfantry 0.9.33 and BattleSpace 0.11.1
+
+## BattleSpace 0.11.1
+
+Drivers and commanders with driving authority can use WASD while focusing the cabin display with F, including during zoom transitions. Parking brake, seat ownership and text input protections still apply.
+
+For multiplayer, install this same Complete package on the host and all clients, then restart the game. Check for **NOInfantry 0.9.33** and **BattleSpace 0.11.1**. If the lobby asks for 0.9.32, check the host's loaded core and remove duplicate or old installations. The 0.9.33 core is unchanged.
+
+## Aircraft, cargo and movement
+
+- The separate SolFaith AH-90 Super Ibis 1.0.0 mod supports eight infantry. Clear stock troops from Infantry Bay first. With an empty missile bay use the side doors or dual fast ropes. With a rotary launcher use the rear ramp, including for rope deployment. Motorbike Patrol (2) uses all eight spaces and the rear ramp for ground loading and unloading.
+- Use Custom Cargo for vehicles and Infantry Cargo for squads in either order. The Ibis and Tarantula keep the back of a mixed hold for vehicles, leaving side access for soldiers. The Mercator places vehicles forward and uses the rear ramp for infantry. Capacity, access and clearance still apply.
+- Changing vehicles keeps compatible squads and parachute kits. Empty Custom Cargo stays editable without taking a cockpit selector slot. A recovered squad can appear in the cockpit without displacing a selected usable weapon.
+- Infantry move through narrow passages with revised door traffic and step handling.
+- Match NOInfantry 0.9.33 and BattleSpace 0.11.1 across the lobby. Replace earlier 0.9.32 builds, including Hotfix 1. The Super Ibis aircraft itself is an optional separate download.
 
 ## Command menu and platoons
 
@@ -34,4 +48,4 @@ Press **Q** once for a cursor. Hover over a category, then click an action. **Ri
 
 ## Compatibility
 
-Use the paired core and add-on on all participating machines. BattleSpace remains optional and uses the installed NOInfantry assembly. It includes no second infantry core. The 0.9.31 core passed a separate assembly reference check. Features that require changed core behavior, including the transport flight profile, garrison firing and building progress, need 0.9.32.
+Use the paired core and add-on on all participating machines. BattleSpace remains optional and uses the installed NOInfantry assembly. It includes no second infantry core. The 0.9.31 core passed a separate assembly reference check. Features that require changed core behavior, including the transport flight profile, garrison firing and building progress, need 0.9.33.

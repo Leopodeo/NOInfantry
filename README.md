@@ -1,14 +1,20 @@
 # NOInfantry: BattleSpace
 
-**Nuclear Option 0.35.4 Â· Early Access Â· 0.9.33**
+**Nuclear Option 0.35.4 · Early Access · 0.9.33**
 
-Fly troops into a contested airfield, take control of a soldier and bring the survivors home. The optional **BattleSpace 0.11.0** expansion is included. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
+Fly troops into a contested airfield, take control of a soldier and bring the survivors home. The optional **BattleSpace 0.11.1** expansion is included. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.33 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33/NOInfantry-0.9.33-Complete.zip)** Â· [Installation](#installation) Â· [Player guide](#player-guide) Â· [Multiplayer](#multiplayer) Â· [Source code](#source-code) Â· [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.33 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33-bs0.11.1/NOInfantry-0.9.33-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.2. For this release use the Complete download above.
 
 > **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
+
+## BattleSpace 0.11.1
+
+Drivers and commanders with driving authority can use WASD while focusing the cabin display with F, including during zoom transitions. Parking brake, seat ownership and text input protections still apply.
+
+For multiplayer, install this same Complete package on the host and all clients, then restart the game. Check for **NOInfantry 0.9.33** and **BattleSpace 0.11.1**. If the lobby asks for 0.9.32, check the host's loaded core and remove duplicate or old installations. The 0.9.33 core is unchanged.
 
 ## BattleSpace
 
@@ -16,7 +22,7 @@ Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases
 
 BattleSpace is included and starts off on a fresh install. Choose **Activate** in the startup gallery and restart Nuclear Option once. Choose **Not now** for standard NOInfantry or **Don’t ask again** to hide the gallery. You can always reopen it above **Singleplayer**. Existing players keep their saved preference. On the tactical map press **E** on a friendly squad or **J** on a vehicle. Press **Q** for commands, platoons and the controls for your role. **F9** returns control to AI. The infantry simulation also works with BattleSpace turned off.
 
-[First steps](START-HERE.md) Â· [Controls](CONTROLS.md) Â· [Patch notes](PATCH-NOTES.md) Â· [Test coverage](TESTED.md)
+[First steps](START-HERE.md) · [Controls](CONTROLS.md) · [Patch notes](PATCH-NOTES.md) · [Test coverage](TESTED.md)
 
 | Infantry and optics | Artillery station |
 | --- | --- |
@@ -24,7 +30,7 @@ BattleSpace is included and starts off on a fresh install. Choose **Activate** i
 | **First-person command** | **Platoon orders** |
 | ![Infantry view](images/Infantry-01-Field.png) | ![Vehicle spacing](images/Orders-05-Spacing.png) |
 
-Form a platoon in **Infantry â†’ Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q â†’ Platoon** to change formation and spacing or take another seat. Multiplayer crews should match both plugins and activation. Keyboard and mouse recommended while controller coverage is partial.
+Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Multiplayer crews should match both plugins and activation. Keyboard and mouse recommended while controller coverage is partial.
 
 ## Aircraft, cargo and movement
 
@@ -32,7 +38,7 @@ Form a platoon in **Infantry â†’ Armour**. Choose the lead, select **Join A
 - Use Custom Cargo for vehicles and Infantry Cargo for squads in either order. The Ibis and Tarantula keep the back of a mixed hold for vehicles, leaving side access for soldiers. The Mercator places vehicles forward and uses the rear ramp for infantry. Capacity, access and clearance still apply.
 - Changing vehicles keeps compatible squads and parachute kits. Empty Custom Cargo stays editable without taking a cockpit selector slot. A recovered squad can appear in the cockpit without displacing a selected usable weapon.
 - Infantry move through narrow passages with revised door traffic and step handling.
-- Match NOInfantry 0.9.33 and BattleSpace 0.11.0 across the lobby. Replace earlier 0.9.32 builds, including Hotfix 1. The Super Ibis aircraft itself is an optional separate download.
+- Match NOInfantry 0.9.33 and BattleSpace 0.11.1 across the lobby. Replace earlier 0.9.32 builds, including Hotfix 1. The Super Ibis aircraft itself is an optional separate download.
 
 ## GREEN SMOKE | NOInfantry cinematic trailer
 
@@ -57,7 +63,7 @@ Form a platoon in **Infantry â†’ Armour**. Choose the lead, select **Join A
 
 ### Aircraft transport and deployment
 
-Troops follow the moving cabin floor, round corners between seats and aisles, and keep the aircraftâ€™s bank briefly as they jump.
+Troops follow the moving cabin floor, round corners between seats and aisles, and keep the aircraft’s bank briefly as they jump.
 
 Load troops through **INF CARGO**. Soldiers board, take their seats and leave through the available doors or ramp. Depending on the aircraft and squad, you can land and unload, fast-rope from a hover or deliver troops by parachute. Airborne teams support HALO and HAHO jumps.
 
@@ -103,11 +109,11 @@ The Behemoth, Super Ibis and VL-85 support rear-ramp boarding and dismounts only
 
 ### Flight deck and airfield crews
 
-On Annex and Hyperion, watch the directorâ€™s illuminated batons as you line up. Crossed batons mean hold. When the lane is clear and the aircraft is ready, the director gives a single launch signal. An obstructed recovery lane can trigger a wave-off. Helicopter crews give separate alignment, hover, descent and lift-off cues, including on Shardâ€™s stern pad. The pilot controls the aircraft.
+On Annex and Hyperion, watch the director’s illuminated batons as you line up. Crossed batons mean hold. When the lane is clear and the aircraft is ready, the director gives a single launch signal. An obstructed recovery lane can trigger a wave-off. Helicopter crews give separate alignment, hover, descent and lift-off cues, including on Shard’s stern pad. The pilot controls the aircraft.
 
 Look for fuel hoses, moving ammunition loaders, wheel chocks and maintenance inspections. Crews react to rotor wash, jet blast and emergencies. Cursor has a work group beside the lift. Annex, Argus and Hyperion have balcony lookouts, and Surf has two crew below the AA mount.
 
-Airfield teams work around hangars, shelters and depots. Custom aircraft spawn points can also get a team when space permits. Adjacent stands reserve space for staff and equipment. All personnel and equipment are visual only and servicing follows the gameâ€™s normal rules.
+Airfield teams work around hangars, shelters and depots. Custom aircraft spawn points can also get a team when space permits. Adjacent stands reserve space for staff and equipment. All personnel and equipment are visual only and servicing follows the game’s normal rules.
 
 ### Built-in missions
 
@@ -117,7 +123,7 @@ Airfield teams work around hangars, shelters and depots. Custom aircraft spawn p
 
 You control squads as a pilot or commander. The AI moves individual soldiers, operates their equipment and handles boarding. Use the squad roster to track survivors and the aircraft manifest to see who's aboard.
 
-[Transport a squad](#start-here-transport-a-squad-for-the-first-time) Â· [Landing zones](#airborne-deployment-and-landing-zones-lzs) Â· [Airfield defence](#airfield-defence-and-visibility) Â· [Field Spotters](#field-spotters-and-indirect-fire) Â· [Audio and animation](#audio-and-animation)
+[Transport a squad](#start-here-transport-a-squad-for-the-first-time) · [Landing zones](#airborne-deployment-and-landing-zones-lzs) · [Airfield defence](#airfield-defence-and-visibility) · [Field Spotters](#field-spotters-and-indirect-fire) · [Audio and animation](#audio-and-animation)
 
 ### Start here: transport a squad for the first time
 
@@ -217,7 +223,7 @@ The INF tab, F6 and F7 work with the same game state. You can load squads in the
 
 ### Automatic door gunners
 
-Lower the gear near reported enemies with infantry aboard. A hit or missile warning can also ready the cabin. Passengers need a valid hostile contact and a clear shot through an open exit. Raise the gear to end automatic duty. The host can adjust **F1 â†’ NO Infantry â†’ Transport â†’ Automatic door gunners** and the **Door gunner alert range** (800 m by default).
+Lower the gear near reported enemies with infantry aboard. A hit or missile warning can also ready the cabin. Passengers need a valid hostile contact and a clear shot through an open exit. Raise the gear to end automatic duty. The host can adjust **F1 → NO Infantry → Transport → Automatic door gunners** and the **Door gunner alert range** (800 m by default).
 
 The Ibis and Tarantula can use one gunner on each side and two on the ramp. The Wild Vepr uses the port hatch and the Vandal uses separate passenger bays. Cargo can block a station. Boarding, deployment, rescue transfers and occupied compatible VCS stations take priority.
 
@@ -239,7 +245,7 @@ Once all survivors have landed and finished their landing animations, the squad 
 
 ### Airfield defence and visibility
 
-Faction-owned, capturable airfields can start with infantry beside approach roads and inside the perimeter. Larger fields can receive more defenders. Under **F1 â†’ Airbase infantry**, the host can adjust garrison density, set limits or disable automatic placement. The default limits are eight squads per field and 48 across the mission.
+Faction-owned, capturable airfields can start with infantry beside approach roads and inside the perimeter. Larger fields can receive more defenders. Under **F1 → Airbase infantry**, the host can adjust garrison density, set limits or disable automatic placement. The default limits are eight squads per field and 48 across the mission.
 
 Infantry observers have twice their usual optical range against exposed enemy infantry. That multiplier applies only when both the observer and the target are infantry.
 
@@ -248,7 +254,7 @@ Infantry observers have twice their usual optical range against exposed enemy in
 | Regular squads, including recon, snipers and airborne teams | 1,200 m | 2,000 m total |
 | Special Forces and Field Spotters | 400 m | 900 m total |
 
-These values describe how visible a squad is. Actual detection depends on line of sight, magnification and the observer's sensors. **F1 â†’ Visibility** controls the infantry spotting multiplier, the Special Forces visibility factor and the Field Spotter radius.
+These values describe how visible a squad is. Actual detection depends on line of sight, magnification and the observer's sensors. **F1 → Visibility** controls the infantry spotting multiplier, the Special Forces visibility factor and the Field Spotter radius.
 
 ### Field Spotters and indirect fire
 
@@ -270,7 +276,7 @@ Give the squad a move order as usual. Individual soldiers can pass on different 
 
 With automatic shelter enabled, soldiers can occupy a building while others take cover outside. Solid buildings use assigned interior positions. A soldier may cross a clear section of wall during entry or exit. If the way out is blocked, the group can try another opening while retaining its orders.
 
-While the building stands, the percentage of its full health lost in a hit sets each occupantâ€™s injury chance and damage. A 10% loss gives each occupant a 10% chance of losing 10 HP. Injury is capped at 75 HP per hit. Collapse deals 75â€“150 damage to each soldier still inside. Survivors keep their squad. Direct hits and explosions can cause additional damage.
+While the building stands, the percentage of its full health lost in a hit sets each occupant’s injury chance and damage. A 10% loss gives each occupant a 10% chance of losing 10 HP. Injury is capped at 75 HP per hit. Collapse deals 75–150 damage to each soldier still inside. Survivors keep their squad. Direct hits and explosions can cause additional damage.
 
 ### Reconnaissance drones and ground launchers
 
@@ -280,15 +286,15 @@ Mission creators can also choose **MSV Drone Launcher** variants. Strike and Rec
 
 Reconnaissance drones share search assignments so nearby launchers can investigate different lost contacts. Strike launchers normally assign one drone per target. Air defences, high-value targets and especially durable targets can receive two.
 
-**F1 â†’ AI â†’ AI reconnaissance drones** lets AI pilots equip a spare compatible station and investigate lost ground and naval contacts. It is enabled by default. Player aircraft and bulk pallets stay under manual control.
+**F1 → AI → AI reconnaissance drones** lets AI pilots equip a spare compatible station and investigate lost ground and naval contacts. It is enabled by default. Player aircraft and bulk pallets stay under manual control.
 
 ### Ground vehicles, engineers, logistics and rescue
 
-- **Ground transport** â€” Select an APC or IFV to inspect its passengers or give a dismount order. Select the dismounted squad to request boarding. With PlayableVehicles installed, you can also use its deploy/gear control or the supported radial menu.
-- **Engineers** â€” Select an engineer squad and open **Build** in INF or F7. Choose a project, check its supply cost and construction time, then follow the placement prompt.
-- **Grasshopper** â€” With a supply glider equipped, use **Mark Supply Drop** in INF to choose a delivery point. **Clear Drop Point** removes the destination. The aircraft cargo screen tracks supplies separately from passengers.
-- **AI resupply** â€” AI deliveries can meet moving units ahead on their route. AI ammunition caches expire after 20 in-game minutes without a withdrawal. Taking supplies resets the timer. Refilling alone does not. Player-built caches have no inactivity timer.
-- **Rescue** â€” Compatible teams can recover downed pilots. Check the F6 manifest for rescued pilots aboard and use the return option at a friendly base. External extraction requires a compatible hover transport.
+- **Ground transport** — Select an APC or IFV to inspect its passengers or give a dismount order. Select the dismounted squad to request boarding. With PlayableVehicles installed, you can also use its deploy/gear control or the supported radial menu.
+- **Engineers** — Select an engineer squad and open **Build** in INF or F7. Choose a project, check its supply cost and construction time, then follow the placement prompt.
+- **Grasshopper** — With a supply glider equipped, use **Mark Supply Drop** in INF to choose a delivery point. **Clear Drop Point** removes the destination. The aircraft cargo screen tracks supplies separately from passengers.
+- **AI resupply** — AI deliveries can meet moving units ahead on their route. AI ammunition caches expire after 20 in-game minutes without a withdrawal. Taking supplies resets the timer. Refilling alone does not. Player-built caches have no inactivity timer.
+- **Rescue** — Compatible teams can recover downed pilots. Check the F6 manifest for rescued pilots aboard and use the return option at a friendly base. External extraction requires a compatible hover transport.
 
 | Ground transport | Field construction |
 | --- | --- |
@@ -298,7 +304,7 @@ Reconnaissance drones share search assignments so nearby launchers can investiga
 
 Search the Infantry category for **Solo** to place a single soldier. The 11 roles cover rifles, machine guns, automatic rifles, RPGs, guided AT, air defence, scouting, mortars, sniping, grenades and demolition. These units also have cargo entries.
 
-The **Heavy Sniper Team** pairs a shooter with a spotter. **Solo Sniper** deploys the shooter alone. Both use a 20 mm anti-materiel rifle with a 3,100 m range. Under **F1 â†’ Combat Balance**, the magazine count includes the loaded magazine. The default is six magazines of three rounds each.
+The **Heavy Sniper Team** pairs a shooter with a spotter. **Solo Sniper** deploys the shooter alone. Both use a 20 mm anti-materiel rifle with a 3,100 m range. Under **F1 → Combat Balance**, the magazine count includes the loaded magazine. The default is six magazines of three rounds each.
 
 The mod adds supported infantry and equipment types to the mission editor. Select their unit entries, assign a faction and initial location, and use the game's existing objective and waypoint tools. Compatible aircraft can have infantry cargo configured through their loadout screen. Airborne teams and supported editor options can use landing-zone plans.
 
@@ -311,9 +317,9 @@ If your mission uses NO Editor Tools or custom audio, declare the matching requi
 
 ### Audio and animation
 
-Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 481 calls and reactions, including exits, landings, contact, injuries and rescues. The sound bank also includes 127 effects. With Configuration Manager installed, use **F1 â†’ Audio** to balance voices, fabric, footsteps, equipment, gunfire and reflections.
+Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 481 calls and reactions, including exits, landings, contact, injuries and rescues. The sound bank also includes 127 effects. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, footsteps, equipment, gunfire and reflections.
 
-**F1 â†’ Visuals â†’ Native Ibis heads** changes the head model for newly created soldiers. Walking animations remain visible out to **5 km** by default. Distant soldiers use simpler movement, firing and reload animations. Zooming in restores detailed hand placement, recoil and footwork. You can shorten the walking animation distance in F1 for large missions.
+**F1 → Visuals → Native Ibis heads** changes the head model for newly created soldiers. Walking animations remain visible out to **5 km** by default. Distant soldiers use simpler movement, firing and reload animations. Zooming in restores detailed hand placement, recoil and footwork. You can shorten the walking animation distance in F1 for large missions.
 
 ### Multiplayer
 
@@ -326,14 +332,14 @@ Use matching game and mod versions across the session. The host sets passenger l
 
 ## Source code
 
-[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33/NOInfantry-0.9.33-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33-bs0.11.1/NOInfantry-0.9.33-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.2 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.33 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33/NOInfantry-0.9.33-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.33 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.33-bs0.11.1/NOInfantry-0.9.33-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
@@ -361,7 +367,7 @@ KAR 1.1.2 is optional. Supported AFV8 and Linebreaker loadouts accept infantry. 
 
 For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log`.
 
-On the tactical map, open **INF â†’ Orders** or **INF â†’ Support**. **Export LOG** saves a diagnostic report. For stutters, choose **Trace 30 s** while the problem is happening. **Stop trace** ends the recording early. Look in the mod's **Diagnostics** folder for the files.
+On the tactical map, open **INF → Orders** or **INF → Support**. **Export LOG** saves a diagnostic report. For stutters, choose **Trace 30 s** while the problem is happening. **Stop trace** ends the recording early. Look in the mod's **Diagnostics** folder for the files.
 
 Gameplay screenshots include staged cinematic footage and earlier development builds. The combined-arms image is promotional artwork based on in-game imagery.
 
