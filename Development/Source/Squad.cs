@@ -19,6 +19,7 @@ namespace NOInfantry.Squads
         public CapsuleCollider Hitbox;
         internal bool CombatProne;
         internal IndividualCoverPose CoverPose;
+        [NonSerialized] internal StreetReaction Street;
         internal Vector3 UprightTurret,UprightCenter;
         internal float UprightHeight,UprightRadius;
         internal int UprightDirection;
@@ -45,6 +46,7 @@ namespace NOInfantry.Squads
             return appearance;
         }
         public int SpecIndex;
+        internal GroundDroneLauncher DroneTeam;
         [NonSerialized] internal byte[] LastReliableRecord;
         [NonSerialized] internal byte[] PublishedLayout;
         [NonSerialized] internal uint EmissionBits,LastEmission;
@@ -71,7 +73,7 @@ namespace NOInfantry.Squads
         internal GlobalPosition[] ShelterApproachFeet;
         internal UrbanShelter.Crossing Passage;
         internal bool ExitBlocked;
-        internal float NextExitProbe;
+        internal float NextExitProbe,ExitBlockedSince;
         internal Aircraft AfterShelterPickup;
         internal UrbanWindowLine Facade;
         internal readonly ThreatDetour ThreatDetour=new ThreatDetour();
@@ -108,6 +110,7 @@ namespace NOInfantry.Squads
         internal RoadRoute Route;
         internal int RouteRecoveries;internal int BlockedGeometry;
         internal float BlockedRetryAt;
+        internal float NextOpeningProbe;
         internal LocalPaths.Query LocalPath;
         internal int LocalPathIndex,LocalPathAttempts;
         internal GlobalPosition LocalPathGoal;
@@ -128,6 +131,8 @@ namespace NOInfantry.Squads
         internal float NextStragglerScan,RootDisplacementSince;
         internal float[] StragglerExceededSince,StragglerRetryAfter;
         internal MemberNavigation.State[] MemberMotion;
+        // A visual exchange belongs to this formation, never to a net command.
+        [NonSerialized] internal IdleExchange.Pair Exchange;
         internal MemberNavigation.Trail WalkTrail;
         internal WalkerClearance RootEscape;
         internal float NextBlockedSurfaceDiagnostic;
@@ -196,11 +201,13 @@ namespace NOInfantry.Squads
         }
         internal bool Server { get { return Vehicle != null && Vehicle.IsServer; } }
         internal TeamSpec Spec { get { return Catalog.Specs[SpecIndex]; } }
+        internal float FiringSignatureLimit {get; private set;}=float.PositiveInfinity;
         internal void Initialize()
         {
             if(Vehicle==null||Members==null)Bind();
             if(Initialized||!Vehicle.persistentID.IsValid)return;
             Initialized=true;
+            FiringSignatureLimit=Vehicle.definition.visibleRange+InfantryVisibility.Firing(Spec);
             var authored=Vehicle.SavedUnit as NuclearOption.SavedMission.SavedVehicle;
             EditorHold=EditorHold||(authored!=null&&authored.holdPosition&&Vehicle.GetHoldPosition());
             AutoRescue=!EditorHold&&(Spec.Key=="SAR_TEAM"?Plugin.SARAutoRescueDefault.Value:Spec.Key=="CSAR_SF"&&Plugin.SFAutoRescueDefault.Value);
@@ -215,7 +222,14 @@ namespace NOInfantry.Squads
             DugIn=Mode==SquadMode.Ground;
             HasDestination=false;WalkingSpeed=0;StalledSeconds=0;
             if(Server&&Mode==SquadMode.Ground)Vehicle.SetHoldPosition(true);
-            if(Mode==SquadMode.Ground){ActivateGroundController();MemberNavigation.Reset(this);}
+            if(Mode==SquadMode.Ground)
+            {
+                ActivateGroundController();
+                bool freshRoster=MemberMotion==null;
+                StreetFooting.Seed(this);
+                MemberNavigation.Reset(this);
+                if(freshRoster&&Server)StreetSpacing.Seeded(this);
+            }
             if(Server&&Plugin.MortarDebug.Value)
                 foreach(var member in Members)
                     if(member!=null&&member.Role==Role.Mortar)
@@ -320,7 +334,7 @@ namespace NOInfantry.Squads
         { if(Members!=null)foreach(var m in Members)if(m.Part==part)return m;return null; }
         internal bool CanFire(Weapon w)
         {
-            if(Vehicle.disabled||HoldFire||Motorbikes.Riding(this))return false;
+            if(Vehicle.disabled||HoldFire||Motorbikes.Riding(this)||DroneTeam!=null&&DroneTeam.SettingUp)return false;
 
             foreach(var m in Members)if(m.Weapon==w||m.Secondary==w)
             {
@@ -388,7 +402,7 @@ namespace NOInfantry.Squads
             {
                 var m=Members[i];if(m.Model.Dead||m.Part.hitPoints<=0)continue;
                 if((m.Hitbox.enabled||Mode==SquadMode.ExternalLift)&&Mode!=SquadMode.Carried)visible++;
-                if(Mode==SquadMode.Ground||Mode==SquadMode.Paradropping&&Flight!=null&&Flight.CombatReady(i))grounded++;
+                if(Dismount.OnFoot(this,i))grounded++;
             }
             Vehicle.RCS=originalRCS*visible/Mathf.Max(1,Members.Length);
             if(Server)
@@ -501,7 +515,7 @@ namespace NOInfantry.Squads
                     IndividualCoverPose.Update(this);
                     return;
                 }
-                bool idle=!HasDestination&&WalkingSpeed<=.1f&&!CatchingUp()&&
+                bool idle=(DroneTeam==null||!DroneTeam.SettingUp)&&!HasDestination&&WalkingSpeed<=.1f&&!CatchingUp()&&
                     Time.time>=SafeDropUntil;
                 if(!idle)
                 {
@@ -569,7 +583,7 @@ namespace NOInfantry.Squads
                 bool takingCover=Combat.Tick(this);
                 IndividualCoverPose.Update(this);
                 CombatIdleBudget.Tick(this);
-                bool fullStep=IdleMaintenance.ShouldRun(this);
+                bool fullStep=DroneTeam!=null&&DroneTeam.SettingUp||IdleMaintenance.ShouldRun(this);
                 // Settled squads still enforce the authoritative pose for
                 // rendering and on maintenance/wake steps.
                 if(fullStep)GroundPose.Apply(this,"fixed-step entry");
@@ -583,6 +597,7 @@ namespace NOInfantry.Squads
                 if(!takingCover&&!Combat.WalkingToCover)VehicleEngagement.Tick(this);
                 long movement=NavigationProfiling.Begin();
                 Motorbikes.Tick(this);
+                var previousCenter=transform.position;
                 bool engagementHold=EngagementLocomotion.Tick(this);
                 if(takingCover||engagementHold)WalkingSpeed=Vehicle.speed=0f;
                 else
@@ -594,7 +609,7 @@ namespace NOInfantry.Squads
                 // Apply independent foot positions directly after root movement
                 // in the SAME physics step to avoid transform-writer races.
                 long members=NavigationProfiling.Begin();
-                MemberNavigation.Tick(this);
+                MemberNavigation.Tick(this,transform.position-previousCenter);
                 NavigationProfiling.End("Individual ground members",members);
                 long mortar=NavigationProfiling.Begin();
                 SquadSupply.Tick(this);MortarSupply.Tick(this);RegroupRecovery.Tick(this);
@@ -752,7 +767,7 @@ namespace NOInfantry.Squads
                 Vehicle.StopImmediately();Vehicle.SetHoldPosition(true);Vehicle.enabled=false;
                 if(Vehicle.rb!=null){Vehicle.rb.isKinematic=true;Vehicle.rb.useGravity=false;}
                 if(passengers!=null)passengers.SetActive(false);
-                foreach(var m in Members){if(FieldOperators.Detached(m))continue;Dismount.Visibility(m,true);if(m.Model.Dead)continue;m.Weapon.enabled=false;m.Turret.SetStowed(true);}
+                foreach(var m in Members){if(FieldOperators.Detached(m))continue;Dismount.Visibility(m,true);if(mode==SquadMode.Deploying)m.Hitbox.enabled=false;if(m.Model.Dead)continue;m.Weapon.enabled=false;m.Turret.SetStowed(true);}
             }
             else if(mode==SquadMode.ExternalLift)
             {
@@ -957,7 +972,20 @@ namespace NOInfantry.Squads
     }
     [HarmonyPatch(typeof(Unit),"GetVisibility")]
     internal static class CarriedVisibilityPatch
-    {private static bool Prefix(Unit __instance,ref float __result){var s=__instance.GetComponent<Squad>();if(s==null||s.Mode!=SquadMode.Carried&&s.Exposed)return true;__result=0;return false;}}
+    {
+        // Native firing windows accumulate per weapon. Only cap the observed
+        // signature, leaving every native expiry and subtraction intact.
+        private static void Prefix(Unit __instance,out float __state)
+        {
+            var s=__instance.GetComponent<Squad>();
+            __state=s==null?float.PositiveInfinity:s.Mode==SquadMode.Carried||!s.Exposed?0f:s.FiringSignatureLimit;
+        }
+        private static void Postfix(float __state,ref float __result)
+        {
+            if(__state==0f)__result=0f;
+            else if(__result>__state)__result=__state;
+        }
+    }
     [HarmonyPatch(typeof(Turret),"AssessTargetPriority")]
     internal static class CarriedTargetPatch
     {private static bool Prefix(Turret __instance,Unit __0,ref float __1)

@@ -17,7 +17,7 @@ namespace NOInfantry.Squads
             if(!ready())throw new InvalidOperationException(error);
         }
 
-        private static void Capture(Camera camera,SoldierAppearance observer)
+        internal static void Capture(Camera camera,SoldierAppearance observer,string file="urban032-lookout.png",bool fromSide=false)
         {
             var oldPosition=camera.transform.position;
             var oldRotation=camera.transform.rotation;
@@ -25,8 +25,12 @@ namespace NOInfantry.Squads
             var oldColor=camera.backgroundColor;
             var at=observer.transform.position;
             var view=F.Get<GameObject>(observer,"visual").transform;
-            camera.transform.position=at+view.forward*3.2f+view.right*1.6f+Vector3.up*1.8f;
-            camera.transform.LookAt(at+Vector3.up*1f);
+            camera.transform.position=fromSide?
+                at-view.forward*1.4f+view.right*3.6f+Vector3.up*1.8f:
+                at+view.forward*3.2f+view.right*1.6f+Vector3.up*1.8f;
+            bool gesture=file.StartsWith("urban031-headset",StringComparison.Ordinal);
+            if(gesture)camera.transform.position=at+view.forward*(fromSide?1.90f:1.04f)-view.right*(fromSide?.55f:1.32f)+Vector3.up*1.75f;
+            camera.transform.LookAt(at+Vector3.up*(gesture?1.31f:1f));
             camera.clearFlags=CameraClearFlags.SolidColor;
             camera.backgroundColor=new Color(.27f,.34f,.39f);
             var target=new RenderTexture(1000,700,24);
@@ -37,14 +41,14 @@ namespace NOInfantry.Squads
             light.transform.rotation=Quaternion.Euler(38f,40f,0f);
             var floors=UnityEngine.Object.FindObjectsOfType<BoxCollider>().Where(c=>c.name=="Cube"&&c.bounds.size.x>1500f&&
                 Mathf.Abs(c.bounds.center.y-at.y)<1f).Select(c=>c.GetComponent<MeshRenderer>()).Where(r=>r!=null&&r.enabled).ToArray();
-            foreach(var renderer in floors)renderer.enabled=false;
+            foreach(var renderer in floors)if(!renderer.sharedMaterial.HasProperty("_BaseColor"))renderer.enabled=false;
             camera.targetTexture=target;
             camera.Render();
             RenderTexture.active=target;
             var image=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
             image.ReadPixels(new Rect(0f,0f,target.width,target.height),0,0);
             image.Apply();
-            File.WriteAllBytes(Path.Combine(BepInEx.Paths.GameRootPath,"urban032-lookout.png"),image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(BepInEx.Paths.GameRootPath,file),image.EncodeToPNG());
             RenderTexture.active=previous;
             camera.targetTexture=null;
             camera.transform.SetPositionAndRotation(oldPosition,oldRotation);
@@ -102,6 +106,47 @@ namespace NOInfantry.Squads
             await UniTask.Delay(550);
             Capture(observer,active[0]);
             await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+            if(Environment.GetCommandLineArgs().Contains("--infantry-urban-reactions"))
+            {
+                int tap=-1;
+                float until=Time.time+34;
+                while(Time.time<until&&tap<0)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                    for(int i=0;i<poses.Length;i++)if(IdleExchange.Sample(squad,i).Tap>.998f)
+                    {
+                        var aim=F.Get<WeaponAimPose>(poses[i],"weaponPose");
+                        var head=F.Get<Transform>(poses[i],"headBone");
+                        var wrist=aim==null?null:F.Get<Transform[]>(aim,"hands")[0];
+                        if(!wrist||!head||Vector3.Distance(wrist.position,head.position)>.30f)continue;
+                        var off=Rig(poses[i]).transform.InverseTransformDirection(wrist.position-head.position);
+                        var face=F.Get<Transform>(aim,"face");
+                        if(face)
+                        {
+                            var error=face.InverseTransformDirection(wrist.position-aim.HeadsetCup);
+                            File.AppendAllText(Report,$"Hand relative to left receiver {error:F3} m.\n");
+                            if(error.x<-.055f||error.x>-.008f||Mathf.Abs(error.y)>.05f||Mathf.Abs(error.z)>.035f)
+                                throw new InvalidOperationException("Headset gesture missed the moving ear cup: "+error.ToString("F3"));
+                        }
+                        else if(off.x>-.078f||off.y<.03f)continue;
+                        tap=i;
+                        File.AppendAllText(Report,$"PASS headset pose on member {tap}, hand to head {Vector3.Distance(wrist.position,head.position):F3} m offset {off:F2}.\n");
+                        Capture(observer,poses[i],"urban031-headset.png");
+                        File.AppendAllText(Report,$"Hand after render={Vector3.Distance(wrist.position,head.position):F3} m clip={Clip(poses[i])}.\n");
+                        await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                        if(IdleExchange.Sample(squad,i).Tap>.88f)
+                        {
+                            Capture(observer,poses[i],"urban031-headset-front.png",true);
+                            File.AppendAllText(Report,$"Next hand after render={Vector3.Distance(wrist.position,head.position):F3} m.\n");
+                        }
+                        break;
+                    }
+                }
+                if(tap<0)throw new InvalidOperationException("No headset gesture reached the head within the observation period.");
+                await WaitFor(()=>poses.Any(p=>Rig(p).transform.Find("Lookout binoculars") is Transform item&&item.gameObject.activeSelf),
+                    "An idle exchange prevented scanning from resuming.",16f);
+                active=poses.Where(p=>Rig(p).transform.Find("Lookout binoculars") is Transform item&&item.gameObject.activeSelf).ToArray();
+            }
             var rival=IndirectChecks068.Spawn(standard,at+Vector3.forward*130f,other);
             var fallen=squad.Members.First(m=>m.Part.GetComponent<SoldierAppearance>()==active[0]);
             var before=UnityEngine.Object.FindObjectsOfType<FallenAppearance>().ToHashSet();
@@ -123,7 +168,8 @@ namespace NOInfantry.Squads
                 .All(p=>Mathf.Abs(Mathf.DeltaAngle(Rig(p).transform.eulerAngles.y,p.transform.eulerAngles.y))<22f),
                 "An idle lookout direction stayed active during combat.");
             File.AppendAllText(Report,"PASS: incoming fire releases the lookout yaw for combat poses.\n");
-            await WaitFor(()=>active.All(p=>!Rig(p).transform.Find("Lookout binoculars").gameObject.activeSelf),
+            await WaitFor(()=>active.All(p=>!p||!Rig(p)||!Rig(p).transform.Find("Lookout binoculars")||
+                !Rig(p).transform.Find("Lookout binoculars").gameObject.activeSelf),
                 "An observer kept binoculars raised after taking fire.");
 
             if(!GroundMovement.SetDestination(squad,(at+Vector3.right*25f).ToGlobalPosition(),true))

@@ -32,7 +32,9 @@ namespace NOInfantry.Squads
             }
         }
 
-        internal static void Yoke(MeshBuild m,bool feed,bool large)
+        internal static void Yoke(MeshBuild m,bool feed,bool large)=>BuildYoke(m,feed,large,false);
+        internal static void PortableYoke(MeshBuild m)=>BuildYoke(m,false,false,true);
+        static void BuildYoke(MeshBuild m,bool feed,bool large,bool portable)
         {
             float h=large?1.154f:1.034f,z=large?.418f:.405f;
             var hub=P(0,h,z);
@@ -68,6 +70,7 @@ namespace NOInfantry.Squads
                     m.Frustum(p+F*.052f,p+F*.094f,.015f,.005f,10,7);
                 }
             }
+            else if(portable)MortarConsoleArt.Build(m);
             else
             {
                 var screen=hub+P(0,.094f,.106f);

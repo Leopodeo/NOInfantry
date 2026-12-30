@@ -25,7 +25,7 @@ namespace NOInfantry.Squads
                 if(!source || !source.isReadable || skin.name=="Ibis animated native body" || skin.name=="Articulated field gloves")continue;
                 if(skin.name.StartsWith("SoldierMesh_",StringComparison.Ordinal)&&visual.transform.Find("Ibis animated native body"))continue;
                 if(!fitted.TryGetValue(source,out var mesh)) {mesh=VisualBakeCache0910.ReadMesh(source)??Tailor(source,skin.bones);VisualBakeCache0910.ExportMesh(source,mesh);fitted[source]=mesh;}
-                skin.sharedMesh=mesh;
+                skin.sharedMesh=skin.name=="Ibis fitted equipment"?FieldUniform.Fit(visual,skin,mesh):mesh;
             }
             foreach(var filter in visual.GetComponentsInChildren<MeshFilter>(true))if(filter.name=="Ibis role equipment"&&filter.sharedMesh&&filter.sharedMesh.isReadable)filter.sharedMesh=Kit(filter.sharedMesh);
         }

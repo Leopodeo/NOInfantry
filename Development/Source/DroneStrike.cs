@@ -68,14 +68,17 @@ namespace NOInfantry.Squads
             if (targetId == 0)
             {
                 if (drone.StrikeTargetId == 0&&drone.Swarm==null) return "The drone has no active strike.";
+                drone.Automatic?.Release();
                 drone.Swarm=null;
                 Clear(drone);
                 applied=true;
                 return "Drone strike cancelled. Resuming patrol.";
             }
+            if(drone.ReconOnly)return "This drone carries reconnaissance equipment only.";
             if (id==targetId) return "A drone cannot strike itself.";
             if (drone.StrikeTargetId==targetId)
             {
+                drone.Automatic?.Release();
                 if(!swarm)drone.Swarm=null;
                 applied=true;
                 return "The drone is already assigned to that target.";
@@ -89,6 +92,7 @@ namespace NOInfantry.Squads
             var contact=FindContact(target);
             if(contact==null)return "The drone cannot identify a valid impact surface on that contact.";
 
+            if(!swarm||drone.Automatic?.Scout==true)drone.Automatic?.Release();
             if(!swarm)drone.Swarm=null;
             applied=true;
             drone.StrikeDeadline=Time.time+travelSeconds*1.5f+90f;
@@ -106,7 +110,7 @@ namespace NOInfantry.Squads
             return "Drone strike assigned to " + target.unitName + ".";
         }
 
-        private static Collider FindContact(Unit target)
+        internal static Collider FindContact(Unit target)
         {
             Collider contact = null;
             float best = 0;

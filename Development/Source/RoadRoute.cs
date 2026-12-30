@@ -12,6 +12,33 @@ namespace NOInfantry.Squads
         internal readonly PathfindingAgent Agent;
         internal readonly RoadNetwork Network;
         internal bool FollowingRoads;
+        private bool compareStreet;
+        private float streetLimit;
+        // A vehicle connector can lead hundreds of metres away from a
+        // destination across a single block. Only take a pedestrian shortcut
+        // after checking the actual corners and every step between them.
+        internal LocalPaths.Query CompareStreet(Squad s)
+        {
+            if(!FollowingRoads||!compareStreet)return null;
+            compareStreet=false;
+            var here=s.transform.position;
+            var path=LocalPaths.Request(s.Vehicle,here,s.Destination.ToLocalPosition(),12f,
+                Plugin.GroundHeight.Value,streetGoal:s.Destination);
+            path.CornersOnly=true;
+            return path;
+        }
+        internal bool UseStreet(Squad s,LocalPaths.Query path)
+        {
+            if(!FollowingRoads||!path.ReachedGoal||path.Points.Count<2)return false;
+            float cost=0;
+            for(int i=1;i<path.Points.Count;i++)cost+=HorizontalDistance(path.Points[i],path.Points[i-1]);
+            if(cost>streetLimit)return false;
+            FollowingRoads=false;connecting=false;hasProgressPoint=false;
+            Outcome="Shorter verified pedestrian approach";
+            Agent.ClearDestination();
+            InfantryDiagnostics.Event("street_shortcut",s,"walk_m="+cost.ToString("F1")+" road_limit_m="+streetLimit.ToString("F1"));
+            return true;
+        }
         internal string Outcome;
         private GlobalPosition progressPoint,cachedRoadPoint;
         private bool hasProgressPoint,hasRoadPoint,connecting;
@@ -45,7 +72,7 @@ namespace NOInfantry.Squads
         internal void Rebuild(Squad squad)=>Rebuild(squad,squad.Destination,false);
         private void Rebuild(Squad squad,GlobalPosition goal,bool probe)
         {
-            FollowingRoads=false;hasProgressPoint=false;hasRoadPoint=false;connecting=false;
+            FollowingRoads=false;hasProgressPoint=false;hasRoadPoint=false;connecting=false;compareStreet=false;
             var here=squad.transform.position.ToGlobalPosition();GlobalPosition nearStart,nearGoal;
             if(HorizontalDistance(here,goal)<=Plugin.RoadFinalApproach.Value){Outcome="Final approach";return;}
             if(!NearestPolylinePoint(Network,here,out nearStart)||!NearestPolylinePoint(Network,goal,out nearGoal))
@@ -71,6 +98,12 @@ namespace NOInfantry.Squads
                 Agent.ClearDestination();InfantryDiagnostics.Event("road_shortcut",squad,Outcome+" direct="+direct+" road="+nativeLength);return;
             }
             FollowingRoads=waypoints.Count>0||nodes.Count>0;
+            if(FollowingRoads&&!probe&&direct<=160f&&!squad.BikeRiding)
+            {
+                float connectorLength=HorizontalDistance(here,nearStart)+HorizontalDistance(nearStart,nearGoal)+HorizontalDistance(nearGoal,goal);
+                streetLimit=Mathf.Max(connectorLength,nativeLength)*.97f;
+                compareStreet=streetLimit>direct*1.12f||connecting&&HorizontalDistance(here,nearStart)>direct*.35f;
+            }
             Outcome=FollowingRoads?"Native road route to road-nearest destination; physical final connector":"Native graph returned no route";
             InfantryDiagnostics.Event("road_route",squad,Outcome+" points="+waypoints.Count+" nodes="+nodes.Count);
         }

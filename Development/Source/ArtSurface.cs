@@ -20,15 +20,34 @@ namespace NOInfantry.Squads
         }
         private static void FinishMap(Material m,Texture map,float fallback) {
             if(map&&m.HasProperty("_MetallicGlossMap")){
-                m.SetTexture("_MetallicGlossMap",map);m.EnableKeyword("_METALLICSPECGLOSSMAP");if(m.HasProperty("_SmoothnessTextureChannel"))m.SetFloat("_SmoothnessTextureChannel",0);m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");Smoothness(m,fallback);
+                m.SetTexture("_MetallicGlossMap",map);m.EnableKeyword("_METALLICSPECGLOSSMAP");if(m.HasProperty("_Glossiness"))m.EnableKeyword("_METALLICGLOSSMAP");if(m.HasProperty("_SmoothnessTextureChannel"))m.SetFloat("_SmoothnessTextureChannel",0);m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");Smoothness(m,fallback);
             }else Smoothness(m,fallback);
         }
         internal static void Equipment(Material m,bool cloth=false) {
-            FinishMap(m,EquipmentFinish.Surface(cloth),cloth?.08f:.18f);Normal(m,EquipmentFinish.Normal(cloth),.44f);
+            // URP multiplies the atlas alpha by the scalar smoothness. The old
+            // low scalar flattened every response, including glass and brushed steel.
+            FinishMap(m,EquipmentFinish.Surface(cloth),cloth?.20f:.54f);
+            if(!m.HasProperty("_MetallicGlossMap"))Smoothness(m,cloth?.035f:.13f);
+            if(m.HasProperty("_GlossMapScale"))m.SetFloat("_GlossMapScale",cloth?.2f:.54f);
+            if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);
+            Normal(m,EquipmentFinish.Normal(cloth),cloth?.65f:.76f);
+        }
+        internal static void Headwear(Material m,Texture response,Texture relief)
+        {
+            // Cloth and optical coatings share a draw. Preserve smoothness in the
+            // material response texture so the weave cannot inherit a lens gloss.
+            FinishMap(m,response,.29f);
+            if(!m.HasProperty("_MetallicGlossMap"))Smoothness(m,.11f);
+            if(m.HasProperty("_GlossMapScale"))m.SetFloat("_GlossMapScale",.29f);
+            if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);
+            Normal(m,relief,.72f);
         }
         internal static void NativeBody(Material m,bool head) {
             // Native soldier materials arrive with smoothness 1. Keep the existing per-pixel map, but scale its response.
-            Smoothness(m,head?.24f:.09f);if(!head&&m.HasProperty("_SpecularHighlights")){m.SetFloat("_SpecularHighlights",0);m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}
+            Smoothness(m,head?.135f:.065f);
+            if(m.HasProperty("_GlossMapScale"))m.SetFloat("_GlossMapScale",head?.135f:.065f);
+            if(!head&&m.HasProperty("_SpecularHighlights")){m.SetFloat("_SpecularHighlights",0);m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}
+            if(!head&&m.HasProperty("_EnvironmentReflections")){m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}
         }
         internal static void Uniform(Material m) {
             if(!uniformSurface) {
@@ -44,11 +63,17 @@ namespace NOInfantry.Squads
                 VisualBakeCache0910.ExportTexture("uniform-surface",w,h,true,px);
                 uniformSurface=new Texture2D(w,h,TextureFormat.RGBA32,true,true);uniformSurface.SetPixels32(px);
                 }
+                UniformFinish.Response(uniformSurface);
                 uniformSurface.name="NOInfantry uniform material response";uniformSurface.filterMode=FilterMode.Trilinear;uniformSurface.wrapMode=TextureWrapMode.Clamp;uniformSurface.Apply(true,true);
             }
-            FinishMap(m,uniformSurface,.09f);
-            // Authored URP variants can ignore a newly enabled map; explicitly clamp the scalar fallback.
-            if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);if(m.HasProperty("_SpecularHighlights")){m.SetFloat("_SpecularHighlights",0);m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}if(m.HasProperty("_EnvironmentReflections")){m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}Normal(m,UniformFinish.FabricNormal(),.25f);
+            // Some stripped URP variants ignore the runtime response map.
+            // Keep the scalar low enough for uniform cloth even in that case.
+            FinishMap(m,uniformSurface,.05f);
+            if(m.HasProperty("_GlossMapScale"))m.SetFloat("_GlossMapScale",.05f);
+            if(m.HasProperty("_Metallic"))m.SetFloat("_Metallic",0);
+            if(m.HasProperty("_SpecularHighlights")){m.SetFloat("_SpecularHighlights",0);m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");}
+            if(m.HasProperty("_EnvironmentReflections")){m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");}
+            Normal(m,UniformFinish.FabricNormal(),.46f);
         }
         internal static Material Authored(Material original) {
             if(!original||!original.mainTexture||original.mainTexture.name.IndexOf("InfantryPalette",StringComparison.OrdinalIgnoreCase)<0)return original;

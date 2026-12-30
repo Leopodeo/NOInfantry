@@ -70,11 +70,12 @@ namespace NOInfantry.Squads
         }
         internal static bool Supported(AircraftDefinition definition)
         {
+            if(HelicopterTransport.Seats(definition)>0)return HelicopterTransport.Available(definition);
             return definition!=null&&(CompactAirTransport.Available(definition)||KarTransport.Available(definition)||PrimroseCompatibility.Available(definition)||ChimeraCompatibility.Is(definition)||MercatorCompatibility.Is(definition)||(definition.unitName??"").IndexOf("Tarantula",StringComparison.OrdinalIgnoreCase)>=0
                 ||(definition.unitName??"").IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0);
         }
         internal static bool IsIbis(AircraftDefinition definition)
-        {return definition!=null&&(definition.unitName??"").IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0;}
+        {return definition!=null&&(definition.jsonKey=="AH90"||(definition.unitName??"").IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0);}
         internal static bool LoadoutInjectionEnabled(AircraftDefinition definition)
         {return Supported(definition);}
         internal static int Capacity(Aircraft a) => TransportSession.Capacity(a);
@@ -204,7 +205,7 @@ namespace NOInfantry.Squads
             if(action==20)return TransportReadiness.Toggle(carrier);
             if(action>=30&&action<=33)return DoorRouting.Cycle(carrier,(DoorOperation)(action-30));
             if(action==21)return CSAR.Dropoff(carrier);
-            if(action==19){if(DoorRouting.RearRampOnly(carrier.definition))return "Manual side doors unavailable for this fixed-wing transport.";bool open=!IbisDoors.Manual(carrier);if(!open&&PhysicalRopes.Deployed(carrier))return "Release the occupied insertion operation before closing side doors.";IbisDoors.SetManual(carrier,open);return "Side doors "+(open?"held open.":"manual hold released.");}
+            if(action==19){if(DoorRouting.RearRampOnly(carrier.definition))return "Manual side doors unavailable for this rear-ramp transport.";bool open=!IbisDoors.Manual(carrier);if(!open&&PhysicalRopes.Deployed(carrier))return "Release the occupied insertion operation before closing side doors.";IbisDoors.SetManual(carrier,open);return "Side doors "+(open?"held open.":"manual hold released.");}
             if(action==18)return PhysicalRopes.Release(carrier);
             if(action==17){bool hot=!HotDrop(carrier);hotDrops[carrier.persistentID.Id]=hot;return hot?"Hot drop enabled for the next unload.":"Hot drop disabled.";}
             if(action==12||action==13||action==16)return InfantryManifest.Release(carrier,Insertion.Rope);
@@ -286,7 +287,7 @@ namespace NOInfantry.Squads
                 {
                     // Aircraft IDs, airdrop slots and pending batches belong to
                     // the OLD mission. Clear them only on the scene boundary.
-                    doorOpen.Clear();automaticDoors.Clear();nextForcedCloseRetry.Clear();airdropPatterns.Clear();hotDrops.Clear();IbisDoors.Reset();FastRope.Reset();
+                    doorOpen.Clear();automaticDoors.Clear();nextForcedCloseRetry.Clear();airdropPatterns.Clear();hotDrops.Clear();CabinDefense.Reset();IbisDoors.Reset();FastRope.Reset();
                     dropCounters.Clear();dropExpires.Clear();payloadMass.Clear();
                     nextDoorHold=0f;nextMass=0f;warnedDoorFallbacks.Clear();massCarriers.Clear();desiredMass.Clear();massKeys.Clear();carrierKeys.Clear();
                     UnloadBatches.Reset();AirDrop.ResetSessions();DoorRouting.Reset();TransportReadiness.Reset();TransportControls.Clear();DeploymentGeometry.Reset();
@@ -296,6 +297,7 @@ namespace NOInfantry.Squads
                 missionWasRunning=false;return;
             }
             missionWasRunning=true;
+            CabinDefense.Tick();
             NativeCargoRetry.Tick();
             if(NetworkManagerNuclearOption.i.Server.Active)IndirectFire.Tick();
             // Critical-damage passenger checks share a cooldown per aircraft.
@@ -365,7 +367,7 @@ namespace NOInfantry.Squads
             if(FieldCabin.BlocksTroopRamp(a))throw new InvalidOperationException(FieldCabin.BlockedTroopRampMessage);
             // Rear-only placement, independent of cargo animation/push forces.
             // Ibis needs extra rear and lateral clearance; Tarantula keeps its spacious bay.
-            bool ibis=a.definition.unitName.IndexOf("Ibis",StringComparison.OrdinalIgnoreCase)>=0;
+            bool ibis=IsIbis(a.definition);
             float rear=KarTransport.Is(a.definition)?a.definition.length*.5f+8f:Mathf.Max(a.definition.length*.75f+(ibis?9f:7f),ibis?16f:21f);
             Vector3 pos=a.transform.position-a.transform.forward*(rear+(slot/2)*4.2f);
             pos+=a.transform.right*((slot%2==0?-1:1)*(ibis?4.8f:5.5f));
@@ -389,6 +391,7 @@ namespace NOInfantry.Squads
         }
         // The AI's inbound ramp uses the same idle timeout as a normal unload.
         // On a go-around or a handoff, the pilot simply stops refreshing it.
+        internal static bool RampDenied(Aircraft a)=>doorOpen.TryGetValue(a.persistentID.Id,out var open)&&!open;
         internal static void PrepareDropRamp(Aircraft a)
         {
             uint id=a.persistentID.Id;

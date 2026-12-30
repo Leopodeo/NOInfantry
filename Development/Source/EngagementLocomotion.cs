@@ -53,7 +53,10 @@ namespace NOInfantry.Squads
                 if(member==null||member.Part==null||member.Model==null||member.Model.Dead||
                    member.Part.hitPoints<=0||FieldOperators.Detached(member))continue;
                 // The soldier's existing animation uses these two readiness cues.
-                if(member.Turret!=null&&member.Turret.GetTarget()!=null||LauncherLoadout.SecondaryActive(member))return true;
+                // Native turrets can retain a disabled target until their next
+                // acquisition pass. It must not extend a movement pause.
+                var contact=member.Turret!=null?member.Turret.GetTarget():null;
+                if((contact!=null&&!contact.disabled)||LauncherLoadout.SecondaryActive(member))return true;
             }
             return false;
         }

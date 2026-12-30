@@ -51,7 +51,10 @@ namespace NOInfantry.Squads
             if(KarTransport.Is(a.definition))return KarTransport.Seats(a);
             int i=PrimroseCompatibility.Is(a.definition)?4:ChimeraCompatibility.Is(a.definition)?3:
                 MercatorCompatibility.Is(a.definition)?2:PayloadStructure.Tarantula(a)?1:0;
-            return remote==null?Local(i):remote[i];
+            int seats=HelicopterTransport.Seats(a.definition);
+            if(seats>0 && !Transport.IsIbis(a.definition))i=1;
+            int limit=remote==null?Local(i):remote[i];
+            return seats>0?System.Math.Min(limit,seats):limit;
         }
         internal static byte[] Limits()
         {

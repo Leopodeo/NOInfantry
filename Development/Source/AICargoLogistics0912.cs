@@ -43,7 +43,6 @@ namespace NOInfantry.Squads
 
         private static bool IsAI(Aircraft a) => a != null && a.Player == null && !a.disabled && a.NetworkHQ != null;
         private static bool Grasshopper(WeaponMount m) => m != null && SupplyGlideStore.IsStore(m.info);
-        private static bool ReconCargo(WeaponMount m) => m != null && ReconDroneRack.IsStore(m.info);
 
         private static GlobalPosition SpawnPoint(Aircraft a, Airbase origin)
             => a.GlobalPosition(); // Hangar selects loadout after the aircraft has spawned.
@@ -126,11 +125,10 @@ namespace NOInfantry.Squads
         }
         internal static void Prepare(Aircraft a, Airbase airbase, Loadout loadout)
         {
-            // Native AI loadout generation must exclude all recon cargo, even when automatic infantry loading is disabled.
-            // Explicit player loadouts do not pass through this filter.
+            // Recon pods and individual bay drones have their own opt-in and demand check.
             if(a == null || a.Player != null || loadout == null) return;
             var mounts = loadout.WeaponSlots();
-            for(int i = 0; i < mounts.Count; i++) if(ReconCargo(mounts[i])) mounts[i] = null;
+            AIReconStore.Prepare(a,airbase,loadout);
             if(!IsAI(a) || !Plugin.AllowAIInfantryLoadouts.Value ||
                 !AIAircraftPolicy.AllowsRelease(a) || a.weaponManager == null) { StripSupplyMounts(mounts); return; }
             bool hasSlot=false; foreach(var set in a.weaponManager.hardpointSets) if(set?.weaponOptions!=null) foreach(var opt in set.weaponOptions) if(Grasshopper(opt)) hasSlot=true; if(!hasSlot){StripSupplyMounts(mounts);return;}

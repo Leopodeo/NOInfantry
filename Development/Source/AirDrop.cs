@@ -13,6 +13,8 @@ namespace NOInfantry.Squads
         internal Vector3 Position,Velocity;
         internal float Age,Blocked,ExitTime;
         internal bool HasGoal,IntermediateGoal;
+        internal bool Directed;
+        internal GlobalPosition LastOrder;
         internal Vector3 Goal;
         internal float LastDistance=float.MaxValue,NoProgress;
         internal LocalPaths.Query Path;
@@ -43,6 +45,7 @@ namespace NOInfantry.Squads
         internal int ExitOrdinal;
         // Distance travelled along the seated-to-exit route last tick.
         internal float LastCabinDistance;
+        internal bool OnRampSurface,RampDeparture,AtRampHinge;
         internal float ExitVariation;
         internal bool Landed;
         internal float NextGlideProbe,GlideGroundY;
@@ -58,7 +61,7 @@ namespace NOInfantry.Squads
     {
         internal GlobalPosition Origin;
         internal float Yaw,Started,Interval,ReceivedAt;
-        private float regroupSince=-1;
+
         internal bool Gathering, RopeMode;internal int Portal;
         internal byte JumpMode;internal bool HasLZ;internal GlobalPosition LZ;internal bool VerticalSpawnDescent;
         internal FlightMember[] Members;
@@ -113,9 +116,7 @@ namespace NOInfantry.Squads
         private float[] fileFreeAt;
         private float rampLaneLimit=.25f;
         private bool rallyDirty,separateAssembly;
-        private float settledSince=-1;
-        private float nextRegroupRetry,nextCohesionWarning,nextCenterRebuildAt,nextEmergencyCohesionAttempt;
-        // Final assembly radius is configurable but always bounded.
+        private float nextCenterRebuildAt;
 
         internal const float LandingDuration=.70f;
         private const float IntermediateStep=10f;
@@ -861,13 +862,47 @@ namespace NOInfantry.Squads
                 // straight line between nominal anchors can hover above it.
                 if(!RopeMode&&distance>=cabinLength&&rampSupport!=null)
                 {
-                    Vector3 supported;
-                    if(rampSupport.TryFoot(world,out supported))
+                    // The pinned portal is an aisle guide, often well above
+                    // the end of the hinged ramp. Follow the actual floor
+                    // around the last boot, including on a banking aircraft.
+                    var probe=carrier.transform.InverseTransformPoint(world);
+                    float floor=probe.y;
+                    if(m.OnRampSurface)probe.y=m.CarrierLocal.y;
+                    if(rampSupport.TryFoot(carrier.transform.TransformPoint(probe),out var supported))
                     {
                         float rampProgress=Mathf.Clamp01((distance-cabinLength)/
                             Mathf.Max(.01f,Vector3.Distance(entry,exit)));
                         float blend=Mathf.SmoothStep(0f,1f,Mathf.Clamp01(rampProgress/.16f));
-                        world.y=Mathf.Lerp(world.y,supported.y,blend);
+                        m.AtRampHinge=rampProgress<.28f;
+                        var deckHeight=carrier.transform.InverseTransformPoint(supported).y;
+                        floor=Mathf.Max(deckHeight,Mathf.Lerp(floor,deckHeight,blend));
+                        // On some ramps the rounded hinge rises between the
+                        // ankles. Sample the leading tread during that stride
+                        // instead of blending a foot below the higher panel.
+                        if(rampProgress<.23f)
+                        {
+                            var toeProbe=carrier.transform.TransformPoint(probe+Vector3.back*.29f);
+                            if(rampSupport.TryFoot(toeProbe,out var tread))
+                            {
+                                float rise=carrier.transform.InverseTransformPoint(tread).y-floor;
+                                floor+=Mathf.Clamp(rise,0,.075f)*(1f-JumpMotion.Ease(.16f,.23f,rampProgress));
+                            }
+                        }
+                        m.OnRampSurface=true;
+                    }
+                    // At the last triangle the ray can miss. Carry the last
+                    // supported height through the lip instead of stepping up
+                    // to the nominal portal. Ignore discontinuities at seams.
+                    else if(m.OnRampSurface)floor=m.CarrierLocal.y;
+                    if(m.OnRampSurface)
+                    {
+                        float walk=Mathf.Max(0f,distance-m.LastCabinDistance);
+                        // The thin bevel folds underneath the deck. It isn't
+                        // a second, lower walking surface at the last stride.
+                        if(total-distance<.55f&&floor<m.CarrierLocal.y-walk*.44f-.005f)
+                            floor=m.CarrierLocal.y;
+                        probe.y=Mathf.MoveTowards(m.CarrierLocal.y,floor,walk*.8f+dt*.16f);
+                        world=carrier.transform.TransformPoint(probe);
                     }
                 }
                 m.CabinStand=m.StartedStanding?1:Mathf.Clamp01((cabinClock-standAt)/DeploymentTempo.Duration(.8f));
@@ -938,7 +973,12 @@ namespace NOInfantry.Squads
             m.Position=s.transform.InverseTransformPoint(point);
             m.CabinYaw=Quaternion.LookRotation(s.transform.InverseTransformDirection(outward)).eulerAngles.y;
             float kick=FileWidth==4?(m.RampFile<2?.90f:2.70f):1.8f;
-            m.Velocity=s.transform.InverseTransformDirection(carrier.rb.GetPointVelocity(point)+outward*(2f+ExitFlow.AirForwardKick(dropPatternSeed,index))+Vector3.down*1.5f+carrier.transform.right*(side*kick+m.ExitVariation*.8f));
+            // Carry the run through the lip. Forcing a downward kick while a
+            // trailing foot is still in the aircraft puts it through the floor.
+            m.RampDeparture=Portal==0&&!divided&&!PrimroseCompatibility.Is(carrier.definition);
+            m.Velocity=s.transform.InverseTransformDirection(carrier.rb.GetPointVelocity(point)+
+                ParaFlight.ExitStride(outward,m.RampDeparture)+outward*ExitFlow.AirForwardKick(dropPatternSeed,index)+
+                carrier.transform.right*(side*kick+m.ExitVariation*.8f));
             m.Phase=FlightPhase.Falling;m.Age=0;m.ExitTime=Time.time;m.CabinReady=false;
             Plugin.Log.LogInfo("Staggered exit: squad="+s.Vehicle.persistentID.Id+", member="+index+", side="+side+", velocity="+m.Velocity);
         }
@@ -1026,6 +1066,8 @@ namespace NOInfantry.Squads
                         if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.Glide(this,s,m,i,dt,carrier);
                         else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,true,TransportPolicy.ChuteSpeed);
                     }
+                    else if(m.RampDeparture&&m.Age<=ParaFlight.ExitClearTime)
+                        m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,false,TransportPolicy.ChuteSpeed);
                     else if(JumpMode>0&&!VerticalSpawnDescent)m.Velocity=ParaFlight.BodyGlide(this,s,m,i,dt);
                     else m.Velocity=ParaFlight.StandardVelocity(m.Velocity,dt,false,TransportPolicy.ChuteSpeed);
                     var motion=s.transform.TransformDirection(m.Velocity*dt);RaycastHit hit;
@@ -1089,13 +1131,35 @@ namespace NOInfantry.Squads
                         }
                     }
                 }
-                else if(m.Phase==FlightPhase.Landing&&m.Age>=LandingDuration){m.Phase=FlightPhase.Assembling;m.Age=0;SquadNet.Dirty=true;}
+                else if(m.Phase==FlightPhase.Landing&&m.Age>=LandingDuration)
+                {
+                    m.Phase=FlightPhase.Assembling;m.Age=0;SquadNet.Dirty=true;
+                    if(s.MemberMotion!=null)MemberNavigation.Reseed(s,i,s.transform.TransformPoint(m.Position));
+                }
+                else if(CombatReady(i)&&Dismount.OwnsFeet(s,i))
+                {
+                    if(m.Path!=null)m.Path.Cancelled=true;
+                    m.Path=null;m.HasGoal=false;
+                    var motion=s.MemberMotion?[i];
+                    if(motion!=null)
+                    {
+                        var local=s.transform.InverseTransformPoint(motion.GlobalWorld.ToLocalPosition());
+                        m.Velocity=Vector3.ClampMagnitude((local-m.Position)/Mathf.Max(.001f,dt),8f);
+                        m.Position=local;
+                    }
+                }
             }
             if(massChanged){Transport.UpdateMasses();SquadNet.Dirty=true;}
             if(s.AliveCount==0){Finish(s);return;}
             if(!Gathering&&Members.Any(m=>m.Phase==FlightPhase.Assembling||m.Phase==FlightPhase.Ready))StartGathering(s);
             else if(Gathering&&rallyDirty)StartGathering(s);
-            if(Gathering){if(regroupSince<0)regroupSince=Time.time;if(Time.time-regroupSince>=40)TimeoutRegroup(s);Assemble(s,dt);}
+            if(!Gathering)return;
+            // Keep the cable, touchdown and landing animation barriers. Once
+            // everyone has landed the ordinary ground walkers own their feet.
+            // No regroup timeout or slot relocation is needed for handoff.
+            for(int i=0;i<Members.Length;i++)
+                if(Members[i].Phase!=FlightPhase.Dead&&!CombatReady(i)){Assemble(s,dt);return;}
+            Finish(s);
         }
         private void Kill(Squad s,int i)
         {Members[i].Phase=FlightPhase.Dead;Members[i].Velocity=Vector3.zero;s.Members[i].Part.hitPoints=0;s.RefreshCasualties(false);SquadNet.Dirty=true;}
@@ -1128,7 +1192,19 @@ namespace NOInfantry.Squads
                 for(int i=0;i<Members.Length;i++)if(Members[i].Landed&&Members[i].Phase!=FlightPhase.Dead)
                 {var land=Members[i].LandingPoint.ToLocalPosition();if(WalkSurface.GroundNear(land,s.Vehicle,null,Plugin.GroundHeight.Value,.4f,.5f,out point)&&WalkSurface.Free(point,s.Vehicle,null)){found=true;break;}}
             }
-            if(!found){rallyDirty=false;return;}
+            if(!found)
+            {
+                // A new obstruction can invalidate the centroid and every
+                // standing capsule. A previously verified touchdown is still
+                // a better anchor than leaving a landed squad in the air.
+                for(int i=0;i<Members.Length;i++)
+                {
+                    if(!Members[i].Landed||!CombatReady(i))continue;
+                    point=Members[i].LandingPoint.ToLocalPosition();
+                    found=true;break;
+                }
+                if(!found){rallyDirty=false;return;}
+            }
             if(separateAssembly)point=AssemblyAreas.Claim(s,point);
             // R122 adaptive centered regroup already existed. Avoid restaging
             // early landers for insignificant changes as additional troops land.
@@ -1150,21 +1226,26 @@ namespace NOInfantry.Squads
             }
             Gathering=true;rallyDirty=false;SquadNet.Dirty=true;
         }
-        private void TimeoutRegroup(Squad s)
-        {
-            int recovered=0;
-            for(int i=0;i<Members.Length;i++){var m=Members[i];if(!m.Landed||m.Phase!=FlightPhase.Assembling||s.Members[i].Model.Dead||s.Members[i].Part.hitPoints<=0)continue;Vector3 p;if(!RegroupRecovery.Slot(s,i,Origin.ToLocalPosition(),out p))continue;if(m.Path!=null)m.Path.Cancelled=true;m.Path=null;m.Position=s.transform.InverseTransformPoint(p);m.LandingPoint=p.ToGlobalPosition();m.Velocity=Vector3.zero;m.Phase=FlightPhase.Ready;m.HasGoal=false;s.Members[i].Part.transform.position=p;recovered++;}
-            if(recovered>0){SquadNet.Dirty=true;InfantryDiagnostics.Event("airdrop_regroup_timeout",s,"40seconds; landed members relocated="+recovered);}
-        }
+
         private void Assemble(Squad s,float dt)
         {
             for(int i=0;i<Members.Length;i++)
             {
-                var m=Members[i];if(m.Phase!=FlightPhase.Assembling)continue;
+                var m=Members[i];if(!CombatReady(i)||Dismount.OwnsFeet(s,i))continue;
                 var world=s.transform.TransformPoint(m.Position);
+                var goal=world;
+                bool directed=Dismount.WalkingOrder(s,i,ref goal);
+                if(m.Directed!=directed||directed&&(m.LastOrder-goal.ToGlobalPosition()).sqrMagnitude>6.25f)
+                {
+                    if(m.Path!=null)m.Path.Cancelled=true;
+                    m.Path=null;m.HasGoal=false;m.Directed=directed;m.LastOrder=goal.ToGlobalPosition();
+                    m.NoProgress=m.Blocked=0;m.LastDistance=float.MaxValue;m.Phase=FlightPhase.Assembling;
+                }
+                if(m.Phase==FlightPhase.Ready)continue;
                 if(!m.HasGoal)
                 {
-                    Vector3 goal=s.transform.TransformPoint(Catalog.Formation(i,s.Members.Length)),grounded;
+                    Vector3 grounded;
+                    if(!directed)goal=s.transform.TransformPoint(Catalog.Formation(i,s.Members.Length));
                     goal.y=world.y;
                     // A moving aircraft can put the first and last jumper
                     // hundreds of metres apart. Navigate in short, verified
@@ -1238,94 +1319,25 @@ namespace NOInfantry.Squads
                 }
                 Vector3 next;
                 if(WalkSurface.Step(world,world+delta.normalized*Mathf.Min(DeploymentTempo.Walking*dt,delta.magnitude),s.Vehicle,null,.04f,out next))
-                {var local=s.transform.InverseTransformPoint(next);m.Velocity=(local-m.Position)/Mathf.Max(dt,.001f);m.Position=local;m.Blocked=0;}
+                {
+                    var local=s.transform.InverseTransformPoint(next);
+                    m.Velocity=(local-m.Position)/Mathf.Max(dt,.001f);m.Position=local;m.Blocked=0;
+                    // If a player takes over this walker between two render
+                    // frames, use the same feet as the host's flight state.
+                    var motion=s.MemberMotion?[i];
+                    if(motion!=null)
+                    {
+                        motion.PreviousGlobalWorld=motion.GlobalWorld;
+                        motion.World=next;motion.GlobalWorld=next.ToGlobalPosition();
+                        motion.LastStep=motion.LastMoved=Time.time;
+                    }
+                }
                 else{m.Velocity=Vector3.zero;m.Blocked+=dt;}
                 if((m.Blocked>.2f||m.NoProgress>1.5f)&&m.Path==null)
                 {m.Path=LocalPaths.Request(s.Vehicle,world,destination,16,.04f);m.PathIndex=0;m.Attempts++;m.NoProgress=0;}
                 if(m.Blocked>2||m.NoProgress>6)Settle(m,"formation movement blocked; holding safe landed position",s);
             }
-            if(Members.All(m=>m.Phase==FlightPhase.Ready||m.Phase==FlightPhase.Dead))
-            {
-                // Never hand an enormous 100-300m landing line to a single
-                // turning ground controller. Preserve positions and keep
-                // regrouping until the living members are actually nearby.
-                Vector3 center=Origin.ToLocalPosition();float maxRadius=0;
-                for(int i=0;i<Members.Length;i++)if(Members[i].Phase!=FlightPhase.Dead)
-                {
-                    var world=s.transform.TransformPoint(Members[i].Position);
-                    var flat=new Vector2(world.x-center.x,world.z-center.z).magnitude;
-                    maxRadius=Mathf.Max(maxRadius,flat);
-                }
-                if(maxRadius<=Plugin.RegroupCohesionRadius.Value){Finish(s);return;}
-                if(settledSince<0)settledSince=Time.time;
-                // Independent grounded member navigation now preserves world
-                // feet; the old rigid-root pivot reason for waiting forever no
-                // longer applies to a bounded group already safely on ground.
-                if(maxRadius<=Mathf.Max(35f,Plugin.RegroupCohesionRadius.Value*2))
-                {
-                    if(Time.time-settledSince>3f){Plugin.Log.LogInfo("Handing safely landed dispersed squad to individual ground recovery without moving its feet.");Finish(s);}
-                    return; // Do not restart assembly before its bounded handoff timer can expire.
-                }
-                if(Time.time>=nextCohesionWarning)
-                {
-                    nextCohesionWarning=Time.time+10f;
-                    Plugin.Log.LogWarning("Airborne regroup incomplete for "+s.Spec.Name+
-                        ": furthest member "+maxRadius.ToString("F1")+
-                        "m from squad center. Delaying ground-controller handoff to avoid rigid line pivot.");
-                }
-                // LAST RESORT: when every survivor has LANDED and stopped
-                // attempting physical assembly, a truly distant member may be
-                // stranded on disconnected terrain. Never relocate anyone
-                // still falling, parachuting, fast-roping or walking to a slot.
-                // Positions are stored in the existing authoritative flight
-                // snapshot, so no extra ground-unit identities are created.
-                float rescueRadius=Mathf.Max(Plugin.GroundStragglerDistance.Value,
-                    Plugin.RegroupCohesionRadius.Value+2f);
-                if(s.Server&&Plugin.RecoverGroundStragglers.Value&&maxRadius>rescueRadius&&
-                   Time.time-Started>=Mathf.Max(8f,Plugin.GroundStragglerDelay.Value)&&Time.time>=nextEmergencyCohesionAttempt)
-                {
-                    nextEmergencyCohesionAttempt=Time.time+8f;
-                    int rescued=0;
-                    for(int i=0;i<Members.Length;i++)
-                    {
-                        var m=Members[i];
-                        if(m.Phase!=FlightPhase.Ready||!m.Landed||
-                           s.Members[i].Model.Dead||s.Members[i].Part.hitPoints<=0)continue;
-                        Vector3 world=s.transform.TransformPoint(m.Position);
-                        float separation=new Vector2(world.x-center.x,world.z-center.z).magnitude;
-                        if(separation<=rescueRadius)continue;
-                        Vector3 safe;
-                        if(!StragglerRecovery.TrySafeSlot(s,i,Catalog.Formation(i,Members.Length),out safe))continue;
-                        if(m.Path!=null)m.Path.Cancelled=true;
-                        m.Path=null;m.HasGoal=false;m.IntermediateGoal=false;
-                        m.Position=s.transform.InverseTransformPoint(safe);
-                        m.LandingPoint=safe.ToGlobalPosition();m.Velocity=Vector3.zero;
-                        m.NoProgress=0;m.Blocked=0;m.Landed=true;
-                        s.Members[i].Part.transform.position=safe;
-                        rescued++;SquadNet.Dirty=true;
-                    }
-                    if(rescued>0)
-                    {
-                        Plugin.Log.LogWarning("Airdrop emergency regroup recovered "+rescued+
-                            " landed stragglers for squad "+s.Vehicle.persistentID.Id);
-                        // Re-check the cohesion radius on the next tick before
-                        // handing off control to the native ground controller.
-                        return;
-                    }
-                }
-                if(Time.time>=nextRegroupRetry)
-                {
-                    nextRegroupRetry=Time.time+5f;
-                    // Re-attempt physical local regroup, preserving each
-                    // soldier's actual world position; do not teleport them.
-                    for(int i=0;i<Members.Length;i++)if(Members[i].Phase==FlightPhase.Ready)
-                    {
-                        var m=Members[i];m.Phase=FlightPhase.Assembling;
-                        m.HasGoal=false;m.IntermediateGoal=false;m.Blocked=0;
-                        m.NoProgress=0;m.LastDistance=float.MaxValue;m.Attempts=0;
-                    }
-                }
-            }
+
         }
         // Find the level the jumper is standing on. A tall ray picking the
         // highest hit put the formation on shed roofs above an open apron.
@@ -1439,6 +1451,13 @@ namespace NOInfantry.Squads
                         cabinPose=Vector3.LerpUnclamped(cabinPose,m.CabinDisplayFrom,remaining*m.CabinDisplayWeight);
                     }
                     pos=s.transform.InverseTransformPoint(carrier.transform.TransformPoint(cabinPose));
+                    if(!RopeMode&&cabinVisible)
+                    {
+                        if(jumpViews==null||jumpViews.Length!=Members.Length)jumpViews=new JumpMotion[Members.Length];
+                        (jumpViews[i]??(jumpViews[i]=new JumpMotion())).RememberDeck(cabinPose,carrier.transform,
+                            Portal==0&&m.CabinStand>.99f&&(s.Server?m.OnRampSurface:!CompactAirTransport.Vandal(carrier.definition)),
+                            m.AtRampHinge?rampSupport:null);
+                    }
                 }
                 else
                 {
@@ -1466,7 +1485,8 @@ namespace NOInfantry.Squads
                     if(jumpViews==null||jumpViews.Length!=Members.Length)jumpViews=new JumpMotion[Members.Length];
                     var jump=jumpViews[i]??(jumpViews[i]=new JumpMotion());
                     jump.Present(m,soldier.Part.transform,JumpMode,s.Server,ReceivedAt,
-                        carrier!=null&&!RopeMode&&!VerticalSpawnDescent&&!PrimroseCompatibility.Is(carrier.definition),i,CanopyFor(i));
+                        carrier!=null&&!RopeMode&&!VerticalSpawnDescent&&!PrimroseCompatibility.Is(carrier.definition),i,CanopyFor(i),
+                        carrier?carrier.transform:null,Portal==0&&carrier&&!CompactAirTransport.Vandal(carrier.definition));
                 }
                 else if(m.Phase==FlightPhase.Waiting&&cabinVisible)
                 {
@@ -1594,7 +1614,8 @@ namespace NOInfantry.Squads
             for(int i=0;i<s.Members.Length;i++)s.Members[i].Part.transform.localPosition=Members[i].Position;
             var feet=Array.ConvertAll(s.Members,m=>m.Part.transform.position);var facing=Array.ConvertAll(s.Members,m=>m.Part.transform.rotation);
             s.Flight=null;s.SetMode(SquadMode.Ground,0,0);Cabin.PreserveWorldPoses(s,feet,facing);MemberNavigation.Reset(s);s.RefreshCasualties();
-            // A completed airborne regroup is also a valid CSAR fallback rally.
+            MemberNavigation.AfterExit(s,airborne:true);
+            // A completed airborne deployment is also a valid CSAR fallback rally.
             AssemblyAreas.Remember(s,s.transform.position);SquadNet.Dirty=true;
         }
     }

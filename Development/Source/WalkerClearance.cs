@@ -11,6 +11,10 @@ namespace NOInfantry.Squads
         private static readonly Collider[] touching=new Collider[24];
         private static readonly Collider[] nextHits=new Collider[24];
         private static readonly Vector3[] normals=new Vector3[24];
+        // Unowned game wrecks can consist of differently named pieces.
+        // Cache hierarchy classification for one frame only.
+        private struct PartKind {internal int Frame;internal Collider Shape;internal bool Debris;}
+        private static readonly PartKind[] kinds=new PartKind[128];
         private static readonly float[] distances={.16f,.34f,.65f,1.05f,1.6f,2.2f,2.85f,3.65f,4.6f,5.6f};
         private static readonly Vector3[] directions=BuildDirections();
         private static Vector3[] BuildDirections()
@@ -54,13 +58,18 @@ namespace NOInfantry.Squads
         }
         internal static bool Wreck(Collider shape)
         {
-            if(shape is TerrainCollider)return false;
-            // The stock destroyed clones lose their Unit component. Restrict
-            // this case to vehicle-sized wrecks. Scenery stays solid.
+            if(shape==null||shape is TerrainCollider)return false;
+            ref var k=ref kinds[shape.GetInstanceID()&127];
+            int frame=Time.frameCount;
+            if(k.Frame==frame&&ReferenceEquals(k.Shape,shape))return k.Debris;
+            k.Frame=frame;k.Shape=shape;k.Debris=false;
             var bounds=shape.bounds;
             if(bounds.size.y>7f || bounds.size.x>20f || bounds.size.z>20f)return false;
-            for(var node=shape.transform;node!=null;node=node.parent)
-                if(node.name.IndexOf("_destroyed",System.StringComparison.OrdinalIgnoreCase)>=0)return true;
+            // A debris component is authoritative. Some older ground vehicle
+            // prefabs only have a named shell. Leave ordinary scenery solid.
+            if(shape.GetComponentInParent<Wreckage>())return k.Debris=true;
+            for(var node=shape.transform;node!=null&&node!=Datum.origin;node=node.parent)
+                if(node.name.IndexOf("_destroyed",System.StringComparison.OrdinalIgnoreCase)>=0)return k.Debris=true;
             return false;
         }
         private static bool Outward(Vector3 heading,int count)
@@ -129,8 +138,20 @@ namespace NOInfantry.Squads
                 foreach(float d in distances)
                 {
                     float best=-1f;
-                    foreach(var heading in directions)
+                    // A pair of opposing hull contacts may leave only a
+                    // tangent along their seam. A fixed set of 16 angles can
+                    // miss both valid directions on a rotated street.
+                    for(int j=0;j<directions.Length+3*count;j++)
                     {
+                        Vector3 heading;
+                        if(j<directions.Length)heading=directions[j];
+                        else
+                        {
+                            int extra=j-directions.Length;
+                            heading=normals[extra/3];
+                            if(heading.sqrMagnitude<.8f)continue;
+                            if(extra%3!=0)heading=Vector3.Cross(Vector3.up,heading)*(extra%3==1?1:-1);
+                        }
                         if(!Outward(heading,count))continue;
                         float quality=Vector3.Dot(heading,normals[0]);
                         if(quality<=best)continue;

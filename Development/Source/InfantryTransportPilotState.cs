@@ -59,7 +59,7 @@ namespace NOInfantry.Squads
             initialLoad=TotalLoad();
             settledFor=0f;
             deadline=Time.time+Mathf.Clamp(95f+Flat(site-aircraft.transform.position.ToGlobalPosition()).magnitude/36f,95f,420f);
-            hoverHeight=plan.Interruptions>0?Mathf.Clamp(aircraft.radarAlt,22f,255f):60f;
+            ResetArrival(aircraft.GlobalPosition());
             runDirection=Flat(site-aircraft.transform.position.ToGlobalPosition()).normalized;
             if(runDirection.sqrMagnitude<.5f)runDirection=Flat(aircraft.transform.forward).normalized;
             stateDisplayName="Infantry transport Â· "+MethodName(method);
@@ -349,8 +349,7 @@ namespace NOInfantry.Squads
                 }
             }
             else approach=false;
-            hoverHeight=plan.ShelteredApproach?Mathf.Clamp(aircraft.radarAlt,22f,72f):
-                Mathf.Clamp((position-site).y,15f,255f);
+            ResetArrival(position);
             if(method==Insertion.Parachute)ConfigureJump();
             stateDisplayName="Infantry transport Â· "+MethodName(method);
             Plugin.Log.LogInfo($"AI infantry sortie {aircraft.persistentID.Id}: selected an alternate {MethodName(method)} site, {Flat(site-plan.Goal).magnitude:F0} m from the original goal.");
@@ -376,33 +375,84 @@ namespace NOInfantry.Squads
             if(recovered)RecoveredCargo.Sync();
             return recovered;
         }
-        private float terrainDue,terrainMargin;
+        private float terrainDue,terrainPeak;
+        private Vector3 arrivalOffset;
+        private void ResetArrival(GlobalPosition position)
+        {
+            // The smoothed command is relative to the accepted site. Rebasing
+            // on a redirect preserves the actual altitude over the new surface.
+            hoverHeight=(position-site).y;
+            terrainDue=0f;
+            arrivalOffset=Vector3.zero;
+        }
+
         private float HoverClearance(GlobalPosition position,GlobalPosition point,float height)
         {
-            // Hover already takes max(target elevation, ground underneath).
-            // Adding the difference a second time caused long climbs over
-            // ridges. Sample the lead-in as well to anticipate an uphill leg.
-            if(!plan.CanRelocate)return Mathf.Max(height,(position-point).y-aircraft.radarAlt+height);
-            float agl=Mathf.Max(0f,aircraft.radarAlt);
+            float above=(position-site).y;
+            float ground=above-Mathf.Max(0f,aircraft.radarAlt);
+            var toward=Flat(point-position);
+            float horizontal=toward.magnitude;
             if(Time.time>=terrainDue)
             {
-                terrainDue=Time.time+.35f;
-                terrainMargin=0f;
+                terrainDue=Time.time+.30f;
+                terrainPeak=ground;
                 var origin=position.ToLocalPosition();
                 var velocity=Flat(aircraft.rb.velocity);
-                float horizontal=Flat(point-position).magnitude;
-                for(int i=1;i<=3;i++)
+                // Survey the current track while turning and the intended leg.
+                // Keep all samples relative to the LZ across world-origin shifts.
+                float ceiling=Mathf.Max(0f,-above)+440f;
+                for(int i=1;i<=4;i++)
                 {
-                    var lead=origin+Vector3.ClampMagnitude(velocity*(1.55f*i),horizontal);
-                    if(Physics.Raycast(lead+Vector3.up*440f,Vector3.down,out var hit,agl+520f,PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))
-                        terrainMargin=Mathf.Max(terrainMargin,hit.point.y-(origin.y-agl));
+                    var offset=i<4?Vector3.ClampMagnitude(velocity*(1.55f*i),horizontal):
+                        Vector3.ClampMagnitude(toward,Mathf.Max(18f,velocity.magnitude*3.2f));
+                    if(Physics.Raycast(origin+offset+Vector3.up*ceiling,Vector3.down,out var hit,
+                        ceiling+Mathf.Max(0f,aircraft.radarAlt)+80f,PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))
+                        terrainPeak=Mathf.Max(terrainPeak,above+(hit.point.y-origin.y));
                 }
             }
-            // Never discount an upcoming slope. Subtract the excess height
-            // from a remote hilltop only while ample approach distance remains.
-            float elevation=Mathf.Max(0f,(point-position).y+agl);
-            if(Flat(point-position).sqrMagnitude<520f*520f)elevation=0f;
-            return Mathf.Max(-elevation+height+terrainMargin,height-120f);
+
+            // Hover adds max(ground, destination elevation) itself. Count
+            // that base only once. Ease up to a higher LZ while there is still
+            // distance to climb, always clearing the terrain on the way.
+            float elevation=(point-site).y;
+            float baseHeight=Mathf.Max(ground,elevation);
+            float upcoming=Mathf.Max(ground,terrainPeak);
+            float target=height+Mathf.Max(upcoming,elevation-Mathf.Max(0f,horizontal-180f)*.13f);
+            float rate=target>hoverHeight?14f:3.45f;
+            hoverHeight=Mathf.MoveTowards(hoverHeight,target,rate*Time.fixedDeltaTime);
+            // Bound the native height error even after a ridge falls away.
+            // Arrest an excessive sink before the shallow touchdown flare.
+            float sink=Mathf.Lerp(.75f,3.55f,Mathf.InverseLerp(2f,14f,above-ground));
+            float recovery=Mathf.Clamp(-aircraft.rb.velocity.y-3.6f,0f,7f);
+            hoverHeight=Mathf.Max(hoverHeight,above-sink+recovery);
+            return hoverHeight-baseHeight;
+        }
+
+        private GlobalPosition ArrivalAim(Vector3 delta,float distance,float aboveSite,float end,float clearance)
+        {
+            float agl=Mathf.Max(0f,aircraft.radarAlt);
+            float cap=AIAircraftPolicy.ArrivalSpeed(distance,aboveSite-end,
+                Mathf.Min(aboveSite,agl)-clearance,aboveSite-agl);
+            bool steadyRope=method==Insertion.Rope&&distance<9f;
+            if(!steadyRope&&arrivalOffset.sqrMagnitude<.0001f&&cap>=1.8f*Mathf.Sqrt(distance))
+            {
+                arrivalOffset=Vector3.zero;
+                return site;
+            }
+            var native=new Vector3(Mathf.Sign(delta.x)*Mathf.Sqrt(Mathf.Abs(delta.x)),0f,
+                Mathf.Sign(delta.z)*Mathf.Sqrt(Mathf.Abs(delta.z)))*1.5f;
+            if(steadyRope)
+            {
+                // Blend into the existing passenger hover damping without a
+                // jump in the moving target seen by the native controller.
+                var steady=Vector3.ClampMagnitude(delta*.38f-Flat(aircraft.rb.velocity)*.15f,2.4f);
+                native=Vector3.Lerp(steady,native,Mathf.InverseLerp(6f,9f,distance));
+            }
+            var wanted=Vector3.ClampMagnitude(native,cap);
+            float dt=Time.fixedDeltaTime;
+            arrivalOffset.x=AIAircraftPolicy.ArrivalOffset(delta.x,arrivalOffset.x,wanted.x,dt);
+            arrivalOffset.z=AIAircraftPolicy.ArrivalOffset(delta.z,arrivalOffset.z,wanted.z,dt);
+            return site+arrivalOffset;
         }
 
         private void Fly(GlobalPosition position,Vector3 delta,float distance)
@@ -451,16 +501,16 @@ namespace NOInfantry.Squads
                     if(horizontal>800f&&distance>horizontal-120f&&Vector3.Dot(toBrake,delta)>0f)
                     {
                         float vertical=HoverClearance(position,brakePoint,approachHeight);
-                        hoverHeight=Mathf.MoveTowards(hoverHeight,vertical,9f*Time.fixedDeltaTime);
                         SetGear(false);
                         aircraft.GetControlsFilter().SetAutoHover(true);
                         aircraft.SetFlightAssist(false);
                         controlInputs.brake=0f;
-                        aircraft.autopilot.Hover(brakePoint,hoverHeight,toBrake);
+                        aircraft.autopilot.Hover(brakePoint,vertical,toBrake);
                         return;
                     }
                     passedBrake=true;
                     approach=true;
+                    terrainDue=0f;
                 }
             }
             if(plan.CanRelocate)
@@ -474,30 +524,26 @@ namespace NOInfantry.Squads
                 float reserve=Mathf.Clamp(aircraft.GetAircraftParameters().maxSpeed*23f,1100f,3450f);
                 approachRange+=Mathf.Max(0f,reserve-Flat(site-plan.Goal).magnitude);
             }
+            float end=method==Insertion.Rope?RopeHeight():-.65f;
+            float aboveSite=(position-site).y;
+            approachRange=Mathf.Max(approachRange,AIAircraftPolicy.ArrivalRange(approachHeight,end,aboveSite));
             if(distance>approachRange&&!approach)
             {
-                hoverHeight=approachHeight;
+                ResetArrival(position);
                 Forward(site,approachHeight);
                 return;
             }
 
             approach=true;
-            float target=method==Insertion.Rope?RopeHeight():-.65f;
-            // Keep clearance until the craft has arrested most horizontal motion.
-            if(distance>10f||speed>6f)target=Mathf.Max(22f,target);
-            // Starting the slowdown early must not start the final descent early.
-            if(distance>280f)
-            {
-                target=HoverClearance(position,site,approachHeight);
-            }
-            float rate=target>hoverHeight?14f:method==Insertion.Ground?4f:7f;
-            hoverHeight=Mathf.MoveTowards(hoverHeight,target,rate*Time.fixedDeltaTime);
+            float clearance=AIAircraftPolicy.ArrivalClearance(distance,speed,approachHeight,end);
+            float hold=HoverClearance(position,site,clearance);
+            var aim=ArrivalAim(delta,distance,aboveSite,end,clearance);
             SetGear(method==Insertion.Ground&&distance<=420f);
             aircraft.GetControlsFilter().SetAutoHover(true);
             aircraft.SetFlightAssist(false);
             controlInputs.brake=0f;
             var heading=distance>45f?delta:runDirection;
-            aircraft.autopilot.Hover(site,hoverHeight,heading);
+            aircraft.autopilot.Hover(aim,hold,heading);
         }
 
         private void FlyReleasePass(GlobalPosition position)

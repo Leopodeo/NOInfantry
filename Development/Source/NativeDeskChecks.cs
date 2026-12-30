@@ -12,7 +12,10 @@ namespace NOInfantry.Squads
         }
         internal void CheckStationStart()
         {
+            SwitchPage(Page.Support);
+            DeskCheck(exportLog.IsActive()&&trace.IsActive(),"Missing Support diagnostics");
             SwitchPage(Page.Orders);
+            DeskCheck(exportLog.IsActive()&&trace.IsActive(),"Missing Orders diagnostics");
             DeskCheck(!TransportUI.IsOpen&&!SquadCommandUI.IsOpen&&Visible,"F6 or F7 remained in front of INF");
         }
         internal void CheckStation(DynamicMap map,FieldWeapon field,bool indirect)

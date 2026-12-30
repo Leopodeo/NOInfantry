@@ -31,7 +31,7 @@ namespace NOInfantry.Squads
             if(definition==null)return false;
             if(MercatorCompatibility.Is(definition))
                 return aircraft.weaponManager?.hardpointSets.Any(MercatorCompatibility.MainBay)==true;
-            return Transport.IsIbis(definition) || PayloadStructure.Tarantula(aircraft);
+            return (Transport.IsIbis(definition) && !HelicopterTransport.Super(definition)) || PayloadStructure.Tarantula(aircraft);
         }
 
         internal static Footprint Shape(int kind)

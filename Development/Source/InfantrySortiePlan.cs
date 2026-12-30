@@ -81,7 +81,7 @@ namespace NOInfantry.Squads
         private static float refreshPilots;
 
         internal static bool FixedWing(Aircraft a) => a.autopilot is AutopilotPlane ||
-            DoorRouting.RearRampOnly(a.definition) || PrimroseCompatibility.Is(a.definition);
+            (DoorRouting.RearRampOnly(a.definition) && !HelicopterTransport.RampOnly(a.definition)) || PrimroseCompatibility.Is(a.definition);
 
         internal static bool FindPlan(Aircraft a, bool rescueAvailable, bool parachutes, out InfantrySortiePlan plan)
         {

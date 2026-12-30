@@ -19,6 +19,9 @@ namespace NOInfantry.Squads
             internal bool Done,Cancelled,ReachedGoal;
             internal int Expanded;
             private readonly Unit owner,carrier;
+            private StreetCorners streets;
+            private readonly bool streetSearch,nearFormation;
+            internal bool CornersOnly;
             private readonly GlobalPosition start,goal;
             private readonly float spacing,margin,offset;
             private readonly bool shortWalk;
@@ -28,9 +31,15 @@ namespace NOInfantry.Squads
             private Cell best;
             private float bestDistance=float.MaxValue;
             private readonly int minX,maxX,minZ,maxZ;
-            internal Query(Unit owner,GlobalPosition start,GlobalPosition goal,float radius,float offset,Unit carrier,Func<Vector3,bool> corridor,bool shortWalk=false,bool refine=false)
+            internal Query(Unit owner,GlobalPosition start,GlobalPosition goal,float radius,float offset,Unit carrier,Func<Vector3,bool> corridor,bool shortWalk=false,bool refine=false,GlobalPosition? streetGoal=null)
             {
                 this.shortWalk=shortWalk;
+                if(streetGoal.HasValue&&corridor==null&&carrier==null)
+                {
+                    streets=new StreetCorners(owner,start,streetGoal.Value,offset);
+                    streetSearch=true;
+                    nearFormation=!shortWalk&&radius<=12f&&Distance(start,goal)<=20f;
+                }
                 this.owner=owner;this.carrier=carrier;this.start=start;this.goal=goal;this.offset=offset;this.corridor=corridor;
                 margin=Mathf.Clamp(radius,8,128);
                 float width=Mathf.Abs(goal.x-start.x)+margin*2,depth=Mathf.Abs(goal.z-start.z)+margin*2;
@@ -107,14 +116,27 @@ namespace NOInfantry.Squads
                 var result=open[0];var last=open[open.Count-1];open.RemoveAt(open.Count-1);if(open.Count==0)return result;
                 int i=0;while(i*2+1<open.Count){int child=i*2+1;if(child+1<open.Count&&Score(open[child+1])<Score(open[child]))child++;if(Score(last)<=Score(open[child]))break;open[i]=open[child];i=child;}open[i]=last;return result;
             }
-            internal bool HatchWalk=>shortWalk&&carrier!=null&&corridor!=null;
+            // The first short search for the whole formation unblocks an
+            // entire squad. Under load it used to get the same single step as
+            // each separate straggler. Do not spend extra on long road searches.
+            internal int SharedSteps=>shortWalk&&carrier!=null&&corridor!=null?3:
+                nearFormation&&streets==null?2:0;
             internal void Expand()
             {
                 if(Done||Cancelled)return;
                 if(owner==null||owner.disabled){Cancelled=true;return;}
+                if(streets!=null)
+                {
+                    int result=streets.Advance(Points);
+                    if(result==0)return;
+                    streets=null;
+                    if(result>0){ReachedGoal=Done=true;open.Clear();cells.Clear();return;}
+                    if(CornersOnly){Finish(null,false);return;}
+                }
                 if(TryShoulder())return;
                 Cell current=null;while(open.Count>0){current=Pop();if(!current.Closed)break;current=null;}
-                if(current==null||Expanded>=(shortWalk?(spacing<.5f?620:288):4096)){Finish(best,false);return;}
+                int budget=shortWalk?(spacing<.5f?620:288):streetSearch&&margin<=12?290:streetSearch&&margin<=32?1200:4096;
+                if(current==null||Expanded>=budget){Finish(best,false);return;}
                 current.Closed=true;Expanded++;
                 if(current.Estimate<bestDistance){bestDistance=current.Estimate;best=current;}
                 // Walkers need a way around the obstruction in front of them,
@@ -162,10 +184,12 @@ namespace NOInfantry.Squads
             foreach(var query in pending)query.Cancelled=true;
             pending.Clear();cursor=0;
             GroundAircraftClearance.Reset();
+            DoorTraffic.Reset();
+            StreetSpacing.Reset();
             WalkSurface.ClearOwners();
         }
-        internal static Query Request(Unit owner,Vector3 start,Vector3 goal,float radius,float offset,Unit carrier=null,Func<Vector3,bool> corridor=null,bool shortWalk=false,bool refine=false)
-        {var query=new Query(owner,start.ToGlobalPosition(),goal.ToGlobalPosition(),radius,offset,carrier,corridor,shortWalk,refine);pending.Add(query);return query;}
+        internal static Query Request(Unit owner,Vector3 start,Vector3 goal,float radius,float offset,Unit carrier=null,Func<Vector3,bool> corridor=null,bool shortWalk=false,bool refine=false,GlobalPosition? streetGoal=null)
+        {var query=new Query(owner,start.ToGlobalPosition(),goal.ToGlobalPosition(),radius,offset,carrier,corridor,shortWalk,refine,streetGoal);pending.Add(query);return query;}
         internal static void Tick()
         {
             float until=Time.realtimeSinceStartup+.0015f;int steps=0;
@@ -174,11 +198,11 @@ namespace NOInfantry.Squads
                 if(cursor>=pending.Count)cursor=0;var query=pending[cursor];
                 if(query.Done||query.Cancelled){pending.RemoveAt(cursor);continue;}
                 query.Expand();cursor++;steps++;
-                // Give a shared hatch approach (everyone behind it waits)
-                // a short burst without exceeding the frame budget.
-                if(query.HatchWalk)
-                    for(int i=0;i<3 && !query.Done && !query.Cancelled && steps<128 && Time.realtimeSinceStartup<until;i++)
-                    {query.Expand();steps++;}
+                // Give shared routes a short burst, still inside both global
+                // caps. Round-robin continues with the next pending request.
+                int extra=query.SharedSteps;
+                for(int i=0;i<extra&&!query.Done&&!query.Cancelled&&steps<128&&Time.realtimeSinceStartup<until;i++)
+                {query.Expand();steps++;}
             }
         }
     }

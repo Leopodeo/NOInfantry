@@ -71,7 +71,7 @@ namespace NOInfantry.Squads
                 "# Profiler setup frames skipped. Missing native counters are zero; available: "+string.Join(";",counters.Keys)+"\n"+
                 "# Maintenance allocation bytes: -1 means unavailable; excludes native patches and other mod/game scripts. GPU/CPU/present frame timing is delayed and may be unavailable (zero), not evidence of zero GPU cost.\n"+
                 "# Graphics "+SystemInfo.graphicsDeviceName+"; CPU "+SystemInfo.processorType+"; VSync "+QualitySettings.vSyncCount+"; targetFPS "+Application.targetFrameRate+"; NuclearOption processes "+processes+"; focused "+Application.isFocused+"; render "+Screen.width+"x"+Screen.height+"; mode "+Screen.fullScreenMode+"; driver "+SystemInfo.graphicsDeviceVersion+"\n";
-            TransportUI.Notice("Frame trace started. Close menus and reproduce the hitch for30seconds; a CSV saves automatically. Click TRACE again to finish early.");
+            TransportUI.Notice("Frame trace started. Reproduce the hitch. CSV saves automatically in Diagnostics after "+seconds.ToString("0.#")+" s.");
         }
         private long Read(string name){ProfilerRecorder value;return counters.TryGetValue(name,out value)&&value.Valid?value.LastValue:0;}
         private void LateUpdate()
@@ -109,7 +109,7 @@ namespace NOInfantry.Squads
                 File.WriteAllText(path,text.ToString(),new UTF8Encoding(false));LastPath=path;
                 Plugin.Log.LogInfo("Frame trace saved ("+count+" frames): "+path);TransportUI.Notice("Frame trace saved: "+Path.GetFileName(path));
             }
-            catch(Exception ex){Plugin.Log.LogWarning("Frame trace export failed: "+ex.Message);}
+            catch(Exception ex){Plugin.Log.LogWarning("Frame trace export failed: "+ex.Message);TransportUI.Notice("Frame trace export failed: "+ex.Message);}
             finally{frames=null;count=0;}
         }
         private void OnDestroy(){Finish();if(instance==this)instance=null;}

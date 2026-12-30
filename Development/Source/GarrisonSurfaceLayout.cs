@@ -8,6 +8,33 @@ namespace NOInfantry.Squads
     internal static class GarrisonSurfaceLayout
     {
         internal const float Spacing=.35f;
+        // A world bounding rectangle may include a large triangle of empty
+        // street at a rotated corner. Only return a point on the live shell.
+        internal static bool OnShell(Collider shell,Vector3 direction,int index,int count,float height,
+            out Vector3 position,out Vector3 normal)
+        {
+            position=normal=default;
+            var bounds=shell.bounds;
+            if(shell is BoxCollider box&&Mathf.Abs(box.transform.up.y)>.999f)
+            {
+                var t=box.transform;
+                var scale=t.lossyScale;
+                var dimensions=Vector3.Scale(box.size,new Vector3(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z)));
+                var center=t.TransformPoint(box.center);
+                if(!TryPoint(new Bounds(Vector3.zero,dimensions),t.InverseTransformDirection(direction),index,count,
+                    height-center.y,out var local,out var side))return false;
+                normal=t.TransformDirection(side);
+                position=center+t.TransformDirection(local);
+                return true;
+            }
+            if(!TryPoint(bounds,direction,index,count,height,out var probe,out var axis))return false;
+            if(!shell.Raycast(new Ray(probe+axis*.5f,-axis),out var hit,bounds.size.magnitude+.5f)||
+               Mathf.Abs(hit.normal.y)>.15f||Vector3.Dot(hit.normal,axis)<.4f)return false;
+            position=hit.point;
+            normal=ParaFlight.Horizontal(hit.normal).normalized;
+            return true;
+        }
+
         internal static bool TryPoint(Bounds bounds,Vector3 direction,int memberIndex,int memberCount,
             float floorHeight,out Vector3 position,out Vector3 normal)
         {

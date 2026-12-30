@@ -179,7 +179,7 @@ namespace NOInfantry.Squads
                     writer.Write(drone.Terminal);
                     writer.Write(drone.StrikeSearch);
                     writer.Write(drone.StrikeReposition);
-                    writer.Write((byte)drone.ReleaseStyle);
+                    writer.Write((byte)((byte)drone.ReleaseStyle|(drone.Scouting?16:0)|(drone.ReconOnly?32:0)));
                     writer.Write((byte)UnityEngine.Mathf.Clamp(UnityEngine.Mathf.RoundToInt(drone.Speed),0,180));
                 }
                 return stream.ToArray();
@@ -240,10 +240,15 @@ namespace NOInfantry.Squads
                     drone.Terminal=reader.ReadBoolean();
                     drone.StrikeSearch=reader.ReadBoolean();
                     drone.StrikeReposition=reader.ReadBoolean();
-                    drone.ReleaseStyle=(DroneReleaseStyle)reader.ReadByte();
+                    var style=reader.ReadByte();
+                    drone.ReleaseStyle=(DroneReleaseStyle)(style&~48);
+                    drone.Scouting=(style&16)!=0;
+                    drone.ReconOnly=(style&32)!=0;
                     drone.Speed=reader.ReadByte();
                     if (!DroneFlightProfile.ValidHeight(drone.CruiseHeight)||!DroneFlightProfile.ValidSpeed(drone.CruiseSpeed)||
-                        !DroneFlightProfile.ValidMode((byte)drone.AttackMode)||drone.Speed>180||drone.ReleaseStyle>DroneReleaseStyle.Pallet||
+                        !DroneFlightProfile.ValidMode((byte)drone.AttackMode)||drone.Speed>180||drone.ReleaseStyle>DroneReleaseStyle.Rail||
+                        drone.ReconOnly&&drone.ReleaseStyle!=DroneReleaseStyle.Rail||
+                        (drone.Scouting||drone.ReconOnly)&&drone.StrikeTargetId!=0||
                         ((drone.Committing||drone.Terminal||drone.StrikeSearch||drone.StrikeReposition) && drone.StrikeTargetId == 0) || !FinitePoint(drone.StrikePoint) ||
                         drone.Id == 0 || drone.Health>100 || !ids.Add(drone.Id) ||
                         !(drone.Age >= 0 && drone.Age <= DroneFlight.Duration + 1f) ||

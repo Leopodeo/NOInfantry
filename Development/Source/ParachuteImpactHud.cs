@@ -72,17 +72,22 @@ namespace NOInfantry.Squads
         {
             point=default(GlobalPosition);warning=false;
             Vector3 from=Vector3.zero;
+            Vector3 stride=Vector3.zero;
+            int ramps=0;
             int[] portals=DoorRouting.Options(a,DoorOperation.Air);
             int count=0;
             foreach(int portal in portals)
                 if(DoorRouting.Geometry(a,portal,false,out _,out var exit,out _)){
                     var outward=PrimroseCompatibility.Is(a.definition)?-a.transform.up:portal==0?-a.transform.forward:a.transform.right*portal;
+                    bool ramp=portal==0&&!PrimroseCompatibility.Is(a.definition)&&!CompactAirTransport.Vandal(a.definition);
+                    if(ramp)ramps++;
+                    stride+=ParaFlight.ExitStride(outward,ramp);
                     from+=exit+outward*.35f;count++;
                 }
             if(count==0)return false;
             from/=count;
             var bodyHeading=ParaFlight.Horizontal(a.transform.forward).normalized;
-            var vel=a.rb.GetPointVelocity(from)+Vector3.down*1.5f;
+            var vel=a.rb.GetPointVelocity(from)+stride/count;
             float age=0;
             float floorClearance=mode==0?0:ParaFlight.Height(from,null,a);
             bool open=false;
@@ -116,7 +121,12 @@ namespace NOInfantry.Squads
                     return true;
                 }
                 if(mode==0)vel=ParaFlight.StandardVelocity(vel,dt,open,TransportPolicy.ChuteSpeed);
-                else vel=ParaFlight.UnmarkedBodyVelocity(vel,bodyHeading,mode,dt);
+                else
+                {
+                    var glide=ParaFlight.UnmarkedBodyVelocity(vel,bodyHeading,mode,dt);
+                    vel=age<=ParaFlight.ExitClearTime&&ramps>0?
+                        Vector3.Lerp(glide,ParaFlight.StandardVelocity(vel,dt,false,TransportPolicy.ChuteSpeed),ramps/(float)count):glide;
+                }
                 var motion=vel*dt;
                 if(motion.sqrMagnitude>0.000001f && Surface(a,from,motion.normalized,motion.magnitude,out var hit)){
                     point=hit.point.ToGlobalPosition();warning=!open||vel.y< -9f||BadSurface(hit);return true;

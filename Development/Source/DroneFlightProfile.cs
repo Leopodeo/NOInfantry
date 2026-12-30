@@ -13,6 +13,8 @@ namespace NOInfantry.Squads
         internal const float TerminalDistance=5000f;
         private static readonly ushort[] heights={25,50,100,150,190,250,400,650,1000};
         private static readonly byte[] speeds={25,32,43,55,68,82};
+        internal static ushort MaximumHeight=>heights[heights.Length-1];
+        internal static byte MaximumCruise=>speeds[speeds.Length-1];
         private static readonly float[] attackSpeeds={135,119,103,86,71,56,43};
 
         internal static string Name(DroneAttackMode mode) =>
@@ -113,6 +115,7 @@ namespace NOInfantry.Squads
             {
                 if(!ReconDrones.TryGet(id,hq,out var drone)||drone.Airframe==null||
                     drone.Airframe.Aircraft==null||drone.Airframe.Aircraft.disabled)continue;
+                if(control<2&&drone.Scouting)drone.Automatic?.Release();
                 switch(control)
                 {
                     case 0: drone.CruiseHeight=value;break;

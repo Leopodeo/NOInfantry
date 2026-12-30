@@ -107,7 +107,7 @@ namespace NOInfantry.Squads
                 Vector3.zero,null,"Custom support carbine ammo",1,true,null).GetComponent<Squad>();
             Check(support.Members.Where(m=>m.Role!=Role.Mortar).All(m=>m.Weapon.GetAmmoTotal()==120),
                 "Airborne support carbines missed the shared setting.");
-            Check(support.Members.Single(m=>m.Role==Role.Mortar).Weapon.GetFullAmmo()==Plugin.MortarRounds.Value,
+            Check(support.Members.Single(m=>m.Role==Role.Mortar).Weapon.GetFullAmmo()==Plugin.AirborneMortarRounds.Value,
                 "The paratrooper settings replaced the existing mortar capacity.");
             Record("PASS: custom carbine, LMG, grenade, RPG, MANPADS and zero-charge capacities; exact snapshot, partial rearm and support carbine checks.");
         }

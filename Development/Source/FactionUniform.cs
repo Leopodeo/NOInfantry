@@ -47,6 +47,7 @@ namespace NOInfantry.Squads
                 // Keep its standard colors: the special uniform applies to clothing and gear only.
                 bool clothes=special&&!(fitted&&renderers[i].name.StartsWith("SoldierMesh_",StringComparison.Ordinal));
                 bool head=renderers[i].name=="Ibis soldier head";
+                if(head&&FieldHelmet.Colour(renderers[i],look,clothes))continue;
                 renderers[i].sharedMaterials=original[i].Select(m=>Uniform(m,look,clothes,head)).ToArray();
             }
             var badge=Badge(look);
@@ -117,12 +118,13 @@ namespace NOInfantry.Squads
                         if(head){dark*=.80f;light*=.85f;}
                         adjusted=Tone(c,lum,dark,light,.22f,.62f);
                     }
-                    px[i]=Color32.Lerp(c,adjusted,fabric);
+                    px[i]=Color32.Lerp(c,UniformFinish.Weave(adjusted,x,y,head),fabric);
                 }
             }
             if(atlas)VisualBakeCache0910.ExportTexture(bakeKey,w,h,false,px);
             dst.SetPixels32(px);
             }
+            if(atlas)UniformFinish.Layer(dst,look,special);
             dst.name="NOInfantry "+look+(special?" Special Ops":"")+" "+tex.name;dst.filterMode=tex.filterMode;dst.wrapMode=tex.wrapMode;dst.anisoLevel=atlas?4:tex.anisoLevel;dst.Apply(true,true);
             uniformImages[imageKey]=dst;
             }
@@ -162,6 +164,8 @@ namespace NOInfantry.Squads
             // The cloth patch overlays the authored shoulder pad and follows the upper arm.
             var skin=GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r=>r.bones.Any(b=>b&&b.name=="Arm_L"));
             if(!skin||!skin.sharedMesh)return new MeshRenderer[0];
+            bool fitted=GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r=>r.name=="Ibis fitted equipment"&&
+                r.sharedMesh&&r.sharedMesh.name.EndsWith("articulated field dress",StringComparison.Ordinal));
             // Both full authored and native fitted 0.8.35 models use the same field-kit shoulder pads.
             var result=new List<MeshRenderer>();var bind=skin.sharedMesh.bindposes;var meshToVisual=transform.worldToLocalMatrix*skin.transform.localToWorldMatrix;
             for(int side=-1;side<=1;side+=2) {
@@ -180,7 +184,13 @@ namespace NOInfantry.Squads
                         Vector3 point;
                         { // Existing field-kit insignia mount, hide the old two-bar patch
                             var up=new Vector3(0,Mathf.Cos(.23f),-Mathf.Sin(.23f));var across=new Vector3(0,Mathf.Sin(.23f),Mathf.Cos(.23f))*(-side);
-                            point=new Vector3(side*.3125f,1.313f,.030f)+up*((v-.5f)*.064f)+across*((u-.5f)*.087f);
+                            float x=.3125f;
+                            if(fitted)
+                            {
+                                float a=-side*(u-.5f)*1.36f,b=(v-.5f)*.88f+.055f;
+                                x=.3248f-FieldUniform.ShoulderInset-.008f*a*a-.003f*b*b+.0014f*Mathf.Sin(6*b+1.9f*a);
+                            }
+                            point=new Vector3(side*x,1.313f,.030f)+up*((v-.5f)*.064f)+across*((u-.5f)*.087f);
                         }
                         verts.Add(toBone.MultiplyPoint3x4(point));uv.Add(new Vector2(u,v));
                     }

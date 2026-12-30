@@ -21,16 +21,72 @@ namespace NOInfantry.Squads
         {
             private readonly GlobalPosition[] points=new GlobalPosition[256];
             private int written,valid;
-            internal void Record(GlobalPosition point)
+            internal void Record(GlobalPosition point,Unit owner=null)
             {
                 if(valid>0)
                 {
                     float d=ParaFlight.Horizontal(point-points[(written-1)%points.Length]).sqrMagnitude;
                     if(d<.60f*.60f)return;
                     if(d>10f*10f)valid=0;
+                    else if(owner!=null&&written%3==1)
+                    {
+                        var heading=ParaFlight.Horizontal(point-points[(written-1)%points.Length]).normalized;
+                        StreetCorners.Preview(owner,point.ToLocalPosition(),heading,written%2==1?.72f:-.72f);
+                    }
                 }
                 points[written++%points.Length]=point;
                 valid=Math.Min(valid+1,points.Length);
+            }
+
+            // The squad trail is a centreline. Several walkers can converge
+            // on its first visible point at the end of the same wall. Check
+            // both legs of a wider turn before sending another person there.
+            // Reuse the pre-step snapshots and honour already chosen goals.
+            internal static bool Crowded(Squad squad,State walker,Vector3 start,Vector3 end,float gap)
+            {
+                var span=ParaFlight.Horizontal(end-start);
+                float sq=Mathf.Max(.001f,span.sqrMagnitude);
+                for(int i=0;i<squad.MemberMotion.Length;i++)
+                {
+                    var other=squad.MemberMotion[i];
+                    if(other==null||other==walker||!other.Stride.Active)continue;
+                    var d=other.Stride.Foot-start;
+                    if(Mathf.Abs(d.y)>.9f)continue;
+                    d.y=0f;
+                    float t=Vector3.Dot(span,d)/sq;
+                    if(t>0f&&(d-Mathf.Min(1f,t)*span).sqrMagnitude<gap*gap)return true;
+                    if(other.TrailUntil>Time.time&&
+                        (other.TrailGoal.ToLocalPosition()-end).sqrMagnitude<gap*gap)return true;
+                }
+                return false;
+            }
+
+            private Vector3 OutsideBend(Squad squad,State walker,Vector3 start,Vector3 corner,int j)
+            {
+                if(!squad.HasDestination||j+2>=written||
+                   !Crowded(squad,walker,start,corner,.83f))return corner;
+                var after=points[Math.Min(written-1,j+4)%points.Length].ToLocalPosition();
+                var onward=ParaFlight.Horizontal(after-corner);
+                if(onward.sqrMagnitude<1f)return corner;
+                onward.Normalize();
+                // Only open out when the solid corner really blocks the direct
+                // chord. Doors and gates continue to use their normal queue.
+                if(WalkSurface.Segment(start,after,squad.Vehicle,null))return corner;
+                var outward=Vector3.Cross(Vector3.up,onward);
+                if(Vector3.Dot(corner-start,outward)<0f)outward=-outward;
+                for(int pass=0;pass<2;pass++)
+                {
+                    var wide=corner+outward*(pass==0?1.06f:1.88f);
+                    if(Crowded(squad,walker,start,wide,.59f)||
+                        !StreetSpacing.ClearOfGroups(squad,start,wide,.58f)||
+                        !WalkSurface.Segment(start,wide,squad.Vehicle,null)||
+                        !WalkSurface.Segment(wide,after,squad.Vehicle,null)||
+                        !WalkSurface.Step(start,wide,squad.Vehicle,null,0f,out var floor)||
+                        !WalkSurface.Step(floor,after,squad.Vehicle,null,0f,out var back)||
+                        Mathf.Abs(back.y-after.y)>.4f)continue;
+                    return floor;
+                }
+                return corner;
             }
 
             // Stay in a proven passage once queued into it. Otherwise every
@@ -43,19 +99,34 @@ namespace NOInfantry.Squads
                 int probes=0;
                 int lower=Math.Max(written-valid,walker.TrailCursor);
                 var toward=ParaFlight.Horizontal(desired-start).normalized;
+                // The newest footprint may be behind a flanking member. Do
+                // not turn back for it if the street ahead is still walkable.
+                var forward=ParaFlight.Horizontal(points[(written-1)%points.Length]-
+                    points[(written-2)%points.Length]).normalized;
+                bool canPass=false,checkedAhead=false;
                 for(int j=written-1;j>=lower;j--)
                 {
                     var p=points[j%points.Length].ToLocalPosition();
                     var delta=ParaFlight.Horizontal(p-start);
-                    if(delta.sqrMagnitude>5f*5f || delta.sqrMagnitude<.35f*.35f ||
+                    if(delta.sqrMagnitude>7f*7f || delta.sqrMagnitude<.35f*.35f ||
                         Mathf.Abs(p.y-start.y)>3f || Vector3.Dot(delta,toward)<-1.6f)continue;
+                    if(Vector3.Dot(delta,forward)<-.15f&&squad.HasDestination&&
+                        walker.BlockedSince<=0f&&walker.ObstructedUntil<=Time.time)
+                    {
+                        if(!checkedAhead)
+                        {
+                            checkedAhead=true;
+                            canPass=WalkSurface.Step(start,start+forward*1.35f,squad.Vehicle,null,0f,out _);
+                        }
+                        if(canPass)continue;
+                    }
                     if(++probes>9)break;
                     if(!WalkSurface.Step(start,p,squad.Vehicle,null,0f,out var floor) ||
                         Mathf.Abs(floor.y-p.y)>1f)continue;
                     walker.TrailCursor=j+1;
                     walker.TrailUntil=Time.time+3f;
                     walker.ColumnUntil=Time.time+3.5f;
-                    walker.TrailGoal=floor.ToGlobalPosition();
+                    walker.TrailGoal=OutsideBend(squad,walker,start,floor,j).ToGlobalPosition();
                     walker.BlockedSince=0;
                     walker.CheckProgressAt=0;
                     return true;
@@ -72,10 +143,15 @@ namespace NOInfantry.Squads
             internal LocalPaths.Query Route;
             internal int RouteIndex,RouteFailures;
             internal float NextStep, LastStep, BlockedSince, LastMoved, LastWarning, Speed, RouteRetryAt, FarSince;
+            // The acceleration integrator is independent of the quantized
+            // distance used by animation, cover and interaction checks.
+            internal float DriveSpeed;
             internal float Phase, PreviousPhase, NextSupport;
             internal GlobalPosition ProgressOrigin;
-            internal float CheckProgressAt;
-            internal bool YieldSlot, CatchingUp, TightArrival;
+            internal float CheckProgressAt, ObstructedUntil, BestProgressAt;
+            internal GlobalPosition ProgressTarget;
+            internal float BestError;
+            internal bool YieldSlot, CatchingUp, TightArrival, CompactArrival;
             internal WalkerClearance Escape;
             internal float NextShortcut, NextTrailCheck, TrailUntil, ColumnUntil, ProbeJoin;
             internal int TrailCursor;
@@ -111,20 +187,27 @@ namespace NOInfantry.Squads
             }
             internal void ClearRecovery()
             {
-                TightArrival=false;CatchingUp=false;RecoveryDue=0f;ClosestGap=0f;RestUntil=0f;RouteFailures=0;
+                Shoulder=default;
+                QueueSampleAt=0f;ObstructedUntil=BestProgressAt=0f;TightArrival=false;CompactArrival=false;CatchingUp=false;RecoveryDue=0f;ClosestGap=0f;RestUntil=0f;RouteFailures=0;
             }
             internal float LastCornerAt;
             internal GlobalPosition YieldGoal;
             internal float YieldUntil, NextYield;
             internal int LastCorner;
             internal Motion Motion;
-            internal bool Ready,HasSlotOffset,HasCoverGoal;
+            internal bool Ready,HasSlotOffset,HasCoverGoal,JoiningAfterExit;
             internal GlobalPosition CoverGoal,CoverHome;
             internal Vector3 SlotOffset;
             internal Vector3[] OtherFeet;
             internal int OtherCount;
             internal float QueueLimit, NextNarrowCheck, NextClearMouth;
-            internal bool InColumn;
+            internal GlobalPosition QueueOrigin;
+            internal float QueueSampleAt;
+            // Per-life diagnostic count; never used to choose a route.
+            internal int ClearedQueues;
+            internal DoorTraffic.Ticket Door;
+            internal StrideSteering Stride;
+            internal StreetShoulder Shoulder;
         }
         internal static void Reset(Squad squad)
         {
@@ -168,8 +251,21 @@ namespace NOInfantry.Squads
                 state.NextYield=state.YieldUntil=0f;
                 state.Escape=default;
                 state.NextClearMouth=state.QueueLimit=state.NextNarrowCheck=0;
-                state.InColumn=false;
+                state.Door=default;
             }
+        }
+        // A single invalidated position must not reset seven other routes.
+        internal static void RefreshMember(Squad s,int index)
+        {
+            if(s.MemberMotion==null||index<0||index>=s.MemberMotion.Length)return;
+            var state=s.MemberMotion[index];
+            if(state==null)return;
+            if(state.Route!=null)state.Route.Cancelled=true;
+            state.Route=null;state.RouteIndex=0;
+            state.RouteRetryAt=state.BlockedSince=state.TrailUntil=state.NextStep=state.CheckProgressAt=0f;
+            state.YieldUntil=state.QueueLimit=0f;
+            state.YieldSlot=state.HasCoverGoal=false;state.Door=default;
+            state.ClearRecovery();
         }
         internal static void RefreshCover(Squad squad)
         {
@@ -188,6 +284,7 @@ namespace NOInfantry.Squads
             state.ClearRecovery();
             state.Escape=default;
             state.TrailUntil=state.NextNarrowCheck=state.NextClearMouth=state.QueueLimit=0;
+            state.Stride=default;state.Door=default;
             state.LastMoved=Time.time;state.Speed=0;state.Motion=Motion.Hold;
         }
         // Run before emergency root correction: a rebased Unity transform may
@@ -214,6 +311,28 @@ namespace NOInfantry.Squads
         }
         // Reaching a movement destination ends the proxy order only.
         // Leave HOLD, fresh dismounts and cover footprints in peace.
+        // After a local detour the leader can arrive several strides ahead.
+        // Keep the 3.5 m regroup footprint plus one stride of room, instead
+        // of parking followers in the opening as soon as the leader stops.
+        private const float CompactJoin=4.25f;
+        // A follower used to renew the single-file timer at every breadcrumb,
+        // even on open pavement. Rejoin a moving slot only once its path is
+        // supported and there is room for a second person beside the trail.
+        // Narrow doors and dedicated traffic reservations retain priority.
+        private static bool CanLeaveColumn(Squad squad,Vector3 start,Vector3 slot,Vector3 advance)
+        {
+            var owner=squad.Vehicle;
+            var span=ParaFlight.Horizontal(slot-start);
+            if(span.sqrMagnitude>16f*16f||!WalkSurface.Segment(start,slot,owner,null))return false;
+            var heading=advance.sqrMagnitude>.000001f?advance.normalized:span.normalized;
+            if(heading.sqrMagnitude<.5f)return false;
+            var side=Vector3.Cross(Vector3.up,heading);
+            if(Vector3.Dot(span,side)<0)side=-side;
+            var ahead=start+heading*1.35f;
+            if(!WalkSurface.Step(start,ahead+side*1.05f,owner,null,0f,out _)&&
+               !WalkSurface.Step(start,ahead-side*1.05f,owner,null,0f,out _))return false;
+            return WalkSurface.Step(start,slot,owner,null,0f,out var floor)&&Mathf.Abs(floor.y-slot.y)<.8f;
+        }
         private static bool ThroughGap(Vector3 p,Vector3 center,Unit owner)
         {
             var side=Vector3.Cross(Vector3.up,center-p).normalized*.6f;
@@ -230,10 +349,27 @@ namespace NOInfantry.Squads
                 if(m==null||s.Members[i].Part.hitPoints<=0||FieldOperators.Detached(s.Members[i]))continue;
                 var p=m.GlobalWorld.ToLocalPosition();
                 float gap=ParaFlight.Horizontal(center-p).sqrMagnitude;
+                m.CompactArrival=s.LocalPath!=null||m.TrailUntil>Time.time||m.ColumnUntil>Time.time;
                 m.TightArrival=gap>1.8f*1.8f && gap<=10f*10f && ThroughGap(p,center,s.Vehicle);
-                m.CatchingUp=m.TightArrival || gap>6f*6f ||
+                m.CatchingUp=m.TightArrival || gap>(m.CompactArrival?CompactJoin*CompactJoin:6f*6f) ||
                     !WalkSurface.Step(p,center,s.Vehicle,null,0f,out _);
                 m.ProbeJoin=0f;
+            }
+        }
+        internal static void AfterExit(Squad squad,bool airborne=false)
+        {
+            if(!squad.Server||squad.MemberMotion==null)return;
+            float radius=airborne?Plugin.RegroupCohesionRadius.Value:0f;
+            for(int i=0;i<squad.MemberMotion.Length;i++)
+            {
+                var state=squad.MemberMotion[i];
+                if(state==null||squad.Members[i].Part.hitPoints<=0||Dismount.OwnsFeet(squad,i))continue;
+                var gap=ParaFlight.Horizontal(state.GlobalWorld.ToLocalPosition()-squad.transform.position);
+                if(gap.sqrMagnitude<=36f)continue;
+                // Ground exits hold their actual positions. An unusually
+                // distant parachutist walks in without pausing the squad.
+                state.CatchingUp=squad.HasDestination||airborne&&gap.sqrMagnitude>radius*radius;
+                state.JoiningAfterExit=true;
             }
         }
         internal static bool NeedsGroupWait(Squad squad)
@@ -246,6 +382,13 @@ namespace NOInfantry.Squads
                 var member=squad.Members[i];if(FieldOperators.Detached(member))continue;var state=squad.MemberMotion[i];
                 if(member.Part.hitPoints<=0||member.Model.Dead||state==null)continue;
                 var delta=state.GlobalWorld.ToLocalPosition()-center;delta.y=0;
+                if(state.JoiningAfterExit)
+                {
+                    // A long parachute line is expected. Let the deployed
+                    // section act on orders while the rear file catches up.
+                    if(delta.sqrMagnitude>12f*12f)continue;
+                    state.JoiningAfterExit=false;
+                }
                 if(delta.sqrMagnitude>28f*28f || delta.sqrMagnitude>14f*14f &&
                    (state.Route!=null || state.BlockedSince>0f && Time.time-state.BlockedSince>.55f))
                 {
@@ -314,6 +457,8 @@ namespace NOInfantry.Squads
         }
         internal static Vector3 FormationTarget(Squad squad,int index,float scale)
         {
+            if(squad.DroneTeam!=null)
+                return squad.DroneTeam.SettingUp?squad.DroneTeam.WorkStation(index):squad.transform.TransformPoint(DroneRailArt.CarrySlot(index));
             // Organic drift is applied only to ground motion; air-drop
             // assembly, cabin exits, and native model positions are unchanged.
             return squad.transform.TransformPoint(
@@ -377,23 +522,25 @@ namespace NOInfantry.Squads
             return false;
         }
 
-        // When walkers wedge shoulder to shoulder, moving only toward the
-        // portal is a deadlock. Give one of the stopped walkers a short,
-        // physically checked side/back step. Neither bodies nor walls are disabled.
-        private static bool FollowsPeer(Squad squad,int index,Vector3 start,Vector3 forward)
+        // A moving queue in a doorway should pace the walker ahead. Check the
+        // snapshot so being earlier in the roster does not confer priority.
+        private static float QueuePace(Squad squad,int index,Vector3 start,Vector3 forward,float dt,bool marching)
         {
+            float limit=float.PositiveInfinity;
             for(int j=0;j<squad.MemberMotion.Length;j++)
             {
                 var other=squad.MemberMotion[j];
                 if(j==index||other==null||squad.Members[j].Part.hitPoints<=0||FieldOperators.Detached(squad.Members[j]))continue;
-                var d=other.GlobalWorld.ToLocalPosition()-start;
-                if(Mathf.Abs(d.y)>.80f||d.sqrMagnitude>1.04f)continue;
+                var d=(marching?other.Stride.Foot:other.GlobalWorld.ToLocalPosition())-start;
+                if(Mathf.Abs(d.y)>.80f||d.sqrMagnitude>1.65f*1.65f)continue;
+                d.y=0f;
                 float depth=Vector3.Dot(forward,d);
                 if(depth<.12f||d.sqrMagnitude-depth*depth>.23f)continue;
-                var velocity=other.GlobalWorld-other.PreviousGlobalWorld;
-                if(Vector3.Dot(velocity,forward)>.001f)return true;
+                var velocity=marching?other.Stride.Velocity:(other.GlobalWorld-other.PreviousGlobalWorld)/dt;
+                float lead=Vector3.Dot(velocity,forward);
+                if(lead>.06f)limit=Mathf.Min(limit,Mathf.Max(.12f,lead+(depth-.83f)*3.2f));
             }
-            return false;
+            return limit;
         }
 
         // A finished formation slot can still be in the mouth of a narrow passage.
@@ -431,6 +578,61 @@ namespace NOInfantry.Squads
                     other.NextYield=Time.time+1.5f;
                     return true;
                 }
+            }
+            return false;
+        }
+
+        // Several walkers can converge on a turn and keep trading centimetres.
+        // Each tiny accepted step resets BlockedSince, and a fresh trail point
+        // resets the ordinary path clock. Sample actual travel separately while
+        // following a moving formation. A tight door keeps its own queue.
+        private static bool ClearMovingQueue(Squad squad,int index,State m,Vector3 start,Vector3 center)
+        {
+            if(Time.time<m.QueueSampleAt)return false;
+            bool waiting=m.QueueSampleAt>0f&&Time.time-m.QueueSampleAt<.15f&&
+                ParaFlight.Horizontal(m.GlobalWorld-m.QueueOrigin).sqrMagnitude<.24f*.24f;
+            m.QueueOrigin=m.GlobalWorld;
+            m.QueueSampleAt=Time.time+.52f+index%4*.035f;
+            if(!waiting||Time.time<m.NextYield)return false;
+
+            bool tight=false;
+            for(int j=0;j<squad.MemberMotion.Length;j++)
+            {
+                var other=squad.MemberMotion[j];
+                if(j==index||other==null||!other.Stride.Active)continue;
+                var d=other.Stride.Foot-start;
+                if(Mathf.Abs(d.y)>.9f)continue;
+                d.y=0f;
+                if(d.sqrMagnitude<1.6f*1.6f&&other.YieldUntil>Time.time)return false;
+                if(d.sqrMagnitude<.82f*.82f)tight=true;
+            }
+            if(!tight)return false;
+            var forward=ParaFlight.Horizontal(center-start).normalized;
+            var side=Vector3.Cross(Vector3.up,forward);
+            // Give the person at the front a clear onward walk. A sideways
+            // shift is admissible only if there is supported ground beyond it.
+            // Test the whole new lane against people, then still sweep the
+            // actual stride each tick. No transform or order is changed here.
+            for(int k=0;k<7;k++)
+            {
+                float offset=k==0?0f:k<3?.76f:1.28f;
+                var first=start+forward*(k<3?1.24f:k<5?.45f:-.15f)+side*((k%2==1)?offset:-offset);
+                var onward=first+forward*1.35f;
+                if(Trail.Crowded(squad,m,start,first,.50f)||
+                   !StreetSpacing.ClearOfGroups(squad,start,first,.55f)||
+                   !WalkSurface.Step(start,first,squad.Vehicle,null,0f,out var floor)||
+                   !WalkSurface.Step(floor,onward,squad.Vehicle,null,0f,out _)||
+                   Trail.Crowded(squad,m,floor,onward,.50f)||
+                   !StreetSpacing.ClearOfGroups(squad,floor,onward,.55f))continue;
+                if(m.Route!=null)m.Route.Cancelled=true;
+                m.Route=null;m.RouteIndex=0;
+                m.YieldGoal=floor.ToGlobalPosition();
+                m.YieldUntil=Time.time+.70f;
+                m.NextYield=Time.time+1.6f;
+                m.ColumnUntil=Time.time+2f;
+                m.QueueSampleAt=m.BlockedSince=m.CheckProgressAt=m.TrailUntil=m.ObstructedUntil=0;
+                m.ClearedQueues++;
+                return true;
             }
             return false;
         }
@@ -478,7 +680,7 @@ namespace NOInfantry.Squads
             }
             return false;
         }
-        internal static void Tick(Squad squad)
+        internal static void Tick(Squad squad,Vector3 advance=default)
         {
             if(squad==null||squad.Mode!=SquadMode.Ground||squad.Members==null||
                GameManager.gameState==GameState.Editor||Time.time<squad.SafeDropUntil)return;
@@ -490,10 +692,21 @@ namespace NOInfantry.Squads
             var coverOffset=squad.Combat.CoverOffset;
             var urban=squad.ShelterApproachFeet??squad.Combat.CoverFeet;
             bool takingCover=urban!=null||coverOffset.sqrMagnitude>.01f;
-            if(marching && squad.Server && !takingCover && !squad.BikeRiding)
+            bool walking=marching&&!takingCover&&!squad.BikeRiding;
+            int walkers=0;
+            advance.y=0f;
+            if(walking)
             {
-                if(squad.WalkTrail==null)squad.WalkTrail=new Trail();
-                squad.WalkTrail.Record(squad.transform.position.ToGlobalPosition());
+                float tick=Mathf.Max(.001f,squad.Server?Time.fixedDeltaTime:Time.deltaTime);
+                walkers=StrideSteering.Snapshot(squad,tick);
+                if(squad.Server)
+                {
+                    if(squad.WalkTrail==null)squad.WalkTrail=new Trail();
+                    squad.WalkTrail.Record(squad.transform.position.ToGlobalPosition(),squad.Vehicle);
+                    // A reset of the controller position is not walking velocity.
+                    if(advance.sqrMagnitude>tick*tick*7f*7f)advance=Vector3.zero;
+                }
+                else advance=squad.transform.forward*(squad.WalkingSpeed*tick);
             }
             float scale=squad.AdaptiveGroundFormation?squad.AdaptiveFormationScale:1f;
             for(int i=0;i<squad.Members.Length;i++)
@@ -527,9 +740,14 @@ namespace NOInfantry.Squads
                 // this flag. Idle squads never inherit a new movement order.
                 float separation=ParaFlight.Horizontal(state.World-squad.transform.position).sqrMagnitude;
                 if(marching && separation>12f*12f)state.CatchingUp=true;
-                if(takingCover || combatHold || squad.Combat.UnderFire || marching && separation<7f*7f)
+                // A near miss can occur on the very frame the proxy arrives.
+                // Pause an unfinished walk through the corner, then resume it
+                // after the reaction. HOLD and actual cover orders still clear it.
+                bool paused= combatHold || !marching && squad.Combat.UnderFire;
+                if(takingCover || marching && separation<7f*7f)
                     state.CatchingUp=false;
-                else if(!marching && state.CatchingUp && separation<5f*5f && Time.time>=state.ProbeJoin)
+                else if(!paused && !marching && state.CatchingUp && separation<(state.CompactArrival?CompactJoin*CompactJoin:5f*5f) &&
+                    Time.time>=state.ProbeJoin)
                 {
                     state.ProbeJoin=Time.time+.35f;
                     if(!state.TightArrival&&separation>1.8f*1.8f)
@@ -541,7 +759,7 @@ namespace NOInfantry.Squads
                         WalkSurface.Step(state.World,squad.transform.position,squad.Vehicle,null,0f,out var floor)&&
                         Mathf.Abs(floor.y-squad.transform.position.y)<.8f)state.CatchingUp=false;
                 }
-                bool commanded=marching||state.CatchingUp;
+                bool commanded=marching||state.CatchingUp&&!paused||squad.DroneTeam!=null&&squad.DroneTeam.SettingUp;
                 if(commanded||takingCover)StreetSpacing.Neighbors(squad,state,state.World);
                 else state.OtherCount=0;
                 if(commanded&&!takingCover&&state.Waiting(squad)&&state.YieldUntil<=Time.time)
@@ -584,13 +802,19 @@ namespace NOInfantry.Squads
                 // 300-meter airdrop line through nearby walls.
                 float dt=squad.Server ? Time.fixedDeltaTime : Mathf.Clamp(Time.time-state.LastStep,.01f,.04f);
                 Vector3 center=squad.transform.position;
-                Vector3 targetOffset=FormationTarget(squad,i,scale)-center;
+                // A sole survivor should track the route itself, not circle a
+                // vacant squad's outside slot several metres behind the leader.
+                Vector3 targetOffset=walking&&walkers==1?Vector3.zero:FormationTarget(squad,i,scale)-center;
                 if(!marching && state.CatchingUp)targetOffset=state.TightArrival?
                     Quaternion.AngleAxis(i*360f/squad.Members.Length,Vector3.up)*Vector3.forward*1.15f:
                     Vector3.ClampMagnitude(targetOffset,3.5f);
                 if (!state.HasSlotOffset)
                 {
-                    state.SlotOffset=targetOffset;
+                    // Enter a marching formation from the actual footprint.
+                    // Soldiers starting in a tight group must first accelerate
+                    // together, without lunging across one another's path.
+                    state.SlotOffset=walking&&walkers>1&&!demolition?
+                        Vector3.MoveTowards(targetOffset,ParaFlight.Horizontal(state.World-center),6f):targetOffset;
                     state.HasSlotOffset=true;
                 }
                 else state.SlotOffset=Vector3.MoveTowards(state.SlotOffset,targetOffset,2.8f*dt);
@@ -609,11 +833,35 @@ namespace NOInfantry.Squads
                 {
                     stalled=state.CheckProgressAt>0f && slotError>.55f &&
                         ParaFlight.Horizontal(state.GlobalWorld-state.ProgressOrigin).sqrMagnitude<.09f;
+                    // A lateral shuffle can log movement every tick despite
+                    // never gaining ground. Compare against a fixed target for
+                    // several samples, then latch the request until its turn
+                    // in the shared queue instead of dropping a one-frame flag.
+                    if(state.Route==null&&!yielding&&slotError>.55f&&state.TrailUntil<=Time.time)
+                    {
+                        // A walker can pass the previous slot while keeping a
+                        // constant stride behind a moving formation. Compare
+                        // both samples against the same *current* goal before
+                        // treating distance from the old spot as a stall.
+                        var past=state.ProgressOrigin.ToLocalPosition();
+                        float gain=ParaFlight.Horizontal(desired-past).magnitude-slotError;
+                        bool following=walking&&!demolition&&
+                            (gain>.32f||slotError<2.5f&&advance.sqrMagnitude>.000001f&&
+                             Vector3.Dot(ParaFlight.Horizontal(start-past),advance.normalized)>.32f);
+                        float remaining=ParaFlight.Horizontal(start-state.ProgressTarget.ToLocalPosition()).magnitude;
+                        if(state.BestProgressAt<=0||following||remaining<state.BestError-.32f||
+                            ParaFlight.Horizontal(desired-state.ProgressTarget.ToLocalPosition()).sqrMagnitude>36f)
+                        {state.BestProgressAt=Time.time;state.ProgressTarget=desired.ToGlobalPosition();state.BestError=slotError;}
+                        else if(Time.time-state.BestProgressAt>1.3f)stalled=true;
+                        if(stalled)state.ObstructedUntil=Time.time+.95f;
+                    }
+                    else state.BestProgressAt=0;
                     state.ProgressOrigin=state.GlobalWorld;
                     state.CheckProgressAt=Time.time+.72f;
                     state.YieldSlot=!demolition && !takingCover && (state.YieldSlot || stalled || state.BlockedSince>0f) &&
                         !WalkSurface.Free(desired,squad.Vehicle,null);
                 }
+                if(state.ObstructedUntil>Time.time&&state.Route==null&&state.TrailUntil<=Time.time&&slotError>.55f)stalled=true;
                 if(state.YieldSlot && !demolition && !takingCover && !yielding)
                 {
                     // A formation slot can be inside an occupied vehicle or wreck.
@@ -624,13 +872,28 @@ namespace NOInfantry.Squads
                     if(slotError<.85f)diff=Vector3.zero;
                 }
                 bool useTrail=!yielding && commanded && squad.Server && !takingCover && !demolition &&
+                    state.Door.Gate==null && state.Door.Passed==null &&
                     !squad.BikeRiding && squad.WalkTrail!=null && (slotError>2f||state.ColumnUntil>Time.time);
-                if(useTrail&&Time.time>=state.NextNarrowCheck&&state.Route==null&&state.TrailUntil<=Time.time)
+                if(useTrail&&Time.time>=state.NextNarrowCheck&&state.Route==null)
                 {
-                    state.NextNarrowCheck=Time.time+.31f;
-                    var ahead=start+Vector3.ClampMagnitude(diff,2.1f);
-                    if(!WalkSurface.Segment(start,ahead,squad.Vehicle,null))
-                        state.ColumnUntil=Mathf.Max(state.ColumnUntil,Time.time+1.6f);
+                    state.NextNarrowCheck=Time.time+.27f+.023f*(i%4);
+                    if(walking&&!state.YieldSlot&&state.ColumnUntil>Time.time&&
+                       CanLeaveColumn(squad,start,desired,advance))
+                    {
+                        // Return control to normal steering. Keep both the
+                        // position and the existing heading through the turn.
+                        state.TrailUntil=state.ColumnUntil=state.QueueSampleAt=0f;
+                        state.NextTrailCheck=Time.time+.35f;
+                        state.CheckProgressAt=Time.time+.72f;
+                        state.ProgressOrigin=state.GlobalWorld;
+                        state.ObstructedUntil=state.BestProgressAt=0f;
+                    }
+                    else if(state.TrailUntil<=Time.time)
+                    {
+                        var ahead=start+Vector3.ClampMagnitude(diff,2.1f);
+                        if(!WalkSurface.Segment(start,ahead,squad.Vehicle,null))
+                            state.ColumnUntil=Mathf.Max(state.ColumnUntil,Time.time+1.6f);
+                    }
                 }
                 if(!useTrail)state.TrailUntil=0;
                 if(state.TrailUntil>Time.time)
@@ -665,12 +928,36 @@ namespace NOInfantry.Squads
                     state.TrailUntil=0f;
                     diff=ParaFlight.Horizontal(separated-start);
                 }
+                // Let the same opening arbitrate both squads. Combat,
+                // extraction and cover movement retain their normal priorities.
+                Vector3 lineStep=default;
+                bool queued=squad.Server&&commanded&&!takingCover&&!escaping&&!demolition&&
+                    !squad.BikeRiding&&squad.GroundPickupCarrier==null&&squad.F7PickupAircraft==null&&
+                    squad.DroneTeam==null&&DoorTraffic.Guide(squad,state,start,out lineStep,desired);
+                if(queued)
+                {
+                    yielding=false;stalled=false;diff=lineStep;
+                    state.TrailUntil=state.YieldUntil=0;
+                    state.CheckProgressAt=Time.time+.45f;
+                    state.ObstructedUntil=0;
+                }
+                if(useTrail&&walking&&walkers>1&&!queued&&!escaping&&state.Door.Gate==null&&
+                   state.Door.Passed==null&&separation>3f*3f&&slotError>2f&&
+                   squad.GroundPickupCarrier==null&&squad.F7PickupAircraft==null&&squad.DroneTeam==null)
+                {
+                    if(ClearMovingQueue(squad,i,state,start,center))
+                    {
+                        yielding=true;stalled=false;
+                        diff=ParaFlight.Horizontal(state.YieldGoal.ToLocalPosition()-start);
+                    }
+                }
+                else state.QueueSampleAt=0f;
                 // A moving obstruction may have gone by the time the path
                 // budget returns. Test a short supported stretch before waiting.
                 if(state.Route!=null && !state.Route.Done && Time.time>=state.NextShortcut && slotError>.65f)
                 {
                     state.NextShortcut=Time.time+.45f;
-                    var check=start+Vector3.ClampMagnitude(diff,1.65f);
+                    var check=start+Vector3.ClampMagnitude(diff,4.2f);
                     if(WalkSurface.Step(start,check,squad.Vehicle,null,0f,out _) &&
                        !BlocksNeighbor(squad,i,start,start+Vector3.ClampMagnitude(diff,.14f)))
                     {
@@ -699,7 +986,10 @@ namespace NOInfantry.Squads
                     // A moving formation used to cancel a usable detour every
                     // seven metres. Keep following the verified corners unless
                     // the order reverses or the current route actually fails.
-                    bool reversed=Vector3.Dot(ParaFlight.Horizontal(state.LastGoal.ToLocalPosition()-start),diff)<-1f;
+                    // A valid way out of a recess can initially point straight
+                    // away from the destination. A true new order calls Wake.
+                    bool reversed=ParaFlight.Horizontal(state.LastGoal.ToLocalPosition()-desired).sqrMagnitude>100f&&
+                        Vector3.Dot(ParaFlight.Horizontal(state.LastGoal.ToLocalPosition()-start),diff)<-1f;
                     if(state.Route.Points.Count==0||reversed)
                     {
                         state.Route.Cancelled=true;state.Route=null;
@@ -717,6 +1007,25 @@ namespace NOInfantry.Squads
                         while(state.RouteIndex<state.Route.Points.Count&&
                             ParaFlight.Horizontal(start-state.Route.Points[state.RouteIndex].ToLocalPosition()).sqrMagnitude<.0025f)
                             state.RouteIndex++;
+                        // A corner is a path hint, not an exact position that
+                        // everyone must touch. Pass a crowded intermediate node
+                        // only when the full walk to the next one is supported.
+                        if(walking&&!queued&&!demolition&&Time.time>=state.NextShortcut&&
+                           state.RouteIndex+1<state.Route.Points.Count)
+                        {
+                            var bend=state.Route.Points[state.RouteIndex].ToLocalPosition();
+                            if((bend-start).sqrMagnitude<2.1f*2.1f&&Trail.Crowded(squad,state,start,bend,.72f))
+                            {
+                                state.NextShortcut=Time.time+.22f;
+                                var after=state.Route.Points[state.RouteIndex+1].ToLocalPosition();
+                                if((after-start).sqrMagnitude<7f*7f&&
+                                   !Trail.Crowded(squad,state,start,after,.53f)&&
+                                   WalkSurface.Segment(start,after,squad.Vehicle,null)&&
+                                   WalkSurface.Step(start,after,squad.Vehicle,null,0f,out var rejoin)&&
+                                   Mathf.Abs(rejoin.y-after.y)<.4f)
+                                    state.RouteIndex++;
+                            }
+                        }
                         if(state.LastCorner!=state.RouteIndex)
                         {
                             state.LastCorner=state.RouteIndex;
@@ -728,8 +1037,35 @@ namespace NOInfantry.Squads
                         {diff=state.Route.Points[state.RouteIndex].ToLocalPosition()-start;diff.y=0;}
                     }
                 }
-                if(!escaping&&!yielding&&!demolition&&(commanded||squad.ShelterApproachFeet!=null))
+                float pace=walking&&walkers==1?1f:PaceMultiplier(squad,i);
+                float catchUp=Mathf.Clamp((Motorbikes.Speed(squad)*pace)+
+                    Mathf.Clamp((slotError-2f)*.55f,0f,2.5f),1f,squad.BikeRiding?Motorbikes.MaxSpeed*1.4f:9f);
+                if(flank)catchUp=Mathf.Min(catchUp,4.1f);
+                if(queued)catchUp=Mathf.Min(catchUp,3.55f);
+                // Only ordinary marching owns a moving slot. Keep exact corners,
+                // column queues, static goals and scripted actions on their paths.
+                bool tracking=walking&&!queued&&!escaping&&!yielding&&!demolition&&!state.YieldSlot&&
+                    state.Route==null&&state.TrailUntil<=Time.time&&advance.sqrMagnitude>.000001f;
+                Vector3 direct=diff;
+                if(tracking)
+                {
+                    var wish=StrideSteering.Follow(diff,advance,dt,pace,catchUp);
+                    if(walkers>1)wish=state.Stride.Pass(squad,i,wish,advance.normalized);
+                    catchUp=wish.magnitude;
+                    diff=wish;
+                }
+                if(!queued&&!escaping&&!yielding&&!demolition&&(commanded||squad.ShelterApproachFeet!=null))
                     diff=StreetSpacing.Pass(squad,state,start,diff);
+                // Do this after passing decisions, before the turn limiter. Do
+                // not steer scripted entry, cover, trails or exact path nodes.
+                bool shoulder=tracking&&state.Door.Gate==null&&state.Door.Passed==null&&
+                    squad.GroundPickupCarrier==null&&squad.F7PickupAircraft==null;
+                if(shoulder)
+                {
+                    diff=state.Shoulder.Steer(start,diff,advance.normalized,center,i);
+                    catchUp=Mathf.Min(catchUp,diff.magnitude);
+                }
+                else state.Shoulder=default;
                 float distance=diff.magnitude;
                 // Hold still when the squad is idle and the soldier is settled.
                 if(!commanded&&!demolition&&!takingCover&&Time.time<state.NextStep)
@@ -741,7 +1077,7 @@ namespace NOInfantry.Squads
                 // old ~45-60 ms jump cadence. Keep sparse idle probes only.
                 state.LastStep=Time.time;
                 state.NextStep=Time.time+(commanded||takingCover?0f:(i%3)*.11f+.6f);
-                if(!escaping&&distance<(state.Route!=null||state.TrailUntil>Time.time?.04f:.18f))
+                if(!escaping&&distance<(tracking?.001f:queued?.005f:state.Route!=null||state.TrailUntil>Time.time?.04f:.18f))
                 {
                     state.Speed=0;state.Motion=Motion.Hold;state.BlockedSince=0;
                     // Preserve independently measured feet while the root turns.
@@ -753,37 +1089,48 @@ namespace NOInfantry.Squads
                 // triggering endless 5-second emergency teleports.
                 // Give a walker already crossing a tight opening a fraction of a
                 // second to move. Only wait behind a moving peer in the same lane.
-                if(!escaping&&!yielding&&commanded&&!takingCover&&state.TrailUntil>Time.time&&
-                    FollowsPeer(squad,i,start,diff/distance))
+                float queue=!escaping&&!yielding&&commanded&&!takingCover&&state.TrailUntil>Time.time?
+                    QueuePace(squad,i,start,diff/distance,dt,walking):float.PositiveInfinity;
+                if(queue<catchUp)
                 {
                     if(state.QueueLimit<=0f)state.QueueLimit=Time.time+1.1f;
                     if(Time.time<state.QueueLimit)
                     {
-                        state.Speed=0;state.Motion=Motion.Hold;
+                        catchUp=queue;
                         state.CheckProgressAt=Time.time+.50f;
-                        member.Part.transform.position=state.World;
-                        continue;
                     }
                 }
                 else state.QueueLimit=0f;
-                float pace=PaceMultiplier(squad,i);
-                // Individuals walk at subtly different speeds but recover
-                // when their assigned slot starts to pull ahead.
-                float catchUp=Mathf.Clamp((Motorbikes.Speed(squad)*pace)+
-                    Mathf.Clamp((slotError-2f)*.55f,0f,2.5f),1f,squad.BikeRiding?Motorbikes.MaxSpeed*1.4f:9f);
-                if(flank)catchUp=Mathf.Min(catchUp,4.1f);
-                float travelSpeed=Mathf.MoveTowards(state.Speed,
+                // At 80 km from the camera the 3.3 mm launch step at 60 Hz
+                // rounds to zero. Feeding that back to acceleration can leave
+                // a walker stationary forever despite a clear path. Integrate
+                // the admitted stride only. Holds and collisions reset it.
+                float travelSpeed=Mathf.MoveTowards(state.Motion==Motion.Follow?state.DriveSpeed:0f,
                     Mathf.Min(catchUp,distance/Mathf.Max(dt,.001f)),12f*dt);
-                float step=Mathf.Min(distance,dt*travelSpeed);
+                float step=tracking?dt*travelSpeed:Mathf.Min(distance,dt*travelSpeed);
                 bool moved=escaping;
                 Vector3 final=escaping?separated:start;
-                for(int j=0;!moved&&j<AvoidanceAngles.Length;j++)
+                var heading=tracking?state.Stride.Turn(diff/distance,dt):Vector3.zero;
+                // Keep the original direction as a checked fallback in narrow
+                // openings if the preferred shoulder room is unavailable.
+                bool guided=shoulder&&(heading-diff/distance).sqrMagnitude>.0001f;
+                if(tracking&&walkers>1)
                 {
-                    float angle=AvoidanceAngles[j];
+                    var velocity=state.Stride.Separate(squad,i,heading*travelSpeed);
+                    step=velocity.magnitude*dt;
+                    if(step>.0001f)heading=velocity.normalized;
+                }
+                // A turn arc can be wider than a traversable corner. Retry the
+                // original direction immediately if the smooth step was blocked.
+                for(int j=guided?-2:tracking?-1:0;!moved&&j<AvoidanceAngles.Length;j++)
+                {
+                    float angle=j<0?0f:AvoidanceAngles[j];
                     if(i%2!=0)angle=-angle;
-                    Vector3 direction=Quaternion.Euler(0,angle,0)*(diff/distance);
+                    if(j<0&&step<.0001f){step=dt*travelSpeed;continue;}
+                    Vector3 direction=j<0?(guided&&j==-1?diff/distance:heading):Quaternion.Euler(0,angle,0)*
+                        (tracking&&direct.sqrMagnitude>.0001f?direct.normalized:diff/distance);
                     Vector3 candidate=start+direction*step;
-                    if(j>0&&state.BlockedSince<=0)break;
+                    if(j>0&&(state.BlockedSince<=0||queued&&Time.time-state.BlockedSince<.24f))break;
                     // Allow bounded lateral motion while detouring around a
                     // prop, even if it temporarily increases distance to slot.
                     if(j>0 && j<5 && (candidate-(start+diff)).sqrMagnitude>distance*distance+1.3f)continue;
@@ -798,8 +1145,11 @@ namespace NOInfantry.Squads
                     Vector3 actual=final-start;actual.y=0;
                     float distanceMoved=actual.magnitude;
                     state.Speed=distanceMoved/Mathf.Max(dt,.001f);
+                    state.DriveSpeed=escaping?state.Speed:step/Mathf.Max(dt,.001f);
                     state.Phase+=distanceMoved*3.8f*(EngineeringWork.Backing(squad)?-1:1);
-                    state.LastMoved=Time.time;state.BlockedSince=0;if(distanceMoved>.03f)state.RouteFailures=0;
+                    state.LastMoved=Time.time;state.BlockedSince=0;
+                    if(distanceMoved>.03f&&(escaping||state.Route!=null||state.TrailUntil>Time.time||slotError<.8f))
+                        state.RouteFailures=0;
                     state.Motion=Motion.Follow;
                 }
                 else
@@ -828,12 +1178,12 @@ namespace NOInfantry.Squads
                 }
                 member.Part.transform.position=state.World;
                 if(yielding)continue;
-                if(commanded&&!demolition&&!takingCover&&!squad.BikeRiding&&
+                if(!queued&&commanded&&!demolition&&!takingCover&&!squad.BikeRiding&&
                    (stalled||state.BlockedSince>0f&&Time.time-state.BlockedSince>.25f))
                 {
                     // A valid spot immediately beside a settled peer can be a
                     // better final slot, but never stop in a pinch point.
-                    if(!marching&&state.CatchingUp&&separation<6.25f*6.25f&&
+                    if(!marching&&state.CatchingUp&&separation<(state.CompactArrival?CompactJoin*CompactJoin:6.25f*6.25f)&&
                        WalkSurface.Step(state.World,center,squad.Vehicle,null,0f,out _)&&
                        !ThroughGap(state.World,center,squad.Vehicle))
                     {
@@ -843,7 +1193,7 @@ namespace NOInfantry.Squads
                     if(!marching&&state.CatchingUp&&ClearMouth(squad,i,state,state.World,center))continue;
                     if(MakeSpace(squad,i,state,state.World,diff.normalized))continue;
                 }
-                if(squad.Server && (commanded||demolition||takingCover) && state.Route==null &&
+                if(!queued&&squad.Server && (commanded||demolition||takingCover) && state.Route==null &&
                     (stalled || state.BlockedSince>0f && Time.time-state.BlockedSince>.42f) &&
                     Time.time>=state.RouteRetryAt && Time.time>=squad.NextMemberPathRequest && slotError>.42f)
                 {
@@ -855,30 +1205,19 @@ namespace NOInfantry.Squads
                     }
                     if(!takingCover)GroundFormation.RequestRecovery(squad);
                     state.Motion=Motion.CompactRecovery;
-                    Vector3 goal=Vector3.MoveTowards(state.World,desired,19f);
-                    if(!WalkSurface.Free(goal,squad.Vehicle,null))
-                    {
-                        // Find an open point around the obstruction instead of
-                        // running an exhaustive search to an occupied cell.
-                        if(!takingCover && !demolition)goal=Vector3.MoveTowards(start,center,19f);
-                        if(!WalkSurface.Free(goal,squad.Vehicle,null))
-                        {
-                            // Stay local even when the squad has moved 100 m
-                            // away. Do not turn a short detour into a map search.
-                            bool open=false;
-                            for(int k=1;k<=4;k++)
-                            {
-                                var near=Vector3.MoveTowards(goal,start,1.25f*k);
-                                if((near-start).sqrMagnitude<1f)break;
-                                if(!WalkSurface.GroundNear(near,squad.Vehicle,null,0f,2f,2f,out var point) ||
-                                    !WalkSurface.Free(point,squad.Vehicle,null))continue;
-                                goal=point;open=true;break;
-                            }
-                            if(!open)continue;
-                        }
-                    }
-                    state.Route=LocalPaths.Request(squad.Vehicle,state.World,goal,12f,0,shortWalk:true,refine:state.RouteFailures>0);
-                    state.RouteIndex=0;state.LastCorner=-1;state.LastCornerAt=Time.time;state.LastGoal=goal.ToGlobalPosition();
+                    // Prefer a proven, accessible footprint over a nominal slot.
+                    // Never discard the query just because the 19 m grid horizon
+                    // ends inside a long building or on top of a vehicle.
+                    Vector3 anchor=desired;
+                    if(!takingCover&&!demolition&&(!WalkSurface.Free(anchor,squad.Vehicle,null)||
+                        state.RouteFailures>0||ParaFlight.Horizontal(center-state.World).sqrMagnitude>12f*12f))anchor=center;
+                    var goal=Vector3.MoveTowards(state.World,anchor,19f);
+                    var streetGoal=Vector3.MoveTowards(state.World,anchor,96f);
+                    state.Route=LocalPaths.Request(squad.Vehicle,state.World,goal,12f,0,shortWalk:true,
+                        refine:state.RouteFailures>0,streetGoal:streetGoal.ToGlobalPosition());
+                    state.ObstructedUntil=state.BestProgressAt=0;
+                    state.Speed=0;state.NextShortcut=Time.time+.4f;
+                    state.RouteIndex=0;state.LastCorner=-1;state.LastCornerAt=Time.time;state.LastGoal=streetGoal.ToGlobalPosition();
                     state.RouteRetryAt=Time.time+.65f;
                     state.BlockedSince=0;state.CheckProgressAt=0;
                     squad.NextMemberPathRequest=Time.time+.16f;
@@ -888,7 +1227,9 @@ namespace NOInfantry.Squads
                 if(state.Speed>.15f)
                 {
                     Vector3 travel=EngineeringWork.Backing(squad)?EngineeringWork.Facing(squad)-state.World:state.World-start;travel.y=0;
-                    if(travel.sqrMagnitude>.001f)
+                    // Base the dead zone on speed rather than requiring 3 cm
+                    // of travel in one tick. Slow walkers must keep turning too.
+                    if(travel.sqrMagnitude>.000001f)
                         member.Part.transform.rotation=Quaternion.RotateTowards(
                             member.Part.transform.rotation,Quaternion.LookRotation(travel,Vector3.up),dt*200f);
                 }

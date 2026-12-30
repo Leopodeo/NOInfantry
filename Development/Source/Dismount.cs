@@ -7,7 +7,7 @@ namespace NOInfantry.Squads
 {
     // One frozen controller at the staging point; only subordinate soldier parts walk.
     // Local path coordinates remain stable across floating-origin translations.
-    internal sealed class Dismount
+    internal sealed partial class Dismount
     {
         internal Vector3 Entry, Exit, StepOff;internal int Portal;
         internal float RampClearance=.25f;
@@ -23,7 +23,7 @@ namespace NOInfantry.Squads
         internal int[] GuardSides;
         internal Vector3[] CabinStarts;
         internal bool[] Standing;
-        private float nextDoorRefresh;private float allOutsideSince=-1;
+        private float nextDoorRefresh;
         private BayDoor[] heldDoors;
         internal RampSurface RampSupport;
         private ExitWalk[] walks;
@@ -78,9 +78,9 @@ namespace NOInfantry.Squads
             var inner=Across(i)?secondEntry:Entry;
             return CompactAirTransport.RowShift(CabinStarts[i],inner,PathRight);
         }
-        private Vector3 EntryFor(int i)=>narrowAisle!=null&&i<narrowAisle.Length?narrowAisle[i]:
+        internal Vector3 EntryFor(int i)=>narrowAisle!=null&&i<narrowAisle.Length?narrowAisle[i]:
             (Across(i)?secondEntry:Entry)+RowShift(i);
-        private Vector3 ExitFor(int i)=>(Across(i)?secondExit:Exit)+RowShift(i);
+        internal Vector3 ExitFor(int i)=>(Across(i)?secondExit:Exit)+RowShift(i);
         internal Vector3 FootFor(int i)=>Across(i)?secondFoot:StepOff;
         private Vector3 Around(int i)
         {
@@ -109,6 +109,8 @@ namespace NOInfantry.Squads
             if(previous==null||previous.BatchId!=BatchId||previous.GroundCarrier!=GroundCarrier||previous.Portal!=Portal)
             {if(previous!=null)previous.CancelPresentation();return;}
             walks=previous.walks;
+            grounded=previous.grounded;manual=previous.manual;manualUntil=previous.manualUntil;
+            replica=previous.replica;
             narrowAisle=previous.narrowAisle;wideHatch=previous.wideHatch;divided=previous.divided;opposite=previous.opposite;secondEntry=previous.secondEntry;
             secondExit=previous.secondExit;secondFoot=previous.secondFoot;
             LocalFeet=previous.LocalFeet;
@@ -144,6 +146,14 @@ namespace NOInfantry.Squads
             }
             entry=exit=Vector3.zero;var e=DeploymentGeometry.For(a);
             if(e==null||e.Normal==null||e.Ramp==null||e.Mesh==null)return false;
+            if(HelicopterTransport.Behemoth(a.definition))
+            {
+                if(e.Toe==null||e.Doors.Length!=4)return false;
+                entry=e.Normal.position+a.transform.up*.06f;
+                var toe=e.Toe;
+                exit=toe.transform.TransformPoint(toe.center+new Vector3(0,toe.size.y*.5f,-toe.size.z*.5f));
+                return true;
+            }
             entry=e.Normal.position;float rearZ=float.MaxValue;
             for(int i=0;i<4;i++){e.LocalCorners[i]=a.transform.InverseTransformPoint(e.Ramp.TransformPoint(e.Corners[i]));rearZ=Mathf.Min(rearZ,e.LocalCorners[i].z);}
             Vector3 edge=Vector3.zero;int count=0;
@@ -270,13 +280,13 @@ namespace NOInfantry.Squads
         internal float WalkStart(int member)
         {return Ready&&ReleaseTimes!=null&&ReleaseTimes[member]>=0?ReleaseTimes[member]-CabinReadyDuration(member):float.MaxValue;}
         internal float StandProgress(int member)
-        {return Standing!=null&&Standing[member]?1f:!Ready?PreparationStand(member):Ready?Mathf.Clamp01((Time.time-WalkStart(member))/Mathf.Max(.01f,StandDuration(member))):0f;}
+        {return Grounded(member)||Manual(member)||Standing!=null&&Standing[member]?1f:!Ready?PreparationStand(member):Ready?Mathf.Clamp01((Time.time-WalkStart(member))/Mathf.Max(.01f,StandDuration(member))):0f;}
         internal float RampDistance {get{return Vector3.Distance(Entry,Exit)+Vector3.Distance(Exit,StepOff);}}
         private float CoverDistance(int member)
         {return RampDistance+Vector3.Distance(FootFor(member),GuardPoint(member));}
         internal bool Covering(int member)
-        {return Ready&&GuardSides!=null&&GuardSides[member]!=0&&(RegroupAt<0||Time.time<RegroupAt)&&Distance(member)>=CoverDistance(member);}
-        internal bool Outside(int member){return Ready&&ReleaseTimes!=null&&ReleaseTimes[member]>=0&&Time.time>=ReleaseTimes[member]&&Distance(member)>=RampDistance;}
+        {return Grounded(member)&&Ready&&GuardSides!=null&&GuardSides[member]!=0&&(RegroupAt<0||Time.time<RegroupAt)&&Distance(member)>=CoverDistance(member);}
+        internal bool Outside(int member)=>Grounded(member);
         internal bool AtRegroup(Squad squad,int member)
         {
             if(!Ready||ReleaseTimes==null||ReleaseTimes[member]<0)return false;
@@ -284,7 +294,7 @@ namespace NOInfantry.Squads
         }
         internal static bool HotPathsSafe(Aircraft carrier)
         {Vector3 entry,exit;if(!TryAnchors(carrier,out entry,out exit))return false;var rear=-carrier.transform.forward;foreach(int side in new[]{-1,1}){var guard=exit+carrier.transform.right*(side*5.5f)+rear*3.1f;var trail=exit+carrier.transform.right*(side*4.2f)+rear*4.9f;if(!ClearLeg(exit,guard,carrier)||!ClearLeg(exit,trail,carrier))return false;}return true;}
-        internal bool CombatReady(int member){return Covering(member);}
+        internal bool CombatReady(int member)=>Grounded(member);
         internal int Inside(Squad squad)
         {return Enumerable.Range(0,squad.Members.Length).Count(i=>!squad.Members[i].Model.Dead&&squad.Members[i].Part.hitPoints>0&&!Outside(i));}
         private static bool ClearLeg(Vector3 from,Vector3 to,Aircraft carrier)
@@ -375,6 +385,7 @@ namespace NOInfantry.Squads
             for(int i=0;i<squad.Members.Length;i++)
             {
                 var m=squad.Members[i];Visibility(m,!hiddenCabin);m.Hitbox.enabled=false;if(m.Model.Dead)continue;
+                if(Manual(i))continue;
                 if(!squad.Server&&prepRanks[i]<0&&CabinStarts!=null)
                 {
                     m.Part.transform.localPosition=CabinStarts[i];
@@ -417,6 +428,7 @@ namespace NOInfantry.Squads
         }
         internal void Tick(Squad s)
         {
+            if(s.Server)UpdateManual(s);
             // Ramp opening/settling continues after the batch is sealed. Keep
             // the physical edge current instead of stepping onto its old height.
             if(Ready&&!AirframeClear&&RampSupport!=null)
@@ -467,7 +479,7 @@ namespace NOInfantry.Squads
                     {
                         // No soldier has left: cancel the transaction back into the same
                         // cargo identity instead of materialising the squad at its rally point.
-                        if(ReleaseTimes==null||!Enumerable.Range(0,s.Members.Length).Any(i=>ReleaseTimes[i]>=0&&Time.time>=ReleaseTimes[i]))
+                        if(grounded==0&&(ReleaseTimes==null||!Enumerable.Range(0,s.Members.Length).Any(i=>!Manual(i)&&ReleaseTimes[i]>=0&&Time.time>=ReleaseTimes[i])))
                         {int seat=Transport.ReturnSeat(carrier,s);s.Deployment=null;s.SetMode(SquadMode.Carried,carrier.persistentID.Id,seat);RecoveredCargo.Sync();return;}
                         Finish(s);Plugin.Log.LogWarning("Dismount interrupted before aircraft clearance; legacy staging recovery used. Remain landed until the all-clear notice.");return;
                     }
@@ -478,13 +490,28 @@ namespace NOInfantry.Squads
 
             }
             bool hiddenCabin=KarTransport.Carries(s.CarrierId);
-            if(!Ready){PrepareCabin(s,hiddenCabin);return;}
+            if(!Ready){PrepareCabin(s,hiddenCabin);SyncExit(s);return;}
+            // Hand off before any guard takes a new step toward a formation slot.
+            if(s.Server&&AirframeClear&&Inside(s)==0){Finish(s);return;}
             if(walks==null||walks.Length!=s.Members.Length)walks=new ExitWalk[s.Members.Length];
             bool animate=InfantryViewCache.Near(s.transform.position,Plugin.AnimationDistance.Value);
-            bool complete=true;
             for(int i=0;i<s.Members.Length;i++)
             {
-                var m=s.Members[i];if(m.Model.Dead)continue;
+                var m=s.Members[i];if(m.Model.Dead||m.Part.hitPoints<=0)continue;
+                if(!s.Server&&ShowReplica(s,i,animate))continue;
+                if(Manual(i))
+                {
+                    m.Hitbox.enabled=false;
+                    CombatSafety.ReleaseTrigger(m.Weapon);
+                    continue;
+                }
+                if(Grounded(i)&&OwnsFeet(s,i))
+                {
+                    // After a player releases control the AI resumes at this
+                    // actual step, never at the old end of the ramp.
+                    walks[i].Seed(m.Part.transform.position);
+                    continue;
+                }
                 // A sealed batch can briefly transmit an unassigned member. Keep
                 // that passenger in its own seat, not stacked at the ramp entrance.
                 if(!s.Server&&ReleaseTimes[i]<0&&CabinStarts!=null)
@@ -492,22 +519,23 @@ namespace NOInfantry.Squads
                     Visibility(m,!hiddenCabin&&!GroundCarrier);m.Hitbox.enabled=false;
                     m.Part.transform.localPosition=CabinStarts[i];
                     if(animate)SoldierModel.Animate(m.Model,0,0,false,false);
-                    complete=false;continue;
+                    continue;
                 }
-                float distance=Distance(i);
-                bool visible=hiddenCabin?Outside(i):!GroundCarrier||Time.time>=ReleaseTimes[i];
+                float distance=Grounded(i)?Mathf.Max(RampDistance,Distance(i)):Distance(i);
+                bool visible=Grounded(i)||!hiddenCabin&&(!GroundCarrier||Time.time>=ReleaseTimes[i]);
                 Visibility(m,visible);
                 m.Hitbox.enabled=Outside(i);
                 bool ready=CombatReady(i);if(!ready)CombatSafety.ReleaseTrigger(m.Weapon);
                 m.Weapon.enabled=ready;m.Turret.SetStowed(!ready);
-                if(!visible){complete=false;continue;}
+                if(!visible&&!hiddenCabin)continue;
+                if(hiddenCabin&&!visible&&distance<RampDistance)continue;
                 var destination=GroundFormation.DeploymentSlot(s,i);bool guard=GuardSides[i]!=0;
                 var cover=guard?GuardPoint(i):destination;Vector3 direction=Vector3.forward;
                 // A left guard should enter the left ramp lane from the start,
                 // never veer right due to a random ground-exit offset.
                 float rampOffset=LaneOffset(s,i);
                 bool regrouping=guard&&RegroupAt>=0&&Time.time>=RegroupAt;
-                bool inCabin=Time.time<ReleaseTimes[i]&&CabinStarts!=null;
+                bool inCabin=!Grounded(i)&&Time.time<ReleaseTimes[i]&&CabinStarts!=null;
                 var p=inCabin?Cabin.Walk(CabinStarts[i],EntryFor(i)+(guard?ExitRight*rampOffset:Vector3.zero),PathRight,
                     Mathf.Max(0,Time.time-WalkStart(i)-StandDuration(i)-TurnDuration(i))*Speed,out direction):
                     regrouping?Vector3.MoveTowards(cover,destination,Mathf.Max(0,Time.time-RegroupAt)*Speed):
@@ -536,15 +564,43 @@ namespace NOInfantry.Squads
                 // Sit and StandUp. Only turn toward the aisle once fully upright.
                 bool standingUp=inCabin&&Standing!=null&&!Standing[i]&&StandProgress(i)<1f;
                 if(ready&&m.Turret.GetTarget()!=null){direction=s.transform.InverseTransformDirection(m.Turret.transform.forward);direction.y=0;}
-                if(!inCabin&&(regrouping||distance>=RampDistance))
+                if(!inCabin&&distance>=RampDistance)
                 {
                     new PersistentID{Id=s.CarrierId}.TryGetUnit(out Unit carrier);
-                    var point=walks[i].Advance(s,i,!guard||regrouping,carrier,s.transform.TransformPoint(FootFor(i)),
-                        s.transform.TransformPoint(p),s.transform.TransformPoint(regrouping?destination:cover),
-                        Speed*Time.deltaTime*1.25f,Covering(i)||ready&&m.Turret.GetTarget()!=null,ref arrived,ref direction);
+                    if(!Grounded(i))
+                    {
+                        // A delayed frame may advance the requested stride,
+                        // but first contact still belongs at the ramp foot.
+                        var end=GroundPath(s,i,cover,RampDistance,rampOffset,out _,guard);
+                        var foot=s.transform.TransformPoint(end);
+                        if(!WalkSurface.GroundNear(foot,s.Vehicle,carrier,.04f,.78f,.85f,out var floor,true)||
+                            !WalkSurface.Free(floor,s.Vehicle,carrier))
+                        {
+                            foot=s.transform.TransformPoint(FootFor(i));
+                            if(!WalkSurface.GroundNear(foot,s.Vehicle,carrier,.04f,.78f,.85f,out floor,true)||
+                                !WalkSurface.Free(floor,s.Vehicle,carrier))continue;
+                        }
+                        Place(s,i,floor);
+                        if(OwnsFeet(s,i))continue;
+                    }
+                    var target=s.transform.TransformPoint(regrouping?destination:cover);
+                    bool ordered=WalkingOrder(s,i,ref target);
+                    walks[i].Command(ordered,target);
+                    var point=walks[i].Advance(s,i,!guard&&!ordered,ordered?null:carrier,
+                        s.transform.TransformPoint(FootFor(i)),ordered?target:s.transform.TransformPoint(p),target,
+                        Speed*Time.deltaTime*1.25f,!ordered&&Covering(i)||ready&&m.Turret.GetTarget()!=null,ref arrived,ref direction);
                     p=s.transform.InverseTransformPoint(point);
+                    var motion=s.MemberMotion?[i];
+                    if(motion!=null)
+                    {
+                        motion.PreviousGlobalWorld=motion.GlobalWorld;
+                        motion.World=point;motion.GlobalWorld=point.ToGlobalPosition();
+                        float moved=ParaFlight.Horizontal(motion.GlobalWorld-motion.PreviousGlobalWorld).magnitude;
+                        motion.Speed=moved/Mathf.Max(.001f,Time.deltaTime);
+                        motion.PreviousPhase=motion.Phase;motion.Phase+=moved*3.8f;
+                        if(moved>0)motion.LastMoved=Time.time;
+                    }
                 }
-                if(!arrived)complete=false;
                 m.Part.transform.localPosition=p;
                 // Keep the body upright on a sloping ramp; feet follow the path's
                 // height while yaw follows its horizontal travel direction.
@@ -553,38 +609,18 @@ namespace NOInfantry.Squads
                 if(animate)SoldierModel.Animate(m.Model,distance*4f+i*.65f,arrived||Covering(i)||standingUp||Time.time<WalkStart(i)?0:1,false,false);
             }
             s.UpdateExposure();
-            // A squad must not terminate the shared deployment while guards
-            // still cover other squads. Release guards only after the entire
-            // aircraft-wide group reaches its own rally slots.
-            if(s.Server&&Enumerable.Range(0,s.Members.Length).All(i=>s.Members[i].Model.Dead||Outside(i)))
-            {
-                if(allOutsideSince<0)allOutsideSince=Time.time;
-                // All survivors are physically outside. A path blocked after
-                // release transfers to the normal walking controller in place.
-                if(!complete&&Time.time-allOutsideSince>=40f)
-                {
-                    InfantryDiagnostics.Event("exit_walk_handoff",s,"outside, destination blocked");
-                    RegroupAt=Time.time;
-                    Finish(s);
-                    MemberNavigation.FinishWalk(s);
-                    return;
-                }
-            }
-            if(complete&&s.Server&&RegroupAt>=0)Finish(s);
+            SyncExit(s);
         }
         private void RecoverOutside(Squad s,Aircraft carrier)
         {
-            // Carrier destruction must not teleport already-cleared survivors to
-            // formation slots. Reuse individual landing/assembly at their actual feet.
-            var positions=new Vector3[s.Members.Length];
-            for(int i=0;i<positions.Length;i++)
-                positions[i]=s.Members[i].Part.transform.position;
-            s.Deployment=null;s.RefreshCasualties(false);
-            if(s.AliveCount==0){Finish(s);return;}
-            AirDrop.RecoverPositions(s,positions,carrier);
+            // The surviving members already have supported feet. Dropping
+            // them into a new flight would force an unnecessary second landing.
+            s.RefreshCasualties(false);
+            Finish(s);
         }
         internal static void Finish(Squad s)
         {
+            bool exiting=s.Deployment!=null;
             if(s.Deployment?.walks!=null)
                 for(int i=0;i<s.Deployment.walks.Length;i++)s.Deployment.walks[i].Cancel();
             var feet=Array.ConvertAll(s.Members,m=>m.Part.transform.position);var facing=Array.ConvertAll(s.Members,m=>m.Part.transform.rotation);
@@ -593,6 +629,7 @@ namespace NOInfantry.Squads
             uint carrierId=s.CarrierId;bool groundCarrier=s.Deployment?.GroundCarrier==true;
             s.SetMode(SquadMode.Ground,0,0);s.Deployment=null;Cabin.PreserveWorldPoses(s,feet,facing);MemberNavigation.Reset(s);s.RefreshCasualties();if(count>0)AssemblyAreas.Remember(s,s.transform.position);
             if(groundCarrier)GroundTransport.Dismounted(s,carrierId);
+            if(exiting&&count>0)MemberNavigation.AfterExit(s);
         }
     }
 }

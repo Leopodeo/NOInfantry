@@ -7,7 +7,7 @@ namespace NOInfantry.Squads
     // One visual skin and material per gun. The optional native body replaces
     // the whole character mesh with independent uniform, kit and gun skins.
     // Swap only the last of those, never the gameplay Gun or its transforms.
-    internal static class FieldWeapons
+    internal static partial class FieldWeapons
     {
         private enum Body { Carbine, Rifle, Patrol, Marksman, Belt, Light, Heavy }
         private static readonly Dictionary<(Mesh,Body),Mesh> skins=new Dictionary<(Mesh,Body),Mesh>();
@@ -72,6 +72,8 @@ namespace NOInfantry.Squads
                     var transform=Matrix4x4.TRS(rear,Quaternion.LookRotation(bore,up),Vector3.one*(bore.magnitude/length));
                     var builder=new MeshBuild();
                     Model(builder,style,length);
+                    WeaponDressing.Primary(builder,length,style==Body.Heavy,style==Body.Belt||style==Body.Light,style==Body.Marksman);
+                    if(style==Body.Rifle||style==Body.Patrol)WeaponDressing.RailLight(builder,length);
                     int moving=builder.VertexCount;
                     Slide(builder,style);
                     if(addBone)
@@ -81,7 +83,9 @@ namespace NOInfantry.Squads
                     }
                     int magazine=builder.VertexCount;
                     Feed(builder,style);
-                    built=Skin(builder,transform,binds,wi,mi,ai,Index("Sling"),moving,magazine,"Field_"+style+"_IbisWeapons");
+                    int sling=Index("Sling");
+                    built=Skin(builder,transform,binds,wi,mi,ai,sling,moving,magazine,"Field_"+style+"_IbisWeapons");
+                    BindMedium(built,style,length,transform,binds,wi,mi,ai,sling);
                     skins[key]=built;
                 }
                 var material=Finish;
@@ -191,83 +195,13 @@ namespace NOInfantry.Squads
             bool shortStock=style==Body.Carbine;
             bool heavy=style==Body.Heavy;
             int panel=style==Body.Patrol||heavy?5:mg||marks?0:shortStock?10:1;
-            float width=mg?.073f:heavy?.067f:.059f;
             void B(float x,float y,float z,float w,float h,float l,int c)=>b.Box(P(x,y,z),P(w,h,l),c);
             void Tube(float y,float z0,float z1,float radius,int c,int sides=10)=>
                 b.Cylinder(P(0,y,z0),P(0,y,z1),radius,c,sides);
-            // Shoulder pad, comb, adjustment shoe and negative space in the stock.
-            b.BevelBox(P(0,-.026f,.009f),P(.044f,.122f,.023f),2,.008f);
-            b.BevelBox(P(0,-.004f,.067f),P(.049f,.052f,.113f),panel,.008f);
-            b.Box(P(0,-.05f,.062f),P(.035f,.023f,.115f),panel,Quaternion.Euler(-28,0,0));
-            b.BevelBox(P(0,.022f,.075f),P(.05f,.017f,.097f),2,.005f);
-            B(-.027f,-.009f,.102f,.011f,.027f,.012f,2);
-            B(-.033f,-.009f,.102f,.004f,.025f,.006f,10);
-            Tube(-.004f,.11f,.175f,.018f,10);
-            Tube(-.004f,.148f,.162f,.023f,2);
-            B(0,-.026f,.11f,.024f,.014f,.037f,2);
-            for(int j=0;j<3;j++)B(0,-.001f,.027f+j*.013f,.050f,.021f,.005f,1);
-            // Receiver, rear controls, curved guard, textured pistol grip.
-            b.BevelBox(P(0,.002f,.258f),P(width,.073f,.199f),mg?1:2,.009f);
-            b.BevelBox(P(0,-.033f,.259f),P(width-.005f,.035f,.178f),panel,.005f);
-            b.Box(P(0,-.081f,.1885f),P(.038f,.105f,.041f),2,Quaternion.Euler(13,0,0));
-            for(int j=0;j<5;j++)B(0,-.073f-j*.012f,.191f-j*.0028f,.039f,.004f,.043f,1);
-            B(0,-.071f,.238f,.014f,.007f,.062f,2);
-            B(0,-.059f,.264f,.014f,.028f,.008f,2);
-            b.Beam(P(0,-.049f,.225f),P(0,-.064f,.232f),.006f,10);
-            b.BevelBox(P(0,-.049f,.302f),P(mg?.067f:.055f,.041f,.082f),panel,.005f);
-            B(0,-.068f,.302f,mg?.07f:.059f,.009f,.087f,2);
-            for(int i=-1;i<=1;i+=2)
-            {
-                float x=i*width*.5f;
-                B(x,.008f,.256f,.004f,.023f,.075f,15);
-                if(i<0)B(x*1.04f,.008f,.251f,.003f,.014f,.055f,10);
-                B(x*.96f,-.024f,.214f,.014f,.009f,.029f,2);
-                B(x*.98f,-.024f,.193f,.006f,.005f,.006f,9);
-                B(x*.96f,-.034f,.31f,.004f,.01f,.041f,2);
-                for(int n=0;n<5;n++)B(x*1.025f,-.034f,.294f+n*.004f,.002f,.006f,n%2==0?.0015f:.003f,12);
-                foreach(float z in new[]{.177f,.327f})
-                    b.Cylinder(P(0,0,z),P(x*1.1f,0,z),.0056f,6,6);
-            }
-            B(width*.5f,.007f,.206f,.004f,.016f,.048f,15);
-            // Vented fore-end, rail teeth and hand stop.
-            float end=Mathf.Min(length-.068f,heavy?.639f:mg?.547f:shortStock?.46f:marks?.522f:.494f);
-            float run=end-.344f;
-            b.BevelBox(P(0,0,.344f+run*.5f),P(.054f,.062f,run),panel,.008f);
-            B(0,.034f,(end+.154f)*.5f,.033f,.012f,end-.154f,2);
-            B(0,-.031f,.407f,.034f,.009f,.117f,2);
-            for(float z=.169f;z<end-.005f;z+=.016f)B(0,.042f,z,.034f,.007f,.0095f,10);
-            for(int i=-1;i<=1;i+=2)
-            {
-                for(float z=.37f;z<end-.011f;z+=.035f)
-                {
-                    B(i*.027f,.009f,z,.002f,.011f,.025f,15);
-                    B(i*.027f,-.009f,z-.005f,.002f,.006f,.018f,2);
-                }
-                B(i*.028f,-.013f,end-.019f,.009f,.016f,.03f,10);
-            }
-            B(0,-.042f,.359f,.038f,.024f,.013f,1);
-            // Stock muzzle position remains the end of the visual bore.
-            float cap=length-(heavy?.089f:style==Body.Patrol?.125f:mg?.047f:.051f);
-            Tube(0,end-.007f,cap+.008f,mg||heavy?.016f:.012f,2,12);
-            Tube(0,end-.009f,end+.012f,.026f,10,10);
-            if(heavy)
-            {
-                b.BevelBox(P(0,0,cap+.041f),P(.061f,.047f,.081f),10,.006f);
-                for(int i=0;i<3;i++)B(0,0,cap+.013f+i*.023f,.062f,.027f,.012f,15);
-                Tube(0,length-.012f,length,.022f,2);
-            }
-            else
-            {
-                Tube(0,cap,length-.001f,style==Body.Patrol?.025f:.0185f,10,12);
-                Tube(0,cap-.003f,cap+.008f,.019f,2);
-                Tube(0,length-.013f,length,.0195f,2);
-                if(style!=Body.Patrol)for(int j=0;j<6;j++)
-                {
-                    var q=Quaternion.Euler(0,0,j*60f);
-                    b.Box(q*P(.018f,0,length-.025f),P(.002f,.009f,.021f),15,q);
-                }
-            }
-            Tube(0,length-.001f,length+.0005f,heavy?.014f:.009f,15);
+            Furniture(b,style,panel);
+            ActionHousing(b,style,panel);
+            float end=Handguard(b,style,length,panel);
+            BarrelFurniture(b,style,length,end);
             // Integrated sight or a long scope, with inset front and eye glass.
             if(marks)
             {
@@ -287,17 +221,7 @@ namespace NOInfantry.Squads
                 b.Cylinder(P(0,.102f,.254f),P(0,.126f,.254f),.015f,10,10);
                 b.Cylinder(P(0,.087f,.254f),P(.038f,.087f,.254f),.015f,10,10);
             }
-            else
-            {
-                b.BevelBox(P(0,.053f,.241f),P(.043f,.025f,.075f),1,.004f);
-                Tube(.082f,.197f,.286f,.028f,2,12);
-                Tube(.082f,.268f,.29f,.031f,10,12);
-                Tube(.082f,.29f,.291f,.025f,4,12);
-                Tube(.082f,.291f,.2918f,.020f,7,12);
-                Tube(.082f,.196f,.198f,.021f,4,12);
-                b.Cylinder(P(.021f,.082f,.244f),P(.039f,.082f,.244f),.012f,1,8);
-                b.Cylinder(P(0,.1f,.244f),P(0,.115f,.244f),.011f,10,8);
-            }
+            else ReflexWindow(b);
             if(mg||heavy)
             {
                 float pivot=end-.014f;
@@ -321,10 +245,24 @@ namespace NOInfantry.Squads
         private static void Slide(MeshBuild b,Body style)
         {
             float x=style==Body.Belt||style==Body.Light?.0365f:style==Body.Heavy?.0335f:.0295f;
-            b.Box(P(x+.0015f,.008f,.264f),P(.004f,.014f,.055f),10);
-            b.Box(P(x+.002f,.008f,.237f),P(.004f,.014f,.008f),6);
-            b.Cylinder(P(x,.009f,.24f),P(x+.022f,.006f,.222f),.007f,10,7);
-            b.Box(P(x+.022f,.006f,.222f),P(.016f,.017f,.023f),2);
+            b.Box(P(0,.008f,.257f),P((x-.0025f)*2,.014f,.073f),10);
+            for(int side=-1;side<=1;side+=2)
+            {
+                b.Box(P(side*(x-.002f),.008f,.244f),P(.003f,.014f,.008f),6);
+                for(int j=0;j<5;j++)
+                    b.Box(P(side*(x-.002f),.008f,.254f+j*.005f),P(.002f,.012f,.002f),2,Quaternion.Euler(12,0,0));
+            }
+            var shaft=P(x+.017f,.006f,.224f);
+            b.Frustum(P(x,.009f,.241f),shaft,.0067f,.0047f,10,10);
+            var grip=shaft+Vector3.right*.015f;
+            b.Frustum(shaft,grip,.008f,.011f,2,16);
+            for(int i=0;i<5;i++)
+            {
+                var gripRing=shaft+Vector3.right*(.002f+i*.0029f);
+                b.Cylinder(gripRing,gripRing+Vector3.right*.0009f,.0089f+.00055f*i,1,16);
+            }
+            b.Frustum(grip,grip+Vector3.right*.002f,.011f,.009f,10,16);
+            b.Cylinder(grip+Vector3.right*.002f,grip+Vector3.right*.0025f,.0045f,15,6);
         }
 
         private static void Feed(MeshBuild b,Body style)
@@ -336,8 +274,14 @@ namespace NOInfantry.Squads
                 for(int i=0;i<5;i++)
                 {
                     float x=-(beltWidth*.5f+.006f)+Mathf.Max(0,2-i)*.011f,y=-.025f-i*.013f;
-                    b.Cylinder(P(x,y,.273f),P(x,y,.321f),.006f,8,7);
-                    b.Box(P(x,y,.295f),P(.014f,.014f,.009f),2);
+                    b.Cylinder(P(x,y,.268f),P(x,y,.314f),.006f,8,10);
+                    b.Cylinder(P(x,y,.267f),P(x,y,.2685f),.0064f,8,10);
+                    b.Cylinder(P(x,y,.2669f),P(x,y,.2672f),.0025f,6,8);
+                    b.Frustum(P(x,y,.314f),P(x,y,.319f),.006f,.0048f,8,10);
+                    b.Frustum(P(x,y,.319f),P(x,y,.333f),.0045f,.00064f,12,10);
+                    b.Cylinder(P(x,y,.286f),P(x,y,.295f),.007f,2,10);
+                    b.Cylinder(P(x,y,.305f),P(x,y,.309f),.007f,2,10);
+                    b.Box(P(x,y-.0065f,.2905f),P(.008f,.005f,.008f),2);
                 }
                 b.BevelBox(P(0,-.119f,.304f),P(beltWidth,.112f,.102f),3,.009f);
                 b.BevelBox(P(0,-.078f,.304f),P(beltWidth+.008f,.02f,.106f),1,.003f);
@@ -349,19 +293,7 @@ namespace NOInfantry.Squads
                 }
                 return;
             }
-            bool big=style==Body.Heavy||style==Body.Marksman;
-            float w=big?.041f:.032f,d=big?.083f:.069f;
-            // Keep each piece on the magazine bone through the exchange.
-            int n=big?2:4;
-            for(int j=0;j<n;j++)
-            {
-                float angle=big?1:3+j*5;
-                float z=.304f+(big?0:.00117f*j*j),y=-.074f-j*.031f;
-                var rotation=Quaternion.Euler(-angle,0,0);
-                b.Box(P(0,y,z),P(w,.038f,d),2,rotation);
-                for(int k=-1;k<=1;k++)b.Box(P(0,y,z+k*.017f),P(w+.002f,.032f,.004f),10,rotation);
-                if(j==n-1)b.Box(P(0,y-.018f,z+(big?0:.005f)),P(w+.007f,.009f,d+.008f),1,rotation);
-            }
+            BoxFeed(b,style);
         }
     }
 }

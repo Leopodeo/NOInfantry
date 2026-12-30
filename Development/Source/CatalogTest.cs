@@ -56,7 +56,7 @@ namespace NOInfantry.Squads
                     Plugin.ATMissiles.Value=6;Plugin.AAMissiles.Value=5;
                     Plugin.ATRange.Value=2200;Plugin.AARange.Value=3100;
                 }
-                if(Environment.GetCommandLineArgs().Contains("--infantry-visibility-test")){Plugin.MatchEmplacementVisibility.Value=false;Plugin.OpticalVisibility.Value=0;Plugin.FiringVisibility.Value=0;Plugin.RadarPerSoldier.Value=.02f;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-visibility-test")){Plugin.MatchEmplacementVisibility.Value=false;Plugin.MatchEmplacementRadar.Value=false;Plugin.SpecialFiringIncrease.Value=0;Plugin.OpticalVisibility.Value=0;Plugin.FiringVisibility.Value=0;Plugin.RadarPerSoldier.Value=.02f;}
                 await LoadNativeAssets();
                 var encyclopedia=Encyclopedia.i;
                 Assert(encyclopedia!=null,"Native catalogue resource missing.");
@@ -98,9 +98,12 @@ namespace NOInfantry.Squads
             Assert(CategoryNames.Name(ref customType)=="Infantry","Native category filters will hide infantry.");
             // Regression: game values and cargo prices use millions of dollars.
             // Expected USD: Rifle 11,000; AT 15,000; MG 6,500; MANPADS 13,500; Recon 6,000; Mortar 8,000.
-            var expectedPricesInMillions = new[] { 0.011f, 0.015f, 0.0065f, 0.0135f, 0.006f, 0.028f, 0.042f, 0.048f, 0.058f, 0.018f, 0.095f, 0.032f, 0.024f, 0.068f, 0.022f, .65f, .45f,.35f,.25f,.85f,.75f,.65f,.015f,.056f,.031f,.022f };
-            if(CombatBalance.Enabled)expectedPricesInMillions=new[]{.014f,.042f,.010f,.028f,.024f,.048f,.052f,.060f,.088f,.032f,.110f,.058f,.038f,.105f,.026f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.068f,.036f,.034f};
-            if(CombatBalance.Agreed)expectedPricesInMillions=new[]{.15f,.4f,.1f,.275f,.25f,.45f,.5f,.6f,.85f,.3f,1.05f,.55f,.35f,1f,.2f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.56f,.32f,.34f};
+            var expectedPricesInMillions = new[] { 0.011f, 0.015f, 0.0065f, 0.0135f, 0.006f, 0.028f, 0.042f, 0.048f, 0.058f, 0.018f, 0.095f, 0.032f, 0.024f, 0.068f, 0.022f, .65f, .45f,.35f,.25f,.85f,.75f,.65f,.015f,.056f,.031f,.022f,
+                .0021f,.0045f,.007f,.0125f,.0043f,.021f,.0135f,.016f,.0037f,.0051f,.0048f,.028f };
+            if(CombatBalance.Enabled)expectedPricesInMillions=new[]{.014f,.042f,.010f,.028f,.024f,.048f,.052f,.060f,.088f,.032f,.110f,.058f,.038f,.105f,.026f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.068f,.036f,.034f,
+                .004f,.008f,.014f,.023f,.012f,.027f,.024f,.03f,.0065f,.0085f,.0087f,.052f};
+            if(CombatBalance.Agreed)expectedPricesInMillions=new[]{.15f,.4f,.1f,.275f,.25f,.45f,.5f,.6f,.85f,.3f,1.05f,.55f,.35f,1f,.2f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.56f,.32f,.34f,
+                .032f,.064f,.082f,.192f,.075f,.245f,.205f,.185f,.055f,.059f,.068f,.34f};
             for(int price=0;price<expectedPricesInMillions.Length;price++)expectedPricesInMillions[price]*=Plugin.SquadPriceMultiplier.Value;
             Assert(Catalog.Specs.Length==expectedPricesInMillions.Length,"Pricing test needs updating for added infantry types.");
             var hashes=new System.Collections.Generic.HashSet<int>();
@@ -118,7 +121,8 @@ namespace NOInfantry.Squads
                 Assert(squad.Members.Length==spec.Members.Length,"Incorrect squad size.");
                 Assert(Math.Abs(d.mass-(spec.Members.Length*(Motorbikes.Is(spec)?210:95)+1+SupportTeams.ExtraMass(spec)))<.1,"Unexpected squad mass: "+d.mass);
                 var stations=new System.Collections.Generic.HashSet<WeaponStation>();
-                Assert(squad.Members.Count(m=>m.Secondary!=null)==new[]{1,4,1,2,1,1,3,4,3,0,6,1,1,5,2,3,3,1,1,2,2,12,0,3,2,0}[i],"Specialist-only secondary roster is incorrect.");
+                Assert(squad.Members.Count(m=>m.Secondary!=null)==new[]{1,4,1,2,1,1,3,4,3,0,6,1,1,5,2,3,3,1,1,2,2,12,0,3,2,0,
+                    0,0,1,1,0,0,0,1,0,1,1,0}[i],"Specialist-only secondary roster is incorrect.");
                 foreach(var m in squad.Members)
                 {
                     Assert(m.Part!=null&&m.Hitbox!=null&&m.Turret!=null&&m.Weapon!=null&&m.Model.LOD!=null,"Incomplete member.");
@@ -155,9 +159,10 @@ namespace NOInfantry.Squads
                     {
                         bool carbine=gun.info.shortName=="5.56"||gun.info.shortName=="5.56 LMG";
                         bool cannon=AirDefense.HasCannon(spec,m.Role);
+                        if(PrecisionWeapons.Heavy(m))Assert(gun.info.shortName=="20 mm AMR","Incorrect heavy rifle on "+spec.Key);
                         // The crew-served 23 mm AA cannon is not the 12.7 mm HMG: it
                         // fires a pricier anti-aircraft round with its own profile.
-                        float expectedRoundCost=m.Role==Role.Mortar?0.0001f:cannon?0.000025f:m.Role==Role.MachineGun?.000007f:CombatBalance.Enabled&&!CombatBalance.Agreed&&spec.Key=="SNIPER_TEAM"&&m.Role==Role.Sniper?.000012f:carbine?.000001f:.000002f;
+                        float expectedRoundCost=m.Role==Role.Mortar?0.0001f:cannon?0.000025f:m.Role==Role.MachineGun?.000007f:PrecisionWeapons.Heavy(m)?Economy.Dollars(70):carbine?.000001f:.000002f;
                         Assert(Math.Abs(gun.info.costPerRound-expectedRoundCost)<0.00000001f,
                             "Incorrect round cost on "+d.unitName+"; ammo prices must be in millions.");
                         if(m.Role==Role.Mortar&&SupportTeams.Cannon(spec))Assert(gun.GetFullAmmo()==25&&SupportTeams.Cannon(gun.info)&&F.Get<MissileDefinition>(gun,"guidedProjectile")==InfantryProjectiles.CannonShell,"120mm cannon lost its real25-round custom-shell profile");
@@ -176,7 +181,7 @@ namespace NOInfantry.Squads
                             "AA cannon ballistic profile did not reach the native Gun.");
                         else Assert(gun.info.blastDamage==0&&gun.info.muzzleVelocity>=800,"Rifle still uses grenade ballistics.");
                         Assert(F.Get<int>(gun,"magazineCapacity")== (m.Role==Role.Mortar?1:cannon?50:m.Role==Role.MachineGun?Plugin.MGMagazineSize.Value:
-                            m.Role==Role.LightMachineGun?60:CombatBalance.Enabled&&spec.Key=="SNIPER_TEAM"&&m.Role==Role.Sniper?5:gun.info.shortName=="7.62 DMR"?20:carbine?30:Plugin.RifleMagazineSize.Value),"Configured magazine capacity did not reach native weapon.");
+                            m.Role==Role.LightMachineGun&&spec.Key!="SOLO_LIGHTMACHINEGUN"?60:PrecisionWeapons.Heavy(m)?3:gun.info.shortName=="7.62 DMR"?20:carbine?30:Plugin.RifleMagazineSize.Value),"Configured magazine capacity did not reach native weapon.");
                     }
                     var launcher=m.Weapon as MissileLauncher;
                     if(launcher!=null)Assert(launcher.missile!=null&&launcher.ammo==(m.Role==Role.Manpads?(ParachutePlan.Capable(spec)?Plugin.ParaMissiles.Value:Plugin.AAMissiles.Value):Plugin.ATMissiles.Value),"Configured missile supply did not reach native launcher.");
@@ -198,7 +203,11 @@ namespace NOInfantry.Squads
             foreach(var a in e.aircraft)
             {
                 if(!Transport.Supported(a))continue;transports++;
-                int bays=a.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets.Count(s=>Catalog.CargoMounts.All(m=>s.weaponOptions.Contains(m)));
+                // Compact aircraft only expose the compatible foot squads that fit the bay.
+                var expected=Catalog.CargoMounts.Where(m=>
+                    CompactAirTransport.Usable(a.unitPrefab.GetComponent<Aircraft>(),m.prefab.GetComponent<MountedUnit>().definition.unitPrefab.GetComponent<Squad>().Spec)).ToArray();
+                Assert(expected.Length>0,"No compatible cargo definitions for "+a.unitName);
+                int bays=a.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets.Count(s=>s.weaponOptions!=null&&expected.All(m=>s.weaponOptions.Contains(m)));
                 if(Transport.LoadoutInjectionEnabled(a))
                     Assert(bays>0,"No infantry cargo choices on "+a.unitName);
                 else

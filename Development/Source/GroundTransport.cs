@@ -864,16 +864,18 @@ namespace NOInfantry.Squads
             if (rear.sqrMagnitude < .5f) rear = Vector3.ProjectOnPlane(step - gate, Vector3.up).normalized;
             var right = Vector3.Cross(rear, Vector3.up);
             CheckBoardingLead(order,step);
+            bool walkingIn=false;
             foreach (int i in order.BoardingOrder)
             {
                 if (squad.Members[i].Part.hitPoints <= 0f || boarding.Phases[i] == 4) continue;
+                if (boarding.Independent(i)) { walkingIn = true; continue; }
                 bool crossing = boarding.Phases[i] == 2;
                 int queueSlot = rank++;
                 float offset=queueSlot==0?0f:(queueSlot%2==0?-.21f:.21f);
                 var target = crossing ? gate : step + rear * (1.02f * queueSlot) + right * offset;
                 AdvanceBoarder(order, i, queueSlot==0, target, dt * DeploymentTempo.Value);
             }
-            if (rank == 0)
+            if (rank == 0 && !walkingIn)
             {
                 ClearBoardingRoute(order);
                 squad.GroundAutoDismount = order.AutoDismount;

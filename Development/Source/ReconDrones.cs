@@ -15,7 +15,8 @@ namespace NOInfantry.Squads
         internal GlobalPosition? Waypoint;
         internal float Age, Heading, Pitch, Roll, Speed, DesiredY, NextTerrain, NextScan;
         internal float RemoteHeading, RemotePitch, RemoteRoll;
-        internal bool Loiter,Terminal;
+        internal bool Loiter,Terminal,Scouting,ReconOnly;
+        internal DroneAssignment Automatic;
         internal ushort CruiseHeight=DroneFlightProfile.DefaultHeight;
         internal byte CruiseSpeed=DroneFlightProfile.DefaultCruise;
         internal DroneAttackMode AttackMode;
@@ -62,9 +63,9 @@ namespace NOInfantry.Squads
         internal Vector3 Direction=>Quaternion.Euler(0,Heading,0)*Vector3.forward;
         internal Quaternion Attitude=>Quaternion.Euler(-Pitch,Heading,Roll);
         internal Vector3 Nose=>Attitude*Vector3.forward;
-        internal string Label => "Recon Drone #" + Id;
+        internal string Label => (ReleaseStyle==DroneReleaseStyle.Rail&&!ReconOnly?"Strike Drone #":"Recon Drone #") + Id;
         internal string State => Age < 2f ? "Launching" : Committing ? "Final approach" : StrikeReposition ? "Repositioning for strike" : StrikeSearch ? "Reacquiring target" : Terminal ? "Terminal attack" :
-            StrikeTargetId != 0 ? "Strike en route" : Waypoint.HasValue ? "Flying via waypoint" : Loiter ? "Patrolling" : "En route";
+            StrikeTargetId != 0 ? "Strike en route" : Scouting ? (Loiter?"Watching contact":"Scouting last report") : Waypoint.HasValue ? "Flying via waypoint" : Loiter ? "Patrolling" : "En route";
     }
 
     internal static class ReconDrones
@@ -96,14 +97,17 @@ namespace NOInfantry.Squads
             return flights.Count+reserved.total+count<=Limit&&For(faction).Count()+reserved.friendly+count<=PerFaction;
         }
 
-        internal static bool Launch(Aircraft carrier, Vector3 position, FactionHQ hq, out string reason, DroneReleaseStyle style=DroneReleaseStyle.Tube,Vector3? releasedVelocity=null,float? releaseHeading=null,Player launchPilot=null,Vector3? tubeDirection=null,bool reservedRound=false)
+        internal static bool Launch(Aircraft carrier, Vector3 position, FactionHQ hq, out string reason, DroneReleaseStyle style=DroneReleaseStyle.Tube,Vector3? releasedVelocity=null,float? releaseHeading=null,Player launchPilot=null,Vector3? tubeDirection=null,bool reservedRound=false,DroneAssignment assignment=null)
         {
             bool gravity=style==DroneReleaseStyle.Pallet;
-            if (!gravity&&launchTime.TryGetValue(carrier, out var time) && Time.time < time)
+            bool rail=style==DroneReleaseStyle.Rail;
+            if(rail&&(assignment==null||!assignment.Active||!tubeDirection.HasValue||!releaseHeading.HasValue))
+            {reason="No ground launch assignment.";return false;}
+            if (!rail&&!gravity&&launchTime.TryGetValue(carrier, out var time) && Time.time < time)
             { reason = "Wait for the drone launch rail to clear."; return false; }
             if (!HasCapacity(hq,reservedRound?0:1))
             { reason = "Recon drone limit reached. Wait for an active drone to finish its patrol."; return false; }
-            if (style!=DroneReleaseStyle.Pallet&&carrier.transform.up.y<.25f||Clearance(position)<8f)
+            if (!rail&&(!gravity&&carrier.transform.up.y<.25f||Clearance(position)<8f))
             { reason = "Level the aircraft and climb clear of nearby terrain."; return false; }
 
             float yaw=Mathf.Repeat(releaseHeading??carrier.transform.eulerAngles.y,360f);
@@ -113,25 +117,26 @@ namespace NOInfantry.Squads
             {reason="The native drone airframe could not launch.";return false;}
             uint id=airframe.Aircraft.persistentID.Id;
             var inherited=releasedVelocity??carrier.rb.GetPointVelocity(position);
-            var initialVelocity=tubeDirection.HasValue
+            var initialVelocity=rail?tubeDirection.Value*9f:tubeDirection.HasValue
                 ?inherited+tubeDirection.Value*(TubeClearanceDistance/TubeClearanceTime)
                 :inherited+Vector3.down*(gravity?1.6f:2f);
             var drone = new DroneFlight {
-                Id=id,HQ=hq,LaunchPilot=launchPilot??carrier.Player,Position=position.ToGlobalPosition(),
+                Id=id,HQ=hq,LaunchPilot=rail?null:launchPilot??carrier.Player,ReconOnly=rail&&assignment.Scout,Position=position.ToGlobalPosition(),
                 Patrol=(position+forward*360f).ToGlobalPosition(),Heading=yaw,Speed=initialVelocity.magnitude,
-                Pitch=gravity?-76f:-8f,ReleaseStyle=style,Velocity=initialVelocity,
+                Pitch=rail?Mathf.Asin(tubeDirection.Value.y)*Mathf.Rad2Deg:gravity?-76f:-8f,ReleaseStyle=style,Velocity=initialVelocity,
                 DesiredY = position.ToGlobalPosition().y,
                 Airframe=airframe,TerrainHeight=Terrain(position)
             };
-            if(tubeDirection.HasValue)
+            if(!rail&&tubeDirection.HasValue)
             {
                 drone.TubeCarrier=carrier;
                 drone.TubeOrigin=carrier.transform.InverseTransformPoint(position);
                 drone.TubeDirection=carrier.transform.InverseTransformDirection(tubeDirection.Value);
                 drone.PreviousTubeAnchor=position.ToGlobalPosition();
             }
-            if(!gravity)launchTime[carrier]=Time.time+1.15f;
+            if(!rail&&!gravity)launchTime[carrier]=Time.time+1.15f;
             flights.Add(id, drone);
+            assignment?.Bind(drone);
             airframe.Position(drone);
             reason = null;
             SquadCommandUI.InvalidateMap();
@@ -148,6 +153,7 @@ namespace NOInfantry.Squads
             foreach (uint id in selected.Distinct())
             {
                 if (!TryGet(id, hq, out var drone)) continue;
+                drone.Automatic?.Release();
                 drone.Swarm=null;
                 DroneStrike.Clear(drone);
                 drone.Waypoint = viaWaypoint ? destination : (GlobalPosition?)null;
@@ -220,6 +226,14 @@ namespace NOInfantry.Squads
         private static void Advance(DroneFlight drone, float dt)
         {
             Vector3 at = drone.Position.ToLocalPosition();
+            if(drone.ReleaseStyle==DroneReleaseStyle.Rail&&drone.Age<DronePresentation.UnfoldTime)
+            {
+                drone.Speed=Mathf.MoveTowards(drone.Speed,Cruise,DroneFlight.LaunchAcceleration*dt);
+                if(drone.Age>.32f)drone.Pitch=Mathf.MoveTowards(drone.Pitch,32f,24f*dt);
+                drone.Velocity=drone.Nose*drone.Speed;
+                TryMove(drone,at,at+drone.Velocity*dt);
+                return;
+            }
             if(drone.TubeCarrier!=null)
             {
                 var carrier=drone.TubeCarrier;
@@ -297,7 +311,8 @@ namespace NOInfantry.Squads
             if (!onStrike && !drone.Waypoint.HasValue && offset.sqrMagnitude < PatrolRadius * PatrolRadius * 1.7f) drone.Loiter = true;
             float targetDistance=offset.magnitude;
             Vector3 desired=onStrike&&!reposition?DroneFlightProfile.Weave(drone,offset,targetDistance):offset;
-            if(onStrike&&!reposition&&drone.StrikeSearch||!onStrike&&drone.Loiter)
+            if(drone.Scouting)desired=DroneDispatch.ScoutCourse(drone,offset,targetDistance);
+            else if(onStrike&&!reposition&&drone.StrikeSearch||!onStrike&&drone.Loiter)
             {
                 Vector3 toward = offset.normalized;
                 if (toward.sqrMagnitude < .001f) toward = drone.Direction;
@@ -355,6 +370,7 @@ namespace NOInfantry.Squads
 
         private static bool TryMove(DroneFlight drone,Vector3 current,Vector3 next)
         {
+            if(drone.Scouting)next=DroneDispatch.ProtectOrbit(drone,current,next);
             if (Physics.Linecast(current,next,PhysicsLayers.StaticsMask|PhysicsLayers.ShipsMask,QueryTriggerInteraction.Ignore))
             {
                 retired.Add(drone.Id);
@@ -447,6 +463,8 @@ namespace NOInfantry.Squads
                 current.Loiter = drone.Loiter;
                 current.Health = drone.Health;
                 current.ReleaseStyle=drone.ReleaseStyle;
+                current.ReconOnly=drone.ReconOnly;
+                current.Scouting=drone.Scouting;
                 current.CruiseHeight=drone.CruiseHeight;
                 current.CruiseSpeed=drone.CruiseSpeed;
                 current.AttackMode=drone.AttackMode;
@@ -465,6 +483,7 @@ namespace NOInfantry.Squads
         private static void Remove(uint id)
         {
             if (!flights.TryGetValue(id, out var drone)) return;
+            drone.Automatic?.Release();
             flights.Remove(id);
             drone.Swarm=null;
             var frame=drone.Airframe;

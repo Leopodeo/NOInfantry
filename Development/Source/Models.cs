@@ -67,6 +67,7 @@ namespace NOInfantry.Squads
         private static Sprite CreateSquadIcon(int kind)
         {
             const int size=64;const int sample=3;
+            int mark=RoleMark(kind);
             var texture=new Texture2D(size,size,TextureFormat.RGBA32,false);
             texture.name="NO Infantry squad icon "+kind;
             texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;
@@ -77,7 +78,7 @@ namespace NOInfantry.Squads
                 for(int sy=0;sy<sample;sy++)for(int sx=0;sx<sample;sx++)
                 {
                     float px=(x+(sx+.5f)/sample-32f),py=(y+(sy+.5f)/sample-32f);
-                    if(IconMark(kind,px,py))hits++;
+                    if(IconMark(mark,px,py))hits++;
                 }
                 pixels[y*size+x]=new Color(1,1,1,hits/(float)(sample*sample));
             }
@@ -95,8 +96,44 @@ namespace NOInfantry.Squads
         {float dx=x-cx,dy=y-cy;return dx*dx+dy*dy<=radius*radius;}
         private static bool Ring(float x,float y,float cx,float cy,float outer,float inner)
         {return Disk(x,y,cx,cy,outer)&&!Disk(x,y,cx,cy,inner);}
+        // Choose a mark from the actual profile, never a new catalogue index.
+        // A single bead at six o'clock distinguishes an operator from a team.
+        private static int RoleMark(int kind)
+        {
+            var members=Catalog.Specs[kind].Members;
+            return members.Length==1?~(int)members[0]:kind;
+        }
         private static bool IconMark(int kind,float x,float y)
         {
+            if(kind<0)
+            {
+                if(y<=-21&&Mathf.Abs(x)<6.5f)return Disk(x,y,0,-26,3.8f);
+                if(Ring(x,y,0,0,28,25.8f))return true;
+                switch((Role)~kind)
+                {
+                    case Role.Rifle:
+                        return Line(x,y,-14,-13,15,12,3)||Line(x,y,-2,-1,-1,-9,2)||Line(x,y,-18,-9,-10,-17,2);
+                    case Role.GuidedAntiTank:
+                        return Line(x,y,-18,-8,8,7,3.8f)||Line(x,y,-12,-15,-6,-5,2)||Ring(x,y,13,9,7,4.5f);
+                    case Role.LightMachineGun:
+                        return Line(x,y,-17,-10,16,10,3.2f)||Line(x,y,-9,-5,-9,-13,2.4f)||
+                            Disk(x,y,0,-6,5)||Line(x,y,8,5,17,-6,2.2f);
+                    case Role.MachineGun:
+                        return Line(x,y,-16,3,18,3,3)||Line(x,y,-7,3,-7,-6,3.5f)||Line(x,y,7,3,14,-10,2.1f);
+                    case Role.Grenadier:
+                        return Line(x,y,-17,-10,-9,6,2.2f)||Line(x,y,-9,6,0,11,2.2f)||
+                            Line(x,y,0,11,8,8,2.2f)||Disk(x,y,14,0,4.8f);
+                    case Role.Demolition:
+                        return Line(x,y,-15,-10,15,-10,2.6f)||Line(x,y,-15,6,15,6,2.6f)||
+                            Line(x,y,-15,6,-15,-10,2.6f)||Line(x,y,15,6,15,-10,2.6f)||
+                            Line(x,y,2,6,6,16,2.4f)||Disk(x,y,9,15,3.2f);
+                    case Role.Sniper:kind=9;break;
+                    case Role.Mortar:kind=5;break;
+                    case Role.Manpads:kind=3;break;
+                    case Role.Recon:kind=4;break;
+                    default:kind=1;break;
+                }
+            }
             // Same 56px circular frame to keep all map icons legible at 16px.
             if(Ring(x,y,0,0,28,25.8f))return true;
             switch(kind)
@@ -113,7 +150,14 @@ namespace NOInfantry.Squads
                 case 3: // MANPADS: missile and upward trajectory
                     return Line(x,y,-18,-8,13,6,4f)||Line(x,y,-10,-13,-7,-6,2.3f)||
                            Line(x,y,13,6,20,10,2.7f)||Line(x,y,13,6,20,2,2.7f);
-                case 25: // Field Spotter
+                case 9: // Heavy sniper team
+                    return Ring(x,y,0,0,16.5f,13.2f)||Disk(x,y,0,0,2.8f)||
+                        (Mathf.Abs(x)<1.9f&&Mathf.Abs(y)>7&&Mathf.Abs(y)<20)||
+                        (Mathf.Abs(y)<1.9f&&Mathf.Abs(x)>7&&Mathf.Abs(x)<20);
+                case 25: // Field spotter, observation scope and survey tripod.
+                    return Line(x,y,-13,2,12,11,4.35f)||Line(x,y,-20,0,-14,2,2.6f)||
+                        Line(x,y,10,4,15,17,2.4f)||Line(x,y,-1,4,-13,-15,2.25f)||
+                        Line(x,y,-1,4,11,-15,2.25f)||Line(x,y,-1,0,-1,-10,1.9f);
                 case 4: // recon: binocular optics
                     return Disk(x,y,-10,-1,7)&&!Disk(x,y,-10,-1,4)||
                            Disk(x,y,10,-1,7)&&!Disk(x,y,10,-1,4)||
@@ -142,6 +186,7 @@ namespace NOInfantry.Squads
         }
         private static Sprite CreateCargoIcon(int role)
         {
+            int mark=RoleMark(role);
             const int width=192,height=96;var tex=new Texture2D(width,height,TextureFormat.RGBA32,false){name="Infantry HUD "+role,filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             var pixels=new Color[width*height];
             for(int y=0;y<height;y++)for(int x=0;x<width;x++)
@@ -149,8 +194,9 @@ namespace NOInfantry.Squads
                 int ink=0;for(int sy=0;sy<3;sy++)for(int sx=0;sx<3;sx++)
                 {
                     float u=(x+(sx+.5f)/3f-width*.5f)/56f,v=(y+(sy+.5f)/3f-height*.5f)/56f;
-                    bool body=CargoPerson(u,v,-.22f,.07f,.88f)||CargoPerson(u,v,-.67f,-.06f,.65f)||CargoPerson(u,v,.23f,-.06f,.65f);
-                    bool badge=IconMark(role,(u-.79f)*80f,(v+.04f)*80f);
+                    bool body=mark<0?CargoPerson(u,v,-.22f,0,1.10f):
+                        CargoPerson(u,v,-.22f,.07f,.88f)||CargoPerson(u,v,-.67f,-.06f,.65f)||CargoPerson(u,v,.23f,-.06f,.65f);
+                    bool badge=IconMark(mark,(u-.79f)*80f,(v+.04f)*80f);
                     if(body||badge)ink++;
                 }
                 pixels[y*width+x]=new Color(1,1,1,ink/9f);

@@ -6,11 +6,25 @@ namespace NOInfantry.Squads
 {
     internal static class PrecisionWeapons
     {
-        internal static bool Heavy(Member m)=>m!=null&&m.Role==Role.Sniper&&m.Owner.Spec.Key=="SNIPER_TEAM";
+        internal static bool Twenty(string key)=>key=="SNIPER_TEAM"||key=="SOLO_SNIPER";
+        internal static bool Heavy(Member m)=>m!=null&&m.Role==Role.Sniper&&
+            Twenty(m.Owner.Spec.Key);
         internal static bool Embedded(Member m)=>m!=null&&m.Role==Role.Sniper&&!Heavy(m);
         internal static void Configure(TeamSpec spec,Role role,Gun gun)
         {
-            if(role!=Role.Sniper||spec.Key=="SNIPER_TEAM")return;
+            if(role!=Role.Sniper)return;
+            if(Twenty(spec.Key))
+            {
+                var heavy=gun.info;
+                heavy.name=heavy.weaponName="Infantry 20 mm precision rifle";heavy.shortName="20 mm AMR";
+                heavy.pierceDamage=122f;heavy.blastDamage=0;heavy.armorTierEffectiveness=2;
+                heavy.massPerRound=.31f;heavy.muzzleVelocity=920f;heavy.fireInterval=3.75f;
+                heavy.costPerRound=Economy.Dollars(70);
+                var envelope=heavy.targetRequirements;envelope.maxRange=3100f;heavy.targetRequirements=envelope;
+                F.Set(gun,"magazineCapacity",3);F.Set(gun,"magazines",5);F.Set(gun,"fireRate",16f);
+                F.Set(gun,"reloadTime",4.8f);F.Set(gun,"bulletSpread",.00058f);
+                return;
+            }
             var info=gun.info;info.name=info.weaponName="Squad 7.62 marksman rifle";info.shortName="7.62 DMR";
             info.pierceDamage=26f;info.blastDamage=0;info.massPerRound=.024f;info.muzzleVelocity=840f;info.fireInterval=.65f;
             info.costPerRound=Economy.Dollars(2);var req=info.targetRequirements;req.maxRange=1400f;info.targetRequirements=req;

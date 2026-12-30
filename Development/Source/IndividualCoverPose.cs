@@ -18,7 +18,7 @@ namespace NOInfantry.Squads
             {
                 var member=squad.Members[i];
                 byte stance=poses==null?(byte)0:poses[i];
-                if(stance==0||!CombatProne.Qualified(squad,member)||member.CombatProne||FieldOperators.Detached(member)||
+                if(stance==0||!SoldierCover.Eligible(squad,member)||member.CombatProne||
                     LauncherLoadout.SecondaryActive(member)||MemberNavigation.Speed(squad,i)>.16f||
                     squad.ShelterSlots==null&&(squad.Combat.CoverFeet[i].ToLocalPosition()-member.Part.transform.position).sqrMagnitude>.36f)
                 {
@@ -45,7 +45,7 @@ namespace NOInfantry.Squads
                 ParaFlight.Horizontal(turret.forward).normalized;
             var side=Vector3.Cross(Vector3.up,flat);
             var localSide=turret.parent.InverseTransformDirection(side);
-            crouch=Mathf.MoveTowards(crouch,1f,Time.deltaTime*6f);
+            crouch=Mathf.MoveTowards(crouch,1f,Time.deltaTime*4f);
             var low=Vector3.down*(.24f*crouch);
             if(Time.time>=nextCheck)
             {
@@ -64,7 +64,10 @@ namespace NOInfantry.Squads
                     }
                 }
             }
-            Lean=Mathf.MoveTowards(Lean,leanTarget,Time.deltaTime*5f);
+            // Duck back after an exposed impact rather than holding a
+            // permanent lean. Check clearance again before rising.
+            if(member.Street.Weight(Time.time)>.42f){leanTarget=0;nextCheck=Time.time+.23f;}
+            Lean=Mathf.MoveTowards(Lean,leanTarget,Time.deltaTime*(leanTarget==0?6f:3.75f));
             turret.localPosition=restTurret+low+localSide*(Lean*SoldierCover.LeanDistance);
             member.Hitbox.center=restCenter+Vector3.down*(.20f*crouch)+
                 member.Part.transform.InverseTransformDirection(side)*(Lean*.24f);
@@ -75,7 +78,18 @@ namespace NOInfantry.Squads
         {
             var shift=side*SoldierCover.LeanDistance;
             var foot=member.Part.transform.position;
-            return WalkSurface.Segment(foot,foot+side*.32f,squad.Vehicle,null)&&
+            // The broad grid skips members of this squad. A teammate may
+            // also be standing just beside the post, especially at a corner.
+            foreach(var peer in squad.Members)
+            {
+                if(peer==member||peer==null||!peer.Part||peer.Part.hitPoints<=0||peer.Model.Dead||FieldOperators.Detached(peer))continue;
+                var d=peer.Part.transform.position-foot;
+                if(Mathf.Abs(d.y)>.94f)continue;
+                d.y=0f;
+                if((d-shift*Mathf.Clamp01(Vector3.Dot(d,shift)/Mathf.Max(.001f,shift.sqrMagnitude))).sqrMagnitude<.46f*.46f)return false;
+            }
+            return StreetSpacing.ClearOfGroups(squad,foot,foot+shift,.47f)&&
+                WalkSurface.Segment(foot,foot+side*.32f,squad.Vehicle,null)&&
                 Clear(squad,target,shoulder+shift,muzzle+shift,point);
         }
 
@@ -98,9 +112,12 @@ namespace NOInfantry.Squads
         {
             var pose=member.CoverPose;
             if(pose==null)return;
-            member.Turret.transform.localPosition=pose.restTurret;
-            member.Hitbox.center=pose.restCenter;
-            member.Hitbox.height=pose.restHeight;
+            if(member.Turret)member.Turret.transform.localPosition=pose.restTurret;
+            if(member.Hitbox)
+            {
+                member.Hitbox.center=pose.restCenter;
+                member.Hitbox.height=pose.restHeight;
+            }
             member.CoverPose=null;
         }
     }

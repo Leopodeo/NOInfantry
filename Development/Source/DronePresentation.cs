@@ -74,22 +74,22 @@ namespace NOInfantry.Squads
         internal Transform Root=>root;
         internal DroneLaunchEffects Effects=>effects;
 
-        internal void Animate(float age,float pitch,float speed,bool powered)
+        internal void Animate(float age,float pitch,float speed,bool powered,bool assembled=false)
         {
             if (root == null) return;
             // Presentation may be temporarily inactive during pooling or scene teardown.
-            if (root.gameObject.activeInHierarchy) Pose(age,pitch,powered);
+            if (root.gameObject.activeInHierarchy) Pose(age,pitch,powered,assembled);
             // Give the audio state a chance to release its playback request while inactive.
             effects?.Update(age,speed,powered);
         }
 
-        private void Pose(float age,float pitch,bool powered)
+        private void Pose(float age,float pitch,bool powered,bool assembled=false)
         {
-            float sweep=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.27f,1.11f,age));
-            float feather=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.46f,UnfoldTime,age));
+            float sweep=assembled?1f:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.27f,1.11f,age));
+            float feather=assembled?1f:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.46f,UnfoldTime,age));
             if (left != null) left.localRotation=Quaternion.Euler(0,-86f*(1-sweep),0)*Quaternion.Euler(69f*(1-feather),0,0);
             if (right != null) right.localRotation=Quaternion.Euler(0,86f*(1-sweep),0)*Quaternion.Euler(-69f*(1-feather),0,0);
-            float tail=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.14f,.87f,age));
+            float tail=assembled?1f:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.14f,.87f,age));
             if (leftTail != null) leftTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,-59f*(1-tail),-43f*tail);
             if (rightTail != null) rightTail.localRotation=Quaternion.Euler(-pitch*.18f*tail,59f*(1-tail),43f*tail);
             float blade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.57f,1.26f,age));

@@ -42,17 +42,26 @@ namespace NOInfantry.Squads
         internal static void Tick(Squad s)
         {
             if(s.MemberMotion==null || !s.Server)return;
-            bool skip=s.Mode!=SquadMode.Ground || s.Combat.UnderFire ||
-                UrbanShelter.IsApproaching(s) || s.ShelterSlots!=null;
+            bool independent=s.Mode!=SquadMode.Ground || UrbanShelter.IsApproaching(s) || s.ShelterSlots!=null;
+            bool skip=independent||s.Combat.UnderFire;
             for(int i=0;i<s.Members.Length;i++)
             {
                 var state=s.MemberMotion[i];
                 var m=s.Members[i];
                 if(state==null)continue;
-                if(skip || m==null || m.Model==null || m.Part==null || m.Model.Dead ||
+                if(m==null || m.Model==null || m.Part==null || m.Model.Dead ||
                    m.Part.hitPoints<=0 || FieldOperators.Detached(m))
                 {
                     state.ClearRecovery();
+                    continue;
+                }
+                if(skip)
+                {
+                    // Pressure and doorway movement suspend regroup timers,
+                    // not the walker's local obstacle history. Clearing it on
+                    // every tick prevented a second, finer search under fire.
+                    state.RecoveryDue=state.ClosestGap=0f;
+                    if(independent)state.CatchingUp=false;
                     continue;
                 }
                 float gap=Vector3.Distance(state.GlobalWorld.ToLocalPosition(),s.transform.position);

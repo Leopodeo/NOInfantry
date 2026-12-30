@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace NOInfantry.Squads
 {
-    internal enum DroneReleaseStyle : byte { Tube,Bay,Pallet }
+    internal enum DroneReleaseStyle : byte { Tube,Bay,Pallet,Rail }
 
     public sealed class ReconDroneRack : Weapon
     {
@@ -65,6 +65,7 @@ namespace NOInfantry.Squads
             mount.prefab=prefab;
             mount.info=info;
             var rack=prefab.AddComponent<ReconDroneRack>();
+            if(mode!=DroneReleaseStyle.Pallet)prefab.AddComponent<AIReconStore>();
             rack.info=info;
             rack.ammo=rack.capacity=capacity;
             rack.style=mode;
@@ -154,7 +155,7 @@ namespace NOInfantry.Squads
         internal Hardpoint Anchor=>F.Get<Hardpoint>(this,"hardpoint");
         internal Vector3 LaunchPoint => transform.TransformPoint(DronePresentation.TubeOffset(capacity - ammo) + Vector3.forward * .65f);
 
-        private bool TryTubeExit(Aircraft carrier,out Vector3 point,out Vector3 direction)
+        internal bool TryTubeExit(Aircraft carrier,out Vector3 point,out Vector3 direction)
         {
             var outlet=LaunchPoint;
             float side=carrier.transform.InverseTransformPoint(outlet).x;

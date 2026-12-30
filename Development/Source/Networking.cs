@@ -183,11 +183,11 @@ namespace NOInfantry.Squads
             if(net.Client.Active&&net.Client.MessageHandler!=clientHandler)
             {
                 if(!net.Server.Active){CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();}
-                TransportSession.Clear();MagazineLayout.Clear();pending.Clear();clientHandler=net.Client.MessageHandler;helloAcknowledged=false;nextHello=0;GroundReplicaPose.ResetClient();
+                TransportSession.Clear();MagazineLayout.Clear();pending.Clear();Embark.ClearFrames();clientHandler=net.Client.MessageHandler;helloAcknowledged=false;nextHello=0;GroundReplicaPose.ResetClient();
                 clientHandler.RegisterHandler<InfantryPacket>(ClientMessage,true);
             }
             if(!net.Server.Active){serverHandler=null;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();GroundReplicaPose.ResetServer();}
-            if(!net.Client.Active){TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;helloAcknowledged=false;pending.Clear();GroundReplicaPose.ResetClient();}
+            if(!net.Client.Active){TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;helloAcknowledged=false;pending.Clear();Embark.ClearFrames();GroundReplicaPose.ResetClient();}
             if(net.Client.Active&&!net.Server.Active&&Time.unscaledTime>=nextHello)
             {
                 nextHello=Time.unscaledTime+(helloAcknowledged?15f:2f);
@@ -208,6 +208,7 @@ namespace NOInfantry.Squads
                         try{peer.Send(update,Channel.Reliable);}catch(Exception){peers.Remove(peer);}
                 }
                 ReplicaFire.Publish(peers);
+                CabinDefense.Publish(peers);
                 float now=Time.unscaledTime;
                 // Keep the 3 s full refresh, and fast updates for physically changing
                 // passengers. A single boarding squad no longer serializes an army
@@ -238,7 +239,7 @@ namespace NOInfantry.Squads
                 hadPilots=pilots;
             }
             if(net.Server.Active&&MissionManager.IsRunning&&peers.Count>0&&GroundReplicaPose.Due)GroundReplicaPose.Publish(peers.ToArray());
-            if(!MissionManager.IsRunning&&Squad.Live.Count==0){pending.Clear();GroundReplicaPose.ResetServer();GroundReplicaPose.ResetClient();}
+            if(!MissionManager.IsRunning&&Squad.Live.Count==0){pending.Clear();Embark.ClearFrames();GroundReplicaPose.ResetServer();GroundReplicaPose.ResetClient();}
         }
         private static bool Transiting(Squad s)
         {
@@ -287,6 +288,8 @@ namespace NOInfantry.Squads
                 {
                     if(squad==null||!squad.Initialized||squad.Vehicle==null||squad.Vehicle.disabled||
                         transitOnly&&!squad.PushWeaponState&&!Transiting(squad))continue;
+                    if(squad.Mode==SquadMode.Boarding&&squad.Boarding!=null&&Embark.Snapshot(squad,out var frame))
+                        yield return frame;
                     var layout=MagazineLayout.For(squad,!remember);
                     if(layout!=null)yield return new InfantryPacket{Kind=MagazineLayout.Kind,Data=layout};
                     if(stream==null)
@@ -533,6 +536,7 @@ namespace NOInfantry.Squads
         {
             if(NetworkManagerNuclearOption.i.Server.Active)return;
             if(packet.Kind==FieldSpotter.Kind){FieldSpotter.Receive(packet.Data);return;}
+            if(packet.Kind==CabinDefense.Kind){CabinDefense.Receive(packet.Data);return;}
             if(packet.Kind==ReplicaFire.Kind){ReplicaFire.Receive(packet.Data);return;}
             if(packet.Kind==MagazineLayout.Kind){MagazineLayout.Receive(packet.Data);return;}
             if(packet.Kind==TransportControls.Kind){TransportControls.Receive(packet.Data);return;}
@@ -544,6 +548,8 @@ namespace NOInfantry.Squads
                 if(TransportSession.Receive(packet.Data))helloAcknowledged=true;
                 return;
             }
+            if(packet.Kind==Embark.FrameKind){Embark.ReadFrame(packet.Data);return;}
+            if(packet.Kind==Dismount.ExitPoseKind){Dismount.ReceiveExit(packet.Data);return;}
             if(packet.Kind==GroundReplicaPose.Kind){GroundReplicaPose.Receive(packet.Data);return;}
             if(packet.Kind==MoraleCloud.PacketKind){MoraleCloud.Receive(packet.Data);return;}
             if(packet.Kind==MapOrderReceipt.ReceiptKind)
@@ -553,6 +559,7 @@ namespace NOInfantry.Squads
             }
             if(packet.Kind==SupplyGlideDelivery.StateKind){SupplyGlideDelivery.Receive(packet.Data);return;}
             if(packet.Kind==DroneNetwork.RackKind){StoreInventory.Receive(packet.Data,false);return;}
+            if(packet.Kind==GroundDroneLauncher.StateKind){GroundDroneLauncher.Receive(packet.Data);return;}
             if(packet.Kind==DroneNetwork.StateKind){DroneNetwork.Receive(packet.Data);return;}
             if(packet.Kind==FieldLoadout.ConsumedKind){FieldLoadout.ConfirmConsumed(packet.Data);return;}
             if(packet.Kind==36){FieldCabin.Mirror(packet.Data);return;}
@@ -591,7 +598,7 @@ namespace NOInfantry.Squads
                 int count=reader.ReadUInt16();if(count>200)throw new InvalidDataException("Too many infantry records.");
                 for(int i=0;i<count;i++)
                 {
-                    var state=ReadState(reader);Unit unit;
+                    var state=ReadState(reader);Embark.Match(state);Unit unit;
                     var squad=new PersistentID{Id=state.Id}.TryGetUnit(out unit)&&unit!=null?unit.GetComponent<Squad>():null;
                     if(squad!=null&&squad.Initialized)
                     {

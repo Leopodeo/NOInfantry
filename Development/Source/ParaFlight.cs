@@ -26,6 +26,12 @@ namespace NOInfantry.Squads
         internal static bool Opens(byte mode,float age,float height) =>
             age>=.75f&&(mode==1?height<=180f:mode==0||age>=HahoBodyTime||height<65f);
 
+        // Steering toward the LZ immediately after release could accelerate
+        // a slow-aircraft jumper back underneath the moving ramp.
+        internal const float ExitClearTime=.45f;
+        internal static Vector3 ExitStride(Vector3 outward,bool ramp)=>
+            ramp?outward*3.1f:outward*2f+Vector3.down*1.5f;
+
         internal static Vector3 StandardVelocity(Vector3 velocity,float dt,bool open,float descentLimit)
         {
             if(!open)return velocity+Vector3.down*(9.81f*dt);

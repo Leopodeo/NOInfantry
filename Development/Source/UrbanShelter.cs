@@ -26,7 +26,8 @@ namespace NOInfantry.Squads
             internal ushort Indoors;
             internal byte[] OutdoorPoses;
             internal float Expires;
-            internal float OutdoorWaitUntil,LastArrival;
+            internal float OutdoorWaitUntil,LastArrival,BestRemaining,LastAdvance,NextSort;
+            internal int Sorts;
             internal ushort BestReached;
             internal bool ManualRoute, Passive;
         }
@@ -121,6 +122,7 @@ namespace NOInfantry.Squads
                 {CancelApproach(squad);return false;}
                 ushort arrived=0;
                 bool waitingIndoors=false,waitingOutdoors=false;
+                float remaining=0;
                 for(int i=0;i<approach.Feet.Length;i++)
                 {
                     var member=squad.Members[i];
@@ -136,7 +138,11 @@ namespace NOInfantry.Squads
                         arrived|=bit;
                         continue;
                     }
-                    if((approach.Indoors&bit)!=0)waitingIndoors=true;
+                    if((approach.Indoors&bit)!=0)
+                    {
+                        waitingIndoors=true;
+                        remaining+=ParaFlight.Horizontal(at-approach.Feet[i].ToLocalPosition()).magnitude;
+                    }
                     else waitingOutdoors=true;
                 }
                 // Allow a late walker to finish while it is still making progress.
@@ -146,8 +152,26 @@ namespace NOInfantry.Squads
                     approach.BestReached|=(ushort)(arrived&approach.Indoors);
                     approach.LastArrival=Time.time;
                 }
+                // People may have gone around opposite ends of the same
+                // obstacle. Allow a few early corrections among walkers only.
+                // Arrivals and independently reserved outdoor posts stay put.
+                if(waitingIndoors&&approach.Sorts<4&&Time.time>=approach.NextSort)
+                {
+                    approach.Sorts++;
+                    approach.NextSort=Time.time+.58f;
+                    ushort changed=EntranceOrder.Assign(squad,approach.Feet,approach.Rooms,
+                        (ushort)(approach.Indoors&~arrived));
+                    if(changed!=0)
+                    {
+                        for(int i=0;i<approach.Feet.Length;i++)
+                            if((changed&(1<<i))!=0)MemberNavigation.RefreshMember(squad,i);
+                        SquadNet.Dirty=true;
+                    }
+                }
+                if(approach.LastAdvance<=0||remaining<approach.BestRemaining-.32f)
+                {approach.BestRemaining=remaining;approach.LastAdvance=Time.time;}
                 if(Time.time<approach.Expires&&((approach.Indoors&arrived)==0||
-                   Time.time-approach.LastArrival<2.8f))
+                   Time.time-Mathf.Max(approach.LastArrival,approach.LastAdvance)<2.8f))
                 {
                     if(waitingIndoors)return false;
                     // Outdoor stragglers should not pin a squad at the entrance.
@@ -176,7 +200,6 @@ namespace NOInfantry.Squads
                 squad.Combat.Interrupt(squad,clearManualCover:false);
                 var entryWindows=approach.Windows;
                 entryWindows.Center=approach.WindowCenter.ToLocalPosition();
-                entryWindows.Mask&=(byte)approach.Indoors;
                 return BeginEntry(squad,approach,entryWindows);
             }
             if (squad.ShelterSlots != null)
@@ -304,6 +327,8 @@ namespace NOInfantry.Squads
             positions = null;
             windows = default;
             float best = float.PositiveInfinity;
+            int bypassBudget=3;
+            if(mover)SoldierCover.Claims(mover);
             if(threat is not GroundVehicle||threat.disabled||mover==null||threat.HQ.Value==null||
                 threat.HQ.Value==mover.Vehicle.HQ.Value)threat=null;
             var origin = outside + Vector3.up * 1.10f;
@@ -321,7 +346,7 @@ namespace NOInfantry.Squads
                 var shell = found[i];
                 if (shell == null || shell is TerrainCollider) continue;
                 var building = shell.GetComponentInParent<MapBuilding>();
-                if (!IsCityBuilding(building) || idleSearch && !(F.Get<float>(building,"hitPoints")>0f)) continue;
+                if (!IsCityBuilding(building) || !(F.Get<float>(building,"hitPoints")>0f)) continue;
                 if (occupants.TryGetValue(building, out var other) && other != null && !other.Vehicle.disabled) continue;
                 var bounds = shell.bounds;
                 var flat = new Vector3(origin.x, bounds.center.y, origin.z);
@@ -348,9 +373,33 @@ namespace NOInfantry.Squads
                         if(!InfantryCombat.TryCoverGround(mover,approach,out var foot))continue;
                         if(!RoadRoute.DirectClear(mover,outside.ToGlobalPosition(),foot.ToGlobalPosition()))
                         {
-                            if(distance>ManualEntryRange||!WalkSurface.Free(foot,mover.Vehicle,null)||
-                                !WalkSurface.ConnectedGround(outside,foot,mover.Vehicle,null,.04f))continue;
+                            // A short, checked route round a parked vehicle is
+                            // still a usable entrance. Cap extra work per scan.
+                            if(!WalkSurface.Free(foot,mover.Vehicle,null))continue;
+                            if(!WalkSurface.ConnectedGround(outside,foot,mover.Vehicle,null,.04f))
+                            {
+                                if(bypassBudget<=0||distance>38f||score+3f>=best)continue;
+                                bypassBudget--;
+                                if(!StreetCorners.ShortAccess(mover,outside,foot))continue;
+                                score+=3f;
+                            }
                             if(!idleSearch)score+=2.5f;
+                        }
+                        if(distance<=ManualEntryRange)
+                        {
+                            // An attractive centre can hide blocked outer
+                            // lanes. Prefer a wall the whole group can use.
+                            int available=0,live=0;
+                            for(int k=0;k<count;k++)
+                            {
+                                if(!Alive(mover,k))continue;
+                                live++;
+                                if(OutsidePoint(mover,line,candidate[k],k,0f,out var apron)&&
+                                    !SoldierCover.Reserved(apron)&&StreetSpacing.ClearOfGroups(mover,apron,apron,.69f)&&
+                                    ClearEntryLane(mover,building,apron,ref candidate[k]))available++;
+                            }
+                            if(available==0)continue;
+                            score+=Mathf.Min(7f,(live-available)*1.25f);
                         }
                         if(threat!=null)
                         {
@@ -431,8 +480,8 @@ namespace NOInfantry.Squads
             var candidate = new Vector3[count];
             for (int i = 0; i < candidate.Length; i++)
             {
-                var slot = windows.Center + across * ((i % columns - (columns - 1) * .5f) * .78f) -
-                    outward * ((i < columns && (windows.Mask & (1 << i)) != 0 ? .7f : 1.45f) + i / columns * .65f);
+                var slot = windows.Center + across * ((i % columns - (columns - 1) * .5f) * UrbanWindowLine.ColumnPitch) -
+                    outward * ((i < columns && (windows.Mask & (1 << i)) != 0 ? .7f : UrbanWindowLine.BackInset) + i / columns * UrbanWindowLine.RowPitch);
                 slot.y = ground.y;
                 var above = new Vector3(slot.x, roofStart, slot.z);
                 if (!shell.Raycast(new Ray(above, Vector3.down), out _, roofStart - slot.y - 1.7f)) return false;
@@ -464,7 +513,7 @@ namespace NOInfantry.Squads
         internal static void Release(Squad squad)
         {
             CancelApproach(squad);
-            squad.ExitBlocked=false;
+            squad.ExitBlocked=false;squad.ExitBlockedSince=0;
             var transit=squad.Passage?.Building;
             if(!ReferenceEquals(transit,null)&&occupants.TryGetValue(transit,out var crossing)&&crossing==squad)occupants.Remove(transit);
             squad.Passage=null;

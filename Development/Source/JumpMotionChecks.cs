@@ -64,11 +64,57 @@ namespace NOInfantry.Squads
             float start=Time.time,peak=0,previousTime=-1,step=0,span=0,firstWidth=1;
             int lead=-1,stage=0,samples=0;
             Quaternion prior=Quaternion.identity;
-            bool mid=false;
+            bool mid=false,side=false;
+            var hips=new Transform[flight.Members.Length];
+            var boots=new Transform[hips.Length*2];
+            var soles=new Vector3[boots.Length][];
+            var ramp=RampSurface.For(carrier);
+            float worst=1,exitGap=1;
+            int measuredFeet=0;
+            var priorHip=new float[hips.Length];
+            var lastSample=new float[hips.Length];
+            var crossed=new bool[hips.Length];
+            float maxRise=0f;
+            using var trace=new StreamWriter(Path.Combine(BepInEx.Paths.GameRootPath,"jump-trace-"+aircraft+".csv"));
+            trace.WriteLine("time,index,phase,age,deckY,deckZ,hipY,hipZ,viewY,leftGap,rightGap");
             while(Time.time<start+25f&&squad.Flight!=null)
             {
                 F.Set(carrier,"radarAlt",500f);F.Set(carrier,"speed",24f);
                 await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                for(int j=0;j<flight.Members.Length;j++)
+                {
+                    var m=flight.Members[j];
+                    if(m.Phase!=FlightPhase.Waiting&&(m.Phase!=FlightPhase.Falling||m.Age>.60f))continue;
+                    var root=squad.Members[j].Part.transform.Find("Blueprinter soldier visual");
+                    if(!root)continue;
+                    if(!hips[j])
+                    {
+                        var rigBones=root.GetComponentsInChildren<Transform>();
+                        hips[j]=rigBones.First(b=>b.name=="Pelvis");
+                        boots[j*2]=rigBones.First(b=>b.name=="Foot_L");
+                        boots[j*2+1]=rigBones.First(b=>b.name=="Foot_R");
+                        BootContactShape.Get(root,boots[j*2],boots[j*2+1],out soles[j*2],out soles[j*2+1]);
+                    }
+                    var hip=carrier.transform.InverseTransformPoint(hips[j].position);
+                    var foot=carrier.transform.InverseTransformPoint(root.position);
+                    // The original jump was a step up off the final ramp triangle
+                    // while still Waiting. Include the approach for every file.
+                    if(lastSample[j]>0&&Time.time-lastSample[j]<.06f&&m.CabinStand>.99f&&
+                        (m.Phase==FlightPhase.Waiting||m.Age<.15f)&&m.LastCabinDistance>.1f)
+                        maxRise=Mathf.Max(maxRise,hip.y-priorHip[j]);
+                    if(m.Phase==FlightPhase.Falling)crossed[j]=true;
+                    lastSample[j]=Time.time;priorHip[j]=hip.y;
+                    float l=1,r=1;
+                    if(m.OnRampSurface&&(m.Phase==FlightPhase.Waiting||m.Age<.42f))
+                    {
+                        l=Clearance(ramp,boots[j*2],soles[j*2]);
+                        r=Clearance(ramp,boots[j*2+1],soles[j*2+1]);
+                        if(l<1||r<1)measuredFeet++;
+                        worst=Mathf.Min(worst,Mathf.Min(l,r));
+                        if(m.Phase==FlightPhase.Falling)exitGap=Mathf.Min(exitGap,Mathf.Min(l,r));
+                    }
+                    trace.WriteLine(FormattableString.Invariant($"{Time.time:F4},{j},{m.Phase},{m.Age:F4},{foot.y:F4},{foot.z:F4},{hip.y:F4},{hip.z:F4},{root.localPosition.y:F4},{l:F4},{r:F4}"));
+                }
                 if(lead<0)lead=Array.FindIndex(flight.Members,m=>m.Phase==FlightPhase.Falling);
                 if(lead<0)continue;
                 var member=flight.Members[lead];
@@ -90,6 +136,11 @@ namespace NOInfantry.Squads
                     step=Mathf.Max(step,view.Step);
                     if(stage==0&&view.Age>.14f||stage==1&&view.Age>.54f)
                         Capture(rig.parent.position,aircraft,stage++);
+                    if(!side&&view.Age>.19f)
+                    {
+                        Capture(rig.position,aircraft,-1);
+                        side=true;
+                    }
                 }
                 if(member.Phase==FlightPhase.Chute)
                 {
@@ -106,7 +157,23 @@ namespace NOInfantry.Squads
             Record($"{aircraft} samples={samples}, push={step:F2}, peak angle under 60ms={peak:F1}, spread={firstWidth:F2} to {span:F2}, frames={stage}, waiting={flight.Waiting}");
             Check(lead>=0&&step>.45f&&stage==4&&peak<33f&&mid&&firstWidth<.3f&&span>.96f&&flight.Waiting==0,
                 "Incomplete exit, abrupt turn or missing inflation on "+aircraft);
+            Record($"{aircraft} recorded {crossed.Count(v=>v)} departures, max upward step {maxRise:F3} m");
+            Record($"Boot support samples {measuredFeet}, lowest clearance {worst:F3} m, departure {exitGap:F3} m");
+            Check(crossed.All(v=>v)&&maxRise<.1f,"Ramp discontinuity or missed departure on "+aircraft);
+            Check(measuredFeet>=hips.Length&&worst>-.01f&&exitGap>-.005f,"Boot intersects ramp on "+aircraft);
             Record("PASS "+aircraft);
+        }
+        private static float Clearance(RampSurface ramp,Transform ankle,Vector3[] shape)
+        {
+            if(shape==null)throw new Exception("Missing equipment boot shape");
+            float gap=1;
+            foreach(var v in shape)
+            {
+                var vertex=ankle.position+ankle.rotation*v;
+                if(ramp.TryFoot(vertex,out var support))
+                    gap=Mathf.Min(gap,vertex.y-support.y+.025f);
+            }
+            return gap;
         }
         private static void Capture(Vector3 feet,string aircraft,int stage)
         {
@@ -114,6 +181,7 @@ namespace NOInfantry.Squads
             cam.enabled=false;cam.fieldOfView=43;
             cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.39f,.64f,.82f);
             cam.transform.position=feet+(stage<=1?new Vector3(3.2f,.94f,-3.1f):new Vector3(7.7f,3.8f,-9));
+            if(stage<0)cam.transform.position=feet+new Vector3(3.4f,.42f,-.35f);
             cam.transform.LookAt(feet+Vector3.up*(stage<=1?.92f:3.3f));
             var rt=RenderTexture.GetTemporary(848,624,24);
             var prev=RenderTexture.active;var image=new Texture2D(848,624,TextureFormat.RGB24,false);

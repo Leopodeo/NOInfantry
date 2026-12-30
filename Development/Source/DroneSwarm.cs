@@ -27,7 +27,7 @@ namespace NOInfantry.Squads
         {
             if(!MissionManager.IsRunning||!ReconDrones.ValidPoint(center)||
                 !(radius>=MinimumRadius&&radius<=MaximumRadius))return "Choose a valid swarm area.";
-            var selection=ReconDrones.For(hq).Where(d=>ids.Contains(d.Id)&&d.Airframe!=null&&
+            var selection=ReconDrones.For(hq).Where(d=>!d.ReconOnly&&ids.Contains(d.Id)&&d.Airframe!=null&&
                 !d.Airframe.Aircraft.disabled).ToArray();
             if(selection.Length<2)return "Select at least two active friendly drones.";
             var plan=new DroneSwarm{faction=hq,center=center,radius=radius};
@@ -73,6 +73,7 @@ namespace NOInfantry.Squads
                     inbound[target.persistentID.Id]=Inbound(target)+1;
                     if(drone.Swarm!=this)
                     {
+                        drone.Automatic?.Release();
                         drone.Swarm=this;
                         members.Add(drone);
                     }

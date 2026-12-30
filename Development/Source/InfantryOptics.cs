@@ -29,11 +29,9 @@ namespace NOInfantry.Squads
             var native=target.GetVisibility();
             if(native<=0f)return native;
             float bonus=infantryObserver?Plugin.InfantryOpticalMultiplier.Value:1f;
-            // A 2 km detector would otherwise see 3.5 km regular and 2.625 km
-            // special signatures at exactly the same distance. Limit both the
-            // first search and the tracking query to the same effective range.
-            var squad=target.GetComponent<Squad>();
-            float scale=InfantryVisibility.RangeScale(squad.Spec);
+            // Custom signatures already contain the reduced baseline and the
+            // firing increase. Scaling the detector again would hide that increase.
+            float scale=InfantryVisibility.Matched?InfantryVisibility.RangeScale(target.GetComponent<Squad>().Spec):1f;
             float mag=observer.GetVisualMagnification();
             float limit=observer.GetVisualRange();
             if((infantryObserver||scale<1f)&&mag>0&&limit>0)

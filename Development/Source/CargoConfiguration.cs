@@ -21,12 +21,13 @@ namespace NOInfantry.Squads
             // Keep at least the original eight slots for saved loadout compatibility.
             // Allocate enough for the smallest team, even when upgrading profiles
             // that used to cap the slot count at eight.
-            int minimumTeam=Catalog.Specs.Min(spec=>spec.Members.Length);
+            int minimumTeam=Catalog.Specs.Where(spec=>!spec.Key.StartsWith("SOLO_",System.StringComparison.Ordinal)).Min(spec=>spec.Members.Length);
             int seats=Transport.Capacity(a);
             // Capacity settings still govern valid passengers, but cannot govern
             // the number of serialized slots: the game replaces an otherwise
             // valid incoming loadout if its count differs from the local definition.
-            int schemaSeats=CompactAirTransport.Is(definition)?CompactAirTransport.Seats:customSeed!=null?CargoSlotLayout.KarMaximum:
+            int schemaSeats=HelicopterTransport.Seats(definition)>0?HelicopterTransport.Seats(definition):
+                CompactAirTransport.Is(definition)?CompactAirTransport.Seats:customSeed!=null?CargoSlotLayout.KarMaximum:
                 PrimroseCompatibility.Is(definition)?CargoSlotLayout.PrimroseMaximum:
                 ChimeraCompatibility.Is(definition)?CargoSlotLayout.ChimeraMaximum:
                 MercatorCompatibility.Is(definition)?CargoSlotLayout.MercatorMaximum:

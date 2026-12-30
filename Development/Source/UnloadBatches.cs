@@ -219,17 +219,7 @@ namespace NOInfantry.Squads
         {
             return batch.Squads.All(s=>Enumerable.Range(0,s.Members.Length).All(i=>!Alive(s,i)||s.Deployment.Outside(i)));
         }
-        private static bool EveryoneAtRegroup(Batch batch)
-        {
-            foreach(var s in batch.Squads)for(int i=0;i<s.Members.Length;i++)
-            {
-                if(!Alive(s,i))continue;
-                if(s.Deployment.GuardSides[i]!=0)
-                {if(!s.Deployment.Covering(i))return false;}
-                else if(!s.Deployment.AtRegroup(s,i))return false;
-            }
-            return true;
-        }
+
         private static int LivingGuards(Batch batch)
         {
             int guards=0;
@@ -261,39 +251,28 @@ namespace NOInfantry.Squads
                 if(!batch.Sealed)return false;
             }
             if(batch.RegroupIssued)return true;
-            if(AllOutside(batch)&&batch.Squads.Any(s=>!s.Deployment.AirframeClear))
+            if(AllOutside(batch))
             {
-                foreach(var s in batch.Squads)s.Deployment.AirframeClear=true;
-                SquadNet.Dirty=true;
-                if(queue.All(b=>b.Squads.All(s=>s.Deployment.AirframeClear)))
-                    TransportUI.NoticeFor(carrier,"Troops clear of the aircraft.");
-            }
-            // Do not send guards home merely because everybody stepped off the
-            // ramp. All non-guards must actually reach their own dispersed rally
-            // positions first. This also holds for late-added squads.
-            if(AllOutside(batch)&&EveryoneAtRegroup(batch))
-            {
+                // A guard covering the ramp must never march back to an
+                // assigned slot simply to unlock the carrier or a new order.
                 batch.RegroupIssued=true;
-                foreach(var s in batch.Squads)if(s.Deployment.RegroupAt<0)s.Deployment.RegroupAt=Time.time;
+                foreach(var team in batch.Squads)
+                {
+                    team.Deployment.AirframeClear=true;
+                    team.Deployment.RegroupAt=Time.time;
+                }
                 SquadNet.Dirty=true;
-                int guardCount=LivingGuards(batch);
+                if(queue.All(b=>b.Squads.All(t=>t.Deployment.AirframeClear)))
+                    TransportUI.NoticeFor(carrier,"Troops clear of the aircraft.");
                 Plugin.Log.LogInfo("Aircraft-wide ground unload "+batch.Id+
-                    (guardCount>0?$": squads assembled. Releasing {guardCount} remaining guards.":": squads assembled."));
+                    " clear, covering soldiers="+LivingGuards(batch));
             }
             else if(Time.time>=batch.NextDiagnosticAt)
             {
-                // One bounded diagnostic per batch, not one per soldier.
-                int waiting=0,guards=0;
-                foreach(var s in batch.Squads)for(int i=0;i<s.Members.Length;i++)
-                {
-                    if(!Alive(s,i))continue;
-                    if(s.Deployment.GuardSides[i]!=0)
-                    {if(!s.Deployment.Covering(i))guards++;}
-                    else if(!s.Deployment.AtRegroup(s,i))waiting++;
-                }
-                Plugin.Log.LogWarning("Ground unload "+batch.Id+" still awaiting assembly after "+
-                    (Time.time-batch.SealedAt).ToString("F1")+"s; soldiers="+waiting+", guards="+guards+
-                    ", squads="+batch.Squads.Count+". No teleport or forced premature completion.");
+                int inside=0;
+                foreach(var team in batch.Squads)inside+=team.Deployment.Inside(team);
+                Plugin.Log.LogWarning("Ground unload "+batch.Id+" still clearing the exit after "+
+                    (Time.time-batch.SealedAt).ToString("F1")+"s, remaining="+inside);
                 batch.NextDiagnosticAt=Time.time+12f;
             }
             return true;

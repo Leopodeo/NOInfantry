@@ -9,48 +9,129 @@ namespace NOInfantry.Squads
     [HarmonyPatch(typeof(MapBuilding),nameof(MapBuilding.TakeDamage))]
     internal static class UrbanBuildingHits
     {
-        // A game-only shelter damage rule. Only actual loss of building HP can
-        // trigger a random virtual occupant penalty; no weapon inputs are used.
-        internal const float OccupantPenaltyChance=.25f;
-        internal const float OccupantHealthPenalty=20f;
-        private struct Observation
+        // Only buildings that actually lose HP need a record. Retain the intact
+        // value across vacancies and changes of occupant without retaining the map.
+        private sealed class Integrity
         {
-            internal Squad Squad;
-            internal float Before;
+            internal float Maximum;
+            internal PersistentID Source=PersistentID.None;
         }
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MapBuilding,Integrity> health=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<MapBuilding,Integrity>();
+        private static Integrity NewHealth(MapBuilding _) => new Integrity();
 
-        internal static bool ShouldPenalize(float before,float after,float roll) =>
-            !float.IsNaN(before)&&!float.IsNaN(after)&&before>after&&roll>=0f&&roll<OccupantPenaltyChance;
+        // Debris is already calculated after structural protection. A direct hit
+        // on a person still follows the separate, ordinary indoor damage rule.
+        [ThreadStatic] internal static UnitPart DebrisRecipient;
+        internal static float Injury(float fraction, float roll)
+        {
+            if(!(fraction>0f)||float.IsInfinity(fraction)||roll<0f||roll>=fraction)return 0f;
+            return UnityEngine.Mathf.Min(75f,100f*fraction);
+        }
+        internal static float CollapseDamage(float roll) => UnityEngine.Mathf.Lerp(75f,150f,roll);
 
         private static void Prefix(MapBuilding __instance,MapBuildingSet ___buildingSet,
-            float ___hitPoints,out Observation __state)
+            float ___hitPoints,PersistentID __5,out float __state)
         {
-            __state=default;
-            if(___buildingSet==null||!___buildingSet.IsServer||___hitPoints<=0f||
-                !UrbanShelter.TryGetOccupiedSquad(__instance,out var squad))return;
-            __state=new Observation{Squad=squad,Before=___hitPoints};
+            __state=float.NaN;
+            if(___buildingSet==null||!___buildingSet.IsServer||!(___hitPoints>=0f))return;
+            __state=___hitPoints;
+            // Destruct can run synchronously inside TakeDamage, before its postfix.
+            if(UrbanShelter.HasReservation(__instance))
+                health.GetValue(__instance,NewHealth).Source=__5;
         }
 
-        private static void Postfix(float ___hitPoints,Observation __state)
+        private static void Postfix(MapBuilding __instance,float ___hitPoints,float __state,PersistentID __5)
         {
-            var squad=__state.Squad;
-            if(squad==null||squad.Vehicle.disabled||squad.ShelterSlots==null||
-                !ShouldPenalize(__state.Before,___hitPoints,UnityEngine.Random.value))return;
+            // The game calls DestroyBuilding only below zero. The fatal hit has
+            // exactly one consequence for occupants, in Destruct below.
+            if(!(__state>___hitPoints)||!(___hitPoints>=0f))return;
+            var record=health.GetValue(__instance,NewHealth);
+            record.Maximum=UnityEngine.Mathf.Max(record.Maximum,__state);
+            float fraction=(__state-___hitPoints)/record.Maximum;
+            UrbanShelter.StructuralHit(__instance,false,fraction,__5);
+        }
 
-            // Choose uniformly among living indoor members, not always index 0.
-            int selected=-1,eligible=0;
-            for(int i=0;i<squad.Members.Length;i++)
+        internal static void Collapse(MapBuilding building,float hp)
+        {
+            var dealer=hp<0f&&health.TryGetValue(building,out var record)?record.Source:PersistentID.None;
+            health.Remove(building);
+            UrbanShelter.StructuralHit(building,true,1f,dealer);
+        }
+    }
+
+    // Only the native destruction event counts. Streamed-out buildings, squad
+    // movement, scene shutdown, and disabled shelter settings are harmless.
+    [HarmonyPatch(typeof(MapBuilding),"Destruct")]
+    internal static class UrbanBuildingCollapse
+    {
+        private static void Prefix(MapBuilding __instance,float ___hitPoints)
+        {
+            if(UrbanShelter.HasReservation(__instance))
+                UrbanBuildingHits.Collapse(__instance,___hitPoints);
+        }
+    }
+
+    internal static partial class UrbanShelter
+    {
+        internal static bool HasReservation(MapBuilding building)=>occupants.ContainsKey(building);
+
+        internal static bool UnderRoof(Squad s,int index)
+        {
+            if(!Alive(s,index))return false;
+            if(Inside(s,index))return true;
+            var c=s.Passage;
+            if(c==null||(c.Mask&(1<<index))==0)return false;
+            var foot=s.Members[index].Part.transform.position;
+            // A transfer across the room to another wall has a different exit
+            // plane. In that case consult the actual roof above the walker.
+            if(c.TranslateTogether||c.Windows.Outward.sqrMagnitude<.8f)
+                return c.Building&&RoomShell(c.Building,foot)!=null;
+            return UnityEngine.Vector3.Dot(foot-c.Center.ToLocalPosition(),c.Windows.Outward)<0f;
+        }
+
+        internal static void StructuralHit(MapBuilding building,bool collapsed,float fraction,PersistentID dealer)
+        {
+            if(!occupants.TryGetValue(building,out var s)||s==null||!s.Server||!s.Initialized||
+                s.Vehicle==null||s.Vehicle.disabled||s.Mode!=SquadMode.Ground)return;
+            if(approaches.TryGetValue(s,out var a)&&a.Building==building)
             {
-                var member=squad.Members[i];
-                if(!UrbanShelter.Inside(squad,i)||member.Part.hitPoints<=0||member.Model.Dead||
-                    FieldOperators.Detached(member))continue;
-                if(UnityEngine.Random.Range(0,++eligible)==0)selected=i;
+                if(collapsed)CancelApproach(s);
+                return;
             }
-            if(selected<0)return;
-            var part=squad.Members[selected].Part;
-            part.hitPoints=UnityEngine.Mathf.Max(0f,part.hitPoints-OccupantHealthPenalty);
-            SquadNet.Dirty=true;
-            // Normal squad update owns casualties and replicated health.
+            if(s.ShelterBuilding!=building&&s.Passage?.Building!=building)return;
+            if(collapsed)occupants.Remove(building);
+            int exposed=0,hurt=0;
+            for(int i=0;i<s.Members.Length;i++)
+            {
+                if(!UnderRoof(s,i))continue;
+                exposed++;
+                var roll=UnityEngine.Random.value;
+                var damage=collapsed?UrbanBuildingHits.CollapseDamage(roll):UrbanBuildingHits.Injury(fraction,roll);
+                if(!(damage>0f))continue;
+                var part=s.Members[i].Part;
+                var previous=UrbanBuildingHits.DebrisRecipient;
+                try
+                {
+                    UrbanBuildingHits.DebrisRecipient=part;
+                    part.TakeDamage(0f,0f,0f,0f,damage,dealer);
+                    hurt++;
+                }
+                finally{UrbanBuildingHits.DebrisRecipient=previous;}
+            }
+            if(hurt>0)SquadNet.Dirty=true;
+            if(!collapsed)return;
+            // Drop protection and keep survivors at their actual feet. Reusing
+            // ShelterOutside here would warp them back to the approach queue.
+            s.ExitBlocked=false;s.ExitBlockedSince=0;s.NextExitProbe=0;
+            s.ShelterWindows?.Dispose();s.ShelterWindows=null;
+            s.ShelterSlots=s.ShelterOutside=null;s.ShelterInsideMask=0;s.ShelterCoverPoses=null;
+            s.CombatShelter=false;
+            CombatSafety.ReleaseTriggers(s);
+            for(int i=0;i<s.Members.Length;i++)
+                if(Alive(s,i))MemberNavigation.Reseed(s,i,s.Members[i].Part.transform.position);
+            InfantryDiagnostics.Event("city_collapse",s,building.name+" inside="+exposed+" hurt="+hurt+" alive="+s.AliveCount);
+            FinishExit(s);
         }
     }
 

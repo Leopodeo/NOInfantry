@@ -15,14 +15,13 @@ namespace NOInfantry.Squads
         private readonly int[] triangles;
         private const int MaxFallbackTriangles=4096;
 
-        private RampSurface(MeshFilter mesh)
+        private RampSurface(Transform mesh,Mesh shared,Collider[] plates=null)
         {
-            ramp=mesh.transform;
-            surfaceColliders=mesh.GetComponents<Collider>()
+            ramp=mesh;
+            surfaceColliders=plates??mesh.GetComponents<Collider>()
                 .Where(c=>c!=null&&c.enabled&&!c.isTrigger).ToArray();
             try
             {
-                var shared=mesh.sharedMesh;
                 if(shared!=null&&shared.isReadable&&shared.triangles.Length/3<=MaxFallbackTriangles)
                 {vertices=shared.vertices;triangles=shared.triangles;}
             }
@@ -39,10 +38,12 @@ namespace NOInfantry.Squads
         internal static RampSurface For(Aircraft carrier)
         {
             if(carrier==null)return null;
-            var filter=carrier.GetAllParts().Where(p=>p!=null)
-                .SelectMany(p=>p.GetComponentsInChildren<MeshFilter>(true))
-                .FirstOrDefault(ChimeraCompatibility.RampMesh);
-            return filter==null?null:new RampSurface(filter);
+            var e=DeploymentGeometry.For(carrier);
+            if(e?.Ramp==null||e.Mesh==null)return null;
+            var plates=HelicopterTransport.Behemoth(carrier.definition)&&e.Normal!=null
+                ? e.Normal.GetComponentsInChildren<Collider>(true).Where(c=>c.name=="rampPlate"&&!c.isTrigger).ToArray()
+                : null;
+            return new RampSurface(e.Ramp,e.Mesh,plates);
         }
 
         // A world-vertical ray through the animated ramp, never through the

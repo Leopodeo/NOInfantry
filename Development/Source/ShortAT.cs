@@ -42,7 +42,7 @@ namespace NOInfantry.Squads
                 if(member.Role==Role.Grenadier||member.Role==Role.Demolition)
                 {AddMember(squad,member,rifle);continue;}
                 if(member.Role!=Role.AntiTank&&member.Role!=Role.GuidedAntiTank&&member.Role!=Role.Manpads&&
-                   (specialist||i!=squad.Members.Length-1||squad.Spec.Key=="SNIPER_TEAM"))continue;
+                   (specialist||i!=squad.Members.Length-1||squad.Spec.Key.StartsWith("SOLO_",System.StringComparison.Ordinal)||PrecisionWeapons.Twenty(squad.Spec.Key)))continue;
                 AddMember(squad,member,member.Role==Role.GuidedAntiTank||squad.Spec.Key=="PARA_AT"&&member.Role==Role.AntiTank?at:member.Role==Role.Manpads?aa:rifle,squad.Spec.Key=="PARA_AT"&&member.Role==Role.AntiTank);
             }
         }

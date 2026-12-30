@@ -18,7 +18,11 @@ namespace NOInfantry.Squads
         }
         internal static bool FriendlyImpactClear(Squad squad,GlobalPosition point)
         {
-            var hq=squad.Vehicle.HQ.Value as FactionHQ;if(hq==null)return false;
+            return FriendlyImpactClear(squad.Vehicle,point);
+        }
+        internal static bool FriendlyImpactClear(Unit owner,GlobalPosition point)
+        {
+            var hq=owner.HQ.Value as FactionHQ;if(hq==null)return false;
             var at=point.ToLocalPosition();
             foreach(var id in hq.factionUnits)
             {
@@ -52,3 +56,4 @@ namespace NOInfantry.Squads
         {foreach(var member in squad.Members){ReleaseTrigger(member.Weapon);ReleaseTrigger(member.Secondary);}}
     }
 }
+

@@ -208,6 +208,7 @@ namespace NOInfantry.Squads
                 for(int i=0;i<Math.Min(sets.Length,__result.WeaponSlots().Count);i++)
                 {
                     var mount=__result.WeaponSlots()[i];
+                    if(HelicopterTransport.Seats(aircraft.definition)>0 && mount!=null && !mount.Cargo && !mount.Troops)continue;
                     if(ReconDroneRack.IsStore(mount?.info)||SupplyGlideStore.IsStore(mount?.info)||!CargoBayOccupancy.Native(sets[i],__result.mounts[i]))continue;
                     displaced.Add((i,__result.mounts[i]));
                     __result.WeaponSlots()[i]=null;

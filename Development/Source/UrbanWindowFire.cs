@@ -10,6 +10,21 @@ namespace NOInfantry.Squads
         internal Vector3 Center, Outward;
         internal byte Mask;
 
+        internal const float ColumnPitch=.78f, BackInset=1.45f, RowPitch=.65f;
+
+        // Slots are geometric, roster indices are permanent. Occupied room
+        // positions already travel in the snapshot, including on a late join.
+        internal int Slot(Vector3 room,int members,int fallback)
+        {
+            if(Outward.sqrMagnitude<.8f||members<=1)return fallback;
+            int columns=Mathf.Min(3,members);
+            var delta=room-Center;
+            int column=Mathf.RoundToInt(Vector3.Dot(delta,Vector3.Cross(Outward,Vector3.up))/ColumnPitch+(columns-1)*.5f);
+            int row=Mathf.Max(0,Mathf.RoundToInt((-Vector3.Dot(delta,Outward)-BackInset)/RowPitch));
+            int slot=row*columns+column;
+            return column>=0&&column<columns&&slot>=0&&slot<members?slot:fallback;
+        }
+
         internal Vector3 Window(int index, int members)
         {
             int columns = Mathf.Min(3, members);
@@ -23,6 +38,8 @@ namespace NOInfantry.Squads
         internal readonly UrbanWindowLine Line;
         private readonly Unit[] targets;
         private readonly byte fallbackMask;
+        private readonly int[] rooms;
+        internal int RoomFor(int index)=>index>=0&&index<rooms.Length?rooms[index]:index;
         private Collider surface;
         private float nextSurfaceLookup;
         private float nextScan;
@@ -37,6 +54,9 @@ namespace NOInfantry.Squads
             if(line.Mask==0&&line.Outward.sqrMagnitude>.8f)line.Mask=1;
             Line = line;
             targets=new Unit[squad.Members.Length];
+            rooms=new int[targets.Length];
+            for(int i=0;i<rooms.Length;i++)
+                rooms[i]=UrbanShelter.Inside(squad,i)?line.Slot(squad.ShelterSlots[i],rooms.Length,i):i;
             // Do not place artificial dark cubes over the scenery facade.
             ResolveSurface(squad);
         }
@@ -77,20 +97,49 @@ namespace NOInfantry.Squads
         }
 
         internal bool HasWindow(int index) => index>=0&&index<targets.Length&&
-            (surface!=null&&surface.enabled||index<3&&(fallbackMask&(1<<index))!=0);
+            (surface!=null&&surface.enabled||rooms[index]<3&&(fallbackMask&(1<<rooms[index]))!=0);
 
         private bool SurfacePose(Squad squad,int index,Vector3 direction,
             out Vector3 position,out Vector3 outward)
         {
-            if(ResolveSurface(squad)&&GarrisonSurfaceLayout.TryPoint(surface.bounds,direction,index,targets.Length,
-                squad.transform.TransformPoint(Line.Center).y,out position,out outward))
+            index=RoomFor(index);
+            var wall=squad.transform.TransformPoint(Line.Center);
+            var facing=squad.transform.TransformDirection(Line.Outward);
+            // The group pivot stays on the pavement, sometimes well away
+            // from the occupied side. Keep the validated entry apertures
+            // anchored to that side instead of the centre of a world AABB.
+            bool entry=index>=0&&index<3&&(fallbackMask&(1<<index))!=0;
+            if(Vector3.Dot(facing,ParaFlight.Horizontal(direction).normalized)>=.55f)
+            {
+                if(entry)
+                {
+                    outward=facing;
+                    position=squad.transform.TransformPoint(Line.Window(index,targets.Length))+facing*MuzzleClearance;
+                    return true;
+                }
+                if(ResolveSurface(squad))
+                {
+                    // Fill the next columns along the same physical frontage.
+                    int column=index<3?index-1:(index+1)/2*(index%2==1?-1:1);
+                    var point=wall+Vector3.Cross(facing,Vector3.up)*(column*.85f);
+                    if(surface.Raycast(new Ray(point+facing*.7f,-facing),out var panel,1.3f)&&
+                       Vector3.Dot(panel.normal,facing)>.95f)
+                    {
+                        outward=facing;
+                        position=panel.point+facing*MuzzleClearance;
+                        return true;
+                    }
+                }
+            }
+            if(ResolveSurface(squad)&&GarrisonSurfaceLayout.OnShell(surface,direction,index,targets.Length,
+                wall.y,out position,out outward))
             {
                 position+=outward*MuzzleClearance;
                 return true;
             }
-            outward=squad.transform.TransformDirection(Line.Outward);
-            position=squad.transform.TransformPoint(Line.Window(index,squad.Members.Length)+Line.Outward*MuzzleClearance);
-            return index>=0&&index<3&&(fallbackMask&(1<<index))!=0;
+            outward=facing;
+            position=squad.transform.TransformPoint(Line.Window(index,targets.Length))+facing*MuzzleClearance;
+            return entry;
         }
         // Legacy geometry inspection entry point; no change to the weapon implementation.
         internal Vector3 Muzzle(Squad squad,int index)
@@ -104,7 +153,7 @@ namespace NOInfantry.Squads
             point = default;
             if (!NativeContacts.KnownEnemy(squad.Vehicle.HQ.Value, target) || target is Aircraft || target is Missile ||
                 !BuildingDamage.CanDamage(gun, target)) return false;
-            if(!SurfacePose(squad,index,target.transform.position-squad.transform.position,
+            if(!SurfacePose(squad,index,target.transform.position-squad.transform.TransformPoint(Line.Center),
                 out var origin,out var outward))return false;
             float range = Mathf.Min(500f, gun.info.targetRequirements.maxRange);
             var enemy = target.GetComponent<Squad>();
@@ -141,6 +190,8 @@ namespace NOInfantry.Squads
             }
             bool scan = Time.time >= nextScan;
             if (scan) nextScan = Time.time + .4f;
+            Unit[] contacts = null;
+            var center = scan ? squad.transform.position : default;
             ResolveSurface(squad);
             for (int i = 0; i < squad.Members.Length; i++)
             {
@@ -152,9 +203,13 @@ namespace NOInfantry.Squads
                 {
                     Unit nearest = null;
                     float best = float.MaxValue;
-                    foreach (var contact in NativeContacts.For(squad.Vehicle.HQ.Value))
+                    contacts ??= NativeContacts.For(squad.Vehicle.HQ.Value);
+                    foreach (var contact in contacts)
                     {
-                        float distance = (contact.transform.position - squad.transform.position).sqrMagnitude;
+                        // A half-second contact snapshot can outlive a despawn.
+                        // Test Unity validity before accessing the native transform.
+                        if (!contact || contact.disabled || contact is Aircraft || contact is Missile) continue;
+                        float distance = (contact.transform.position - center).sqrMagnitude;
                         if (distance >= best || !TryAim(squad, gun, i, contact, out _)) continue;
                         nearest = contact;
                         best = distance;
@@ -209,7 +264,7 @@ namespace NOInfantry.Squads
                 // Keep native gun behavior; only use the game scenery proxy location.
                 var contact=windows.targets[index];
                 var presentationDirection=squad.Server&&contact!=null?
-                    contact.transform.position-squad.transform.position:muzzle.forward;
+                    contact.transform.position-squad.transform.TransformPoint(windows.Line.Center):muzzle.forward;
                 if(!windows.SurfacePose(squad,index,presentationDirection,out var position,out var outward))return false;
                 var direction = muzzle.forward;
                 if (squad.Server)
@@ -243,6 +298,7 @@ namespace NOInfantry.Squads
 
         private static void Prefix(UnitPart __instance, ref float __0, ref float __1, ref float __3, ref float __4)
         {
+            if(ReferenceEquals(__instance,UrbanBuildingHits.DebrisRecipient))return;
             var unit = __instance.parentUnit;
             if (unit == null || !unit.IsServer || !Catalog.Is(unit.definition)) return;
             var squad = unit.GetComponent<Squad>();

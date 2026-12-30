@@ -10,12 +10,15 @@ namespace NOInfantry.Squads
 {
     [BepInPlugin(Id, "NO Infantry", Version)]
     [BepInProcess("NuclearOption.exe")]
+    [BepInProcess("NuclearOptionServer")]
     [BepInDependency("PlayableVehicles", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.nikkorap.blueprinter", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.24";
+        public const string Version = "0.9.31";
+        internal static ConfigEntry<bool> CabinDefenseEnabled;
+        internal static ConfigEntry<float> CabinDefenseRadius;
         public const string VisualsVersion = "0.8.35";
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -36,7 +39,7 @@ namespace NOInfantry.Squads
         internal static ConfigEntry<int> TarantulaSeats, IbisSeats, ChimeraSeats, MercatorSeats, PrimroseSeats, MortarRounds;
         internal static ConfigEntry<bool> ReconRadar;
         internal static ConfigEntry<float> ReconRadarRange;
-        internal static ConfigEntry<bool> AllowAIInfantryLoadouts;
+        internal static ConfigEntry<bool> AllowAIInfantryLoadouts, AllowAIReconDrones;
         internal static ConfigEntry<float> AIHelicopterHahoHeight;
         internal static ConfigEntry<float> GroundDismountVehicles, GroundDismountInfantry, GroundDismountObjective, GroundDismountLookAhead, GroundReboardQuiet;
         // 0.7.49.17: Baseline thresholds retain their old values. New actions have their own settings.
@@ -49,7 +52,8 @@ namespace NOInfantry.Squads
         internal static ConfigEntry<bool> GuidedMortarShells, ExperimentalHeavyMortar, AllowAIAircraftInfantry, DoubleFileAirdrop, MortarAutoAcquire, MortarDebug;
         internal static ConfigEntry<KeyCode> TransportKey, CommandMapKey;
         internal static ConfigEntry<KeyboardShortcut> PickupShortcut,AutoDeployShortcut,MortarFireShortcut;
-        internal static ConfigEntry<float> OpticalVisibility, FiringVisibility, RadarPerSoldier;
+        internal static ConfigEntry<float> OpticalVisibility, FiringVisibility, SpecialFiringIncrease, RadarPerSoldier;
+        internal static ConfigEntry<bool> MatchEmplacementRadar;
         internal static ConfigEntry<float> InfantryOpticalMultiplier, SpecialOpticalScale, BaseGuardDensity, FieldSpotterRange, CannonDirectRange;
         internal static ConfigEntry<int> BaseGuardLimit, BaseGuardTotal;
         internal static ConfigEntry<bool> BaseGuardEnabled, BaseGuardNonCapturable, MatchEmplacementVisibility;
@@ -106,13 +110,15 @@ namespace NOInfantry.Squads
             if(existingSettings&&!previousConfig.Contains("BalanceDefaultsRevision"))BalanceRevision.Value=1;
             MarksmanRange=Setting("Combat Balance","GroundMarksmanRange",1500f,"Ground marksman range (m)","Agreed profile: embedded squad DMR maximum range.",new AcceptableValueRange<float>(500,2700),true);
             LightGuidedRange=Setting("Combat Balance","LightGuidedATRange",300f,"Light guided AT range (m)","Agreed profile: L-ATGM maximum acquisition and firing range. Native minimum range and guidance still apply.",new AcceptableValueRange<float>(100,1200),true);
+            CabinDefenseEnabled=Setting("Transport","AutomaticDoorGunners",true,"Automatic door gunners","With gear down, ready infantry at usable exits during nearby contact. Host controls this setting.");
+            CabinDefenseRadius=Setting("Transport","DoorGunnerRadius",800f,"Door gunner alert range (m)","Nearby reported hostiles trigger readiness. Weapon ranges still apply.",new AcceptableValueRange<float>(100f,1800f));
             DefaultDoorMode=Setting("Transport","DefaultTransportDoors",4,"Default transport exits","4 all supported exits; 0 ramp; 1 left; 2 right; 3 both sides. -1 retains legacy per-operation defaults. Explicit F6/F7 door selections take priority; blocked cargo routes and fixed-wing restrictions remain.",new AcceptableValueRange<int>(-1,4));
             if(existingSettings&&!previousConfig.Contains("DefaultTransportDoors"))DefaultDoorMode.Value=-1;
             ApplyFullDefaults=Setting("Combat Balance","ApplyAllAgreedDefaults",false,"Apply ALL agreed defaults once","Explicit opt-in: back up and reset this mod's settings to the agreed new-install defaults, INCLUDING cargo capacities, UI, debug settings and keybinds. Turns itself off. Restart afterward.");
             SquadPriceMultiplier=Setting("Combat Balance","SquadPriceMultiplier",1f,"Infantry price multiplier","Scales infantry definitions and matching cargo prices only. Does not change other vehicles or aircraft.",new AcceptableValueRange<float>(.25f,4f),true,90);
             GroundGrenades=Setting("Combat Balance","GroundGrenadeRounds",24,"Ground HEDP rounds per grenadier","Recommended profile: ground Assault/Special Forces supply; airborne supply remains in Paratrooper Ammunition.",new AcceptableValueRange<int>(1,30),true,80);
             GroundCharges=Setting("Combat Balance","GroundDemolitionCharges",8,"Ground charges per specialist","Recommended profile: ground demolition supply; airborne teams retain their separate lighter inventory.",new AcceptableValueRange<int>(0,20),true,75);
-            HeavySniperMagazines=Setting("Combat Balance","HeavySniperMagazines",6,"Heavy sniper magazines (5 rounds each)","Recommended profile: total magazines including the one loaded. Dedicated .50 team retains its 2700m range and infantry precision.",new AcceptableValueRange<int>(1,20),true,70);
+            HeavySniperMagazines=Setting("Combat Balance","HeavySniperMagazines",6,"20 mm magazines (3 rounds each)","Total 20 mm magazines including the one loaded. The dedicated team retains precision optics.",new AcceptableValueRange<int>(1,20),true,70);
             MarksmanMagazines=Setting("Combat Balance","MarksmanMagazines",5,"Ground DMR magazines (20 rounds each)","Recommended profile: embedded squad marksmen; airborne DMRs use Paratrooper Ammunition instead.",new AcceptableValueRange<int>(1,20),true,65);
             AirborneMortarRounds=Setting("Combat Balance","AirborneMortarRounds",20,"Airborne mortar shell supply","Recommended profile: lighter five-person airborne support inventory. Ground mortars use MortarRounds.",new AcceptableValueRange<int>(4,60),true,60);
             AirborneAT145Rounds=Setting("Combat Balance","AirborneAT145Rounds",4,"Airborne AT-145 rounds per operator","Recommended profile: finite AT-145 supply in the six-person airborne AT team. Light guided launchers use their existing separate setting.",new AcceptableValueRange<int>(1,8),true,55);
@@ -149,6 +155,7 @@ namespace NOInfantry.Squads
             AutonomousObjectives = Setting("Navigation","AutonomousObjectivesDefault",true,"Default autonomous objective navigation","Mobile infantry and assault squads follow objectives by default. Specialist and support teams hold. Authored waypoints and explicit orders take priority. F6 changes the current faction policy.");
             ReconRadar = Setting("Recon","GroundSurveillanceRadar",true,"Recon ground-surveillance radar","Use native shared ground radar while recon is stationary. Radar emissions are separate from passive stealth.");
             ReconRadarRange = Setting("Recon","GroundSurveillanceRangeMeters",6000f,"Recon GSR range (m)","Ground vehicle/building surveillance within 6 km. Detects through terrain as requested. No air-search contacts; restricted to dedicated recon, sniper and Special Forces teams.",new AcceptableValueRange<float>(500,6000));
+            AllowAIReconDrones = Setting("AI","AllowAIReconDrones",true,"AI reconnaissance drones","Allow AI pilots to carry single-release drone stores and scout lost ground and naval contacts. Player aircraft and bulk pallets stay manual.");
             AllowAIInfantryLoadouts = Setting("AI","AllowAIInfantryLoadouts",true,"Allow AI to equip infantry","Allow supported AI aircraft to assemble role-based infantry loads for faction missions. Mission-authored infantry uses the separate AI aircraft release setting. Player loadouts are unaffected.");
             AIHelicopterHahoHeight = Setting("AI","HelicopterHAHOHeight",3000f,"AI HAHO planning ceiling (m above LZ)","Maximum height the airborne planner may request for HAHO. Required altitude is calculated for each sortie.",new AcceptableValueRange<float>(1000f,6000f));
             GroundDismountVehicles = Setting("Ground transport","VehicleContactDismountMeters",325f,"Dismount near hostile vehicles or buildings (m)","Reported hostile vehicle or building range for automatic dismount. Zero disables this proximity trigger.",new AcceptableValueRange<float>(0f,1200f));
@@ -217,7 +224,7 @@ namespace NOInfantry.Squads
             RifleMagazines = Setting("Weapons","RifleMagazines",8,"Rifle magazine supply","Recommended balance: total magazines including loaded. Legacy balance: reserve magazines plus loaded.",new AcceptableValueRange<int>(1,30),true,70);
             MGMagazineSize = Setting("Weapons","MGMagazineSize",100,"MG magazine capacity","Rounds per magazine.",new AcceptableValueRange<int>(20,200),true,60);
             MGMagazines = Setting("Weapons","MGMagazines",5,"MG magazine supply","Recommended balance: total belts including loaded. Legacy balance: reserve belts plus loaded.",new AcceptableValueRange<int>(1,30),true,50);
-            MortarRounds = Setting("Weapons","MortarRounds",40,"Mortar round supply","Finite mortar shells at spawn.",new AcceptableValueRange<int>(4,100),true);
+            MortarRounds = Setting("Weapons","MortarRounds",18,"Ground mortar round supply","Shells per ground mortar team. Airborne teams have a separate supply.",new AcceptableValueRange<int>(4,100),true);
             ATMissiles = Setting("Weapons","ATMissiles",4,"AT-145 missile supply","Finite guided AT-145 missiles per ground operator. RPG rockets use ShortATRounds; MANPADS and airborne AT have separate settings.",new AcceptableValueRange<int>(1,20),true,40);
             AAMissiles = Setting("Weapons","MANPADSMissiles",4,"MANPADS missile supply","Missiles for a fresh launcher.",new AcceptableValueRange<int>(1,20),true,30);
             const string paraAmmo="Paratrooper Ammunition";
@@ -261,11 +268,25 @@ namespace NOInfantry.Squads
             BaseGuardLimit=Setting("Airbase infantry","MaxSquadsPerBase",8,"Squads per airbase (limit)","Host limit per field. Large fields receive more squads up to this cap.",new AcceptableValueRange<int>(1,16));
             BaseGuardTotal=Setting("Airbase infantry","MissionBudget",48,"Maximum added squads","Host limit across the mission, distributed among eligible bases. No reinforcements on capture.",new AcceptableValueRange<int>(1,128));
             BaseGuardNonCapturable=Setting("Airbase infantry","IncludeNonCapturable",false,"Also protect non-capturable bases","Include faction-owned airfields that cannot change hands. Attached and disabled bases are always excluded.");
-            MatchEmplacementVisibility=Setting("Visibility","UseEmplacementVisibility",true,"Match field-gun signatures","Use the field gun's profile for all squads. SOF and Field Spotters have a shorter optical range and keep it when firing. Switch off for custom values. Restart required.",null,true);
-            SpecialOpticalScale=Setting("Visibility","SpecialOpticalScale",.75f,"SOF and Field Spotter visibility (×)","Fraction of standard optical detection range, including when firing. Radar size is the same as other squads. Restart required.",new AcceptableValueRange<float>(.5f,1f),true);
-            OpticalVisibility = Setting("Visibility","RegularOpticalRange",1600f,"Regular infantry optical visibility (m)","Custom baseline for all squads when Match field-gun signatures is off. Restart required.",new AcceptableValueRange<float>(0,5000),true);
-            FiringVisibility = Setting("Visibility","RegularFiringRange",2600f,"Regular infantry visibility when firing (m)","Custom increase while firing when Match field-gun signatures is off. Does not apply to SOF or Field Spotters. Restart required.",new AcceptableValueRange<float>(0,10000),true);
-            RadarPerSoldier = Setting("Visibility","RegularRadarPerSoldier",.12f,"Regular infantry radar size per soldier","Custom radar cross-section per soldier when Match field-gun signatures is off. Restart required.",new AcceptableValueRange<float>(0,1),true);
+            MatchEmplacementVisibility=Setting("Visibility","UseEmplacementVisibility",false,"Use legacy field-gun profile","Override infantry visibility settings with the field gun's optical and radar profile. Restart required.",null,true);
+            MatchEmplacementRadar=Setting("Visibility","UseFieldRadar",true,"Match field-gun radar size","Keep the field gun's radar size independently of optical ranges. Restart required.",null,true);
+            SpecialOpticalScale=Setting("Visibility","SpecialOpticalScale",1f/3f,"SOF and Field Spotter visibility (×)","Fraction of the regular baseline before firing. Restart required.",new AcceptableValueRange<float>(.1f,1f),true);
+            OpticalVisibility = Setting("Visibility","RegularOpticalRange",1200f,"Infantry baseline visibility (m)","Base optical signature before observer magnification. Restart required.",new AcceptableValueRange<float>(0,5000),true);
+            FiringVisibility = Setting("Visibility","RegularFiringRange",800f,"Regular firing increase (m)","Added once while firing, regardless of how many weapons fire. Default total 2,000 m. Restart required.",new AcceptableValueRange<float>(0,10000),true);
+            SpecialFiringIncrease = Setting("Visibility","SpecialFiringIncrease",500f,"SOF and Field Spotter firing increase (m)","Added once to the reduced baseline. Default total 900 m. Restart required.",new AcceptableValueRange<float>(0,10000),true);
+            RadarPerSoldier = Setting("Visibility","RegularRadarPerSoldier",.12f,"Regular infantry radar size per soldier","Custom radar cross-section per soldier when both field-gun options are off. Restart required.",new AcceptableValueRange<float>(0,1),true);
+            // Migrate old stock settings once. Preserve intentionally customised profiles.
+            if(existingSettings&&!previousConfig.Contains("SpecialFiringIncrease"))
+            {
+                if(!MatchEmplacementVisibility.Value&&previousConfig.Contains("UseEmplacementVisibility"))
+                    MatchEmplacementRadar.Value=false;
+                if(MatchEmplacementVisibility.Value&&OpticalVisibility.Value==1600f&&FiringVisibility.Value==2600f&&SpecialOpticalScale.Value==.75f)
+                {
+                    MatchEmplacementVisibility.Value=false;
+                    OpticalVisibility.Value=1200f;FiringVisibility.Value=800f;SpecialOpticalScale.Value=1f/3f;
+                }
+                if(MortarRounds.Value==40)MortarRounds.Value=18;
+            }
             FastRopeEnabled = Setting("Transport","ExperimentalFastRope",true,"Enable fast rope","Low-hover insertion for recovered and fresh infantry in the Ibis, Tarantula, Wild Vepr or Vandal. Existing ExperimentalFastRope config key is preserved for upgrades. Requires safe ground, a clear rope corridor and a stable hover. Ibis uses full upper/lower door opening and two 25m physical cables; Ropes release automatically after the final soldier; F6 RELEASE ROPES cuts an empty setup early. Tarantula retains the rear-ramp prototype.");
             PhysicalRopeLength=Setting("Transport","PhysicalRopeLength",35f,"Fast-rope cable length (m)","Physical cable length, configurable up to 40 m. Set hover height below cable length and the configured hover limit. Change with no deployed ropes.",new AcceptableValueRange<float>(10f,40f));
             FastRopeMinHeight = Setting("Transport","FastRopeMinHeight",4f,"Fast-rope minimum height (m)","Minimum verified rope length from side attachment to walkable ground.",new AcceptableValueRange<float>(3f,8f));
@@ -297,7 +318,7 @@ namespace NOInfantry.Squads
             ClothGain=Setting("Audio","ClothGain",1f,"Uniform movement","Close-up fabric and gear movement while walking, turning and changing posture.",gainRange);
             InfantryAudioDefaults0915.Migrate(Config, ReportGain, StepsGain, EquipmentGain);
             IbisBodyModels = Setting("Visuals","IbisBodyModels",true,"Detailed Ibis infantry body","Fit the actual Ibis cargo soldier body to the animated rig on newly spawned units. Requires visual bundle 0.8.35.");
-            IbisHeadModels = Setting("Visuals","IbisHeadModels",false,"Native Ibis heads (experimental)","For newly spawned infantry, use the native Ibis helmet and head with the mod animated body. Requires visual bundle 0.8.35.");
+            IbisHeadModels = Setting("Visuals","IbisHeadModels",true,"Native Ibis heads","New infantry wear the Ibis cargo soldier head and helmet. Disable to use the alternate field helmet on the detailed body. Requires visual bundle 0.8.35.");
             SeatedIKCorrection = Setting("Visuals","ProceduralSeatedLegs",true,"Correct seated legs and torso","Compatibility correction for the older visual bundle. The 0.5.36 bundle uses corrected authored leg poses and automatically bypasses this override.");
             AnimationDistance = Setting("Visuals","AnimationDistance",VisualAnimationDefaults0916.Distance,"Animation distance (m)","Animate distant walking to this camera distance using a lightweight low-detail gait; close or optically zoomed models keep their detailed animation.",new AcceptableValueRange<float>(25,VisualAnimationDefaults0916.Distance),false,90);
             VisualAnimationDefaults0916.Migrate(Config,AnimationDistance);
@@ -313,7 +334,7 @@ namespace NOInfantry.Squads
             AirdropWaveJitter = Setting("Transport","AirdropWaveTimingVariation",.055f,"Airdrop wave timing variation (s)","Small one-time changes to the start time of each wave so the drop is not a mechanically perfect grid. Never changes per frame. Host authoritative.",new AcceptableValueRange<float>(0f,.08f));
             AirdropLateralVariation = Setting("Transport","AirdropLateralVariation",.10f,"Airdrop lateral variation (m)","One-time left/right offset inside an exit lane. Clamped to the ramp's usable width; 0 disables variation. Host authoritative.",new AcceptableValueRange<float>(0f,.20f));
             DismountInterval = Setting("Transport","DismountInterval",.55f,"Exit interval (s)","One continuous aircraft-wide cadence between individual soldiers, regardless of squad; all committed squads share the same guards.",new AcceptableValueRange<float>(.25f,2));
-            RegroupCohesionRadius = Setting("Transport","AirdropMaxRegroupRadius",15f,"Maximum assembled radius (m)","Keep the one-unit squad controller inactive while living soldiers are farther than this horizontal distance from the air-drop regroup center. Distant survivors continue attempting physical intermediate regroup rather than snapping into a huge rotating line. A low value takes longer to assemble; a high value allows wide formations.",new AcceptableValueRange<float>(10f,25f));
+            RegroupCohesionRadius = Setting("Transport","AirdropMaxRegroupRadius",15f,"Airdrop join distance (m)","After landing, soldiers farther than this distance from the landing center walk back toward their squad. The squad can move and fight during their approach.",new AcceptableValueRange<float>(10f,25f));
             GroundExitSpread = Setting("Transport","GroundExitSpreadMeters",.35f,"Ground exit left/right variation (m)","Maximum sideways offset along the ramp for individual soldiers, scaled from half to full value, alternating left/right and deterministically varied. Zero disables it. Automatically limited by actual ramp clearance; offsets widen after step-off and fade toward the regroup position. Multiplayer participants should use matching values.",new AcceptableValueRange<float>(0f,.8f),true,57);
             DeploymentTempo = Setting("Transport","DeploymentSpeedMultiplier",1f,"Deployment and boarding tempo (x)","One multiplier for aircraft boarding, cabin walking, ground disembark cadence, airborne jump cadence and safe post-drop regroup walking. 1x is unchanged; physics-based parachute fall speed and fast-rope safety limits are not increased.",new AcceptableValueRange<float>(.5f,2f),true,59);
             DismountSpeed = Setting("Transport","DismountSpeed",2.5f,"Dismount walking speed","Speed in metres per second.",new AcceptableValueRange<float>(1,4));
@@ -376,18 +397,18 @@ namespace NOInfantry.Squads
         }
         private void Update()
         {
-            if(hasLocalPresentation){FieldAudio.Tick();SpawnManifest.Tick();}
+            if(hasLocalPresentation){FieldAudio.Tick();SpawnManifest.Tick();AirfieldCrew.Discover();}
             ModCompatibility.Tick();
             long frameCapture=FrameHitchCapture.EnterUpdate();
             long timing=NavigationProfiling.Begin();
             NavigationProfiling.RecordFrame();
-            FieldOperators.ReturningTick();ChimeraCompatibility.Tick();PrimroseCompatibility.Tick();KarTransport.Tick();CompactAirTransport.Tick();MortarSettings.Tick();if(hasLocalPresentation)CargoSelectionRefresh.Tick();
+            FieldOperators.ReturningTick();ChimeraCompatibility.Tick();PrimroseCompatibility.Tick();KarTransport.Tick();CompactAirTransport.Tick();HelicopterTransport.Tick();MortarSettings.Tick();if(hasLocalPresentation)CargoSelectionRefresh.Tick();
             TargetReservations.Tick();MapRoutes.Maintenance();if(hasLocalPresentation)CommandLandingZones.Tick();
             NavigationProfiling.End("Plugin maintenance",timing);
             timing=NavigationProfiling.Begin();
             LocalPaths.Tick();NavigationProfiling.End("Local path planning",timing);
             timing=NavigationProfiling.Begin();
-            ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
+            ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();DroneDispatch.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
             NavigationProfiling.End("Infantry network and drop planning",timing);
             timing=NavigationProfiling.Begin();
             Transport.Tick();GroundTransportEditor.Tick();GroundTransport.Tick();AirfieldGuards.Tick();

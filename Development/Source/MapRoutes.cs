@@ -30,7 +30,19 @@ namespace NOInfantry.Squads
         {if(s==null)return;bool removed=plans.Remove(s);mirrored.Remove(s.Vehicle.persistentID.Id);if(removed&&s.Server)Publish(s);}
         internal static void ManualOrder(Squad s){if(issuing!=s)Clear(s);}
         private static bool Issue(Squad s,Plan p)
-        {issuing=s;try{return GroundMovement.SetDestination(s,p.Points[p.Index],true);}finally{issuing=null;}}
+        {
+            issuing=s;
+            try
+            {
+                // Commit the same pavement to the map queue and the movement
+                // controller. A route cannot advance if the pin stays on a roof.
+                var goal=UrbanShelter.StreetOrder(s,p.Points[p.Index]);
+                if(!GroundMovement.SetDestination(s,goal,true))return false;
+                p.Points[p.Index]=goal;
+                return true;
+            }
+            finally{issuing=null;}
+        }
         internal static void Restore(Squad s,GlobalPosition[] points)
         {
             if(points==null||points.Length==0)return;

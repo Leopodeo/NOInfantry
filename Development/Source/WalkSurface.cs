@@ -94,7 +94,7 @@ namespace NOInfantry.Squads
         }
         // A streamed terrain or road mesh can refresh after placement. Identify
         // it from physical support, not object names or the current level.
-        private static bool Landscape(RaycastHit hit,float slope)
+        internal static bool Landscape(RaycastHit hit,float slope)
         {
             var c=hit.collider;
             if(c==null||c.attachedRigidbody!=null||Owner(c)!=null)return false;

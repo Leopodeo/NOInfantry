@@ -112,7 +112,7 @@ namespace NOInfantry.Squads
             var commands=s.GetComponent<UnitCommand>();if(commands==null)return;
             if(s.HasPendingManualOrder)
             {
-                var manual=s.PendingManualDestination;
+                var manual=UrbanShelter.StreetOrder(s,s.PendingManualDestination);
                 if(GroundMovement.SetDestination(s,manual,true))s.HasPendingManualOrder=false;
                 return;
             }
@@ -153,6 +153,27 @@ namespace NOInfantry.Squads
         internal static void RememberLocal(bool autonomous)
         {Player player;if(GameManager.GetLocalPlayer<Player>(out player)&&player!=null&&player.HQ!=null)policies[player.HQ]=autonomous;}
     }
+    // CheckObstacles also issues a destination for the last known enemy when
+    // there is no native mission position. It can be a dead contact. Identify
+    // only that caller, without changing obstacle sensing or vehicle flags.
+    [HarmonyPatch(typeof(GroundVehicle),"CheckObstacles")]
+    internal static class GroundObstacleOrder
+    {
+        [System.ThreadStatic] private static GroundVehicle checking;
+        private static void Prefix(GroundVehicle __instance,out GroundVehicle __state)
+        {__state=checking;checking=__instance;}
+        private static void Finalizer(GroundVehicle __state){checking=__state;}
+
+        internal static bool WouldDivert(Squad s)
+        {
+            if(!ReferenceEquals(checking,s.Vehicle)||checking==null||s.Mode!=SquadMode.Ground||
+               !(s.HasDestination||s.BlockedRetryAt>0||s.HasPendingObjective||s.HasPendingManualOrder))return false;
+            // Keep normal objective changes, explicit orders and the idle
+            // squad's usual ability to respond to contacts.
+            return !MissionPosition.TryGetClosestPosition(checking,out _);
+        }
+    }
+
     // AI and player orders share the native server dispatcher. Reject AI before it
     // overwrites the cached player command, after native RPC faction checks have run.
     [HarmonyPatch]
@@ -167,7 +188,7 @@ namespace NOInfantry.Squads
             if(__1!=null&&!SquadOwnership.CanCommand(s,__1))return false;
             // Reject AI updates before writing PendingObjective. An order the carrier
             // refused must not wake up as soon as the pickup reaches the hatch.
-            if(__1==null&&s.GroundPickupCarrier!=null)return false;
+            if(__1==null&&(s.GroundPickupCarrier!=null||GroundObstacleOrder.WouldDivert(s)))return false;
             if(__1!=null)AIDeliveredInfantry.Cancel(s);
             else if(!SFRescue.IsGoal(s,__0)&&AIDeliveredInfantry.KeepDestination(s,__0))return false;
             bool allowed=NavigationPolicy.Allow(s,__1)||SFRescue.IsGoal(s,__0);

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace NOInfantry.Squads
 {
-    internal sealed class Embark
+    internal sealed partial class Embark
     {
         internal Vector3[] Positions;
         internal bool GroundCarrier;
@@ -28,10 +28,13 @@ namespace NOInfantry.Squads
             // in the same frame after a hitch. Never replay a queue of old poses.
             float interval=reuse?ReceivedAt-previous.ReceivedAt:.09f;
             displaySpan=Mathf.Clamp(interval,.035f,.14f);
+            bool measured=Frame(out var center,out var rotation);
+            var inverse=Quaternion.Inverse(rotation);
             for(int i=0;i<Positions.Length;i++)
             {
                 var member=s.Members[i];
-                var start=member?.Part==null?Positions[i]:member.Part.transform.localPosition;
+                var start=member?.Part==null?Positions[i]:measured?
+                    inverse*(member.Part.transform.position-center):member.Part.transform.localPosition;
                 if(!reuse&&(start-Positions[i]).sqrMagnitude>16f)start=Positions[i];
                 displayFrom[i]=start;
             }
@@ -230,7 +233,7 @@ namespace NOInfantry.Squads
                 var boarding=candidate.Boarding;
                 for(int i=0;i<candidate.Members.Length;i++)
                 {
-                    if(boarding.Phases[i]!=1||(boarding.Portals==null?0:boarding.Portals[i])!=portal||boarding.QueueSlots[i]%laneCount!=laneIndex%10||
+                    if(boarding.Independent(i)||boarding.Phases[i]!=1||(boarding.Portals==null?0:boarding.Portals[i])!=portal||boarding.QueueSlots[i]%laneCount!=laneIndex%10||
                        candidate.Members[i].Model.Dead||candidate.Members[i].Part.hitPoints<=0)continue;
                     float distance=(candidate.transform.TransformPoint(boarding.Positions[i])-outerDoor).sqrMagnitude;
                     if(distance<best-.001f||Mathf.Abs(distance-best)<.001f&&
@@ -310,11 +313,23 @@ namespace NOInfantry.Squads
                 if(carrier==null||carrier.disabled)for(int i=0;i<Phases.Length;i++)if(Phases[i]>=2&&Phases[i]<=5)s.Members[i].Part.hitPoints=0;
                 RecoverOnGround(s,carrier,"Pickup interrupted. Survivors are regrouping on the ground; no parachutes.");return;
             }
-            foreach(int portal in Portals??new[]{0})DoorRouting.Open(carrier,portal);
+            // Begin already sprang the hardpoints. Each active door needs one
+            // hold per tick, independent of how many passengers share its lane.
+            int held=0;
+            foreach(int portal in Portals??DoorRouting.Ramp)
+            {
+                int bit=DoorRouting.Bit(portal);
+                if((held&bit)!=0)continue;
+                held|=bit;
+                if(portal==0&&HelicopterTransport.Available(carrier.definition))
+                    Transport.HoldDeploymentDoors(Dismount.RampDoors(carrier));
+                else DoorRouting.Open(carrier,portal);
+            }
             Vector3 entry,exit;if(!Dismount.TryAnchors(carrier,out entry,out exit))return;
             for(int i=0;i<s.Members.Length;i++)
             {
                 var member=s.Members[i];if(FieldOperators.Detached(member)){Phases[i]=4;continue;}if(member.Model.Dead||member.Part.hitPoints<=0)continue;
+                if(Independent(i))continue;
                 if(Phases[i]>=3&&Phases[i]<=5&&seatApproaches!=null&&seatApproaches[i].Assigned)
                 {
                     FinishWalk(s,carrier,i,member,dt);
@@ -678,15 +693,19 @@ namespace NOInfantry.Squads
             float blend=remote&&displayFrom!=null&&displaySpan>0?
                 Mathf.Clamp01((Time.time-ReceivedAt)/displaySpan):1f;
             bool hiddenCabin=KarTransport.Carries(s.CarrierId);
+            bool measured=Frame(out var center,out var rotation);
             for(int i=0;i<s.Members.Length;i++)
             {
                 var member=s.Members[i];if(FieldOperators.Detached(member)){Phases[i]=4;continue;}
                 Dismount.Visibility(member,!member.Model.Dead&&(!GroundCarrier||Phases[i]!=4)&&
                     (!hiddenCabin||Phases[i]<2||Phases[i]>5));
                 member.Hitbox.enabled=!member.Model.Dead&&(Phases[i]<2||Phases[i]==6||Phases[i]==7||Phases[i]==8);
-                member.Part.transform.localPosition=blend>=1f?Positions[i]:Vector3.LerpUnclamped(displayFrom[i],Positions[i],blend);
+                var foot=blend>=1f?Positions[i]:Vector3.LerpUnclamped(displayFrom[i],Positions[i],blend);
                 float turnRate=GroundCarrier?245f:Phases[i]>=3&&Phases[i]<=5?210f:120f;
-                member.Part.transform.localRotation=Quaternion.RotateTowards(member.Part.transform.localRotation,Quaternion.Euler(0,Yaws[i],0),turnRate*Time.deltaTime);
+                var pose=member.Part.transform;
+                var heading=Quaternion.Euler(0,Yaws[i],0);
+                if(measured)pose.SetPositionAndRotation(center+rotation*foot,Quaternion.RotateTowards(pose.rotation,rotation*heading,turnRate*Time.deltaTime));
+                else pose.SetLocalPositionAndRotation(foot,Quaternion.RotateTowards(pose.localRotation,heading,turnRate*Time.deltaTime));
                 // SetMode already stows the mount on entry. Repeating that native
                 // transition every render frame can touch a destroyed passenger's mount.
                 if (member.Weapon != null) {member.Weapon.enabled=false;CombatSafety.ReleaseTrigger(member.Weapon);}

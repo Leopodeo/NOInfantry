@@ -128,6 +128,7 @@ namespace NOInfantry.Squads
                     if(exitedAt[i]==0&&flight.Members[i].Phase!=FlightPhase.Waiting){exitedAt[i]=flight.Members[i].ExitTime;exitPositions[i]=flight.Members[i].CarrierLocal;inherited=Mathf.Max(inherited,Mathf.Abs(flight.Members[i].Velocity.x));}
                     if(landedAt[i]==0&&flight.Members[i].Phase>=FlightPhase.Landing&&flight.Members[i].Phase!=FlightPhase.Dead)landedAt[i]=Time.time;
                     bool ready=flight.CombatReady(i);
+                    Check(Dismount.OnFoot(squad,i)==ready,"Individual control did not follow actual landing readiness.");
                     if(!ready)Check(!squad.CanFire(squad.Members[i].Weapon),"An unready descending or landing soldier can fire.");
                     if(ready&&flight.Members.Any(m=>m.Phase==FlightPhase.Chute||m.Phase==FlightPhase.Falling))
                     {

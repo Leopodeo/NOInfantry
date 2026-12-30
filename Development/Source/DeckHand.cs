@@ -4,13 +4,14 @@ namespace NOInfantry.Squads
 {
     // Shared, textured rigid sections, with no Animation, Animator, colliders,
     // scripts on individual crew, per-frame allocations or transforms on a gun.
-    internal sealed class DeckHand
+    internal sealed partial class DeckHand
     {
         internal readonly DeckPost Post;
+        internal Transform Stand; // Ground crews serve their own aircraft position first.
         internal readonly Transform Root,Chest,Head,Left,Right,LeftWrist,RightWrist;
         static Material material;
         readonly float phase;
-        float activity,signal,sweep;
+        static Material luminous;
         static Vector3 P(float x,float y,float z)=>new Vector3(x,y,z);
         static Transform Part(string key,Transform parent,Vector3 position,System.Action<MeshBuild> geometry)
         {
@@ -20,8 +21,8 @@ namespace NOInfantry.Squads
                 var map=EquipmentFinish.Build(new [] {
                     new Color(.21f,.31f,.29f),new Color(.14f,.22f,.26f),new Color(.11f,.14f,.18f),
                     new Color(.89f,.62f,.42f),new Color(.07f,.25f,.31f),new Color(1,.38f,.06f),
-                    Color.gray,new Color(.22f,.46f,.68f),new Color(1,.78f,.07f),new Color(1,.98f,.7f),
-                    Color.gray,new Color(1,.16f,.12f),new Color(.68f,.35f,.86f),
+                    Color.gray,new Color(.17f,.49f,.95f),new Color(1,.78f,.07f),new Color(1,.98f,.7f),
+                    new Color(.2f,.77f,.37f),new Color(1,.16f,.12f),new Color(.68f,.35f,.86f),
                     new Color(.57f,.36f,.25f),Color.white,Color.black});
                 material=new Material(ModelAssets.Material){name="NOInfantry flight deck workwear",mainTexture=map};
                 if(material.HasProperty("_BaseMap"))material.SetTexture("_BaseMap",map);
@@ -35,8 +36,10 @@ namespace NOInfantry.Squads
             Post=post;phase=index*2.39f+.1f;
             Root=new GameObject("Deck "+post.Job).transform;Root.SetParent(parent,false);
             Root.localPosition=post.Local;Root.localRotation=Quaternion.Euler(0,post.Yaw,0);
-            var badge=post.Job==DeckJob.Director?8:post.Job==DeckJob.Fuel?12:post.Job==DeckJob.Ordnance?11:7;
-            Part("boots and trousers",Root,Vector3.zero,Legs);
+            var badge=post.Job==DeckJob.Director?8:post.Job==DeckJob.Fuel?12:post.Job==DeckJob.Ordnance?11:
+                post.Job==DeckJob.Mechanic?10:post.Job==DeckJob.Safety?14:post.Job==DeckJob.Rescue?5:post.Driving?5:7;
+            if(post.Mobile)MakeWorkGear();
+            else Part("boots and trousers",Root,Vector3.zero,Legs);
             Chest=Part("vest "+badge,Root,P(0,.88f,0),b=>Vest(b,badge));
             int face=(index%3==1?13:3);
             Head=Part("cranial "+badge+" "+face,Chest,P(0,.65f,.016f),b=>Helmet(b,badge,face));
@@ -58,12 +61,16 @@ namespace NOInfantry.Squads
                 if(!wand)return;
                 b.Cylinder(P(0,-.275f,0),P(0,-.404f,0),.026f,15,10);
                 b.Cylinder(P(0,-.375f,0),P(0,-.41f,0),.041f,9,10);
-                b.Frustum(P(0,-.41f,0),P(0,-.738f,0),.035f,.023f,5,10);
-                b.Cylinder(P(0,-.69f,0),P(0,-.75f,0),.025f,9,10);
+                b.Cylinder(P(0,-.41f,0),P(0,-.428f,0),.039f,2,10);
             });
             LeftWrist=Glove(Left);RightWrist=Glove(Right);
-            if(post.Cart)Part(post.Job+" trolley",Root,P(0,0,.94f),b=>Cart(b,post.Job==DeckJob.Fuel));
-            Pose(0,0);
+            if(post.Cart)
+            {
+                var cart=Part(post.Job+" trolley",parent,post.Gear,b=>Cart(b,post.Job==DeckJob.Fuel));
+                cart.localRotation=Root.localRotation;
+            }
+            if(wand){LightWand(LeftWrist);LightWand(RightWrist);}
+            Pose(0);
         }
         static void Legs(MeshBuild b)
         {
@@ -90,14 +97,23 @@ namespace NOInfantry.Squads
             b.Ellipsoid(P(0,.514f,0),P(.258f,.104f,.134f),c);
             foreach(int s in new[]{-1,1})
             {
-                b.Box(P(s*.098f,.363f,0),P(.046f,.484f,.303f),14);
+                b.Box(P(s*.098f,.363f,0),P(.054f,.484f,.309f),c==14?5:9);
+                b.Box(P(s*.098f,.363f,0),P(.026f,.484f,.313f),14);
+                b.Beam(P(s*.10f,.553f,-.155f),P(s*.10f,.573f,.155f),.042f,9);
+                b.Box(P(s*.196f,.248f,0),P(.035f,.07f,.255f),2);
                 b.BevelBox(P(s*.084f,.252f,.159f),P(.135f,.135f,.064f),c,.018f);
                 b.Box(P(s*.084f,.283f,.192f),P(.13f,.021f,.005f),2);
             }
             b.Box(P(0,.196f,0),P(.395f,.043f,.315f),14);
             b.Box(P(0,.345f,.166f),P(.023f,.45f,.008f),2);
             b.Box(P(0,.459f,-.154f),P(.275f,.101f,.017f),2);
-            b.Box(P(0,.46f,-.165f),P(.203f,.039f,.009f),c);
+            // Stencilled role markings and reflective tape on the back panel.
+            int stripes=c==8?3:c==12||c==11?2:1;
+            for(int i=0;i<stripes;i++)
+                b.Box(P(0,.46f+(i-(stripes-1)*.5f)*.026f,-.165f),P(.203f,.018f,.009f),c);
+            b.Box(P(0,.197f,-.16f),P(.36f,.044f,.018f),c==14?5:9);
+            b.Box(P(.11f,.446f,.162f),P(.092f,.059f,.014f),2);
+            b.Box(P(.11f,.448f,.173f),P(.066f,.024f,.01f),14);
             b.BevelBox(P(-.107f,.419f,.161f),P(.079f,.121f,.052f),2,.009f);
             b.Cylinder(P(-.127f,.42f,.166f),P(-.127f,.595f,.166f),.006f,15,6);
             b.Cylinder(P(0,.54f,0),P(0,.716f,0),.09f,2,10);
@@ -184,6 +200,10 @@ namespace NOInfantry.Squads
             Vector3 handle=Post.Job==DeckJob.Fuel?
                 (side<0?P(-.22f+.094f*Mathf.Sin(a),1.02f,.74f-.094f*Mathf.Cos(a)):P(.23f,1.03f,.7f)):
                 P(side*(.253f+.035f*Mathf.Sin(t*1.2f)),.794f,.64f);
+            Reach(upper,wrist,side,handle);
+        }
+        void Reach(Transform upper,Transform wrist,int side,Vector3 handle)
+        {
             var origin=upper.position;
             Vector3 toHand=Root.TransformPoint(handle)-origin;
             float distance=Mathf.Clamp(toHand.magnitude,.04f,.6019f);
@@ -194,61 +214,101 @@ namespace NOInfantry.Squads
             upper.rotation=Root.rotation*Quaternion.FromToRotation(Vector3.down,Root.InverseTransformDirection(elbow));
             wrist.rotation=Root.rotation*Quaternion.FromToRotation(Vector3.down,Root.InverseTransformDirection(toHand-elbow));
         }
-        internal void Scan(Ship ship)
+        static void LightWand(Transform wrist)
         {
-            bool clear=true;activity=0;
-            var pos=Root.position;
-            var aircraft=UnitRegistry.allAircraft;
-            if(aircraft!=null)for(int i=0;i<aircraft.Count;i++)
+            if(!luminous)
             {
-                var a=aircraft[i];if(!a||!a.definition)continue;
-                Vector3 offset=a.transform.position-pos;
-                if(offset.sqrMagnitude>95f*95f)continue;
-                float margin=Mathf.Max(6f,Mathf.Max(a.maxRadius,a.definition.length*.59f))+(Post.Cart?2f:1f);
-                Vector3 step=a.rb?a.rb.linearVelocity:Vector3.zero;
-                if(ship.rb)step-=ship.rb.linearVelocity;
-                if(!Observe(offset,step,margin)){clear=false;break;}
+                var shader=Shader.Find("Universal Render Pipeline/Unlit")??Shader.Find("Unlit/Color")??
+                    Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard")??material.shader;
+                luminous=new Material(shader){name="NOInfantry illuminated launch batons"};
+                var amber=new Color(5.2f,1.08f,.095f,1);
+                if(luminous.HasProperty("_BaseColor"))luminous.SetColor("_BaseColor",amber);
+                if(luminous.HasProperty("_Color"))luminous.SetColor("_Color",amber);
+                if(luminous.HasProperty("_EmissionColor"))
+                {
+                    luminous.EnableKeyword("_EMISSION");
+                    luminous.SetColor("_EmissionColor",amber);
+                }
             }
-            if(clear!=Root.gameObject.activeSelf)Root.gameObject.SetActive(clear);
+            var wand=Part("illuminated baton",wrist,P(0,-.415f,0),b=>
+            {
+                b.Frustum(Vector3.zero,P(0,-.371f,0),.035f,.026f,14,12);
+                b.Ellipsoid(P(0,-.368f,0),P(.026f,.027f,.026f),14);
+            }).GetComponent<MeshRenderer>();
+            wand.sharedMaterial=luminous;
+            wand.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
-        // Test the swept aircraft envelope in ship-relative motion before the
-        // next refresh. Service carts and their operators clear as one group.
-        internal bool Observe(Vector3 offset,Vector3 velocity,float margin)
+
+        static float Blend(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+        internal DeckCue Cue {get;private set;}
+        float cueAt,faceAt,startYaw,targetYaw;
+        Quaternion startL,startR,startChest;
+        internal void Signal(DeckCue next,float now,float yaw)
         {
-            float ahead=Mathf.Clamp(-Vector3.Dot(offset,velocity)/Mathf.Max(.01f,velocity.sqrMagnitude),0,.45f);
-            if((offset+velocity*ahead).sqrMagnitude<margin*margin)return false;
-            if(Post.Job==DeckJob.Director&&Mathf.Abs(Vector3.Dot(offset,Root.up))<12&&
-                Vector3.Dot(offset,Root.forward)>0&&offset.sqrMagnitude<62f*62f)
-                activity=Mathf.Max(activity,velocity.sqrMagnitude>12?1:.52f);
-            return true;
+            if(Cue!=next)
+            {
+                startL=Left.localRotation;startR=Right.localRotation;startChest=Chest.localRotation;
+                Cue=next;cueAt=now;
+            }
+            if(Mathf.Abs(Mathf.DeltaAngle(targetYaw,yaw))>1.5f||faceAt==0)
+            {startYaw=Root.localEulerAngles.y;targetYaw=yaw;faceAt=now;}
         }
-        internal void Pose(float now,float dt)
+        void Direct(float now)
         {
-            if(!Root.gameObject.activeSelf)return;
-            signal=Mathf.MoveTowards(signal,activity,dt*1.6f);
-            sweep=Mathf.MoveTowards(sweep,Mathf.Clamp01((signal-.52f)*2.1f),dt*2);
-            float t=now+phase, glance=Mathf.Sin(t*.61f),work=.5f+.5f*Mathf.Sin(t*1.21f);
-            float radio=Mathf.SmoothStep(0,1,Mathf.Clamp01((Mathf.Cos(t*.66f)-.56f)*3));
-            float bend=Post.Cart?(Post.Job==DeckJob.Fuel?26+9*work:42+9*work):Post.Job==DeckJob.Director?7*sweep:0;
+            float t=Mathf.Max(0,now-cueAt);
+            float blend=Blend(0,.27f,t);
+            float wave=.5f-.5f*Mathf.Cos(t*5f);
+            float dip=Cue==DeckCue.Launch?Blend(0,.37f,t):0;
+            if(faceAt!=0)Root.localRotation=Quaternion.Euler(0,Mathf.LerpAngle(startYaw,targetYaw,Blend(0,.42f,now-faceAt)),0);
+            Chest.localRotation=Quaternion.Slerp(startChest,Quaternion.Euler(3+22*dip,-18*dip,5*dip),blend);
+            Head.localRotation=Quaternion.Euler(-2-12*dip,11*dip+(Cue==DeckCue.Idle?17:3)*Mathf.Sin((now+phase)*1.5f),0);
+            for(int s=-1;s<=1;s+=2)
+            {
+                var upper=s<0?Left:Right;
+                var wrist=s<0?LeftWrist:RightWrist;
+                var dir=P(s*.24f,-.95f,.25f);
+                switch(Cue)
+                {
+                    case DeckCue.Stop:dir=P(-s*.41f,1,.25f);break;
+                    case DeckCue.Ready:dir=P(s*.35f,1,.22f);break;
+                    case DeckCue.Launch:dir=s<0?P(-.14f,.29f,1):P(1,.14f,0);break;
+                    case DeckCue.WaveOff:dir=P(s*(.12f+.87f*wave),1-wave,.16f);break;
+                    case DeckCue.OnSlope:dir=P(s,.22f,.33f);break;
+                    case DeckCue.Rollout:dir=P(s,-.68f,.6f);break;
+                    case DeckCue.Hover:dir=P(s,0,.03f);break;
+                    case DeckCue.Land:dir=P(-s*.52f,-.96f,.32f);break;
+                    case DeckCue.Lower:dir=P(s,-.08f-wave*1.25f,.08f);break;
+                    case DeckCue.Lift:dir=P(s,.08f+wave*1.25f,.08f);break;
+                    case DeckCue.Ahead:dir=P(s*.34f,.03f+wave,.95f-.59f*wave);break;
+                    case DeckCue.Back:dir=P(s*.39f,-1+wave,.45f+wave*.54f);break;
+                    case DeckCue.Left:
+                    case DeckCue.Right:
+                        bool point=Cue==DeckCue.Left?s>0:s<0;
+                        dir=point?P(s,.01f,.14f):P(s*(.55f-wave),.56f,.6f);
+                        break;
+                }
+                upper.localRotation=Quaternion.Slerp(s<0?startL:startR,Quaternion.FromToRotation(Vector3.down,dir),blend);
+                wrist.localRotation=Quaternion.Euler(-8+5*dip,0,-s*3);
+            }
+        }
+
+        internal void Pose(float now)
+        {
+            if(Post.Job==DeckJob.Director){Direct(now);return;}
+            if(Post.Mobile){Work(now);return;}
+            if(Duty!=CrewDuty.Routine){StandBy(now);return;}
+            float t=now+phase,glance=Mathf.Sin(t*.61f),work=.5f+.5f*Mathf.Sin(t*1.21f);
+            float radio=Blend(.56f,.92f,Mathf.Cos(t*.66f));
+            float bend=Post.Cart?(Post.Job==DeckJob.Fuel?26+9*work:42+9*work):0;
             Chest.localRotation=Quaternion.Euler(bend+1.25f*Mathf.Sin(t*2.25f),glance*(Post.Cart?3:6),1.2f*Mathf.Cos(t));
             Head.localRotation=Quaternion.Euler(Post.Cart?10+10*work:glance*3,Mathf.Sin(t*.85f)*(Post.Cart?12:29),2*glance);
-            for(int s=-1;s<2;s+=2)
+            for(int s=-1;s<=1;s+=2)
             {
                 var upper=s<0?Left:Right;var elbow=s<0?LeftWrist:RightWrist;
-                float raise=6+2*Mathf.Sin(t*1.47f+s),outward=10,flex=23;
-                if(Post.Job==DeckJob.Director)
-                {
-                    float ready=Mathf.Clamp01(signal*2),wave=24*Mathf.Sin(t*4.3f);
-                    outward=Mathf.Lerp(10,Mathf.Lerp(96+wave,s>0?93:28,sweep),ready);
-                    raise=Mathf.Lerp(raise,Mathf.Lerp(7,s>0?4:76,sweep),ready);
-                    flex=Mathf.Lerp(23,8,ready);
-                }
-                else if(Post.Cart)
-                {
-                    Grip(upper,elbow,s,t);continue;
-                }
-                else if(s<0){raise+=26*radio;flex+=112*radio;}
-                upper.localRotation=Quaternion.Euler(-raise,0,s*outward);
+                if(Post.Cart){Grip(upper,elbow,s,t*.14f);continue;}
+                float raise=6+2*Mathf.Sin(t*1.47f+s),flex=23;
+                if(s<0){raise+=26*radio;flex+=112*radio;}
+                upper.localRotation=Quaternion.Euler(-raise,0,s*10);
                 elbow.localRotation=Quaternion.Euler(-flex,0,-s*3);
             }
         }

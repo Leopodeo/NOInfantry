@@ -86,6 +86,11 @@ namespace NOInfantry.Squads
             palm[0].localRotation=Quaternion.identity;
             palm[1].rotation=firing;
         }
+        internal void Headset(Quaternion facing,float weight)
+        {
+            if(weight>.32f)Pose(Shape.Relaxed,Shape.Trigger);
+            palm[0].rotation=Quaternion.Slerp(palm[0].rotation,facing,weight);
+        }
         internal void Handles(Quaternion facing)
         {
             Pose(Shape.Handle,Shape.Handle);

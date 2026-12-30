@@ -143,11 +143,22 @@ namespace NOInfantry.Squads
                     Record("Using native Inverno map key "+details.JsonKey);
                 }
             }
+            if(Environment.GetCommandLineArgs().Contains("--infantry-city-routes")&&
+                Environment.GetCommandLineArgs().Contains("--infantry-quiet-routes"))
+            {
+                // Isolate travel from unrelated Population mission kills.
+                // Keep native streets, scenery, buildings and collision intact.
+                var streets=Newtonsoft.Json.Linq.JObject.Parse(json);
+                foreach(var k in new[]{"aircraft","vehicles","ships","missiles","objectives","outcomes"})
+                    streets[k]=new Newtonsoft.Json.Linq.JArray();
+                json=streets.ToString();
+                Record("Unopposed travel fixture. Population mobile units and mission events removed before native load.");
+            }
             var args=new object[]{key,json,null,null};
             Check((bool)AccessTools.Method(typeof(MissionSaveLoad),"TryReadJson").Invoke(null,args),"Native map mission did not parse");var mission=(Mission)args[2];
             AccessTools.Method(typeof(Mission),"SetupNewMission").Invoke(mission,new object[]{mission});
             var patch=new Harmony("NOInfantry.Map036Fixture");
-            if(maris||reprisal||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-street032"||a=="--infantry-impact033"||a=="--infantry-ui080"||a=="--infantry-sidebar038")||Environment.GetCommandLineArgs().Any(arg=>arg=="--infantry-battle413"||arg=="--infantry-cruise072"||arg=="--infantry-approach094"||arg=="--infantry-swarm071"||arg=="--infantry-nearimpacts714"||arg=="--infantry-stability714"||arg=="--infantry-defense073"||arg=="--infantry-airborne074"||arg=="--infantry-grasshopper043"||arg=="--infantry-release038"||arg=="--infantry-fight734"||arg=="--infantry-combat075"||arg=="--infantry-grenade716"||arg=="--infantry-urban716"||arg=="--infantry-hmg715"||arg=="--infantry-ai-aircraft"||arg=="--infantry-ground-transport"||arg=="--infantry-groundair077"||arg=="--infantry-mortar049"||arg=="--infantry-fob065"))
+            if(Environment.GetCommandLineArgs().Contains("--infantry-msv")||maris||reprisal||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-street032"||a=="--infantry-impact033"||a=="--infantry-ui080"||a=="--infantry-sidebar038")||Environment.GetCommandLineArgs().Any(arg=>arg=="--infantry-battle413"||arg=="--infantry-cruise072"||arg=="--infantry-approach094"||arg=="--infantry-swarm071"||arg=="--infantry-nearimpacts714"||arg=="--infantry-urban-reactions"||arg=="--infantry-stability714"||arg=="--infantry-defense073"||arg=="--infantry-airborne074"||arg=="--infantry-grasshopper043"||arg=="--infantry-release038"||arg=="--infantry-fight734"||arg=="--infantry-combat075"||arg=="--infantry-grenade716"||arg=="--infantry-urban716"||arg=="--infantry-hmg715"||arg=="--infantry-ai-aircraft"||arg=="--infantry-ground-transport"||arg=="--infantry-groundair077"||arg=="--infantry-mortar049"||arg=="--infantry-fob065"))
                 patch.Patch(AccessTools.PropertySetter(typeof(TimeScaleManager),"Scale"),
                     prefix:new HarmonyMethod(typeof(CommandMapChecks036),nameof(KeepFixtureRunning)));
             var presence=AccessTools.Method(AccessTools.TypeByName("NuclearOption.Social.RichPresenceManager"),"SetMission");
@@ -155,12 +166,16 @@ namespace NOInfantry.Squads
             patch.Patch(AccessTools.Method(typeof(Player),"HQChanged"),prefix:new HarmonyMethod(typeof(CommandMapChecks036),nameof(Skip)));
             try
             {
-                bool cpuProbe=Environment.GetCommandLineArgs().Contains("--infantry-perf060")||passengerProbe;
-                // Follow SinglePlayerMenu's native order for an actual mission:
-                // select first, then let OnStartServer start it once.
-                if(cpuProbe||reprisal)MissionManager.SetMission(mission,false);
+                // Match SinglePlayerMenu. OnStartServer waits for map settings,
+                // then starts the mission. Calling StartMission here as well can
+                // register the same airfield, objective and mobile units twice.
+                MissionManager.SetMission(mission,false);
                 await net.StartHostAsync(new HostOptions(SocketType.Offline,GameState.SinglePlayer,mission.MapKey));
-                if(!cpuProbe&&!reprisal){MissionManager.SetMission(mission,false);MissionManager.StartMission();}
+                float startLimit=Time.realtimeSinceStartup+30f;
+                while(!MissionManager.IsRunning&&Time.realtimeSinceStartup<startLimit)
+                    await UniTask.Yield();
+                Check(MissionManager.IsRunning&&MissionManager.CurrentMission==mission,
+                    "The native host did not start the selected test mission.");
                 await UniTask.Delay(600);
                 if(Environment.GetCommandLineArgs().Contains("--infantry-passenger-readout0911")){await PassengerReadoutProbe0911.Run(mission);return;}
                 if(passengerProbe){await PassengerPerfProbe0910.Run(mission,Environment.GetCommandLineArgs().Contains("--infantry-passenger-bake0910"));return;}
@@ -177,7 +192,9 @@ namespace NOInfantry.Squads
                 if(Environment.GetCommandLineArgs().Contains("--infantry-hold201")){await HoldChecks201.Run();return;}
                 Player player;Check(GameManager.GetLocalPlayer<Player>(out player)&&player!=null,"No native local player");
                 // These native checks need actual server HQs, including mission statistics.
-                bool realRescue=maris||Environment.GetCommandLineArgs().Contains("--infantry-airborne074")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-impact033"||a=="--infantry-ui080"||a=="--infantry-sidebar038"||a=="--infantry-hmg715")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-urban716"||a=="--infantry-cover041"||a=="--infantry-lookout040"||a=="--infantry-street032"||a=="--infantry-house032"||a=="--infantry-walkers030")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-sar048"||a=="--infantry-mortar049"||a=="--infantry-workflow050"||a=="--infantry-motor057"||a=="--infantry-motor058"||a=="--infantry-board061"||a=="--infantry-support062"||a=="--infantry-workflow072"||a=="--infantry-indirect072"||a=="--infantry-field076"||a=="--infantry-field075"||a=="--infantry-field074"||a=="--infantry-field073"||a=="--infantry-field071"||a=="--infantry-cargo070"||a=="--infantry-airframe069"||a=="--infantry-indirect068"||a=="--infantry-artillery068"||a=="--infantry-fob065"||a=="--infantry-engineer064"||a=="--infantry-cannon063"||a=="--infantry-perf059"||a=="--infantry-perf060"||a=="--infantry-ground-transport"||a=="--infantry-balance051"||a=="--infantry-balance051-legacy"||a=="--infantry-defaults052"||a=="--infantry-upgrade-defaults052"||a=="--infantry-adopted-defaults052");
+                // Combat actors publish tracking updates. A detached mock HQ cannot
+                // send them on the private native server.
+                bool realRescue=Environment.GetCommandLineArgs().Contains("--infantry-fight734")||Environment.GetCommandLineArgs().Contains("--infantry-base-crew")||Environment.GetCommandLineArgs().Contains("--infantry-door-gunners")||Environment.GetCommandLineArgs().Contains("--infantry-msv")||maris||Environment.GetCommandLineArgs().Contains("--infantry-airborne074")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-impact033"||a=="--infantry-ui080"||a=="--infantry-sidebar038"||a=="--infantry-hmg715")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-urban716"||a=="--infantry-urban-reactions"||a=="--infantry-cover041"||a=="--infantry-lookout040"||a=="--infantry-street032"||a=="--infantry-house032"||a=="--infantry-walkers030")||Environment.GetCommandLineArgs().Any(a=>a=="--infantry-sar048"||a=="--infantry-mortar049"||a=="--infantry-workflow050"||a=="--infantry-motor057"||a=="--infantry-motor058"||a=="--infantry-board061"||a=="--infantry-support062"||a=="--infantry-workflow072"||a=="--infantry-indirect072"||a=="--infantry-field076"||a=="--infantry-field075"||a=="--infantry-field074"||a=="--infantry-field073"||a=="--infantry-field071"||a=="--infantry-cargo070"||a=="--infantry-airframe069"||a=="--infantry-indirect068"||a=="--infantry-artillery068"||a=="--infantry-fob065"||a=="--infantry-engineer064"||a=="--infantry-cannon063"||a=="--infantry-perf059"||a=="--infantry-perf060"||a=="--infantry-ground-transport"||a=="--infantry-balance051"||a=="--infantry-balance051-legacy"||a=="--infantry-defaults052"||a=="--infantry-upgrade-defaults052"||a=="--infantry-adopted-defaults052");
                 var nativeHQs=realRescue?UnityEngine.Object.FindObjectsOfType<FactionHQ>().Where(h=>h.IsServer).ToArray():new FactionHQ[0];
                 Check(!realRescue||nativeHQs.Length>=2,"SAR reward test needs two genuine server-owned mission HQs");
                 var own=realRescue?nativeHQs[0]:HQ("Map fixture friendly");var other=realRescue?nativeHQs[1]:HQ("Map fixture other");AccessTools.Property(typeof(Player),"HQ").SetValue(player,own,null);
@@ -185,8 +202,12 @@ namespace NOInfantry.Squads
                 if(Environment.GetCommandLineArgs().Contains("--infantry-perf060")){await PerformanceProbe060.Run(mission);return;}
                 float y=Environment.GetCommandLineArgs().Contains("--infantry-top-low")?600f:6000f;
                 var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.layer=PhysicsLayers.Statics;floor.transform.position=new Vector3(0,y-.25f,0);floor.transform.localScale=new Vector3(1800,.5f,1800);Physics.SyncTransforms();
+                if(Environment.GetCommandLineArgs().Contains("--infantry-msv"))
+                {await DroneLauncherChecks.Run(own,other,y,floor);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-f7board098")){await F7BoardingFixture(player,own,y);return;}
-                if(Environment.GetCommandLineArgs().Contains("--infantry-motion031")||
+                if(Environment.GetCommandLineArgs().Contains("--infantry-base-crew")||
+                    Environment.GetCommandLineArgs().Contains("--infantry-urban-reactions")||
+                    Environment.GetCommandLineArgs().Contains("--infantry-motion031")||
                     Environment.GetCommandLineArgs().Contains("--infantry-stills031"))
                 {
                     ModelAssets.Init();
@@ -212,10 +233,57 @@ namespace NOInfantry.Squads
                 {await GroundTransport.TestQueueBraking(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-return030"))
                 {await GroundTransport.TestReturningWalkers(own,y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-urban-reactions"))
+                {
+                    var issues=new System.Collections.Generic.List<Exception>();
+                    try{await NearImpactChecks714.Run(own,other,y);}
+                    catch(Exception ex){issues.Add(ex);Record("Impact checks failed "+ex);}
+                    try{await SoldierCoverChecks.Run(own,other,y);}
+                    catch(Exception ex){issues.Add(ex);Record("Cover checks failed "+ex);}
+                    try{await LookoutChecks.Run(own,other,y);}
+                    catch(Exception ex){issues.Add(ex);Record("Lookout checks failed "+ex);}
+                    try{await SoldierCoverChecks.SharedBlock(own,other,y);}
+                    catch(Exception ex){issues.Add(ex);Record("Shared cover checks failed "+ex);}
+                    if(issues.Count>0)throw new AggregateException(issues);
+                    return;
+                }
+                if(Environment.GetCommandLineArgs().Contains("--infantry-city-routes"))
+                {floor.SetActive(false);await WalkerMissionChecks.Neighborhood(own);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-urban716"))
+                {await UrbanShelterChecks716.Run(own,other);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-house032"))
                 {await BuildingAccessChecks032.Run(own);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-street032"))
                 {await StreetChecks032.Run(own,y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-door-gunners"))
+                {await CabinDefenseChecks.Run(own,other,y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-base-crew"))
+                {
+                    await AirfieldCrew.AuditCustom(own,y);
+                    floor.SetActive(false);
+                    await UniTask.Delay(1900);
+                    using(var sw=new StreamWriter(Path.Combine(BepInEx.Paths.GameRootPath,"ground-crew-validation.txt")))
+                    {
+                        int sites=0,people=0,unstaffed=0;bool refueled=false;
+                        foreach(var saved in MissionManager.CurrentMission.airbases)
+                        {
+                            var field=saved?.Airbase;
+                            if(!field||field.disabled||field.AttachedAirbase)continue;
+                            var crews=field.GetComponent<AirfieldCrew>()??field.gameObject.AddComponent<AirfieldCrew>();
+                            int n=crews.Audit(field,sw,out var missing);
+                            unstaffed+=missing;
+                            if(n>0)sites++;
+                            if(!refueled&&field.CurrentHQ)refueled=crews.AuditRefuel(sw);
+                            people+=n;
+                            sw.Flush();
+                        }
+                        Check(unstaffed==0,$"{unstaffed} aircraft starts lacked a full service pair");
+                        Check(refueled,"No Ibis could be serviced");
+                        Check(people>0&&sites>=2,"No airfield detail");
+                        sw.WriteLine($"PASS {sites} airbases {people} crew");
+                    }
+                    return;
+                }
                 if(Environment.GetCommandLineArgs().Contains("--infantry-walkers030"))
                 {floor.SetActive(false);await WalkerMissionChecks.Run(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-battle413"))
@@ -231,7 +299,18 @@ namespace NOInfantry.Squads
                 {await AIAircraftChecks.CheckInterruptedAssignments(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-ai-aircraft"))
                 {await AIAircraftChecks.Run(y);return;}
-                if(Environment.GetCommandLineArgs().Contains("--infantry-fight734")){await CombatManeuverChecks.Run(own,other,y);return;}
+                if(Environment.GetCommandLineArgs().Contains("--infantry-fight734"))
+                {
+                    // This test uses a Unity primitive. Use a shader available in the
+                    // player so its surface is visible in the posture capture.
+                    ModelAssets.Init();
+                    var groundMaterial=new Material(ModelAssets.Material.shader);
+                    if(groundMaterial.HasProperty("_BaseColor"))groundMaterial.SetColor("_BaseColor",new Color(.25f,.289f,.29f));
+                    if(groundMaterial.HasProperty("_Smoothness"))groundMaterial.SetFloat("_Smoothness",.07f);
+                    floor.GetComponent<Renderer>().sharedMaterial=groundMaterial;
+                    await CombatManeuverChecks.Run(own,other,y);
+                    return;
+                }
                 if(Environment.GetCommandLineArgs().Contains("--infantry-ground-transport"))
                 {
                     // Render the inspection floor with the same supported shader as the vehicles.
@@ -274,8 +353,6 @@ namespace NOInfantry.Squads
                 {await HmgPresentationChecks715.Run(own,other,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-hmg715"))
                 {await HmgPresentationChecks715.Run(own,other,y);await InfantryCombatChecks075.Run(own,other,y);return;}
-                if(Environment.GetCommandLineArgs().Contains("--infantry-urban716"))
-                {await UrbanShelterChecks716.Run(own,other);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-pallet711"))
                 {await DronePalletChecks711.Run(own,y);return;}
                 if(Environment.GetCommandLineArgs().Contains("--infantry-indirect072")){floor.transform.localScale=new Vector3(12000,.5f,12000);Physics.SyncTransforms();}
@@ -442,3 +519,4 @@ namespace NOInfantry.Squads
         }
     }
 }
+

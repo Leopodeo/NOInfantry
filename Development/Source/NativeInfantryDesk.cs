@@ -13,10 +13,10 @@ namespace NOInfantry.Squads
         private static readonly Color Soft=FlightStyle.Muted,Accent=FlightStyle.Accent,
             Tile=FlightStyle.Key,Active=FlightStyle.Active;
         private TMP_Text readiness,deskTitle,selectionHint,workStatus,fieldDetail,fireDetail,recipeSummary;
-        private Button frameUnit,deselect,cancel,chooseUnits,accessAircraft,openPlan,dropQuick,moreTools,exportLog,trace,allMortars;
+        private Button frameUnit,deselect,cancel,chooseUnits,accessAircraft,openPlan,dropQuick,exportLog,trace,allMortars;
         private ListPage projects;
         private Button[] choices;
-        private bool choosingProject,showDiagnostics,contextKnown;
+        private bool choosingProject,contextKnown;
         private float feedbackUntil;
         private int lastContext;
 
@@ -110,9 +110,11 @@ namespace NOInfantry.Squads
                 if(teams.Length!=0)OrderUnits(SquadCommandUI.MortarAction(teams),teams.Select(s=>(Unit)s.Vehicle));
             });
             policy=support.Button("Faction navigation",()=>TransportUI.ToggleNavigationPolicy());
-            moreTools=support.Button("Diagnostics",()=>{showDiagnostics=!showDiagnostics;Refresh();});
-            exportLog=support.Button("Export log",()=>SetFeedback(MapOrderReceipt.State.Applied,InfantryDiagnostics.Export()));
-            trace=support.Button("Trace 30 seconds",()=>FrameHitchCapture.Start());
+            exportLog=support.Button("Export LOG",()=>{
+                var path=InfantryDiagnostics.Export();
+                TransportUI.Notice(path.StartsWith("EXPORT FAILED")?path:"Saved to Diagnostics/"+System.IO.Path.GetFileName(path));
+            });
+            trace=support.Button("Trace 30 s",()=>{FrameHitchCapture.Start();Refresh();});
             support.Row(exportLog,trace);
 
             projects=new ListPage(panel,factory,"INF engineering");
@@ -319,8 +321,7 @@ namespace NOInfantry.Squads
             bool policyOn=TransportUI.Policy(out var player,out bool currentPolicy);
             Show(policy,utility&&policyOn);
             if(utility&&policyOn)Text(policy,TransportUI.OffersHold(player,currentPolicy)?"All squads / Hold position":"All squads / Follow objectives");
-            Show(moreTools,utility);Show(exportLog,utility&&showDiagnostics);Show(trace,utility&&showDiagnostics);
-            Text(moreTools,showDiagnostics?"Hide diagnostics":"Diagnostics");
+            Text(trace,FrameHitchCapture.Active?"Stop trace":"Trace 30 s");
         }
     }
 }

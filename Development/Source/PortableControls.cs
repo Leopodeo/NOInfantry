@@ -39,11 +39,12 @@ namespace NOInfantry.Squads
             // Keep the gunner out of the 120 mm breech and clear the mortar base.
             stand.localPosition=gun?new Vector3(-.394f,0,-.075f):new Vector3(-.181f,0,-.036f);
             stand.localRotation=Quaternion.Euler(0,gun?-7f:13f,0);
+            if(!aa)MortarConsoleArt.Marker(stand);
         }
 
         private static void Build(MeshBuild b)
         {
-            StationFurniture.Yoke(b,false,false);
+            StationFurniture.PortableYoke(b);
             var pivot=new Vector3(0,.438f,.535f);
             b.Cylinder(pivot-U*.216f,pivot+U*.022f,.036f,10,12);
             b.Cylinder(pivot-U*.060f,pivot-U*.022f,.051f,2,12);
@@ -60,11 +61,9 @@ namespace NOInfantry.Squads
             b.Box(pack,new Vector3(.18f,.230f,.119f),1);
             b.Box(pack+U*.088f,new Vector3(.194f,.027f,.127f),2);
             b.Box(pack-R*.093f,new Vector3(.016f,.03f,.061f),10);
-            var top=new Vector3(0,1.215f,.491f);
-            b.Box(top,new Vector3(.244f,.014f,.161f),1);
+            var top=new Vector3(0,1.292f,.535f);
             for(int i=-1;i<=1;i+=2)
             {
-                b.Box(top+R*(i*.114f)-U*.046f,new Vector3(.018f,.099f,.147f),1);
                 var from=pack+U*.108f+R*(.062f*i);
                 for(int j=1;j<=6;j++)
                 {

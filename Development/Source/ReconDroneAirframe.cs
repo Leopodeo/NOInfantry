@@ -213,7 +213,7 @@ namespace NOInfantry.Squads
             F.Set(Aircraft,"gForce",acceleration.magnitude);
             Aircraft.speed=velocity.magnitude;
             Aircraft.radarAlt=ReconDrones.AboveTerrain(flight);
-            View?.Animate(flight.Age,flight.Pitch,Aircraft.speed,flight.ReleaseStyle!=DroneReleaseStyle.Pallet);
+            View?.Animate(flight.Age,flight.Pitch,Aircraft.speed,flight.ReleaseStyle!=DroneReleaseStyle.Pallet,flight.ReleaseStyle==DroneReleaseStyle.Rail);
         }
 
         private void LateUpdate()
@@ -240,16 +240,17 @@ namespace NOInfantry.Squads
                 previousRemotePosition=position;
                 remotePositionKnown=true;
                 float age=Time.time-born,pitch=0;
-                bool powered=false;
+                bool powered=false,assembled=false;
                 if(Aircraft.HQ.Value is FactionHQ hq&&ReconDrones.TryGet(Aircraft.persistentID.Id,hq,out var drone))
                 {
                     // Telemetry and the native prefab can arrive in either order.
                     if(drone.Airframe==null)drone.Airframe=this;
                     age=Mathf.Max(age,drone.Age);
                     pitch=drone.Pitch;
+                    assembled=drone.ReleaseStyle==DroneReleaseStyle.Rail;
                     powered=drone.ReleaseStyle!=DroneReleaseStyle.Pallet;
                 }
-                View?.Animate(age,pitch,Aircraft.speed,powered);
+                View?.Animate(age,pitch,Aircraft.speed,powered,assembled);
             }
         }
 

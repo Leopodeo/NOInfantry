@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 namespace NOInfantry.Squads
 {
@@ -9,15 +8,21 @@ namespace NOInfantry.Squads
         private readonly Transform[] palms=new Transform[2];
         private readonly Transform[] arms=new Transform[2],forearms=new Transform[2],hands=new Transform[2],thighs=new Transform[2],shins=new Transform[2],feet=new Transform[2];
         private readonly GloveFit gloves;
-        internal RopeGripPose(GameObject model)
+        internal RopeGripPose(GameObject model) : this(model,null) { }
+        internal RopeGripPose(GameObject model, SoldierRigIndex shared)
         {
             gloves=model.GetComponent<GloveFit>();
-            var bones=model.GetComponentsInChildren<Transform>(true);
+            using var owned=shared==null?SoldierRigIndex.Open(model):null;
+            var bones=shared??owned;
             for(int i=0;i<2;i++)
             {
                 string side=i==0?"L":"R";
-                palms[i]=bones.FirstOrDefault(t=>t.name=="Palm_"+side);
-                arms[i]=bones.FirstOrDefault(t=>t.name=="Arm_"+side);forearms[i]=bones.FirstOrDefault(t=>t.name=="Forearm_"+side);thighs[i]=bones.FirstOrDefault(t=>t.name=="Thigh_"+side);shins[i]=bones.FirstOrDefault(t=>t.name=="Shin_"+side);feet[i]=bones.FirstOrDefault(t=>t.name=="Foot_"+side);
+                palms[i]=bones[i==0?"Palm_L":"Palm_R"];
+                arms[i]=bones[i==0?"Arm_L":"Arm_R"];
+                forearms[i]=bones[i==0?"Forearm_L":"Forearm_R"];
+                thighs[i]=bones[i==0?"Thigh_L":"Thigh_R"];
+                shins[i]=bones[i==0?"Shin_L":"Shin_R"];
+                feet[i]=bones[i==0?"Foot_L":"Foot_R"];
                 if(forearms[i]!=null){var tip=new GameObject("Rope hand grip "+side).transform;tip.SetParent(forearms[i],false);// Calibrate to the authored glove centre in the neutral pose.
                     // Imported bone axes are not reliable hand endpoints.
                     float sideSign=arms[i]==null?(i==0?-1:1):Mathf.Sign(Vector3.Dot(arms[i].position-model.transform.position,model.transform.right));tip.position=model.transform.TransformPoint(new Vector3(sideSign*.084f,1.26f,.34f));hands[i]=tip;}

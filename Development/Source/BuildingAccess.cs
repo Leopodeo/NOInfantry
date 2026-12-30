@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
         internal sealed class Crossing
         {
             internal MapBuilding Building;
-            internal bool Leaving,Passive;
+            internal bool Leaving,Passive,TranslateTogether;
             internal ushort Mask;
             internal UrbanWindowLine Windows;
             internal GlobalPosition Center;
@@ -63,6 +63,7 @@ namespace NOInfantry.Squads
         {
             if(s.Passage!=null||s.ShelterSlots!=null||IsApproaching(s)||building==null)return false;
             var center=s.transform.position;
+            SoldierCover.Claims(s);
             int n=rooms.Length;
             var feet=new GlobalPosition[n];
             var poses=new byte[n];
@@ -83,7 +84,7 @@ namespace NOInfantry.Squads
                     longest=Mathf.Max(longest,Vector3.Distance(start,rooms[i]));
                     continue;
                 }
-                if(!passive&&i>=3&&CombatProne.Qualified(s,m)&&
+                if(!passive&&i>=3&&SoldierCover.Eligible(s,m)&&
                     SoldierCover.Find(s,s.Combat.Attacker,start,feet,(ushort)(street|indoor),out var nearby,out byte pose)&&
                     (nearby-center).sqrMagnitude<22f*22f)
                 {
@@ -94,18 +95,22 @@ namespace NOInfantry.Squads
                     continue;
                 }
                 if((rooms[i]-center).sqrMagnitude>23.7f*23.7f||
-                    !OutsidePoint(s,line,rooms[i],i,0f,out var floor)||
-                    (floor-start).sqrMagnitude>24f*24f)
+                    !OutsidePoint(s,line,rooms[i],i,0f,out var floor)||SoldierCover.Reserved(floor)||
+                    !StreetSpacing.ClearOfGroups(s,floor,floor,.69f)||
+                    (floor-start).sqrMagnitude>24f*24f||
+                    !ClearEntryLane(s,building,floor,ref rooms[i]))
                 {rooms[i]=start;continue;}
                 indoor|=(ushort)(1<<i);
                 feet[i]=floor.ToGlobalPosition();
                 longest=Mathf.Max(longest,Vector3.Distance(start,floor));
             }
             if(indoor==0)return false;
+            var roomsGlobal=Array.ConvertAll(rooms,p=>p.ToGlobalPosition());
+            EntranceOrder.Assign(s,feet,roomsGlobal,indoor);
             occupants[building]=s;
             approaches[s]=new Approach
             {
-                Building=building,Feet=feet,Rooms=Array.ConvertAll(rooms,p=>p.ToGlobalPosition()),
+                Building=building,Feet=feet,Rooms=roomsGlobal,NextSort=Time.time+.58f,
                 Windows=line,Indoors=indoor,OutdoorPoses=street!=0?poses:null,
                 WindowCenter=line.Center.ToGlobalPosition(),ManualRoute=manual,Passive=passive,
                 Expires=Time.time+Mathf.Clamp(6f+longest/Mathf.Max(1f,Motorbikes.Speed(s))*1.55f,8f,16f)
@@ -127,8 +132,11 @@ namespace NOInfantry.Squads
             var normal=line.Outward;
             var across=Vector3.Cross(normal,Vector3.up);
             var wall=room+normal*Vector3.Dot(line.Center-room,normal)+across*shift;
+            // Sample the street at the wall height even when the room had to
+            // rise to clear sloped terrain deeper inside the same structure.
+            wall.y=line.Center.y-1.11f;
             int columns=Mathf.Min(3,s.Members.Length);
-            int depth=(s.Members.Length-1)/columns-index/columns;
+            int depth=(s.Members.Length-1)/columns-line.Slot(room,s.Members.Length,index)/columns;
             float distance=.89f+depth*.89f;
             var guess=wall+normal*distance;
             foot=guess;
@@ -163,6 +171,22 @@ namespace NOInfantry.Squads
                    (source[i].ToLocalPosition()-edge).sqrMagnitude>.38f*.38f)
                     a.Indoors&=(ushort)~bit;
             }
+            // A late or outside walker may still occupy another member's
+            // approach. A shortened queue can in turn block the next person,
+            // so validate the remaining line until the moving set is stable.
+            ushort previous;
+            do
+            {
+                previous=a.Indoors;
+                for(int i=0;i<source.Length;i++)
+                {
+                    if((a.Indoors&(1<<i))==0)continue;
+                    var foot=source[i].ToLocalPosition();
+                    var room=a.Rooms[i].ToLocalPosition();
+                    if(!LaneClear(s,a.Indoors,foot,room)||!ClearThreshold(s,a.Building,foot,room))
+                        a.Indoors&=(ushort)~(1<<i);
+                }
+            }while(previous!=a.Indoors);
             if(a.Indoors==0)
             {
                 occupants.Remove(a.Building);
@@ -172,7 +196,6 @@ namespace NOInfantry.Squads
                 SquadNet.Dirty=true;
                 return false;
             }
-            line.Mask&=(byte)a.Indoors;
             Begin(s,new Crossing{Building=a.Building,Center=a.WindowCenter,From=source,
                 To=a.Rooms,Mask=a.Indoors,Windows=line,Outdoor=a.OutdoorPoses,Passive=a.Passive});
             return true;
@@ -187,8 +210,24 @@ namespace NOInfantry.Squads
                 if((c.Mask&(1<<i))==0){c.To[i]=c.From[i];continue;}
                 distance=Mathf.Max(distance,Vector3.Distance(c.From[i].ToLocalPosition(),c.To[i].ToLocalPosition()));
             }
+            // Lateral translations and alternate facades move the entire block.
+            // Replaying row delays on a sideways route would close gaps between
+            // neighbours. Infer this from the endpoints on either peer.
+            c.TranslateTogether=c.NextLeg!=null;
+            if(!c.TranslateTogether&&c.Leaving)
+            {
+                bool started=false;
+                Vector3 travel=default;
+                for(int i=0;i<c.From.Length;i++)
+                {
+                    if((c.Mask&(1<<i))==0)continue;
+                    var displacement=ParaFlight.Horizontal(c.To[i].ToLocalPosition()-c.From[i].ToLocalPosition());
+                    if(!started){started=true;travel=displacement;c.TranslateTogether=true;}
+                    else if((displacement-travel).sqrMagnitude>.015f*.015f){c.TranslateTogether=false;break;}
+                }
+            }
             c.Clock=0;
-            c.Duration=Mathf.Max(.22f,distance/2.1f);
+            c.Duration=Mathf.Max(.28f,distance/2.1f);
             s.ShelterApproachFeet=c.To;
             s.WalkingSpeed=s.Vehicle.speed=0;
             CombatSafety.ReleaseTriggers(s);
@@ -204,8 +243,10 @@ namespace NOInfantry.Squads
             lateral=0f;
             // A whole row shifts together if a vehicle now covers the old exit.
             // A sideways shift is legal only on the same uninterrupted facade.
-            foreach(float shift in shifts)
+            int attempts=s.ExitBlocked&&Time.time-s.ExitBlockedSince>=1.2f?29:shifts.Length;
+            for(int j=0;j<attempts;j++)
             {
+                float shift=j<shifts.Length?shifts[j]:(j%2==1?-1:1)*((j+1)/2)*1.05f;
                 bool open=true;
                 for(int i=0;i<from.Length;i++)
                 {
@@ -219,7 +260,25 @@ namespace NOInfantry.Squads
                         Mathf.Abs(Vector3.Dot(face.point-line.Center,line.Outward))>.24f)
                     {open=false;break;}
                     var threshold=face.point;threshold.y=street.y;
-                    if(!StreetSpacing.ClearOfGroups(s,threshold,street,.45f)){open=false;break;}
+                    var aligned=room+Vector3.Cross(line.Outward,Vector3.up)*shift;
+                    if(!LaneClear(s,mask,threshold,street)||!ClearThreshold(s,s.ShelterBuilding,street,aligned))
+                    {open=false;break;}
+                    if(Mathf.Abs(shift)>.25f)
+                    {
+                        // Do not align a row through a recess or along an open
+                        // gap between two disconnected parts of one prop.
+                        var shell=face.collider;
+                        float high=shell.bounds.max.y+.5f;
+                        float span=Mathf.Abs(shift);
+                        var along=Vector3.Cross(line.Outward,Vector3.up)*Mathf.Sign(shift);
+                        if((room+along*span-s.transform.position).sqrMagnitude>23.85f*23.85f){open=false;break;}
+                        for(float d=.7f;d<span+.69f;d+=.7f)
+                        {
+                            var v=room+along*Mathf.Min(d,span);v.y=high;
+                            if(!shell.Raycast(new Ray(v,Vector3.down),out _,high-room.y-1.6f)){open=false;break;}
+                        }
+                        if(!open)break;
+                    }
                     goals[i]=street.ToGlobalPosition();
                 }
                 if(open){lateral=shift;return true;}
@@ -240,19 +299,22 @@ namespace NOInfantry.Squads
             for(int i=0;i<from.Length;i++)
                 if(Alive(s,i)&&Inside(s,i))mask|=(ushort)(1<<i);
             float lateral=0f;
-            if(mask!=0&&IsCityBuilding(b)&&!ExitLanes(s,line,mask,from,to,out lateral))
+            if(mask!=0&&IsCityBuilding(b)&&!ExitLanes(s,line,mask,from,to,out lateral)&&
+                !(s.ExitBlocked&&Time.time-s.ExitBlockedSince>=1.2f&&AlternateExit(s,line,mask,from,to)))
             {
                 if(!s.ExitBlocked)
                 {
+                    s.ExitBlockedSince=Time.time;
                     InfantryDiagnostics.Event("city_exit_obstructed",s,b.name);
                     SquadCommandUI.InvalidateMap();
                 }
-                s.ExitBlocked=true;s.NextExitProbe=Time.time+.65f;
+                s.ExitBlocked=true;
+                s.NextExitProbe=Time.time+(Time.time-s.ExitBlockedSince>5f?1.8f:.65f);
                 return;
             }
             // Drop protection as soon as the exit is ordered. The reservation
             // lasts until the last body clears the facade.
-            s.ExitBlocked=false;
+            s.ExitBlocked=false;s.ExitBlockedSince=0;
             s.ShelterWindows?.Dispose();s.ShelterWindows=null;
             s.ShelterSlots=s.ShelterOutside=null;s.ShelterInsideMask=0;s.ShelterCoverPoses=null;
             s.CombatShelter=false;
@@ -319,7 +381,26 @@ namespace NOInfantry.Squads
             {
                 if((c.Mask&(1<<i))==0)continue;
                 if(!Alive(s,i)){c.Mask&=(ushort)~(1<<i);continue;}
-                var at=Vector3.Lerp(c.From[i].ToLocalPosition(),c.To[i].ToLocalPosition(),t);
+                // Small per-row starts keep the three lanes readable, without
+                // allowing a rear row to overtake the one in front of it.
+                var local=t;
+                if(!c.TranslateTogether&&c.Duration>1f)
+                {
+                    int columns=Mathf.Min(3,c.From.Length),rows=(c.From.Length-1)/columns;
+                    int row=i/columns;
+                    if(c.Windows.Outward.sqrMagnitude>.8f)
+                    {
+                        // The exterior endpoint exists even on reversal. Its
+                        // depth identifies the actual row after queue sorting.
+                        var pavement=(c.Leaving?c.To[i]:c.From[i])-c.Center;
+                        row=rows-Mathf.Clamp(Mathf.RoundToInt(Vector3.Dot(pavement,c.Windows.Outward)/.89f)-1,0,rows);
+                    }
+                    int rank=c.Leaving?row:rows-row;
+                    float slice=Mathf.Min(.035f,.09f/c.Duration);
+                    float u=Mathf.Clamp01((t-slice*rank)/(1f-slice*rows));
+                    local=u;
+                }
+                var at=Vector3.Lerp(c.From[i].ToLocalPosition(),c.To[i].ToLocalPosition(),local);
                 var m=s.MemberMotion?[i];
                 var body=s.Members[i].Part.transform;
                 var travel=at-(m==null?body.position:m.GlobalWorld.ToLocalPosition());
@@ -349,7 +430,7 @@ namespace NOInfantry.Squads
                 return true;
             }
             if(c.Leaving||c.Mask==0){FinishExit(s);return true;}
-            var line=c.Windows;line.Center=c.Center.ToLocalPosition();line.Mask&=(byte)c.Mask;
+            var line=c.Windows;line.Center=c.Center.ToLocalPosition();
             s.Passage=null;s.ShelterApproachFeet=null;
             Enter(s,c.Building,positions,line,!c.Passive,c.Mask,c.Outdoor);
             // Forced state changes may skip a physical exit. Preserve the actual

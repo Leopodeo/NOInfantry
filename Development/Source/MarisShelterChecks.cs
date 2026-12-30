@@ -88,12 +88,23 @@ namespace NOInfantry.Squads
             var far=IndirectChecks068.Spawn(standard,city,hq);
             Check(!near.AutonomousObjectives&&!far.AutonomousObjectives,"Idle setup accidentally follows objectives.");
             bool sawWalk=false;
+            var houseTrace=new UrbanShelter.EntryTrace(near,"residential");
+            var towerTrace=new UrbanShelter.EntryTrace(far,"tower");
             await WaitFor(()=>{
+                houseTrace.Sample(Record);
+                towerTrace.Sample(Record);
                 sawWalk|=far.Combat.WalkingToCover;
                 return near.ShelterSlots!=null&&far.ShelterSlots!=null;
             },()=>$"Idle shelter failed: suburb={near.ShelterBuilding?.name}, highrise={far.ShelterBuilding?.name}, walking={sawWalk}, destination={far.HasDestination}, settled={far.SettledIdle}.",36f);
             Check(near.ShelterBuilding==house&&far.ShelterBuilding==tower&&sawWalk,"Maris shelter used an unexpected building or skipped the distant walk.");
             Record($"PASS: idle squads with objective-following off occupied {house.name} and walked to {tower.name} on Terrain1.");
+            foreach(var group in new[]{near,far})
+            {
+                int countInside=Enumerable.Range(0,group.Members.Length).Count(i=>UrbanShelter.Inside(group,i));
+                Record($"Idle occupation {group.ShelterBuilding.name} {countInside}/{group.Members.Length}.");
+                if(Environment.GetCommandLineArgs().Contains("--infantry-full-occupation"))
+                    Check(countInside==group.Members.Length,$"Idle entrance at {group.ShelterBuilding.name} left {group.Members.Length-countInside} behind.");
+            }
             Check(AirborneTracking.PresentationPosition(near.Vehicle,out var centerInside,out _)&&
                 Vector3.Distance(centerInside,near.transform.position)>1f&&
                 AirborneTracking.FollowPosition(near.transform)==centerInside,
@@ -125,6 +136,30 @@ namespace NOInfantry.Squads
             // The first team must release its reserved residential building
             // while the combat fixture assigns a new unit to the same facade.
             near.Vehicle.DisableUnit();
+            if(Environment.GetCommandLineArgs().Contains("--infantry-full-occupation"))
+            {
+                var markOutside=city.ToGlobalPosition();
+                Check(GroundMovement.SetDestination(far,markOutside,true),"High-rise move order was rejected.");
+                var before=far.Members.Select(m=>m.Part.transform.position.ToGlobalPosition()).ToArray();
+                var start=Time.time;
+                int steps=0;
+                while((far.Passage!=null||far.ShelterSlots!=null||far.ExitBlocked)&&Time.time-start<16f)
+                {
+                    await UniTask.Yield(PlayerLoopTiming.LastFixedUpdate);
+                    for(int i=0;i<before.Length;i++)
+                    {
+                        var foot=far.Members[i].Part.transform.position.ToGlobalPosition();
+                        Check((foot-before[i]).magnitude<.10f+Time.fixedDeltaTime*8f,
+                            $"Member {i} jumped when leaving the tower.");
+                        before[i]=foot;
+                    }
+                    steps++;
+                }
+                Check(steps>1&&far.Passage==null&&far.ShelterSlots==null&&!far.ExitBlocked&&
+                    !UrbanShelter.HasReservation(tower)&&far.ManualDestination,"High-rise exit timed out or lost its order.");
+                await WalkerMissionChecks.ConfirmEvacuation(far,markOutside,tower,null);
+                Record($"PASS: all {before.Length} left the high-rise and returned to their original street under one order.");
+            }
             await CheckContactHold(hq,other,fixtureY);
             await CheckBuildingAndCover(hq,other,house,suburb,standard);
 
@@ -135,6 +170,8 @@ namespace NOInfantry.Squads
         {
             var away=ParaFlight.Horizontal(suburb-house.transform.position).normalized;
             var side=Vector3.Cross(Vector3.up,away);
+            bool checkDamage=Environment.GetCommandLineArgs().Contains("--infantry-loss-mixed");
+            float intact=checkDamage?UrbanLossChecks.BeforeArrival(house,Report):0f;
             var team=IndirectChecks068.Spawn(standard,suburb,own);
             var hostile=IndirectChecks068.Spawn(standard,suburb+away*57f,other);
             for(int i=-1;i<=1;i+=2)
@@ -159,6 +196,13 @@ namespace NOInfantry.Squads
             int indoors=Enumerable.Range(0,team.Members.Length).Count(i=>UrbanShelter.Inside(team,i));
             Check(indoors>0&&indoors<team.Members.Length,"The split occupied no building or put everyone inside.");
             Record($"PASS: {indoors} of {team.Members.Length} soldiers occupied the building, with the others clear of solid scenery outside.");
+            if(checkDamage)
+            {
+                Check(team.ShelterBuilding==house,"The group did not use the pre-damaged house.");
+                UrbanLossChecks.Standing(team,Report,intact);
+                await UrbanLossChecks.Collapse(team,Report,false);
+                return;
+            }
             var positions=team.Members.Select(m=>m.Part.transform.position).ToArray();
             var inside=Enumerable.Range(0,team.Members.Length).Select(i=>UrbanShelter.Inside(team,i)).ToArray();
             foreach(var member in team.Members.Where((m,i)=>inside[i]))
@@ -192,8 +236,17 @@ namespace NOInfantry.Squads
             },()=>$"Active ground contact did not hold. target={team.Members[0].Turret.GetTarget()?.unitName}, underFire={team.Combat.UnderFire}, walking={team.WalkingSpeed:F1}, coverWalk={team.Combat.WalkingToCover}, shelter={team.ShelterSlots!=null}, mayMove={InfantryCombat.CanMove(team)}.",6f);
             Check(team.Destination==order&&team.HasDestination,"The combat hold lost its original objective.");
             hostile.Vehicle.DisableUnit();
-            await WaitFor(()=>!team.Combat.PausedAdvance&&team.WalkingSpeed>.2f,
-                ()=>"Squad never resumed its route after the contact was lost.",9f);
+            float releasedAt=Time.time,nextSample=Time.time;
+            await WaitFor(()=>{
+                if(Time.time>=nextSample)
+                {
+                    nextSample=Time.time+1;
+                    var contact=team.Members[0].Turret?.GetTarget();
+                    Record($"Contact gone +{Time.time-releasedAt:F2}s: moving={team.WalkingSpeed:F2} goal={team.HasDestination} paused={team.Combat.PausedAdvance} pressure={team.Combat.UnderFire} active={team.EngagementPause.Active} target={contact?.unitName} disabled={contact?.disabled} posts={team.Combat.CoverFeet!=null} offset={team.Combat.CoverOffset} stalled={MemberNavigation.StalledCount(team)}.");
+                }
+                return !team.Combat.PausedAdvance&&team.WalkingSpeed>.2f;
+            },()=>"Squad never resumed its route after the contact was lost.",9f);
+            Check(team.Destination==order,"The squad resumed toward the wrong destination.");
             Record("PASS: actual turret contact paused an advancing squad without an incoming hit, and its original route resumed when the contact cleared.");
         }
 
@@ -233,6 +286,60 @@ namespace NOInfantry.Squads
             Check(marker.gameObject.activeSelf&&(markerGroup==null||markerGroup.alpha>0f),"The native map icon did not return after dismount.");
             await WaitFor(()=>hatch.Fraction<.02f,()=>"The hatch did not close after the last passenger.",5f);
             Record("PASS: a stock APC opened before egress, closed after clearance, and restored the deployed native map marker.");
+        }
+    }
+
+    internal static partial class UrbanShelter
+    {
+        // Used only by the Maris test. Record each step so a partly occupied
+        // building cannot disguise people stuck at its front wall.
+        internal sealed class EntryTrace
+        {
+            private readonly Squad group;
+            private readonly string label;
+            private float next;
+            private int last=-1;
+            internal EntryTrace(Squad squad,string name){group=squad;label=name;}
+            internal void Sample(Action<string> log)
+            {
+                if(group.ShelterSlots!=null)
+                {
+                    if(last!=3)log($"Entry {label} inside=0x{group.ShelterInsideMask:X}.");
+                    last=3;
+                    return;
+                }
+                if(group.Passage!=null)
+                {
+                    if(last!=2)log($"Entry {label} crossing=0x{group.Passage.Mask:X}.");
+                    last=2;
+                    return;
+                }
+                if(!approaches.TryGetValue(group,out var a)){last=0;return;}
+                if(last==1&&Time.time<next)return;
+                last=1;
+                next=Time.time+.5f;
+                var line=a.Windows;line.Center=a.WindowCenter.ToLocalPosition();
+                var text=new System.Text.StringBuilder();
+                ushort arrived=0;
+                for(int i=0;i<group.Members.Length;i++)
+                {
+                    if(!Alive(group,i))continue;
+                    var planned=a.Feet[i].ToLocalPosition();
+                    var actual=group.Members[i].Part.transform.position;
+                    float dist=Vector3.Distance(actual,planned);
+                    var room=a.Rooms[i].ToLocalPosition();
+                    bool ok=OutsidePoint(group,line,room,i,0f,out var floor);
+                    bool clear=ClearThreshold(group,a.Building,planned,room,out var obstruction);
+                    if(dist<=.235f)arrived|=(ushort)(1<<i);
+                    text.Append($" {i}={dist:F2}/{line.Slot(room,group.Members.Length,i)}");
+                    if(!ok||Vector3.Distance(planned,floor)>.02f)text.Append("!floor");
+                    if(!clear)text.Append("!door-"+(obstruction.collider?obstruction.collider.name:"origin"));
+                    if(Mathf.Abs(room.y-line.Center.y+1.11f)>.05f)text.Append($"!floorAdj{room.y-line.Center.y+1.11f:F2}");
+                    if(!LaneClear(group,a.Indoors,planned,room))text.Append("!person");
+                    if(Mathf.Abs(planned.y-actual.y)>.15f)text.Append($"!dy{actual.y-planned.y:F2}");
+                }
+                log($"Entry {label} left={a.Expires-Time.time:F2} plan=0x{a.Indoors:X} ready=0x{arrived:X}{text}");
+            }
         }
     }
 }

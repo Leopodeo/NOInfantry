@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEngine;
 namespace NOInfantry.Squads
 {
@@ -7,11 +6,18 @@ namespace NOInfantry.Squads
         private readonly GameObject view;private readonly Member member;private readonly Transform root;
         private readonly Transform[] arms=new Transform[2],forearms=new Transform[2],palms=new Transform[2];
         private float stationarySince;private bool usingScope;
-        internal SpottingScopePose(GameObject visual,Member m)
+        internal SpottingScopePose(GameObject visual,Member m) : this(visual,m,null) { }
+        internal SpottingScopePose(GameObject visual,Member m, SoldierRigIndex shared)
         {
             member=m;root=visual.transform;if(m.Role!=Role.Recon||m.Owner.Spec.Key!="SNIPER_TEAM"&&m.Owner.Spec.Key!=FieldSpotter.Key)return;
-            var bones=visual.GetComponentsInChildren<Transform>(true);
-            for(int i=0;i<2;i++){string suffix=i==0?"L":"R";arms[i]=bones.FirstOrDefault(t=>t.name=="Arm_"+suffix);forearms[i]=bones.FirstOrDefault(t=>t.name=="Forearm_"+suffix);palms[i]=bones.FirstOrDefault(t=>t.name=="Palm_"+suffix);}
+            using var owned=shared==null?SoldierRigIndex.Open(visual):null;
+            var bones=shared??owned;
+            for(int i=0;i<2;i++)
+            {
+                arms[i]=bones[i==0?"Arm_L":"Arm_R"];
+                forearms[i]=bones[i==0?"Forearm_L":"Forearm_R"];
+                palms[i]=bones[i==0?"Palm_L":"Palm_R"];
+            }
             view=new GameObject("Spotter field telescope");view.transform.SetParent(root,false);
             ModelAssets.MeshObject("Optical tube",view.transform,new Vector3(.06f,1.57f,.40f),ModelAssets.Get("spotter telescope",b=>{
                 b.Cylinder(new Vector3(0,0,-.18f),new Vector3(0,0,.17f),.035f,0,16);

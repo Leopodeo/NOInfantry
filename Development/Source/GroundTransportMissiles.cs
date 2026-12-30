@@ -40,6 +40,8 @@ namespace NOInfantry.Squads
 
         private static void RecordMissileTarget(Missile missile)
         {
+            if(missile && missile.IsServer && missile.targetID.Id!=0 && missile.targetID.TryGetUnit(out var victim) && victim is Aircraft aircraft)
+                CabinDefense.Alert(aircraft,missile);
             if (missile == null || !missile.IsServer ||
                 !active.TryGetValue(missile.targetID.Id, out var order) ||
                 !HostileMissile(order, missile)) return;

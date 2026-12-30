@@ -112,6 +112,8 @@ namespace NOInfantry.Squads
         private static void Postfix(UnitPart __instance,PersistentID __5,float __state)
         {
             var unit=__instance.parentUnit;
+            if(unit is Aircraft aircraft && aircraft.IsServer && __instance.hitPoints<__state && __5.TryGetUnit(out var attacker))
+                CabinDefense.Alert(aircraft,attacker);
             if(unit==null||!Catalog.Is(unit.definition)||__instance.hitPoints>=__state)return;
             var squad=unit.GetComponent<Squad>();
             var victim=squad?.Find(__instance);

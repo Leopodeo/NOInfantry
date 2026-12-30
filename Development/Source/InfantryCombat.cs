@@ -22,7 +22,7 @@ namespace NOInfantry.Squads
         internal byte[] CoverPoses { get; private set; }
         internal Unit Attacker => attacker;
         internal bool PausedAdvance { get; private set; }
-        private float nextContact;
+        private float nextContact,impactUntil;
         private float underFireUntil,coverUntil,distantCoverUntil,nextCover,nextFlank,nextStance,nextShelter;
         private float manualCoverUntil,nextManualCover;
         private float lastGroundContact=float.NegativeInfinity;
@@ -32,6 +32,7 @@ namespace NOInfantry.Squads
         private bool resumeGoal,building,passiveShelter;
         private float coverTravelUntil;
         private int pressure;
+        private SoldierCover.Watch coverWatch;
         private Unit attacker;
         private readonly SquadMorale morale=new SquadMorale();
         private bool moraleWalk;
@@ -43,7 +44,9 @@ namespace NOInfantry.Squads
                source==null||source==squad.Vehicle||source.HQ.Value==null||
                squad.Vehicle.HQ.Value==null||source.HQ.Value==squad.Vehicle.HQ.Value)return;
             pressure=UnderFire?Mathf.Min(4,pressure+1):1;
-            underFireUntil=Mathf.Max(underFireUntil,Time.time+5f);
+            victim.Street.Notice(victim,source.transform.position,true);
+            impactUntil=Mathf.Max(impactUntil,Time.time+5f);
+            underFireUntil=Mathf.Max(underFireUntil,impactUntil);
             attacker=source;
             if(source is GroundVehicle)RecordGroundContact(source);
             Set(true,CoverOffset);
@@ -66,7 +69,8 @@ namespace NOInfantry.Squads
         internal void NearImpact(Squad squad)
         {
             pressure=UnderFire?Mathf.Min(4,pressure+1):1;
-            underFireUntil=Mathf.Max(underFireUntil,Time.time+2f);
+            impactUntil=Mathf.Max(impactUntil,Time.time+2f);
+            underFireUntil=Mathf.Max(underFireUntil,impactUntil);
             if(UnderFire)return;
             Set(true,CoverOffset);
             CombatIdleBudget.WakeNow(squad);
@@ -144,6 +148,7 @@ namespace NOInfantry.Squads
         {
             CoverFeet=feet;
             CoverPoses=poses;
+            coverWatch=default;
             coverUntil=Time.time+12f;
             // Expiring a cover assignment must not manufacture a new contact.
             // A real hit or visible target can still extend the pressure time.
@@ -222,7 +227,8 @@ namespace NOInfantry.Squads
         {
             var start=squad.transform.position.ToGlobalPosition();
             var target=goal.ToGlobalPosition();
-            if(WalkingToCover||!RoadRoute.DirectClear(squad,start,target))return false;
+            if(WalkingToCover||!RoadRoute.DirectClear(squad,start,target)&&
+               (!useBuilding||!StreetCorners.ShortAccess(squad,start.ToLocalPosition(),goal)))return false;
 
             previousGoal=squad.Destination;
             resumeGoal=squad.HasDestination||squad.BlockedRetryAt>0;
@@ -301,6 +307,26 @@ namespace NOInfantry.Squads
             return reached&&!building;
         }
 
+        // The returning members already walk back to their own CoverHome.
+        // End the regroup when the last available walker reaches that spot.
+        // Keep the existing deadline only for a newly blocked return path.
+        private bool BackInPlace(Squad squad)
+        {
+            var motion=squad.MemberMotion;
+            if(motion==null||motion.Length!=squad.Members.Length)return false;
+            for(int i=0;i<motion.Length;i++)
+            {
+                if((FlankMask&(1<<i))==0)continue;
+                var member=squad.Members[i];
+                if(member?.Part==null||member.Part.hitPoints<=0||FieldOperators.Detached(member))continue;
+                var state=motion[i];
+                if(state==null||!state.Ready||!state.HasCoverGoal)return false;
+                Vector3 delta=member.Part.transform.position-state.CoverHome.ToLocalPosition();
+                if(Mathf.Abs(delta.y)>.65f||delta.x*delta.x+delta.z*delta.z>.65f*.65f)return false;
+            }
+            return true;
+        }
+
         private bool TryFlank(Squad squad)
         {
             if(attacker==null||attacker.disabled||!(attacker is GroundVehicle enemy)||
@@ -356,8 +382,9 @@ namespace NOInfantry.Squads
             foreach(var member in squad.Members)
             {
                 if(member.Part.hitPoints<=0||FieldOperators.Detached(member))continue;
-                var target=member.Turret?.GetTarget()??member.SecondaryTurret?.GetTarget();
-                if(!(target is GroundVehicle)||target.disabled||target.HQ.Value==null||
+                var target=member.Turret?.GetTarget();
+                if(target==null||target.disabled)target=member.SecondaryTurret?.GetTarget();
+                if(target==null||!(target is GroundVehicle)||target.disabled||target.HQ.Value==null||
                     target.HQ.Value==squad.Vehicle.HQ.Value)continue;
                 var at=member.Part.transform.position+Vector3.up*1.1f;
                 var point=target.transform.position+Vector3.up*.85f;
@@ -412,6 +439,21 @@ namespace NOInfantry.Squads
             {if(UnderFire){Reset();CombatProne.Apply(squad,0);}return false;}
             ObserveEngagement(squad);
             if(!UnderFire)return false;
+            // A cover assignment may outlast a target. Drop that reservation
+            // and its hold timer without discarding pressure from genuine hits,
+            // a new nearby impact, an ongoing crossing or a return animation.
+            if(!ReferenceEquals(attacker,null)&&(attacker==null||attacker.disabled||
+                attacker.HQ.Value==null||attacker.HQ.Value==squad.Vehicle.HQ.Value))
+            {
+                attacker=null;
+                if(CoverFeet!=null)ClearCoverPosts(squad);
+                if(FlankMask==0&&!UrbanShelter.IsApproaching(squad))
+                {
+                    if(CoverOffset.sqrMagnitude>.01f)Set(true,Vector3.zero);
+                    distantCoverUntil=0;
+                    underFireUntil=Mathf.Min(underFireUntil,Mathf.Max(impactUntil,Time.time+.45f));
+                }
+            }
             bool canMove=CanMove(squad);
             bool manual=HasManualRoute(squad);
             if(manual&&squad.ShelterSlots==null&&CoverFeet==null&&!UrbanShelter.IsApproaching(squad))
@@ -419,12 +461,17 @@ namespace NOInfantry.Squads
             bool canContinueCover=canMove||ManualCoverActive(squad)&&CanMove(squad,allowManual:true);
             if(CoverFeet!=null&&(!canContinueCover||Time.time>=coverUntil||attacker==null||attacker.disabled))
                 ClearCoverPosts(squad);
+            else if(CoverFeet!=null)coverWatch.Update(squad,attacker,CoverFeet,CoverPoses);
             if(distantCoverUntil>Time.time&&canMove)
                 return true;
             if(FlankMask!=0)
             {
-                if(!canMove||Returning&&Time.time>=coverUntil)
+                if(!canMove||Returning&&(Time.time>=coverUntil||BackInPlace(squad)))
                 {
+                    // Drop the artificial maneuver hold after contact ends.
+                    // Another attacker or a recent real impact keeps priority.
+                    if(Returning&&attacker==null)
+                        underFireUntil=Mathf.Min(underFireUntil,Mathf.Max(impactUntil,Time.time+.45f));
                     FlankMask=0;Returning=false;
                     Set(true,Vector3.zero);
                     MemberNavigation.Wake(squad);
@@ -535,7 +582,7 @@ namespace NOInfantry.Squads
             attacker=null;
             groundContact=null;
             lastGroundContact=float.NegativeInfinity;
-            underFireUntil=coverUntil=distantCoverUntil=nextCover=nextFlank=nextStance=nextShelter=0;
+            impactUntil=underFireUntil=coverUntil=distantCoverUntil=nextCover=nextFlank=nextStance=nextShelter=0;
             WalkingToCover=building=passiveShelter=resumeGoal=moraleWalk=false;
             CoverFeet=null;CoverPoses=null;
             PausedAdvance=false;pressure=0;FlankMask=ProneMask=0;Returning=false;

@@ -39,31 +39,46 @@ namespace NOInfantry.Squads
                 ids[i]=squads[i].Vehicle.persistentID.Id;
                 squads[i].SetMode(SquadMode.Carried,carrier.persistentID.Id,i*8);squads[i].Deploy(carrier,false,i);
             }
-            float start=Time.time;bool departed=false;Vector3[] roots=null;
-            while(squads.Any(s=>s.Mode==SquadMode.Deploying)&&Time.time-start<55)
+            var manifests=squads.Select(s=>s.Deployment).ToArray();
+            float start=Time.time;bool departed=false,early=false;Vector3[] roots=null;
+            while((!departed||squads.Any(s=>s.Mode==SquadMode.Deploying))&&Time.time-start<55)
             {
                 F.Set(carrier,"radarAlt",departed?30f:0f);F.Set(carrier,"speed",departed?12f:0f);
                 foreach(var squad in squads.Where(s=>s.Mode==SquadMode.Deploying&&s.Deployment.Ready))
-                    foreach(var member in squad.Members.Where(m=>m.Hitbox.enabled))
-                        Check(Vector3.Angle(member.Part.transform.up,Vector3.up)<.1f,"Ramp walking tilted the soldier's body instead of its foot path.");
-                if(!departed&&squads.All(s=>s.Deployment!=null&&s.Deployment.AirframeClear))
                 {
-                    Check(squads.All(s=>Enumerable.Range(0,8).All(i=>s.Deployment.Outside(i))),"All-clear was published with passengers still inside.");
-                    Check(squads.All(s=>s.Deployment.BatchId==squads[0].Deployment.BatchId&&s.Deployment.GuardSides.Count(side=>side!=0)==0),"Departure changed committed two-squad guard ownership.");
+                    var d=squad.Deployment;
+                    for(int i=0;i<squad.Members.Length;i++)
+                    {
+                        var member=squad.Members[i];
+                        if(!d.Outside(i))
+                        {
+                            Check(!Dismount.OnFoot(squad,i)&&!squad.CanFire(member.Weapon),"An inside passenger acquired ground control or a live trigger.");
+                            continue;
+                        }
+                        Check(Dismount.OnFoot(squad,i)&&member.Hitbox.enabled,"An outside soldier remained in cabin protection.");
+                        Check(Vector3.Angle(member.Part.transform.up,Vector3.up)<.1f,"Ramp walking tilted the soldier's body instead of its foot path.");
+                        if(d.Inside(squad)>0&&member.Role==Role.Rifle&&squad.CanFire(member.Weapon))early=true;
+                    }
+                }
+                if(!departed&&manifests.All(d=>d!=null&&d.AirframeClear))
+                {
+                    Check(manifests.All(d=>Enumerable.Range(0,8).All(i=>d.Outside(i))),"All-clear was published with passengers still inside.");
+                    Check(manifests.All(d=>d.BatchId==manifests[0].BatchId&&d.GuardSides.Count(side=>side!=0)==0),"Departure changed committed two-squad guard ownership.");
                     Check(Transport.SeatsUsed(carrier)==0,"Aircraft still carries cleared passengers.");
                     roots=squads.Select(s=>s.transform.position).ToArray();
                     var feet=squads.SelectMany(s=>s.Members).Select(m=>m.Part.transform.position).ToArray();
                     RepairChecks.MoveAircraft(carrier,Vector3.up*30);F.Set(carrier,"radarAlt",30f);F.Set(carrier,"speed",12f);departed=true;
-                    foreach(var squad in squads)squad.Deployment.Tick(squad);
-                    Check(squads.All(s=>s.Mode==SquadMode.Deploying),"Takeoff prematurely finished ground regrouping.");
+                    foreach(var squad in squads)squad.Deployment?.Tick(squad);
+                    Check(squads.All(s=>s.Mode==SquadMode.Ground),"All passengers were clear but the squad still waited for formation slots.");
                     Check(squads.SelectMany(s=>s.Members).Select((m,i)=>Vector3.Distance(m.Part.transform.position,feet[i])).All(d=>d<.35f),"Takeoff teleported soldiers after clearance.");
                     // Once clear, even a later loss of the aircraft cannot kill its former passengers.
                     F.Set(carrier,"disabled",true);
-                    Record("PASS: "+name+" two-squad physical all-clear preceded assembly; takeoff retained member feet, native IDs, zero occupied seats and no guards during ordinary unloading.");
+                    Record("PASS: "+name+" physical all-clear handed off both squads, with stable feet and IDs, empty cabin and no guards.");
                 }
                 if(departed)for(int i=0;i<squads.Length;i++)if(squads[i].Mode==SquadMode.Deploying)Check(Vector3.Distance(squads[i].transform.position,roots[i])<.02f,"Ground controller followed the departing aircraft.");
                 await UniTask.Yield();
             }
+            Check(early,"No rifleman had a live trigger outside while other passengers were still aboard.");
             Check(departed&&squads.All(s=>s.Mode==SquadMode.Ground&&s.AliveCount==8&&!s.Vehicle.enabled&&s.Vehicle.rb.isKinematic),"Departure/later carrier loss interrupted the intact ground squads.");
             Check(squads.Select((s,i)=>s.Vehicle.persistentID.Id==ids[i]).All(v=>v),"Departure replaced squad identities.");
             if(probe!=null)probe.Report();
@@ -81,6 +96,12 @@ namespace NOInfantry.Squads
             var gun=(Gun)survivor.Members[0].Weapon;F.Set(gun,"bulletsLoaded",17);F.Set(gun,"magazines",3);
             squads[1].SetMode(SquadMode.Carried,carrier.persistentID.Id,0);
             survivor.SetMode(SquadMode.Carried,carrier.persistentID.Id,0);survivor.Deploy(carrier,false,0);
+            var manualExit=survivor.Deployment;
+            Check(manualExit.SetManual(survivor,1,true)&&manualExit.Manual(1)&&!manualExit.Grounded(1),"Manual control did not reserve the cabin walker.");
+            Check(!manualExit.TryGroundMember(survivor,1,survivor.transform.position+Vector3.right*100f)&&
+                !manualExit.SetManual(survivor,7,true),"Remote release or dead passenger accepted.");
+            manualExit.SetManual(survivor,1,false);
+            Check(!manualExit.Manual(1)&&!manualExit.Grounded(1),"Abandoning manual transit incorrectly released a passenger.");
             F.Set(carrier,"speed",12f);survivor.Deployment.Tick(survivor);
             Check(survivor.Mode==SquadMode.Carried&&survivor.AliveCount==7&&survivor.Vehicle.persistentID.Id==ids[0]&&Transport.SeatsUsed(carrier)==15&&survivor.SeatOffset==8,"Pre-exit cancellation lost/duplicated passengers or overlapped the other squad's seats.");
             Check(F.Get<int>(gun,"bulletsLoaded")==17&&F.Get<int>(gun,"magazines")==3,"Pre-exit cancellation replenished ammunition.");

@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
     // Offline native-host fixtures. These tests issue ordinary squad movement
     // orders, then inspect every member's authoritative, origin-stable feet.
     // They never supply navigation with a path, speed, or timeout exemption.
-    internal static class WalkerMissionChecks
+    internal static partial class WalkerMissionChecks
     {
         private static string Log => Path.Combine(Paths.GameRootPath,"walker-checks.txt");
         internal static void Record(string line)=>File.AppendAllText(Log,line+"\n");
@@ -31,7 +31,30 @@ namespace NOInfantry.Squads
             internal GlobalPosition[] Last;
             internal float LastAt,Finished,NextReport,MaxStep,MinGap=99f;
             internal int Errors,Arrived,Penetrations,ClosePairs;
-            internal bool Blocked,Opened;
+            // A collapse can kill members before the return order. Freeze that
+            // roster once. Any further casualty or resurrection still fails.
+            internal int PriorLosses;
+            internal bool Excluded(int i)=>(PriorLosses&(1<<i))!=0;
+            internal int Expected=>PriorLosses==0?Last.Length:Last.Length-CountBits(PriorLosses);
+            static int CountBits(int value)
+            {
+                int n=0;
+                for(;value>0;value&=value-1)n++;
+                return n;
+            }
+            internal bool Blocked,Opened,City;
+            // Non-convex house meshes do not support Collider.ClosestPoint.
+            // Sample the torso against every static building, including the
+            // next block if a walker diverts there. This is diagnostic only.
+            static readonly Collider[] streetWalls=new Collider[32];
+            internal static bool TouchesBuilding(Vector3 at)
+            {
+                int n=Physics.OverlapCapsuleNonAlloc(at+Vector3.up*.83f,at+Vector3.up*1.35f,
+                    .21f,streetWalls,PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore);
+                if(n==streetWalls.Length)throw new InvalidOperationException("City contact monitor saturated");
+                for(int i=0;i<n;i++)if(streetWalls[i].GetComponentInParent<MapBuilding>())return true;
+                return false;
+            }
             internal int Enclosed=-1;
             internal bool SawBlocked,SawWait;
             internal readonly List<Collider> Walls=new List<Collider>();
@@ -66,20 +89,55 @@ namespace NOInfantry.Squads
                 var pos=m.GlobalWorld.ToLocalPosition();
                 bool free=WalkSurface.Free(pos,Unit.Vehicle,null);
                 bool support=WalkSurface.GroundNear(pos,Unit.Vehicle,null,0f,4f,4f,out var floor);
-                return $"{i}@{p:F2} {m.Motion} r{m.RouteIndex}/{m.Route?.Points.Count} e{m.Route?.Expanded} f{m.RouteFailures} t{m.TrailCursor} v{m.Speed:F1} free={free} floor={(support?floor.y-pos.y:-99f):F2}";
+                string route="";
+                if(m.Route!=null&&m.RouteIndex<m.Route.Points.Count)
+                    route=$" to={m.Route.Points[m.RouteIndex]-m.GlobalWorld:F2}";
+                else if(m.TrailUntil>Time.time)route=$" trail={m.TrailGoal-m.GlobalWorld:F2}";
+                else if(m.YieldUntil>Time.time)route=$" yield={m.YieldGoal-m.GlobalWorld:F2}";
+                if(Time.time-m.LastMoved>.38f||m.CatchingUp)
+                {
+                    var aim=m.Route!=null&&m.RouteIndex<m.Route.Points.Count?
+                        m.Route.Points[m.RouteIndex].ToLocalPosition():m.TrailUntil>Time.time?
+                        m.TrailGoal.ToLocalPosition():Unit.transform.position;
+                    Vector3 dir=ParaFlight.Horizontal(aim-pos).normalized;
+                    string surface="";
+                    foreach(float d in new[]{.02f,.06f,.12f,.29f,.45f,.85f})
+                    {
+                        var here=pos+dir*d;
+                        bool g=WalkSurface.GroundNear(here,Unit.Vehicle,null,0f,.7f,.6f,out var floorAt,true);
+                        bool c=WalkSurface.Free(g?floorAt:here,Unit.Vehicle,null);
+                        surface+=!g?"g":WalkSurface.Step(pos,here,Unit.Vehicle,null,0f,out _)?"y":c?"s":"w";
+                    }
+                    var near=Physics.OverlapCapsule(pos+Vector3.up*.5f,pos+Vector3.up*1.75f,.49f,WalkSurface.Mask,
+                        QueryTriggerInteraction.Ignore).Where(v=>!WalkSurface.Ignore(v,Unit.Vehicle,null)).Select(v=>v.name).Distinct();
+                    route+=" probes="+surface+" by="+string.Join(",",near);
+                }
+                return $"{i}@{p:F2} {m.Motion} r{m.RouteIndex}/{m.Route?.Points.Count} e{m.Route?.Expanded} f{m.RouteFailures} t{m.TrailCursor} v{m.Speed:F1} free={free} floor={(support?floor.y-pos.y:-99f):F2}{route} catch={m.CatchingUp}";
             }
             internal void Sample(float t)
             {
                 if(Finished>0f)return;
                 var s=Unit;
-                if(s==null||s.Vehicle.disabled||s.Mode!=SquadMode.Ground||s.AliveCount!=Last.Length)
-                    throw new InvalidOperationException("Missing walker in "+Name);
+                if(s==null||!s.Vehicle||s.Vehicle.disabled||s.Mode!=SquadMode.Ground||s.AliveCount!=Expected)
+                {
+                    string reason=s==null||!s.Vehicle?"unit removed":
+                        $"disabled={s.Vehicle.disabled} mode={s.Mode} alive={s.AliveCount} underFire={s.Combat.UnderFire} attacker={s.Combat.Attacker?.name} "+
+                        string.Join(",",s.Members.Select(m=>m?.Part==null?"absent":m.Part.hitPoints.ToString("F1")));
+                    Record($"ROSTER {Name} {reason} at {t:F2}");
+                    throw new InvalidOperationException("Missing walker in "+Name+" "+reason);
+                }
                 float dt=Time.time-LastAt;
                 if(dt<=0f)return;
                 LastAt=Time.time;
                 int close=0,arrived=0;
                 for(int i=0;i<Last.Length;i++)
                 {
+                    if(PriorLosses!=0)
+                    {
+                        if(Excluded(i)!=(s.Members[i].Part.hitPoints<=0f||s.Members[i].Model.Dead))
+                            throw new InvalidOperationException("Return roster changed in "+Name);
+                        if(Excluded(i))continue;
+                    }
                     var m=s.MemberMotion[i];
                     var p=m.GlobalWorld;
                     float step=ParaFlight.Horizontal(p-Last[i]).magnitude;
@@ -91,6 +149,11 @@ namespace NOInfantry.Squads
                     }
                     Last[i]=p;
                     var local=p.ToLocalPosition();
+                    if(City&&TouchesBuilding(local))
+                    {
+                        if(Penetrations==0)Record($"IN CITY WALL {Name} t={t:F2} {Trace(i)}");
+                        Penetrations++;
+                    }
                     foreach(var solid in Walls)
                     {
                         if(!solid||!solid.gameObject.activeInHierarchy)continue;
@@ -103,6 +166,7 @@ namespace NOInfantry.Squads
                     }
                     for(int j=0;j<i;j++)
                     {
+                        if(Excluded(j))continue;
                         var peer=p-Last[j];
                         if(Mathf.Abs(peer.y)>.9f)continue;
                         float dist=ParaFlight.Horizontal(peer).magnitude;
@@ -121,21 +185,25 @@ namespace NOInfantry.Squads
                 }
                 if(close>0){ClosePairs++;Slip+=dt;}
                 Arrived=arrived;
-                if(Blocked&&!Opened && !s.HasDestination && s.BlockedRetryAt>0)SawBlocked=true;
+                if(Blocked&&!Opened&&!SawBlocked&&!s.HasDestination&&s.BlockedRetryAt>0)
+                {
+                    SawBlocked=true;
+                    Record($"BLOCKED {Name} retry scheduled at {t:F2} s.");
+                }
                 var root=s.transform.position-Center;
                 float left=ParaFlight.Horizontal(s.transform.position-Goal.ToLocalPosition()).magnitude;
                 if(t>=NextReport)
                 {
                     NextReport=t+5f;
-                    var lag=Enumerable.Range(0,Last.Length).OrderByDescending(i=>ParaFlight.Horizontal(Last[i]-Goal).sqrMagnitude).First();
-                    Record($"{Name} t={t:F1} arrived={arrived}/{Last.Length} root={root:F1} active={s.HasDestination} retry={s.BlockedRetryAt>0} r={s.LocalPathIndex}/{s.LocalPath?.Points.Count} {Trace(lag)}");
+                    var lag=Enumerable.Range(0,Last.Length).Where(i=>!Excluded(i)).OrderByDescending(i=>ParaFlight.Horizontal(Last[i]-Goal).sqrMagnitude).First();
+                    Record($"{Name} t={t:F1} arrived={arrived}/{Expected} root={root:F1} active={s.HasDestination} retry={s.BlockedRetryAt>0} r={s.LocalPathIndex}/{s.LocalPath?.Points.Count} expanded={s.LocalPath?.Expanded} outcome={s.Route?.Outcome} {Trace(lag)}");
                 }
-                if(left<.85f&&!s.HasDestination&&arrived==Last.Length&&!s.MemberMotion.Any(x=>x.CatchingUp))
+                if(left<.85f&&!s.HasDestination&&arrived==Expected&&!s.MemberMotion.Where((x,i)=>!Excluded(i)).Any(x=>x.CatchingUp))
                 {
                     if(StableSince<=0f)StableSince=t;
                     if(t-StableSince<1.5f)return;
                     Finished=t;
-                    Record($"COMPLETE {Name} {arrived}/{Last.Length} at {t:F2} s, minimum spacing={MinGap:F2}, close={Slip:F2}s, jumps={Errors}, in wall={Penetrations}.");
+                    Record($"COMPLETE {Name} {arrived}/{Expected} at {t:F2} s, minimum spacing={MinGap:F2}, close={Slip:F2}s, jumps={Errors}, in wall={Penetrations}.");
                 }
                 else StableSince=0f;
             }
@@ -187,6 +255,16 @@ namespace NOInfantry.Squads
             plane.RecalculateBounds();plane.RecalculateNormals();
             ground.AddComponent<MeshCollider>().sharedMesh=plane;
             Physics.SyncTransforms();
+            if(Environment.GetCommandLineArgs().Contains("--infantry-distant-walkers"))
+            {
+                await StrideChecks.Distant(own,ground,y);
+                return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--infantry-stride"))
+            {
+                await StrideChecks.Run(own,y);
+                return;
+            }
             var cases=new List<Lane>();
             var type=Array.FindIndex(Catalog.Specs,s=>s.Key=="STANDARD_SQUAD");
             if(type<0)throw new InvalidOperationException("Missing standard squad.");
@@ -203,6 +281,11 @@ namespace NOInfantry.Squads
                 cases.Add(lane);
                 return lane;
             };
+            if(Environment.GetCommandLineArgs().Contains("--infantry-district"))
+            {
+                await District(cases,add,heavy,source);
+                return;
+            }
             var plain=add("open");
             var parked=add("parked");
             var truck=GroundTransportChecks.Spawn(apc,parked.Center+Vector3.up*1.35f,own);
@@ -288,7 +371,7 @@ namespace NOInfantry.Squads
             foreach(var l in cases)l.Begin();
             float start=Time.time;
             bool wreckPlaced=false,offFloor=false;
-            Time.timeScale=2.5f;
+            Time.timeScale=Environment.GetCommandLineArgs().Contains("--infantry-walkers-realtime")?1f:2.5f;
             while(Time.time-start<96f)
             {
                 float t=Time.time-start;
@@ -323,6 +406,9 @@ namespace NOInfantry.Squads
                 if(!blocked.Opened&&t>=28f)
                 {
                     Record($"Sealed case before opening: stopped={!blocked.Unit.HasDestination} retry={blocked.Unit.BlockedRetryAt>0} position={blocked.Unit.transform.position-blocked.Center:F1}");
+                    // The last physics update can publish the blocked state in
+                    // this frame, before Sample sees the reopened gate.
+                    blocked.SawBlocked|=!blocked.Unit.HasDestination&&blocked.Unit.BlockedRetryAt>0;
                     gate.SetActive(false);Physics.SyncTransforms();blocked.Opened=true;
                 }
                 if(!pocket.Opened&&t>=54f)

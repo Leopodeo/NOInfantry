@@ -91,9 +91,15 @@ namespace NOInfantry.Squads
             var here=s.transform.position;var delta=goal-here;delta.y=0;
             // Solve the local obstruction first. A faraway road waypoint
             // inside a parked vehicle made all retries fail at the same end.
+            // A short probe often ends *inside* the building. Try to reach the
+            // actual street or waypoint via its outside corners first. Keep
+            // the bounded grid and road constraint for terrain and complex lots.
+            var streetGoal=(here+Vector3.ClampMagnitude(delta,160f)).ToGlobalPosition();
+            s.AvoidanceLockUntil=0;s.AvoidanceSide=0;
             float horizon=s.LocalPathAttempts==0?22f:s.LocalPathAttempts==1?48f:96f;
             if(delta.magnitude>horizon)goal=here+delta.normalized*horizon;
             s.LocalPathGoal=goal.ToGlobalPosition();s.LocalPathIndex=0;
+            s.NextOpeningProbe=Time.time+.45f;
             // A local-path request means the open-terrain formation failed to
             // traverse directly. Tighten the ground squad for the detour.
             GroundFormation.RequestRecovery(s);
@@ -102,7 +108,7 @@ namespace NOInfantry.Squads
             // or prop along a road must not constrain every retry to that wall.
             Func<Vector3,bool> corridor=s.Route!=null&&s.Route.FollowingRoads&&!s.ThreatDetour.Active&&s.LocalPathAttempts<=1
                 ?(Func<Vector3,bool>)s.Route.InsideCorridor:null;
-            s.LocalPath=LocalPaths.Request(s.Vehicle,here,goal,radius,Plugin.GroundHeight.Value,null,corridor);
+            s.LocalPath=LocalPaths.Request(s.Vehicle,here,goal,radius,Plugin.GroundHeight.Value,null,corridor,streetGoal:streetGoal);
             s.NoProgressSeconds=0;s.StalledSeconds=0;s.LastProgressDistance=float.MaxValue;
             InfantryDiagnostics.Event("local_detour",s,"attempt="+s.LocalPathAttempts+
                 " radius_m="+radius.ToString("F0")+" road_constraint="+(corridor!=null));
@@ -158,7 +164,7 @@ namespace NOInfantry.Squads
                 s.NextRootSupportCheck=Time.time+1f;
                 surface=WalkSurface.RecoverTerrainHeight(here,s.Vehicle,null,Plugin.GroundHeight.Value,out next);
             }
-            if(!surface && !s.RootEscape.TryStep(here,s.Vehicle,null,Plugin.GroundHeight.Value,2.2f*dt,out next))
+            if(!surface && !s.RootEscape.TryStep(here,s.Vehicle,null,Plugin.GroundHeight.Value,2.2f*dt,out next,scenery:!s.BikeRiding))
                 return false;
             if(surface)s.RootEscape=default;
             if(s.LocalPath!=null)s.LocalPath.Cancelled=true;
@@ -218,6 +224,23 @@ namespace NOInfantry.Squads
                 s.SetDugIn(true);
                 return;
             }
+            if(s.LocalPath?.CornersOnly==true)
+            {
+                if(!s.LocalPath.Cancelled&&!s.LocalPath.Done)return;
+                if(s.LocalPath.Cancelled||s.Route==null||!s.Route.UseStreet(s,s.LocalPath))s.LocalPath=null;
+                else
+                {
+                    s.LocalPath.CornersOnly=false;
+                    if(s.LocalPath.Points.Count>2)GroundFormation.RequestRecovery(s);
+                }
+                s.LastProgressDistance=float.MaxValue;s.NoProgressSeconds=0;
+            }
+            if(s.LocalPath==null&&s.Route!=null&&!s.ThreatDetour.Active)
+            {
+                var preview=s.Route.CompareStreet(s);
+                if(preview!=null)
+                {s.LocalPath=preview;s.LocalPathIndex=0;s.LocalPathGoal=s.Destination;return;}
+            }
             float progress=remaining;bool changed=false;
             Vector3 steering=s.Route==null?forward:s.Route.Steer(s,previousSpeed,out progress,out changed);steering.y=0;
             Vector3 routeGoal=s.Route==null?target:s.Route.Waypoint(s).ToLocalPosition();
@@ -236,10 +259,34 @@ namespace NOInfantry.Squads
             }
             if(s.LocalPath!=null)
             {
-                if(!s.LocalPath.Done)return; // Shared query budget; no eight-second timeout while planning.
+                if(s.LocalPath.Cancelled){s.LocalPath=null;return;}
+                if(!s.LocalPath.Done)
+                {
+                    // A car or door can move while the shared planner is still
+                    // exploring side streets. Reclaim a verified direct walk
+                    // without changing road, cover or threat-avoidance orders.
+                    if(Time.time>=s.NextOpeningProbe&&remaining<=20f&&s.Route?.FollowingRoads!=true
+                        &&!bypassThreat&&!s.BikeRiding)
+                    {
+                        s.NextOpeningProbe=Time.time+.6f;
+                        if(WalkSurface.Step(here,target,s.Vehicle,null,Plugin.GroundHeight.Value,out _))
+                        {
+                            s.LocalPath.Cancelled=true;s.LocalPath=null;s.LocalPathAttempts=0;
+                            s.LastProgressDistance=float.MaxValue;s.NoProgressSeconds=0;
+                        }
+                    }
+                    return;
+                }
                 if(s.LocalPath.Points.Count==0)
                 {
                     if(RecoverRoot(s,dt))return;
+                    // If the nearby goal cannot be approached at all, acknowledge
+                    // the obstruction. Keep the order, then allow wider searches
+                    // on its next recovery instead of trapping it in short retries.
+                    if(s.LocalPathAttempts==1&&s.RouteRecoveries==0&&remaining<=20f
+                        &&!s.BikeRiding&&!bypassThreat&&s.Route?.FollowingRoads!=true
+                        &&!s.Combat.WalkingToCover&&(s.ManualDestination||s.AutonomousObjectives||EditorWaypoints.CanRetry(s)))
+                    {StopBlocked(s,"no progress toward nearby goal, waiting to retry");return;}
                     if(s.LocalPathAttempts<3){PlanLocal(s,routeGoal);return;}
                     if(LeaveBlockedRoad(s,target,bypassThreat))return;
                     StopBlocked(s,"no walkable local detour");return;
@@ -247,7 +294,7 @@ namespace NOInfantry.Squads
                 while(s.LocalPathIndex<s.LocalPath.Points.Count)
                 {
                     var next=s.LocalPath.Points[s.LocalPathIndex].ToLocalPosition();var offset=next-here;offset.y=0;
-                    if(offset.magnitude>.16f)break;s.LocalPathIndex++;changed=true;
+                    if(offset.magnitude>.045f)break;s.LocalPathIndex++;changed=true;
                 }
                 if(s.LocalPathIndex==s.LocalPath.Points.Count)
                 {
@@ -266,7 +313,7 @@ namespace NOInfantry.Squads
             Vector3 desired=steering.sqrMagnitude>.0001f?steering.normalized:forward/remaining;
             float step=Mathf.Min(Motorbikes.Speed(s)*dt,s.LocalPath!=null?Mathf.Min(progress,remaining):remaining);
             // Terrain and obstacle probes are deliberately cheap for 200+ soldiers.
-            bool bypassLocked=s.AvoidanceSide!=0&&Time.time<s.AvoidanceLockUntil;
+            bool bypassLocked=s.LocalPath==null&&s.AvoidanceSide!=0&&Time.time<s.AvoidanceLockUntil;
             for(int i=0;i<avoidanceAngles.Length;i++)
             {
                 int angleIndex=bypassLocked?(s.AvoidanceSide>0?preferPositive[i]:preferNegative[i]):i;
@@ -276,12 +323,19 @@ namespace NOInfantry.Squads
                 // Native road bias must not forbid a planned local bypass.
                 if(!bypassThreat&&s.Route!=null&&s.LocalPath==null&&!s.Route.InsideCorridor(next))continue;
                 Vector3 grounded;
-                if(!WalkSurface.Step(here,next,s.Vehicle,null,Plugin.GroundHeight.Value,out grounded))continue;
+                if(!WalkSurface.Step(here,next,s.Vehicle,null,Plugin.GroundHeight.Value,out grounded))
+                {
+                    // Start planning on contact. Rotating a formation back and
+                    // forth while looking for an opening strands its end slots.
+                    if(i==0&&s.LocalPath==null&&s.LocalPathAttempts==0&&!s.BikeRiding)
+                    {PlanLocal(s,routeGoal);return;}
+                    continue;
+                }
                 if(Mathf.Abs(grounded.y-here.y)>.65f)continue;
                 next=grounded;
                 s.SetDugIn(false);
                 MoveRoot(s,next,Quaternion.RotateTowards(rb.rotation,Quaternion.LookRotation(dir,Vector3.up),120f*dt));
-                if(angleIndex!=0&&!bypassLocked)
+                if(s.LocalPath==null&&angleIndex!=0&&!bypassLocked)
                 {
                     s.AvoidanceSide=angle>0?1:-1;
                     s.AvoidanceLockUntil=Time.time+.65f;
@@ -329,7 +383,8 @@ namespace NOInfantry.Squads
             {
                 if(__0.player==null&&!SFRescue.IsGoal(squad,__0.position)&&
                     AIDeliveredInfantry.KeepDestination(squad,__0.position))return false;
-                GroundMovement.SetDestination(squad,__0.position,__0.player!=null);
+                var goal=__0.player==null?__0.position:UrbanShelter.StreetOrder(squad,__0.position);
+                GroundMovement.SetDestination(squad,goal,__0.player!=null);
             }
             return false;
         }

@@ -12,6 +12,7 @@ namespace NOInfantry.Squads
         {
             internal Aircraft Carrier;
             internal Player LaunchPilot;
+            internal DroneAssignment Scout;
             internal WeaponStation Station;
             internal ReconDroneRack Rack;
             internal BayDoor[] Doors;
@@ -88,6 +89,12 @@ namespace NOInfantry.Squads
                 :"Opening the doors for "+accepted+" drone pallets."+(reason==null?"":" "+reason);
         }
 
+        internal static bool QueueScout(Aircraft carrier,WeaponStation station,ReconDroneRack rack,DroneAssignment scout)
+        {
+            if(pending.Any(p=>p.Carrier==carrier))return false;
+            return TryQueue(carrier,station,rack,null,0,scout)==null;
+        }
+
         internal static string QueueBay(Aircraft carrier,WeaponStation station,ReconDroneRack rack,Player launchPilot)
         {
             if(pending.Any(p=>p.Carrier==carrier&&p.Rack.Style==DroneReleaseStyle.Bay))
@@ -95,7 +102,7 @@ namespace NOInfantry.Squads
             return TryQueue(carrier,station,rack,launchPilot,0)??"Opening the bay to release the drone.";
         }
 
-        private static string TryQueue(Aircraft carrier,WeaponStation station,ReconDroneRack rack,Player launchPilot,float delay)
+        private static string TryQueue(Aircraft carrier,WeaponStation station,ReconDroneRack rack,Player launchPilot,float delay,DroneAssignment scout=null)
         {
             if(pending.Any(x=>x.Rack==rack))return "That pallet is already scheduled.";
             bool pallet=rack.Style==DroneReleaseStyle.Pallet;
@@ -111,7 +118,7 @@ namespace NOInfantry.Squads
             if(pallet&&!belly&&!Dismount.TryAnchors(carrier,out _,out _))
                 return "The cargo ramp exit is unavailable.";
             var visual=pallet?rack.GetComponent<DroneRackDisplay>()?.Inserts?.FirstOrDefault():null;
-            pending.Add(new Release{Carrier=carrier,LaunchPilot=launchPilot,Station=station,Rack=rack,Doors=doors,Deadline=Time.time+24f,
+            pending.Add(new Release{Carrier=carrier,LaunchPilot=launchPilot,Scout=scout,Station=station,Rack=rack,Doors=doors,Deadline=Time.time+24f,
                 NextRound=Time.time+delay,Remaining=pallet?DronePallet.Capacity:1,Front=front,Belly=belly,
                 LoadedVisual=visual,LoadedVisualPosition=visual!=null?visual.localPosition:Vector3.zero});
             return null;
@@ -132,7 +139,9 @@ namespace NOInfantry.Squads
                 var carrier=p.Carrier;
                 var rack=p.Rack;
                 if(carrier==null||carrier.disabled||rack==null||!p.Detached&&(!rack.IsAttached()||rack.ammo<=0)||
-                    carrier.HQ.Value is not FactionHQ hq||now>=p.Deadline)
+                    carrier.HQ.Value is not FactionHQ hq||now>=p.Deadline||
+                    p.Scout!=null&&(!AIReconStore.Autonomous(carrier)||p.Scout.HQ!=hq||
+                        !DroneDispatch.StillNeeded(p.Scout,carrier.GlobalPosition())))
                 {
                     Finish(i,p);
                     continue;
@@ -174,7 +183,7 @@ namespace NOInfantry.Squads
 
                 int slot=pallet?DronePallet.Capacity-p.Remaining:0;
                 float? heading=pallet?p.PalletHeading+DronePallet.Outlet(slot).x*21f:(float?)null;
-                if(!ReconDrones.Launch(carrier,at,hq,out var reason,rack.Style,p.Detached?p.PalletVelocity:(Vector3?)null,heading,p.LaunchPilot,reservedRound:p.Detached))
+                if(!ReconDrones.Launch(carrier,at,hq,out var reason,rack.Style,p.Detached?p.PalletVelocity:(Vector3?)null,heading,p.LaunchPilot,reservedRound:p.Detached,assignment:p.Scout))
                 {
                     if(reason.StartsWith("Wait for")){p.NextRound=now+.06f;continue;}
                     if(MenuFlightSafety.Local(carrier))TransportUI.Notice(reason);
@@ -258,6 +267,7 @@ namespace NOInfantry.Squads
         {
             if(release.LoadedVisual!=null)release.LoadedVisual.localPosition=release.LoadedVisualPosition;
             if(release.Visual!=null)UnityEngine.Object.Destroy(release.Visual.gameObject,2f);
+            if(release.Scout!=null&&release.Scout.Flight==null)release.Scout.Release();
             pending.RemoveAt(index);
         }
 

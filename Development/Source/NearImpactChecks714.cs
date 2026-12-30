@@ -50,6 +50,11 @@ namespace NOInfantry.Squads
                  Vector3.Distance(holdPosition,holdMember.Part.transform.position)<.3f,
                 $"Hostile miss reaction did not respect HOLD: under fire={holding.Combat.UnderFire}, " +
                  $"health={holding.Members.Sum(m=>m.Part.hitPoints)}, start={holdPosition}, pos={holdMember.Part.transform.position}.");
+            Check(holdMember.Street.Weight(Time.time)>0&&
+                  holding.Members.Any(m=>(m.Part.transform.position-holdPosition).sqrMagnitude>4f*4f&&m.Street.Weight(Time.time)==0),
+                  "Near miss did not stay local to the exposed soldier.");
+            Check(F.Get<int>(holding.Combat,"pressure")==1,"One near miss counted as multiple impacts");
+            File.AppendAllText(report,"PASS: exactly one squad pressure event, local flinch and a distant unaffected member.\n");
             File.AppendAllText(report,"PASS: only the exposed, nearby hostile impact put the holding squad under fire. No damage, target intel or movement order.\n");
 
             var destination=walking.transform.position.ToGlobalPosition()+Vector3.forward*55f;
@@ -62,6 +67,29 @@ namespace NOInfantry.Squads
             Check(!holding.Combat.UnderFire&&!walking.Combat.UnderFire&&walking.Destination==destination,
                 "pressure did not expire or route was lost.");
             File.AppendAllText(report,"PASS: pressure expired while the moving squad kept its original map destination.\n");
+            // Start the last member on the far side of the final approach.
+            // A near miss while the marker has already arrived must not cancel
+            // this person's outstanding walk. Normal HOLD still cancels it.
+            int last=Array.IndexOf(holding.Members,holdMember);
+            var prior=holding.transform.position+Vector3.left*12;
+            prior.y=y+.04f;
+            MemberNavigation.Reseed(holding,last,prior);
+            holdMember.Part.transform.position=prior;
+            MemberNavigation.FinishWalk(holding);
+            Fire(enemyBullet,holding,1.45f,y,velocity);
+            await UniTask.Delay(230);
+            Check(holding.Combat.UnderFire&&holding.MemberMotion[last].CatchingUp,
+                "A near miss erased the final approach for a separated member.");
+            float until=Time.time+8f;
+            while(Time.time<until&&holding.MemberMotion[last].CatchingUp)await UniTask.Yield();
+            Check(!holding.MemberMotion[last].CatchingUp&&
+                ParaFlight.Horizontal(holding.MemberMotion[last].GlobalWorld.ToLocalPosition()-holding.transform.position).magnitude<6.4f,
+                "The separated member never finished the walk after the near miss.");
+            File.AppendAllText(report,"PASS final approach resumed after pressure cleared.\n");
+            holding.Vehicle.DisableUnit();
+            walking.Vehicle.DisableUnit();
+            ally.DisableUnit();
+            hostile.DisableUnit();
         }
 
         private static void Check(bool ok,string message)

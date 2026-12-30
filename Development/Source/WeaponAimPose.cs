@@ -7,7 +7,27 @@ namespace NOInfantry.Squads
     internal sealed class WeaponAimPose
     {
         private readonly Transform weapon, muzzle, leftGrip, rightGrip, sling, magazine, stock, shoulderPocket;
-        private readonly Transform primaryMuzzle, secondaryMuzzle, receiver;
+        private Transform primaryMuzzle, secondaryMuzzle;
+        private readonly Transform receiver;
+        internal void BindMember(Member member)
+        {
+            primaryMuzzle=NativeMuzzle(member.Weapon);
+            secondaryMuzzle=NativeMuzzle(member.Secondary);
+        }
+        internal void DoorAim(Transform axis,bool rocket,float shot)
+        {
+            // A cargo template has no moving turret. Give the same grip and
+            // shoulder solver a temporary sight without rotating the template.
+            var main=primaryMuzzle;var tube=secondaryMuzzle;
+            try
+            {
+                primaryMuzzle=secondaryMuzzle=axis;
+                if(shot>flashAt&&Time.time-shot<.16f)Shot(rocket);
+                UpdateFlash();
+                Apply(!rocket,rocket,false,false,rocket,.014f*Mathf.Clamp01(1f-(Time.time-shot)*10f),rocket,0,0);
+            }
+            finally{primaryMuzzle=main;secondaryMuzzle=tube;}
+        }
         private readonly Vector3 slideTravel;
         private bool movingSlide;
         private readonly Transform[] arms = new Transform[2], forearms = new Transform[2], hands = new Transform[2];
@@ -33,7 +53,8 @@ namespace NOInfantry.Squads
         private float flashSize;
         private Quaternion flashBore;
 
-        internal WeaponAimPose(GameObject visual, Member member)
+        internal WeaponAimPose(GameObject visual, Member member) : this(visual,member,null) { }
+        internal WeaponAimPose(GameObject visual, Member member, SoldierRigIndex shared)
         {
             root = visual.transform;
             heavyGun=member.Role==Role.MachineGun||member.Role==Role.Sniper;
@@ -42,20 +63,21 @@ namespace NOInfantry.Squads
             if(armoredIbis)
                 ibisWeaponRenderer=visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(renderer=>renderer.sharedMesh!=null&&renderer.sharedMesh.name.EndsWith("_IbisWeapons"));
-            var bones = visual.GetComponentsInChildren<Transform>(true);
-            head = bones.FirstOrDefault(t=>t.name=="Head");
-            face = bones.FirstOrDefault(t=>t.name=="Ibis soldier head");
-            spine=bones.FirstOrDefault(t=>t.name=="Spine");
+            using var owned=shared==null?SoldierRigIndex.Open(visual):null;
+            var bones=shared??owned;
+            head = bones["Head"];
+            face = bones["Ibis soldier head"];
+            spine=bones["Spine"];
             torsoAxes=spine==null?Quaternion.identity:Quaternion.Inverse(spine.rotation)*root.rotation;
-            weapon = bones.FirstOrDefault(t=>t.name=="Weapon");
-            muzzle = bones.FirstOrDefault(t=>t.name=="MuzzleVisual");
-            leftGrip = bones.FirstOrDefault(t=>t.name=="Grip_L");
-            rightGrip = bones.FirstOrDefault(t=>t.name=="Grip_R");
-            sling = bones.FirstOrDefault(t=>t.name=="Sling");
-            magazine = bones.FirstOrDefault(t=>t.name=="Magazine");
-            stock = bones.FirstOrDefault(t=>t.name=="ButtStock");
-            shoulderPocket = bones.FirstOrDefault(t=>t.name=="ShoulderPocket");
-            var boreRear = bones.FirstOrDefault(t=>t.name=="BoreRear");
+            weapon = bones["Weapon"];
+            muzzle = bones["MuzzleVisual"];
+            leftGrip = bones["Grip_L"];
+            rightGrip = bones["Grip_R"];
+            sling = bones["Sling"];
+            magazine = bones["Magazine"];
+            stock = bones["ButtStock"];
+            shoulderPocket = bones["ShoulderPocket"];
+            var boreRear = bones["BoreRear"];
             primaryMuzzle = NativeMuzzle(member.Weapon);
             secondaryMuzzle = NativeMuzzle(member.Secondary);
             if (weapon == null || muzzle == null || leftGrip == null || rightGrip == null) return;
@@ -70,11 +92,10 @@ namespace NOInfantry.Squads
             if(receiver!=null)slideTravel=weapon.InverseTransformVector(-bore.normalized*(heavyGun?.055f:.046f));
             for (int i=0;i<2;i++)
             {
-                string side = i==0 ? "L" : "R";
-                arms[i] = bones.FirstOrDefault(t=>t.name=="Arm_"+side);
-                forearms[i] = bones.FirstOrDefault(t=>t.name=="Forearm_"+side);
+                arms[i] = bones[i==0?"Arm_L":"Arm_R"];
+                forearms[i] = bones[i==0?"Forearm_L":"Forearm_R"];
                 if (arms[i]==null || forearms[i]==null) continue;
-                hands[i] = bones.FirstOrDefault(t=>t.name=="Palm_"+side);
+                hands[i] = bones[i==0?"Palm_L":"Palm_R"];
             }
             if (member.Secondary == null || member.Secondary is DemolitionWeapon) return;
             string launcherName = InfantryProjectiles.IsLightRocket(member.Secondary.info)||LightGuidedLauncher.Is(member.Secondary) ? "LightRPG" :
@@ -335,6 +356,22 @@ namespace NOInfantry.Squads
             // Keep the butt seated even when the support arm is near full reach.
             var pole=root.right*(sign*(index==0?.62f:.78f))-root.up*Mathf.Lerp(1f,index==0?1.66f:1.55f,tuck)-root.forward*.16f;
             RopeGripPose.Solve(arm,forearms[index],hands[index],grip,pole);
+        }
+
+        // Outer cover of the left receiver in FieldHelmetShell, after FitProfile.
+        internal Vector3 HeadsetCup=>face.TransformPoint(new Vector3(-.1235f,.1415f,-.004f));
+
+        internal void Headset(Transform ear,float weight)
+        {
+            if(weight<=0||ear==null||arms[0]==null||forearms[0]==null||hands[0]==null||operatorStowed)return;
+            // The fitted mesh uses a corrected visor frame. The head joint's
+            // axes alone do not follow the ear cup during a sideways glance.
+            var frame=face?face:root;
+            var at=face?HeadsetCup-face.right*.021f-face.up*.013f+face.forward*.018f:
+                ear.position-root.right*.15f+root.up*.094f+root.forward*.015f;
+            RopeGripPose.Solve(arms[0],forearms[0],hands[0],Vector3.Lerp(hands[0].position,at,weight),
+                -root.right*.88f-root.up*1.05f+root.forward*.35f);
+            gloves?.Headset(Quaternion.LookRotation(frame.up,-frame.forward),weight);
         }
 
         internal void Sight(Transform controls,float yaw,float kick)

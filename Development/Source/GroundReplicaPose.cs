@@ -32,6 +32,14 @@ namespace NOInfantry.Squads
         {
             internal Frame From,To;
             internal int LastAnimationFrame=-1;
+            internal bool PendingCorners;
+            internal Vector3[] Bends;
+            internal GlobalPosition Position(int i,float t)
+            {
+                var point=Mix(From.Feet[i],To.Feet[i],t);
+                if(Bends!=null&&t>0f&&t<1f)point+=Bends[i]*ReplicaStreetCorner.Weight(t);
+                return point;
+            }
             internal float Fraction => Mathf.Clamp01((Time.unscaledTime-To.At)/Blend);
         }
         private static readonly Dictionary<uint,Frame> sent=new Dictionary<uint,Frame>();
@@ -172,10 +180,13 @@ namespace NOInfantry.Squads
                     float a=d.Fraction;var prior=d.To;
                     // Interpolate from what was actually displayed, not from the
                     // native proxy's conflicting transform, and snap large resets.
-                    if((prior.Root-f.Root).sqrMagnitude>35f*35f){d.From=f;d.To=f;continue;}
+                    if((prior.Root-f.Root).sqrMagnitude>35f*35f){d.From=f;d.To=f;d.Bends=null;d.PendingCorners=false;continue;}
                     var from=new Frame{Id=f.Id,Root=Mix(d.From.Root,prior.Root,a),Rotation=Quaternion.Slerp(d.From.Rotation,prior.Rotation,a),Feet=new GlobalPosition[f.Feet.Length]};
-                    for(int i=0;i<from.Feet.Length;i++)from.Feet[i]=Mix(d.From.Feet[i],prior.Feet[i],a);
-                    d.From=from;d.To=f;
+                    // A packet may arrive mid-turn. Start at the foot that
+                    // was actually displayed, including its corner offset.
+                    for(int i=0;i<from.Feet.Length;i++)from.Feet[i]=d.Position(i,a);
+                    if(d.Bends!=null)Array.Clear(d.Bends,0,d.Bends.Length);
+                    d.From=from;d.To=f;d.PendingCorners=true;
                 }
                 else
                 {
@@ -197,16 +208,36 @@ namespace NOInfantry.Squads
             var rb=s.Vehicle.rb;
             if(rb!=null){if(!rb.isKinematic){rb.velocity=Vector3.zero;rb.angularVelocity=Vector3.zero;rb.isKinematic=true;}rb.useGravity=false;rb.interpolation=RigidbodyInterpolation.None;rb.position=root;rb.rotation=rot;}
             s.transform.SetPositionAndRotation(root,rot);
+            // Apply runs from more than one update. Resolve geometry once
+            // when the receiving squad is known, never inside the packet parser.
+            if(d.PendingCorners)
+            {
+                d.PendingCorners=false;
+                if(a<1f&&s.Passage==null&&s.ShelterSlots==null&&!s.BikeRiding)
+                {
+                    for(int i=0;i<s.Members.Length;++i)
+                    {
+                        var member=s.Members[i];
+                        if(member==null||!member.Part||member.Part.hitPoints<=0||FieldOperators.Detached(member))continue;
+                        var offset=ReplicaStreetCorner.Find(d.From.Feet[i].ToLocalPosition(),
+                            d.To.Feet[i].ToLocalPosition(),s,i,d.From.Feet,d.To.Feet,d.Bends);
+                        if(offset.sqrMagnitude==0f)continue;
+                        if(d.Bends==null)d.Bends=new Vector3[s.Members.Length];
+                        d.Bends[i]=offset;
+                    }
+                }
+            }
             bool advanceAnimation=d.LastAnimationFrame!=Time.frameCount;d.LastAnimationFrame=Time.frameCount;
             for(int i=0;i<s.Members.Length;i++)
             {
                 var m=s.Members[i];if(m==null||m.Part==null||m.Model==null||m.Model.Dead||m.Part.hitPoints<=0||FieldOperators.Detached(m))continue;
-                var foot=Mix(d.From.Feet[i],d.To.Feet[i],a);var local=foot.ToLocalPosition();
+                var foot=d.Position(i,a);var local=foot.ToLocalPosition();
                 m.Part.transform.position=local;
                 if(s.MemberMotion!=null&&i<s.MemberMotion.Length&&s.MemberMotion[i]!=null)
                 {
                     var state=s.MemberMotion[i];var delta=d.To.Feet[i]-d.From.Feet[i];delta.y=0;
                     state.GlobalWorld=foot;state.PreviousGlobalWorld=foot;state.World=local;
+                    if(d.Bends!=null)delta+=d.Bends[i]*(4f-8f*a);
                     state.Speed=a<1f?Mathf.Clamp(delta.magnitude/Blend,0f,8f):0f;
                     if(advanceAnimation){state.PreviousPhase=state.Phase;state.Phase+=state.Speed*3.8f*Time.deltaTime;}
                 }

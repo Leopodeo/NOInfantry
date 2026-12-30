@@ -45,6 +45,24 @@ namespace NOInfantry.Squads
             }
             return false;
         }
+        private bool directed;
+        private GlobalPosition lastOrder;
+        internal void Command(bool ordered,Vector3 target)
+        {
+            if(ordered==directed&&(!ordered||(target.ToGlobalPosition()-lastOrder).sqrMagnitude<6.25f))return;
+            Cancel();
+            directed=ordered;
+            lastOrder=target.ToGlobalPosition();
+            retry=0;
+        }
+        internal void Seed(Vector3 at)
+        {
+            Cancel();
+            foot=at.ToGlobalPosition();
+            placed=true;
+            refresh=retry=0;
+            failures=0;
+        }
         internal void Cancel()
         {
             if(path!=null)path.Cancelled=true;

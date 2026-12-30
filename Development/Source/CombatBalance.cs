@@ -13,12 +13,14 @@ namespace NOInfantry.Squads
     // settings change, and never modify native aircraft/vehicle definitions.
     internal static class CombatBalance
     {
-        internal static readonly int[] Prices={150000,400000,100000,275000,250000,450000,500000,600000,850000,300000,1050000,550000,350000,1000000,200000,650000,450000,350000,250000,850000,750000,650000,15000,560000,320000,340000};
-        internal static readonly int[] Draft051Prices={14000,42000,10000,28000,24000,48000,52000,60000,88000,32000,110000,58000,38000,105000,26000,650000,450000,350000,250000,850000,750000,650000,15000,68000,36000,34000};
+        internal static readonly int[] Prices={150000,400000,100000,275000,250000,450000,500000,600000,850000,300000,1050000,550000,350000,1000000,200000,650000,450000,350000,250000,850000,750000,650000,15000,560000,320000,340000,32000,64000,82000,192000,75000,245000,205000,185000,55000,59000,68000,340000};
+        internal static readonly int[] Draft051Prices={14000,42000,10000,28000,24000,48000,52000,60000,88000,32000,110000,58000,38000,105000,26000,650000,450000,350000,250000,850000,750000,650000,15000,68000,36000,34000,4000,8000,14000,23000,12000,27000,24000,30000,6500,8500,8700,52000};
         internal static string LastPresetBackup;
         internal static bool Agreed=>Enabled&&Plugin.BalanceRevision.Value>=2;
         internal static bool HasSettings(string text)=>!string.IsNullOrEmpty(text)&&Regex.IsMatch(text,@"(?m)^[ \t]*[A-Za-z0-9_][A-Za-z0-9_ .-]*[ \t]*=");
         internal static bool Enabled=>Plugin.RecommendedBalance!=null&&Plugin.RecommendedBalance.Value;
+        internal static int SupportRounds(TeamSpec spec)=>SupportTeams.Cannon(spec)?25:
+            spec.Key=="MORTAR"?Plugin.AirborneMortarRounds.Value:Plugin.MortarRounds.Value;
         internal static bool PreserveExisting(string text)
             =>!string.IsNullOrEmpty(text)&&!Regex.IsMatch(text,@"(?m)^\s*RecommendedCombatBalance\s*=")&&
               Regex.IsMatch(text,@"(?m)^[ \t]*[A-Za-z0-9_][A-Za-z0-9_ .-]*[ \t]*=");
@@ -72,9 +74,9 @@ namespace NOInfantry.Squads
                 {
                     var info=gun.info;string name=info.shortName;
                     if(AirDefense.HasCannon(squad.Spec,member.Role))GunBudget(gun,50,4);
-                    else if(member.Role==Role.Mortar)GunBudget(gun,1,SupportTeams.Cannon(squad.Spec)?25:squad.Spec.Key=="MORTAR"?Plugin.AirborneMortarRounds.Value:Plugin.MortarRounds.Value);
-                    else if(PrecisionWeapons.Heavy(member))
-                    {GunBudget(gun,5,Plugin.HeavySniperMagazines.Value);if(!Agreed)info.costPerRound=Economy.Dollars(12);}
+                    else if(member.Role==Role.Mortar)GunBudget(gun,1,SupportRounds(squad.Spec));
+                    else if(PrecisionWeapons.Twenty(squad.Spec.Key)&&member.Role==Role.Sniper)
+                    {GunBudget(gun,3,Plugin.HeavySniperMagazines.Value);info.costPerRound=Economy.Dollars(70);}
                     else if(name=="7.62 DMR")
                     {GunBudget(gun,20,airborne?Plugin.ParaCarbineMagazines.Value:Plugin.MarksmanMagazines.Value);if(Agreed&&!airborne){var req=info.targetRequirements;req.maxRange=Plugin.MarksmanRange.Value;info.targetRequirements=req;}}
                     else if(name=="5.56 LMG")

@@ -13,6 +13,7 @@ namespace NOInfantry.Squads
         private const int QueriesPerFrame=32;
         private static readonly Collider[] nearby=new Collider[32];
         private static int frame=-1,queries;
+        private static readonly Squad[] affected=new Squad[nearby.Length];
         private static readonly MethodInfo trace=AccessTools.Method(AccessTools.Inner(typeof(BulletSim),"Bullet"),"TrajectoryTrace");
         private static readonly MethodInfo linecast=AccessTools.Method(typeof(Physics),nameof(Physics.Linecast),
             new[]{typeof(Vector3),typeof(Vector3),typeof(RaycastHit).MakeByRefType(),typeof(int)});
@@ -56,14 +57,15 @@ namespace NOInfantry.Squads
             queries++;
 
             Vector3 position=hit.point;
-            var directHit=hit.collider.GetComponent<UnitPart>()?.parentUnit;
+            var directHit=hit.collider.GetComponentInParent<UnitPart>()?.parentUnit;
+            int teams=0;
             int count=Physics.OverlapSphereNonAlloc(position,Radius,nearby,PhysicsLayers.DefaultMask,QueryTriggerInteraction.Ignore);
             for(int i=0;i<count;i++)
             {
                 var collider=nearby[i];
                 if(collider==hit.collider||!collider.TryGetComponent<UnitPart>(out var part))continue;
                 var unit=part.parentUnit;
-                if(unit==null||unit==directHit||unit.HQ.Value==null||unit.HQ.Value==hostile||
+                if(unit==null||unit.HQ.Value==null||unit.HQ.Value==hostile||
                    unit.disabled||!Catalog.Is(unit.definition))continue;
                 var squad=unit.GetComponent<Squad>();
                 if(squad==null||!squad.Server||squad.Mode!=SquadMode.Ground||Time.time<squad.SafeDropUntil)continue;
@@ -73,8 +75,17 @@ namespace NOInfantry.Squads
                 var start=position+hit.normal*.05f;
                 if(Physics.Linecast(start,collider.bounds.center,out var obstruction,WalkSurface.Mask,QueryTriggerInteraction.Ignore)&&
                    WalkSurface.Owner(obstruction.collider)!=unit)continue;
+                member.Street.Notice(member,position,false);
+                // One impact cannot count as a burst merely because four
+                // soldiers are close together. Direct damage uses Hit instead.
+                if(unit==directHit)continue;
+                bool counted=false;
+                for(int k=0;k<teams;k++)if(affected[k]==squad){counted=true;break;}
+                if(counted)continue;
+                affected[teams++]=squad;
                 squad.Combat.NearImpact(squad);
             }
+            if(teams>0)System.Array.Clear(affected,0,teams);
         }
     }
 }

@@ -151,7 +151,7 @@ namespace NOInfantry.Squads
             assess.Invoke(marksman.Turret,priority);
             Check(marksman.Turret.GetTarget()==opponent.Vehicle&&(float)priority[1]>0f,
                 "native selection did not commit the reported infantry target for the sniper.");
-            Check(station.WeaponInfo.shortName==".50","fixture did not use the heavy sniper rifle.");
+            Check(PrecisionWeapons.Heavy(marksman)&&station.WeaponInfo.shortName=="20 mm AMR","fixture did not use the 20 mm sniper rifle.");
             Record("PASS: the native sniper turret selected reported infantry and ignored the unreported squad.");
             UnityEngine.Object.Destroy(cover);
         }

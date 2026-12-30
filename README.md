@@ -1,12 +1,12 @@
 # NOInfantry
 
-**Nuclear Option 0.35.4 · Early Access · 0.9.24**
+**Nuclear Option 0.35.4 · Early Access · 0.9.31**
 
 Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.24 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.31 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
-Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.1. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
+Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.2. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
 
 > **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
 
@@ -63,9 +63,13 @@ The Wild Vepr, Vandal, P220 Primrose and MC-260 Chimera are supported through se
 | --- | --- |
 | ![Mercator loadout interface with 120 passenger spaces](images/mercator-loadout.jpg) | ![Engineer squad and field construction](images/construction.jpg) |
 
-### Flight deck crews
+### Flight deck and airfield crews
 
-Annex and Hyperion carriers, Cursor landing ships, Dynamo destroyers and Argus frigates have animated deck crews. Look for directors signalling with batons, refueling and rearming carts, and watchstanders on observation platforms. Crew and equipment clear visually when aircraft come close. They are decorative and the game still handles servicing.
+On Annex and Hyperion, watch the director’s illuminated batons as you line up. Crossed batons mean hold. When the lane is clear and the aircraft is ready, the director gives a single launch signal. An obstructed recovery lane can trigger a wave-off. Helicopter crews give separate alignment, hover, descent and lift-off cues, including on Shard’s stern pad. The pilot controls the aircraft.
+
+Look for fuel hoses, moving ammunition loaders, wheel chocks and maintenance inspections. Crews react to rotor wash, jet blast and emergencies. Cursor has a work group beside the lift. Annex, Argus and Hyperion have balcony lookouts, and Surf has two crew below the AA mount.
+
+Airfield teams work around hangars, shelters and depots. Custom aircraft spawn points can also get a team when space permits. Adjacent stands reserve space for staff and equipment. All personnel and equipment are visual only and servicing follows the game’s normal rules.
 
 ### Built-in missions
 
@@ -173,6 +177,14 @@ To use the map tab, select the unit first, then choose the corresponding control
 
 The INF tab, F6 and F7 work with the same game state. You can load squads in the cargo picker, deploy from F6, use the native map INF tab to manage them, and find the same squad in F7. It is not necessary to use all three screens every time. F6 is best for quick transport actions, F7 for a separate larger command workspace, and INF for working from the base game's map.
 
+### Automatic door gunners
+
+Lower the gear near reported enemies with infantry aboard. A hit or missile warning can also ready the cabin. Passengers need a valid hostile contact and a clear shot through an open exit. Raise the gear to end automatic duty. The host can adjust **F1 → NO Infantry → Transport → Automatic door gunners** and the **Door gunner alert range** (800 m by default).
+
+The Ibis and Tarantula can use one gunner on each side and two on the ramp. The Wild Vepr uses the port hatch and the Vandal uses separate passenger bays. Cargo can block a station. Boarding, deployment, rescue transfers and occupied compatible VCS stations take priority.
+
+Passengers spend their own ammunition. They use primary guns and can fire unguided RPGs at vehicles. Guided missiles, grenades and crew-served weapons stay stowed.
+
 ### Airborne deployment and landing zones (LZs)
 
 Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Soldiers push off from the aircraft, ease into freefall and reach for the controls as the parachute lines extend and the canopy inflates. Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
@@ -193,8 +205,8 @@ Infantry observers have twice their usual optical range against exposed enemy in
 
 | Squad | Default optical signature | While firing |
 | --- | ---: | --- |
-| Regular squads, including recon, snipers and airborne teams | 3,500 m | +2,000 m |
-| Special Forces and Field Spotters | 2,625 m | No increase |
+| Regular squads, including recon, snipers and airborne teams | 1,200 m | 2,000 m total |
+| Special Forces and Field Spotters | 400 m | 900 m total |
 
 These values describe how visible a squad is. Actual detection depends on line of sight, magnification and the observer's sensors. **F1 → Visibility** controls the infantry spotting multiplier, the Special Forces visibility factor and the Field Spotter radius.
 
@@ -208,9 +220,23 @@ A **Field Spotter Team** consists of a scout and a rifleman. Deploy the team whe
 | Mortars and howitzers | Slight accuracy penalty unless a friendly laser marks the target | Normal accuracy |
 | Stock artillery and MLRS | Standard game rules | Can use the team's laser designation under the game's targeting rules |
 
-Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode the gun can choose missiles against vehicles from 600 m, or closer if it runs out of shells. Both weapons share a loading delay.
+Ground mortar teams carry **18 shells** by default. Airborne mortar teams carry **20**. Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode the gun can choose missiles against vehicles from 600 m, or closer if it runs out of shells. Both weapons share a loading delay.
 
 **If a 120 mm mission is unavailable**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock indirect fire for the 120 mm.
+
+### Streets, cover and buildings
+
+Give the squad a move order as usual. Individual soldiers can pass on different sides of a wreck, take turns in narrow gaps and spread back into formation when space opens. A blocked order can stay pending while they check for another route. **Hold Position** stops the group, including anyone catching up.
+
+With automatic shelter enabled, soldiers can occupy a building while others take cover outside. Solid buildings use assigned interior positions. A soldier may cross a clear section of wall during entry or exit. If the way out is blocked, the group can try another opening while retaining its orders.
+
+While the building stands, the percentage of its full health lost in a hit sets each occupant’s injury chance and damage. A 10% loss gives each occupant a 10% chance of losing 10 HP. Injury is capped at 75 HP per hit. Collapse deals 75–150 damage to each soldier still inside. Survivors keep their squad. Direct hits and explosions can cause additional damage.
+
+### Ground drone launchers
+
+The **Recon Drone Team** carries one drone and a folding rail. Stop the six scouts on open ground and allow time for setup. **Hold Fire** prevents launch. The team can investigate lost contacts between 3 and 15 km away.
+
+Mission creators can also choose **MSV Drone Launcher** variants. Strike and Recon each carry five drones of their respective type. Mixed carries three strike and two reconnaissance drones. The vehicle must stop to launch.
 
 ### Ground vehicles, engineers, logistics and rescue
 
@@ -239,7 +265,7 @@ If your mission uses NO Editor Tools or custom audio, declare the matching requi
 
 Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 481 calls and reactions, including exits, landings, contact, injuries and rescues. The sound bank also includes 127 effects. With Configuration Manager installed, use **F1 → Audio** to balance voices, fabric, footsteps, equipment, gunfire and reflections.
 
-Walking animations remain visible out to **5 km** by default. Distant soldiers use simpler movement, firing and reload animations. Zooming in restores detailed hand placement, recoil and footwork. You can shorten the walking animation distance in F1 for large missions.
+**F1 → Visuals → Native Ibis heads** changes the head model for newly created soldiers. Walking animations remain visible out to **5 km** by default. Distant soldiers use simpler movement, firing and reload animations. Zooming in restores detailed hand placement, recoil and footwork. You can shorten the walking animation distance in F1 for large missions.
 
 ### Multiplayer
 
@@ -252,14 +278,14 @@ Use matching game and mod versions across the session. The host sets passenger l
 
 ## Source code
 
-The supplied 0.9.24 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
+The supplied 0.9.31 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
 
 ## Installation
 
-**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.1 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
+**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.2 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.24 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.24/NOInfantry-0.9.24-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.31 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.

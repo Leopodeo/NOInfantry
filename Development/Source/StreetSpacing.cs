@@ -22,32 +22,47 @@ namespace NOInfantry.Squads
         private static Vector3 origin;
         private static long Key(int x,int z)=>((long)x<<32)|(uint)z;
         private static int Bin(float v)=>Mathf.FloorToInt(v/Cell);
+        internal static void Reset()
+        {
+            buckets.Clear();
+            if(used>0)System.Array.Clear(walkers,0,used);
+            used=0;stamp=-1;frame=-1;
+        }
+
+        // Several mission spawns can finish in one physics tick. If a
+        // neighbouring team already asked for a grid, publish each newly
+        // initialized roster immediately. Avoid rebuilding all squads per spawn.
+        internal static void Seeded(Squad group)
+        {
+            if(stamp==Time.fixedTime&&frame==Time.frameCount)Index(group);
+        }
+
         private static void Grid()
         {
             if(stamp==Time.fixedTime&&frame==Time.frameCount)return;
+            Reset();
             stamp=Time.fixedTime;frame=Time.frameCount;
-            buckets.Clear();
-            if(used>0)System.Array.Clear(walkers,0,used);
-            used=0;
             origin=Vector3.zero.ToGlobalPosition().AsVector3();
-            foreach(var group in Squad.Live)
+            foreach(var group in Squad.Live)Index(group);
+        }
+
+        private static void Index(Squad group)
+        {
+            if(group==null||!group.Initialized||group.Mode!=SquadMode.Ground||group.Vehicle==null||
+                group.Vehicle.disabled||group.MemberMotion==null||group.BikeRiding)return;
+            for(int i=0;i<group.MemberMotion.Length;i++)
             {
-                if(group==null||!group.Initialized||group.Mode!=SquadMode.Ground||group.Vehicle==null||
-                    group.Vehicle.disabled||group.MemberMotion==null||group.BikeRiding)continue;
-                for(int i=0;i<group.MemberMotion.Length;i++)
-                {
-                    var m=group.MemberMotion[i];
-                    if(m==null||!m.Ready||UrbanShelter.Inside(group,i))continue;
-                    var soldier=group.Members[i];
-                    if(soldier==null||soldier.Part==null||soldier.Part.hitPoints<=0||
-                        soldier.Model.Dead||FieldOperators.Detached(soldier))continue;
-                    var at=m.GlobalWorld.AsVector3()-origin;
-                    long key=Key(Bin(at.x),Bin(at.z));
-                    buckets.TryGetValue(key,out int head);
-                    if(used==walkers.Length)System.Array.Resize(ref walkers,used*2);
-                    walkers[used++]=new Walker{Owner=group,Motion=m,Next=head};
-                    buckets[key]=used;
-                }
+                var m=group.MemberMotion[i];
+                if(m==null||!m.Ready||UrbanShelter.Inside(group,i))continue;
+                var soldier=group.Members[i];
+                if(soldier==null||soldier.Part==null||soldier.Part.hitPoints<=0||
+                    soldier.Model.Dead||FieldOperators.Detached(soldier))continue;
+                var at=m.GlobalWorld.AsVector3()-origin;
+                long key=Key(Bin(at.x),Bin(at.z));
+                buckets.TryGetValue(key,out int head);
+                if(used==walkers.Length)System.Array.Resize(ref walkers,used*2);
+                walkers[used++]=new Walker{Owner=group,Motion=m,Next=head};
+                buckets[key]=used;
             }
         }
 
@@ -123,6 +138,8 @@ namespace NOInfantry.Squads
             var forward=diff/length;
             var right=Vector3.Cross(Vector3.up,forward);
             float best=2.2f,dodge=0f;
+            float closest=.56f*.56f;
+            Vector3 shoulder=default;
             for(int j=0;j<motion.OtherCount;j++)
             {
                 var d=motion.OtherFeet[j]-start;
@@ -142,6 +159,8 @@ namespace NOInfantry.Squads
                         FieldOperators.Detached(squad.Members[j]))continue;
                     var d=peer.GlobalWorld.ToLocalPosition()-start;
                     if(Mathf.Abs(d.y)>.80f)continue;
+                    d.y=0f;
+                    if(d.sqrMagnitude<closest){closest=d.sqrMagnitude;shoulder=d;}
                     float z=Vector3.Dot(d,forward);
                     if(z<.02f||z>best||z>length+.16f)continue;
                     float x=Vector3.Dot(d,right);
@@ -149,8 +168,18 @@ namespace NOInfantry.Squads
                     best=z;dodge=x>.10f?-.63f+x:.63f+x;
                 }
             }
-            if(dodge==0f)return diff;
-            var arc=(forward*Mathf.Max(.20f,best*.63f)+right*dodge).normalized;
+            if(dodge==0f&&shoulder.sqrMagnitude<.001f)return diff;
+            var arc=dodge==0f?forward:(forward*Mathf.Max(.20f,best*.63f)+right*dodge).normalized;
+            // At a building entrance the dodge around the next row may
+            // turn back into a neighbour's shoulder. Slide along that
+            // shoulder rather than taking repeated blocked start/stop steps.
+            // A head-on encounter still needs the ordinary passing arc.
+            if(shoulder.sqrMagnitude>.001f)
+            {
+                float press=Vector3.Dot(arc,shoulder);
+                if(press>0f&&press*press<closest*.84f)
+                    arc=(arc-shoulder*(press/closest)).normalized;
+            }
             var step=start+arc*Mathf.Min(.65f,length);
             if(!WalkSurface.Step(start,step,squad.Vehicle,null,0f,out _))return diff;
             return arc*length;

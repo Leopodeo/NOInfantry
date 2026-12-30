@@ -55,6 +55,7 @@ namespace NOInfantry.Squads
             File.WriteAllText(report, "Automatic shelter on stock city scenery.\n");
             int standard = Array.FindIndex(Catalog.Specs, spec => spec.Key == "STANDARD_SQUAD");
             var street = FindStreet(Catalog.Specs[standard].Members.Length);
+            var back=street.ToGlobalPosition();
             var squad = IndirectChecks068.Spawn(standard, street, own);
             var id = squad.Vehicle.persistentID;
             squad.HoldFire = false;
@@ -62,7 +63,7 @@ namespace NOInfantry.Squads
             await WaitFor(() => squad.ShelterSlots != null, "stationary infantry did not enter stock city scenery");
             var building = squad.ShelterBuilding;
 
-            Check(UrbanShelter.IsCityBuilding(building) && squad.AliveCount == 8 &&
+            Check(UrbanShelter.IsCityBuilding(building) && squad.AliveCount == 8 && squad.ShelterInsideMask==255 &&
                 SquadCommandUI.NavigationStatus(squad).Contains("Inside city building") &&
                 squad.Members.Select((m, i) => Vector3.Distance(m.Part.transform.localPosition, squad.ShelterSlots[i])).All(d => d < .1f) &&
                 !squad.CanFire(squad.Members[0].Weapon),
@@ -80,6 +81,18 @@ namespace NOInfantry.Squads
                     "the squad codec lost a shelter position");
             }
             File.AppendAllText(report, $"PASS: eight stationary members occupied {building.name} autonomously, and the squad codec and F7 status carry the shelter pose.\n");
+
+            UrbanLossChecks.Curve(report);
+            if(Environment.GetCommandLineArgs().Contains("--infantry-loss-wipe"))
+            {
+                await UrbanLossChecks.Wounded(squad,report);
+                return;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--infantry-loss-crossing"))
+            {
+                await UrbanLossChecks.Crossing(squad,report);
+                return;
+            }
 
             var damageMember = squad.Members.Last();
             float inside = Damage(damageMember);
@@ -101,9 +114,37 @@ namespace NOInfantry.Squads
 
             Check(UrbanShelter.TryFind(street, squad.Members.Length, out var vacant, out _) && vacant == building,
                 "the original facade did not become available after exit");
+            // The first building was reserved when the second squad searched.
+            // If it already chose another street, measure the walk separately
+            // from the original twelve-second entrance check. A stuck walk,
+            // order loss or wall crossing is still a failure.
+            if(second.Combat.WalkingToCover)
+            {
+                var goal=second.Destination;
+                float initial=ParaFlight.Horizontal(goal-second.transform.position.ToGlobalPosition()).magnitude;
+                float best=initial,progress=Time.time,started=Time.time;
+                while(second.Combat.WalkingToCover)
+                {
+                    float left=ParaFlight.Horizontal(goal-second.transform.position.ToGlobalPosition()).magnitude;
+                    if(left<best-.25f){progress=Time.time;best=left;}
+                    Check(Time.time-progress<4f&&Time.time-started<5f+2f*initial/Mathf.Max(1f,Motorbikes.Speed(second)),
+                        $"No progress to the second facade, {left:F2} m remaining");
+                    await UniTask.Yield();
+                }
+                Check(ParaFlight.Horizontal(goal-second.transform.position.ToGlobalPosition()).magnitude<1.6f,
+                    "The second squad abandoned its chosen approach");
+                File.AppendAllText(report,$"PASS: the second squad finished a separate {initial:F1} m approach in {Time.time-started:F2} s.\n");
+            }
+            float approachStart=Time.time;
             await WaitFor(CityCombatChecks044.Monitor(second,"second",() => second.ShelterBuilding != null), "the second squad could not enter an available building");
-            AccessTools.Method(typeof(MapBuilding), "Destruct").Invoke(second.ShelterBuilding, null);
-            await WaitFor(() => second.ShelterSlots == null, "destroyed city scenery retained the occupants");
+            int entrants=Enumerable.Range(0,second.Members.Length).Count(i=>UrbanShelter.Inside(second,i));
+            Check(entrants>0&&second.Vehicle!=null&&second.AliveCount==8,"No living occupants on the second approach");
+            File.AppendAllText(report,$"PASS: {entrants}/8 now inside {second.ShelterBuilding.name} after {Time.time-approachStart:F2} s at the entrance.\n");
+            await UrbanLossChecks.Collapse(second,report,true);
+            await UniTask.Delay(120);
+            Check(GroundMovement.SetDestination(second,back,true),"Couldn't issue move after destruction");
+            await WalkerMissionChecks.ConfirmEvacuation(second,back,null,null);
+            File.AppendAllText(report,$"PASS: all {second.AliveCount} survivors returned to the street after their shelter was destroyed.\n");
 
             var highGround = new Vector3(300f, 6000.1f, 300f);
             var industrial = IndirectChecks068.Spawn(standard, highGround, own);
@@ -126,12 +167,15 @@ namespace NOInfantry.Squads
 
         private static Unit windowShooter;
         private static Vector3 windowMuzzle;
+        private static Transform observedBarrel;
         private static int windowShots;
         private static bool wrongOrigin;
 
         private static void ObserveBullet(BulletSim __instance, Transform __0)
         {
-            if (F.Get<Unit>(__instance, "owner") != windowShooter) return;
+            // A second soldier can legitimately use a different aperture in the
+            // same tick. Validate the selected barrel against its own room.
+            if (__0 != observedBarrel || F.Get<Unit>(__instance, "owner") != windowShooter) return;
             windowShots++;
             wrongOrigin |= Vector3.Distance(__0.position, windowMuzzle) > .08f;
         }
@@ -140,12 +184,20 @@ namespace NOInfantry.Squads
         {
             var windows = squad.ShelterWindows;
             Check(windows != null, "occupied stock facade has no validated firing window");
-            int index = Enumerable.Range(0, 3).First(windows.HasWindow);
+            var occupants=Enumerable.Range(0,squad.Members.Length).Where(i=>UrbanShelter.Inside(squad,i)).ToArray();
+            Check(occupants.Select(windows.RoomFor).Distinct().Count()==occupants.Length,
+                "Two occupants share one room");
+            int index=occupants.First(i=>windows.RoomFor(i)<3&&windows.HasWindow(i)&&
+                squad.Members[i].Weapon is Gun held&&held.info.blastDamage==0f);
             var member = squad.Members[index];
             var gun = (Gun)member.Weapon;
             var station = F.Get<WeaponStation[]>(member.Turret, "weaponStations")[0];
             var origin = windows.Muzzle(squad, index);
             var outward = squad.transform.TransformDirection(windows.Line.Outward);
+            var expected=squad.transform.TransformPoint(windows.Line.Window(windows.RoomFor(index),squad.Members.Length));
+            Check(Vector3.Distance(origin,expected+outward*.22f)<.035f,
+                "The entry aperture drifted away from the occupied wall.");
+            File.AppendAllText(report,$"PASS: {occupants.Length} unique rooms. Checked front aperture {windows.RoomFor(index)} on the actual facade.\n");
             Vector3 at = default;
             bool found = false;
             for (int distance = 10; distance <= 44 && !found; distance += 4)
@@ -176,6 +228,8 @@ namespace NOInfantry.Squads
 
             windowShooter = squad.Vehicle;
             windowMuzzle = origin;
+            observedBarrel = F.Get<Transform[]>(gun,"muzzles")[0];
+            Check(observedBarrel!=null,"missing native rifle barrel");
             windowShots = 0;
             wrongOrigin = false;
             var patch = new Harmony("NOInfantry.WindowFixture");
@@ -214,6 +268,7 @@ namespace NOInfantry.Squads
                 squad.HoldFire = true;
                 CombatSafety.ReleaseTrigger(gun);
                 windowShooter = null;
+                observedBarrel = null;
                 patch.UnpatchSelf();
                 if (blocker != null) Object.Destroy(blocker);
             }

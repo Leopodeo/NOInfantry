@@ -9,6 +9,61 @@ namespace NOInfantry.Squads
         // distance. Only contacts already available to this faction count.
         internal static float BrakingRoom(float speed) => Mathf.Max(280f, speed*1.35f+speed*speed/9f);
 
+        // Native Hover closes each horizontal axis at 1.5 * sqrt(remaining).
+        // Time to go therefore scales with sqrt(range). A diagonal is slightly
+        // faster than an axial arrival. Blend into and out of a 3 m/s glide.
+        private const float ArrivalEase=5.5f;
+        private static float DescentSeconds(float cruise,float end)=>
+            Mathf.Max(27f,(cruise-end)/3f+ArrivalEase);
+
+        internal static float ArrivalRange(float cruise,float end,float aboveSite)
+        {
+            float seconds=DescentSeconds(Mathf.Max(cruise,aboveSite),end);
+            // Give fast diagonal arrivals time to settle. Very high arrivals
+            // still use native forward terrain following before the final leg.
+            return Mathf.Min(1800f,.80f*seconds*seconds);
+        }
+
+        internal static float ArrivalClearance(float distance,float speed,float cruise,float end)
+        {
+            float span=DescentSeconds(cruise,end);
+            float t=Mathf.Min(span,1.21f*Mathf.Sqrt(distance));
+            float remaining=span-t;
+            float area=t<ArrivalEase?t*t/(2f*ArrivalEase):
+                remaining<ArrivalEase?span-ArrivalEase-remaining*remaining/(2f*ArrivalEase):t-ArrivalEase*.5f;
+            float path=Mathf.Lerp(end,cruise,area/(span-ArrivalEase));
+            // Crossing the mark at speed is an overflight. Preserve the 22 m
+            // buffer until both the range and the actual stopping error fall.
+            float guard=Mathf.Max(Mathf.InverseLerp(6f,85f,distance),Mathf.InverseLerp(3.2f,15f,speed));
+            guard=Mathf.Max(guard,Mathf.InverseLerp(9f,81f,speed*speed-6f*distance));
+            return Mathf.Max(path,Mathf.Lerp(end,Mathf.Max(22f,end),guard));
+        }
+
+        // If a ridge, diversion or high entry delays descent, shorten the
+        // horizontal stride. A floor on closing speed carries us off a shelf
+        // above a lower LZ. Keep the assigned site unchanged throughout.
+        internal static float ArrivalSpeed(float distance,float heightToLose,float excess,float ground)
+        {
+            float seconds=Mathf.Max(0f,heightToLose)/3.2f+2f*Mathf.InverseLerp(0f,14f,heightToLose);
+            // Nominal square-root deceleration starts at twice the average
+            // closing speed. Late, high arrivals need a steadier, slower leg.
+            float late=Mathf.InverseLerp(6f,30f,excess)*(1f-Mathf.InverseLerp(180f,750f,distance));
+            float pace=Mathf.Lerp(2f,1.08f,late)*distance/Mathf.Max(1f,seconds);
+            float shelf=Mathf.Min(4f,distance*.4f)*Mathf.InverseLerp(5f,35f,ground);
+            return Mathf.Max(shelf,pace);
+        }
+
+        // Hover adds (aim - previousAim)/dt to its square-root velocity.
+        // Solve that equation for the next aim instead of dragging a waypoint
+        // behind the aircraft, which would introduce an unintended velocity.
+        internal static float ArrivalOffset(float delta,float offset,float desired,float dt)
+        {
+            float q=delta+offset+desired*dt;
+            float half=.75f*dt;
+            float root=Mathf.Sqrt(Mathf.Abs(q)+half*half)-half;
+            return Mathf.Sign(q)*root*root-delta;
+        }
+
         // Only down-weight exposure when solid terrain or scenery really
         // crosses the line to a reported gun. Keep a margin at both ends.
         private static float VisibleRisk(Vector3 point,System.Collections.Generic.List<AIInsertionRelease.Defense> threats)

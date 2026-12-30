@@ -24,7 +24,7 @@ namespace NOInfantry.Squads
             // Append only: preserving indices 0-7 keeps existing saved mission unit identifiers stable.
             // Rescue uses the shared native pilot escort/cargo workflow.
             new TeamSpec("CSAR_SF", "Special Forces Squad", "Eight-person search-and-rescue team with reconnaissance, rifles, HEDP grenades, demolition charges, heavy machine gun, AT-145 and marksman. Use the pickup command to rescue friendly ejected pilots and return them to a friendly base.", Role.Recon, Role.Recon, Role.Grenadier, Role.Rifle, Role.Demolition, Role.MachineGun, Role.GuidedAntiTank, Role.Sniper),
-            new TeamSpec("SNIPER_TEAM", "Heavy Sniper Team", "Two soldiers with a low-rate .50 precision rifle shooter and a rifle-equipped spotter. Primary precision rifle and spotting equipment; no universal RPG loadout.",Role.Sniper,Role.Recon),
+            new TeamSpec("SNIPER_TEAM", "Heavy Sniper Team", "A 20 mm anti-materiel rifle with three-round magazines and a rifle-equipped spotter. Primary precision rifle and spotting equipment.",Role.Sniper,Role.Recon),
             new TeamSpec("PARATROOPER", "Paratrooper Infantry Squad", "Ten HALO/HAHO paratroopers with four 7.62 DMRs and specialist primary carbines, two compact guided AT launchers, two light machine guns, MANPADS, HEDP grenades, a light RPG and demolition charges.",Role.Rifle,Role.Rifle,Role.Rifle,Role.Rifle,Role.LightMachineGun,Role.LightMachineGun,Role.Manpads,Role.Grenadier,Role.AntiTank,Role.Demolition),
             new TeamSpec("PARA_AA", "Paratrooper AA Team", "Five-person airborne AA support preset with a deployable 23 mm cannon and a MANPADS operator. Select before deployment instead of the mortar team.",Role.MachineGun,Role.Manpads,Role.Rifle,Role.Rifle,Role.Recon),
             new TeamSpec("GROUND_MORTAR", "Mortar Team", "Four soldiers: mortar gunner, spotter, rifleman and MANPADS operator. Sets up when stationary and holds position by default.",Role.Mortar,Role.Recon,Role.Rifle,Role.Manpads),
@@ -41,7 +41,20 @@ namespace NOInfantry.Squads
             new TeamSpec("CREWMEN", "Crewman Team", "Three inexpensive trained operators. Each can independently operate a friendly emplacement with faster traverse, acquisition and reload than ordinary infantry.",Role.Rifle,Role.Rifle,Role.Rifle),
             new TeamSpec(GroundTransportEditor.MechanizedSquad, "Mechanized Infantry Squad", "Nine soldiers for APCs: four riflemen, two machine gunners, HEDP grenadier, RPG specialist and AT-145 operator.", Role.Rifle,Role.MachineGun,Role.Rifle,Role.Rifle,Role.MachineGun,Role.Rifle,Role.Grenadier,Role.AntiTank,Role.GuidedAntiTank),
             new TeamSpec(GroundTransportEditor.MechanizedTeam, "Mechanized Infantry Team", "Six soldiers for IFVs: three riflemen, machine gunner, HEDP grenadier and RPG specialist.", Role.Rifle,Role.MachineGun,Role.Rifle,Role.Rifle,Role.Grenadier,Role.AntiTank),
-            new TeamSpec("FIELD_SPOTTER", "Field Spotter Team", "Two low-profile observers. Automatically designates visible enemy units for the faction. Enables indirect 120 mm fire on observed targets and points.",Role.Recon,Role.Rifle)
+            new TeamSpec("FIELD_SPOTTER", "Field Spotter Team", "Two low-profile observers. Automatically designates visible enemy units for the faction. Enables indirect 120 mm fire on observed targets and points.",Role.Recon,Role.Rifle),
+            // Single operators have their own native prefabs on all peers. No hidden or killed squad members.
+            new TeamSpec("SOLO_RIFLE","Solo Rifleman","One rifleman.",Role.Rifle),
+            new TeamSpec("SOLO_MACHINEGUN","Solo Gunner","One machine gunner.",Role.MachineGun),
+            new TeamSpec("SOLO_ANTITANK","Solo RPG","One anti-tank operator.",Role.AntiTank),
+            new TeamSpec("SOLO_MANPADS","Solo Air Defence","One MANPADS operator.",Role.Manpads),
+            new TeamSpec("SOLO_RECON","Solo Scout","One reconnaissance soldier.",Role.Recon),
+            new TeamSpec("SOLO_MORTAR","Solo Mortar","One mortar operator.",Role.Mortar),
+            new TeamSpec("SOLO_SNIPER","Solo Sniper","One 20 mm precision rifle operator.",Role.Sniper),
+            new TeamSpec("SOLO_GUIDEDANTITANK","Solo Guided AT","One missile operator.",Role.GuidedAntiTank),
+            new TeamSpec("SOLO_LIGHTMACHINEGUN","Solo Automatic Rifle","One automatic rifleman.",Role.LightMachineGun),
+            new TeamSpec("SOLO_GRENADIER","Solo Grenadier","One grenadier.",Role.Grenadier),
+            new TeamSpec("SOLO_DEMOLITION","Solo Demolition","One demolition specialist.",Role.Demolition),
+            new TeamSpec(GroundDroneLauncher.TeamKey,"Recon Drone Team","Six scouts carry one drone and a folding rail. Stop on open ground to investigate lost contacts within 15 km. Hold fire prevents launch.",Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon)
         };
         internal static readonly List<VehicleDefinition> Definitions = new List<VehicleDefinition>();
         internal static readonly List<WeaponMount> CargoMounts = new List<WeaponMount>();
@@ -104,7 +117,7 @@ namespace NOInfantry.Squads
                 }
                 Definitions.AddRange(created); e.vehicles.AddRange(created); e.weaponMounts.AddRange(InfantryMounts);
                 try{FieldEmplacements.Build(e,chassis);}catch(Exception fieldError){Plugin.Log.LogError("Field gun unavailable; existing infantry retained: "+fieldError);}
-                foreach (var a in e.aircraft)if(Transport.Supported(a)&&!KarTransport.Is(a)&&!CompactAirTransport.Is(a))InjectTransport(a);
+                foreach (var a in e.aircraft)if(HelicopterTransport.Seats(a)==0&&Transport.Supported(a)&&!KarTransport.Is(a)&&!CompactAirTransport.Is(a))InjectTransport(a);
                 Plugin.Log.LogInfo("Registered "+Specs.Length+" infantry types in dedicated Infantry category " + Category + ".");
             }
             catch (Exception ex)
@@ -190,7 +203,7 @@ namespace NOInfantry.Squads
             rb.constraints |= RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             var squad = prefab.AddComponent<Squad>(); squad.Vehicle = v; squad.SpecIndex = index;
-            if(spec.Key=="RECON" || spec.Key=="CSAR_SF" || spec.Key=="FIELD_SPOTTER")foreach(var detector in prefab.GetComponentsInChildren<TargetDetector>(true))
+            if(spec.Key==GroundDroneLauncher.TeamKey || spec.Key=="RECON" || spec.Key=="CSAR_SF" || spec.Key=="FIELD_SPOTTER")foreach(var detector in prefab.GetComponentsInChildren<TargetDetector>(true))
             {F.Set(detector,"visualRange",Mathf.Max(F.Get<float>(detector,"visualRange"),3500f));F.Set(detector,"magnification",2f);}
             foreach(var inheritedRadar in prefab.GetComponentsInChildren<Radar>(true)) Object.DestroyImmediate(inheritedRadar);
             if(ReconGSR.Eligible(spec.Key))prefab.AddComponent<ReconGSR>();
@@ -200,7 +213,7 @@ namespace NOInfantry.Squads
                 Role role = spec.Members[i];
                 var bodyObject = new GameObject("Soldier " + (i + 1) + " - " + role);
                 bodyObject.transform.SetParent(prefab.transform, false);
-                bodyObject.transform.localPosition = Formation(i,spec.Members.Length);
+                bodyObject.transform.localPosition = spec.Key==GroundDroneLauncher.TeamKey?DroneRailArt.CarrySlot(i):Formation(i,spec.Members.Length);
                 var part = bodyObject.AddComponent<UnitPart>(); part.parentUnit = v; part.mass = (Motorbikes.Is(spec)?210f:95f)+SupportTeams.ExtraMass(spec)/spec.Members.Length; CleanPart(part, 1f);
                 // Only the soldier's piercing resistance changes. At full impact a
                 // 62-point HMG round can incapacitate an exposed 100 HP soldier,
@@ -237,7 +250,7 @@ namespace NOInfantry.Squads
                     ? (Weapon)weapons.OfType<Gun>().FirstOrDefault()
                     : weapons.FirstOrDefault(w => w is Gun || w is MissileLauncher);
                 if(weapon==null)throw new InvalidOperationException("No native Gun available for infantry "+role+" member "+i);
-                ConfigureWeapon(weapon, role==Role.AntiTank||role==Role.GuidedAntiTank||role==Role.Manpads?Role.Rifle:role, elevation);
+                ConfigureWeapon(weapon, role==Role.AntiTank||role==Role.GuidedAntiTank||role==Role.Manpads?Role.Rifle:role, elevation,spec);
                 if(weapon is Gun gun)
                 {
                     ParatrooperKits.ConfigurePrimary(spec,role,gun);
@@ -250,7 +263,7 @@ namespace NOInfantry.Squads
                 var model = SoldierModel.Build(bodyObject.transform, turret.transform, elevation, role, autocannon || role == Role.Mortar || spec.Key == "MG_TEAM" && role == Role.MachineGun,autocannon);
                 squad.Members[i] = new Member { Owner=squad,Part = part, Hitbox = hitbox, Turret = turret, Weapon = weapon, Model = model, Role = role };
             }
-            ShortAT.Add(squad,rifle,at,aa);
+            if(spec.Key!=GroundDroneLauncher.TeamKey)ShortAT.Add(squad,rifle,at,aa);
             CombatBalance.Apply(squad);SupportTeams.Apply(squad);
             foreach(var member in squad.Members)
             {
@@ -298,7 +311,7 @@ namespace NOInfantry.Squads
             }
         }
 
-        private static void ConfigureWeapon(Weapon weapon, Role role, Transform elevation)
+        private static void ConfigureWeapon(Weapon weapon, Role role, Transform elevation,TeamSpec spec)
         {
             var info = Object.Instantiate(weapon.info); weapon.info = info;info.visibilityWhenFired=Plugin.FiringVisibility.Value;
             var muzzle = new GameObject("Infantry muzzle").transform; muzzle.SetParent(elevation, false); muzzle.localPosition = role==Role.Mortar?new Vector3(0,0,1f):new Vector3(0.12f,0,.85f);
@@ -309,7 +322,7 @@ namespace NOInfantry.Squads
                 bool mortar = role == Role.Mortar;
                 bool heavyMortar=mortar&&Plugin.ExperimentalHeavyMortar.Value;
                 bool sniper = role == Role.Sniper;
-                info.name = info.weaponName = heavyMortar ? (Plugin.GuidedMortarShells.Value?"Infantry 120 mm mortar":"Infantry 120 mm mortar (ballistic)") : mortar ? "Infantry 81 mm mortar" : mg ? "Infantry 12.7 mm HMG" : sniper ? "Infantry .50 precision rifle" : "Infantry 7.62 mm rifle"; info.shortName = heavyMortar ? "120mm" : mortar ? "81mm" : mg ? "12.7" : sniper ? ".50" : "7.62";
+                info.name = info.weaponName = heavyMortar ? (Plugin.GuidedMortarShells.Value?"Infantry 120 mm mortar":"Infantry 120 mm mortar (ballistic)") : mortar ? "Infantry 81 mm mortar" : mg ? "Infantry 12.7 mm HMG" : sniper ? "Infantry 20 mm precision rifle" : "Infantry 7.62 mm rifle"; info.shortName = heavyMortar ? "120mm" : mortar ? "81mm" : mg ? "12.7" : sniper ? "20 mm" : "7.62";
                 info.gun = true; info.blastDamage = (heavyMortar ? 165f : mortar ? 90f : 0)* (mortar?Plugin.MortarBlastMultiplier.Value:1f); info.pierceDamage = (heavyMortar ? 45f : mortar ? 25f : sniper ? 72f : mg ? 62f : 18f)*(mortar?Plugin.MortarBlastMultiplier.Value:1f); info.muzzleVelocity = mortar ? MortarBallistics.MaximumSpeed(heavyMortar) : mg ? 890f : sniper ? 880f : 830f;
                 if(mortar){info.dragCoef=0;if(Plugin.GuidedMortarShells.Value){info.blastDamage=(heavyMortar?7f:3.5f)*Plugin.MortarBlastMultiplier.Value;info.pierceDamage=(heavyMortar?800f:400f)*Plugin.MortarBlastMultiplier.Value;}}
                 info.gravMult = 1; info.armorTierEffectiveness = mg || sniper ? 1 : 0; info.massPerRound = heavyMortar ? 14f : mortar ? 3.5f : mg || sniper ? 0.115f : 0.024f;
@@ -318,7 +331,8 @@ namespace NOInfantry.Squads
                 info.effectiveness = new RoleIdentity { antiSurface = 1, antiAir = mortar ? 0 : mg ? .8f : sniper ? .30f : .24f };
                 info.targetRequirements = new TargetRequirements { lineOfSight = !mortar, minAltitude = -10000, maxAltitude = 10000, maxSpeed = 1000, maxRange = heavyMortar ? Mathf.Max(3000f,Plugin.MortarRange.Value) : mortar ? Plugin.MortarRange.Value : sniper ? 2700f : mg ? Plugin.MGRange.Value : Plugin.RifleRange.Value };
                 F.Set(gun, "guidedProjectile", mortar&&Plugin.GuidedMortarShells.Value?(heavyMortar?InfantryProjectiles.HeavyMortar:InfantryProjectiles.Mortar):null); F.Set(gun, "proximityTimer", false); F.Set(gun, "startLoaded", true);
-                F.Set(gun, "magazineCapacity", mortar ? 1 : mg ? Plugin.MGMagazineSize.Value : Plugin.RifleMagazineSize.Value); F.Set(gun, "magazines", mortar ? Plugin.MortarRounds.Value-1 : mg ? Plugin.MGMagazines.Value : Plugin.RifleMagazines.Value);
+                F.Set(gun, "magazineCapacity", mortar ? 1 : mg ? Plugin.MGMagazineSize.Value : Plugin.RifleMagazineSize.Value);
+                F.Set(gun, "magazines", mortar ? CombatBalance.SupportRounds(spec)-1 : mg ? Plugin.MGMagazines.Value : Plugin.RifleMagazines.Value);
                 // A native ammo truck can only replenish a weapon the game flags as rearmable.
                 // This is the live mortar Gun, not the protected aircraft infantry cargo item.
                 gun.Rearmable=true;
@@ -408,6 +422,8 @@ namespace NOInfantry.Squads
             Catalog.Build(__instance);
             Rhib.Register(__instance);
             if(Catalog.Templates==null)return;
+            try { GroundDroneLauncher.Install(__instance); }
+            catch(Exception error) { Plugin.Log.LogError("MSV drone launchers unavailable: "+error); }
             try { DroneImpact.Install(__instance);ReconDroneAirframe.Install(__instance);ReconDroneRack.Install(__instance); }
             catch(Exception error) { Plugin.Log.LogError("Recon drone pod unavailable: "+error); }
             try

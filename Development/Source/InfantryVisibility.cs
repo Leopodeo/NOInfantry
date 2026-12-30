@@ -6,8 +6,8 @@ namespace NOInfantry.Squads
     {
         internal const float FieldOptical=3500f, FieldRadar=.3f;
         internal static bool Special(TeamSpec spec)=>spec!=null&&(spec.Key=="CSAR_SF"||spec.Key==FieldSpotter.Key);
-        internal static float RangeScale(TeamSpec spec)=>Special(spec)?(Plugin.SpecialOpticalScale?.Value??.75f):1f;
-        private static bool Matched=>Plugin.MatchEmplacementVisibility?.Value!=false;
+        internal static float RangeScale(TeamSpec spec)=>Special(spec)?(Plugin.SpecialOpticalScale?.Value??1f/3f):1f;
+        internal static bool Matched=>Plugin.MatchEmplacementVisibility?.Value==true;
 
         internal static float Optical(TeamSpec spec)
         {
@@ -21,14 +21,15 @@ namespace NOInfantry.Squads
         {
             // Weapon.TrackFiringVisibility adds this amount to the current
             // visibility and subtracts it again after firing stops.
-            if(Special(spec))return 0f;
+            if(Special(spec))return Matched?0f:Plugin.SpecialFiringIncrease.Value;
+            if(!Matched)return Plugin.FiringVisibility.Value;
             var donor=CannonPresentation.Donor;
             return Matched&&donor&&donor.info?donor.info.visibilityWhenFired:Plugin.FiringVisibility.Value;
         }
 
         internal static float Radar(TeamSpec spec)
         {
-            return Matched?FieldRadar:spec.Members.Length*Plugin.RadarPerSoldier.Value;
+            return Matched||Plugin.MatchEmplacementRadar.Value?FieldRadar:spec.Members.Length*Plugin.RadarPerSoldier.Value;
         }
     }
 }

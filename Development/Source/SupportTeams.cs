@@ -22,17 +22,19 @@ namespace NOInfantry.Squads
         internal static bool Cannon(WeaponInfo info)=>info!=null&&(info.shortName=="120AT"||info.shortName=="155AT");
         internal static bool GroundOnly(TeamSpec spec)=>spec!=null&&(spec.Key=="CANNON120"||spec.Key=="SUPPLY_TEAM");
         internal static bool Engineer(TeamSpec spec)=>spec?.Key=="ENGINEER";
-        internal static float ExtraMass(TeamSpec spec)=>Supply(spec)?spec.Members.Length*100f:Cannon(spec)?787.5f:Engineer(spec)?480:0;
+        internal static float ExtraMass(TeamSpec spec)=>spec?.Key==GroundDroneLauncher.TeamKey?24f:Supply(spec)?spec.Members.Length*100f:Cannon(spec)?787.5f:Engineer(spec)?480:0;
         internal static float CarriedMemberMass(Squad s)
         {
             float body=Motorbikes.Is(s.Spec)?210f:95f,extra=0;
             if(Supply(s.Spec)){var station=s.GetComponent<Rearmer>();extra=station==null?ExtraMass(s.Spec):Mathf.Max(0,station.Capacity);}
+            else if(s.Spec.Key==GroundDroneLauncher.TeamKey)extra=ExtraMass(s.Spec);
             else if(Engineer(s.Spec))extra=Materials(s);
             else if(Cannon(s.Spec)){var gunner=s.Members.FirstOrDefault(m=>m.Role==Role.Mortar&&!m.Model.Dead&&m.Part.hitPoints>0);if(gunner?.Weapon is Gun gun)extra=400f+SquadSupply.GunAmmo(gun)*15.5f;}
             return body+extra/Mathf.Max(1,s.AliveCount);
         }
         internal static void Apply(Squad s)
         {
+            if(s.Spec.Key==GroundDroneLauncher.TeamKey)s.gameObject.AddComponent<GroundDroneLauncher>();
             if(s.Spec.Key==FieldSpotter.Key)s.gameObject.AddComponent<FieldSpotter>();
             if(s.Spec.Key=="PARA_AA")s.gameObject.AddComponent<PortableAAView>();
             if(Supply(s.Spec))

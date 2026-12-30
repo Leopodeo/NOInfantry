@@ -40,7 +40,10 @@ namespace NOInfantry.Squads
 
             // Commit the body and gear swap together. The original skin stays intact
             // when either native geometry or the authored weapon variant is missing.
-            if(!IbisHeadAssets.TryAttach(visual,weapons,-.007f,.94f))return false;
+            // Keep the alternate helmet's authored fit. The Ibis mask has a
+            // deeper jaw and a taller shell, including its own ear protection.
+            bool nativeHead=Plugin.IbisHeadModels?.Value==true;
+            if(!IbisHeadAssets.TryAttach(visual,weapons,-.007f,nativeHead?.90f:.94f))return false;
             var body=new GameObject("Ibis animated native body");
             body.layer=authored.gameObject.layer;
             body.transform.SetParent(visual.transform,false);

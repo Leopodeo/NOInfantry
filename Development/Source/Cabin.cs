@@ -66,6 +66,8 @@ namespace NOInfantry.Squads
         internal static Layout For(Aircraft a)
         {
             Layout layout;if(layouts.TryGetValue(a.definition,out layout))return layout;
+            var helicopter=HelicopterTransport.Layout(a.definition);
+            if(helicopter!=null)return layouts[a.definition]=helicopter;
             if(PrimroseCompatibility.Is(a.definition))return layouts[a.definition]=PrimroseCompatibility.PayloadLayout(a);
             if(MercatorCompatibility.Is(a.definition))return layouts[a.definition]=MercatorCompatibility.CabinLayout(a);
             if(CompactAirTransport.Is(a.definition))return layouts[a.definition]=CompactAirTransport.Layout(a);
@@ -134,7 +136,8 @@ namespace NOInfantry.Squads
         }
         internal static void Pose(Squad squad,Aircraft a)
         {
-            var seats=new SeatPose(a);bool ready=TransportReadiness.Ready(a);
+            var seats=new SeatPose(a);var watch=CabinDefense.For(a);
+            bool ready=TransportReadiness.Ready(a)||watch!=null&&watch.Rise>=.95f;
             int rank=0,alive=squad.AliveCount;
             foreach(var m in squad.Members)
             {
@@ -142,6 +145,7 @@ namespace NOInfantry.Squads
                 int seat=Motorbikes.Slot(squad.Spec,squad.SeatOffset,alive-1-rank++);if(FieldOperators.Detached(m))continue;
                 seats.At(squad.Spec,seat,out var local,out float yaw,out bool standing);
                 m.CabinStanding=standing||ready;
+                if(watch!=null)watch.Place(seat,ref local,ref yaw,null);
                 m.Part.transform.SetPositionAndRotation(a.transform.TransformPoint(local),a.transform.rotation*Quaternion.Euler(0,yaw,0));
                 Dismount.Visibility(m,true);m.Hitbox.enabled=false;
             }
@@ -263,7 +267,9 @@ namespace NOInfantry.Squads
         private object cachedDefinition;private InfantryFactionLook lastLook;private bool lastSpecial,haveLook;
         private readonly CabinPreviewOwnership previewOwnership=new CabinPreviewOwnership();
         private float nextHandoffCheck;
-        private bool crashShown;
+        private bool crashShown,wasGuarding;
+        private WeaponAimPose[] gunPoses;
+        private bool[] gunAtDoor;
         private void OnEnable(){previewOwnership.Reset();nextHandoffCheck=0;hasRendered=false;crashShown=false;}
         private void LateUpdate(){Ensure();}
         // Disable only untransferred cargo-preview rigs, never the adopted squad rigs.
@@ -306,16 +312,19 @@ namespace NOInfantry.Squads
             }
             if(views==null){views=new GameObject[spec.Members.Length];animations=new Animation[views.Length];}
             else foreach(var view in views)if(view!=null&&!view.activeSelf)view.SetActive(true);
-            float readiness=TransportReadiness.Progress(carrier);
+            var watch=CabinDefense.For(carrier);
+            float readiness=Mathf.Max(TransportReadiness.Progress(carrier),watch?.Rise??0f);
+            bool stoodDown=wasGuarding&&watch==null;
+            wasGuarding=watch!=null;
             var layoutThisFrame=FieldCabin.Passengers(carrier);
-            bool seatsChanged=layoutThisFrame!=lastFieldLayout;
+            bool seatsChanged=stoodDown||layoutThisFrame!=lastFieldLayout;
             var look=FactionUniform.For(carrier);bool special=FactionUniform.Special(spec);
             if(!haveLook||look!=lastLook||special!=lastSpecial)
             {
                 foreach(var view in views)if(view!=null)FactionUniform.Apply(view,look,special);
                 lastLook=look;lastSpecial=special;haveLook=true;
             }
-            if(!force&&hasRendered&&!seatsChanged&&Mathf.Abs(lastReadiness-readiness)<.0001f&&SeatBase==lastSeatBase&&
+            if(watch==null&&!force&&hasRendered&&!seatsChanged&&Mathf.Abs(lastReadiness-readiness)<.0001f&&SeatBase==lastSeatBase&&
                 (carrier.transform.position-lastCarrierPosition).sqrMagnitude<.000001f&&
                 Quaternion.Angle(carrier.transform.rotation,lastCarrierRotation)<.02f&&
                 Array.TrueForAll(views,v=>v!=null))return;
@@ -354,16 +363,31 @@ namespace NOInfantry.Squads
                     }finally{CabinVisualBudget0910.End(visualMark);}
                 }
                 if(animations[i]!=null&&(seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f)){var clip=animations[i];clip.Play("StandUp");clip["StandUp"].speed=0;clip["StandUp"].normalizedTime=readiness;clip.Sample();clip.Stop();if(readiness==0){clip.Play(standing?"Idle":"Sit");clip.Sample();clip.Stop();}}
+                var post=watch?.Place(place,ref local,ref yaw,animations[i]);
+                if(post==null&&gunAtDoor!=null&&gunAtDoor[i])
+                {
+                    gunAtDoor[i]=false;
+                    gunPoses[i]?.Settle();
+                    if(watch!=null&&animations[i]!=null){animations[i].Play("Idle");animations[i].Sample();animations[i].Stop();}
+                }
                 views[i].transform.SetPositionAndRotation(carrier.transform.TransformPoint(local),carrier.transform.rotation*Quaternion.Euler(0,yaw,0));
+                if(post!=null&&post.Move>=.97f)
+                {
+                    if(gunPoses==null){gunPoses=new WeaponAimPose[views.Length];gunAtDoor=new bool[views.Length];}
+                    if(gunPoses[i]==null||created)
+                        gunPoses[i]=new WeaponAimPose(views[i],cargo.definition.unitPrefab.GetComponent<Squad>().Members[i]);
+                    gunAtDoor[i]=true;
+                }
                 if(CompactAirTransport.Is(carrier.definition)&&
-                   (created||seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f))
+                   (post!=null||created||seatsChanged||(readiness>0||lastReadiness>0)&&Mathf.Abs(lastReadiness-readiness)>.0001f))
                 {
                     if(confined==null||confined.Length!=views.Length)confined=new CompactPassage[views.Length];
                     if(confined[i]==null||!confined[i].Matches(views[i]))confined[i]=new CompactPassage(views[i]);
                     bool low=CompactAirTransport.Vepr(carrier.definition);
                     confined[i].Fit(low,1f,0f,local.y,carrier.transform.up,Mathf.Abs(local.x));
-                    confined[i].Tuck(low,1f);
+                    if(post==null||post.Move<.97f)confined[i].Tuck(low,1f);
                 }
+                if(post!=null&&post.Move>=.97f)post.Aim(gunPoses[i]);
             }
             lastFieldLayout=layoutThisFrame;lastReadiness=readiness;hasRendered=true;lastCarrierPosition=carrier.transform.position;
             lastCarrierRotation=carrier.transform.rotation;lastSeatBase=SeatBase;
@@ -422,6 +446,7 @@ namespace NOInfantry.Squads
         internal void Transfer(Squad s)
         {
             Ensure(true);if(carrier==null)return;
+            CabinDefense.Handoff(carrier,cargo,s);
             if(PrimroseCompatibility.Is(carrier.definition)){s.SeatOffset=0;return;}
             if(KarTransport.Is(carrier.definition)){s.SeatOffset=Mathf.Max(0,SeatBase);return;}
             var layout=Cabin.For(carrier);s.SeatOffset=Mathf.Max(0,SeatBase);
@@ -432,7 +457,8 @@ namespace NOInfantry.Squads
                 member.CabinStanding=Cabin.Standing(carrier,place)||TransportReadiness.Ready(carrier);
                 if(views==null||views[i]==null)continue;
                 var appearance=member.Part.GetComponent<SoldierAppearance>();
-                if(appearance!=null){appearance.Adopt(views[i]);views[i]=null;}
+                if(appearance!=null){appearance.AdoptFromCabin(views[i],gunPoses?[i]);views[i]=null;
+                    if(gunPoses!=null){gunPoses[i]=null;gunAtDoor[i]=false;}}
             }
         }
     }

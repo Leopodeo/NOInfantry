@@ -16,8 +16,9 @@ namespace NOInfantry.Squads
         private GameObject visual;
         private Animation animation;
         private int memberSlot;
-        private bool fullPoseRequired;
+        private bool fullPoseRequired,resetLodWhenVisible;
         private Renderer detailWitness;
+        private FieldDetail fieldDetail;
         private float modelSize;
         private Renderer[] standingProxies;
         private bool seatingProxiesHidden;
@@ -37,6 +38,17 @@ namespace NOInfantry.Squads
         private float nextShiftSound;
         private string lastSeatMotion;
         private float nextLookup,previousYaw;
+        private bool hasProneClips;
+        private static int rigFrame=-1,rigStarts;
+        // The procedural walker already exists. Limit background construction
+        // bursts without delaying nearby, zoomed or transferring soldiers.
+        private bool CanBuildRig()
+        {
+            if(squad.Mode!=SquadMode.Ground||FieldOperators.Detached(member))return true;
+            if(rigFrame!=Time.frameCount){rigFrame=Time.frameCount;rigStarts=0;}
+            if(rigStarts<4){rigStarts++;return true;}
+            return InfantryViewCache.DetailedPose(transform.position,float.MaxValue,2.8f);
+        }
         private string current,fadingBase;
         private float baseFadeUntil;
         private float lastPrimaryShot,lastSecondaryShot,nextShotPoll,nextQuietPose;
@@ -61,6 +73,7 @@ namespace NOInfantry.Squads
         private RopeGripPose ropePose;
         private PortableControls sight;
         private bool closeSampling;
+        private float poseSamplingUntil;
         private void SetCloseSampling(bool value)
         {
             if(closeSampling==value)return;
@@ -256,6 +269,7 @@ namespace NOInfantry.Squads
             }
             var view=UnityEngine.Object.Instantiate(prefab,parent,false);
             foreach(var renderer in view.GetComponentsInChildren<Renderer>(true))renderer.sharedMaterials=renderer.sharedMaterials.Select(ArtSurface.Authored).ToArray();
+            WeaponDressing.Launcher(view,name);
             view.AddComponent<LauncherScaleGuard>().Bind(name);return view;
         }
         private static readonly Dictionary<Role,Mesh> headlessMeshes=new Dictionary<Role,Mesh>();
@@ -270,7 +284,7 @@ namespace NOInfantry.Squads
         // marksman on the shorter, articulated rifle rig.
         internal static GameObject SquadVisual(TeamSpec spec,Role role,Transform parent,InfantryFactionLook faction,bool special)
         {
-            bool marksman=role==Role.Sniper&&spec.Key!="SNIPER_TEAM";
+            bool marksman=role==Role.Sniper&&spec.Key!="SNIPER_TEAM"&&spec.Key!="SOLO_SNIPER";
             bool dmr=marksman||spec.Key=="PARA_AT"||spec.Key=="PARATROOPER"&&role==Role.Rifle;
             return BuildVisual(marksman?Role.Rifle:role,parent,faction,special,dmr);
         }
@@ -304,6 +318,12 @@ namespace NOInfantry.Squads
         private WeaponAimPose weaponPose;private SpottingScopePose spotterPose;
         private AnimationState movingLauncher;
         private float proneBlend;
+        private WeaponAimPose cabinWeapon;
+        internal void AdoptFromCabin(GameObject value,WeaponAimPose pose)
+        {
+            cabinWeapon=pose;
+            try{Adopt(value);}finally{cabinWeapon=null;}
+        }
         internal void Adopt(GameObject value)
         {
             if(visual!=null&&visual!=value)UnityEngine.Object.Destroy(visual);
@@ -322,15 +342,16 @@ namespace NOInfantry.Squads
             visual.transform.localPosition=Vector3.zero;visual.transform.localRotation=Quaternion.identity;visual.transform.localScale=Vector3.one;
             animation=visual.GetComponentInChildren<Animation>();
             if(animation!=null)animation.cullingType=AnimationCullingType.BasedOnRenderers;
-            var bones=visual.GetComponentsInChildren<Transform>(true);
-            pelvisBone=bones.FirstOrDefault(t=>t.name=="Pelvis");
-            headBone=bones.FirstOrDefault(t=>t.name=="Head");
-            leftThigh=bones.FirstOrDefault(t=>t.name=="Thigh_L");leftShin=bones.FirstOrDefault(t=>t.name=="Shin_L");leftFoot=bones.FirstOrDefault(t=>t.name=="Foot_L");
-            rightThigh=bones.FirstOrDefault(t=>t.name=="Thigh_R");rightShin=bones.FirstOrDefault(t=>t.name=="Shin_R");rightFoot=bones.FirstOrDefault(t=>t.name=="Foot_R");
+            hasProneClips=animation!=null&&animation["GoProne"]!=null&&animation["Prone"]!=null;
+            using var bones=SoldierRigIndex.Open(visual);
+            pelvisBone=bones["Pelvis"];
+            headBone=bones["Head"];
+            leftThigh=bones["Thigh_L"];leftShin=bones["Shin_L"];leftFoot=bones["Foot_L"];
+            rightThigh=bones["Thigh_R"];rightShin=bones["Shin_R"];rightFoot=bones["Foot_R"];
             proceduralSeating=(animation==null||animation["FastRope"]==null)&&pelvisBone!=null&&leftThigh!=null&&leftShin!=null&&leftFoot!=null&&rightThigh!=null&&rightShin!=null&&rightFoot!=null;
             if (animation!=null)
             {
-                var spine=bones.FirstOrDefault(t=>t.name=="Spine");
+                var spine=bones["Spine"];
                 jacket=spine;
                 if (spine!=null)
                 {
@@ -351,9 +372,12 @@ namespace NOInfantry.Squads
                 }
             }
             strideSupport.Bind(visual.transform,leftFoot,rightFoot);
-            ropePose=new RopeGripPose(visual);
-            weaponPose=new WeaponAimPose(visual,member);spotterPose=new SpottingScopePose(visual,member);
+            ropePose=new RopeGripPose(visual,bones);
+            weaponPose=cabinWeapon??new WeaponAimPose(visual,member,bones);
+            if(cabinWeapon!=null)weaponPose.BindMember(member);
+            spotterPose=new SpottingScopePose(visual,member,bones);
             var detailed=visual.GetComponentsInChildren<Renderer>(true).Concat(crew).ToArray();
+            fieldDetail.Bind(detailed);
             detailWitness=Array.Find(detailed,r=>r!=null&&r.name=="Ibis animated native body")??
                 Array.Find(detailed,r=>r is SkinnedMeshRenderer);
             member.Model.LOD.SetLODs(distant.Length>0 ? new[]{new LOD(SoldierModel.DetailedLODHeight,detailed),new LOD(SoldierModel.DistantLODHeight,distant)} :
@@ -367,7 +391,11 @@ namespace NOInfantry.Squads
             group.size=modelSize/Mathf.Max(.001f,Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));
             group.localReferencePoint=group.transform.InverseTransformPoint(transform.position+transform.up*.89f);
             fullPoseRequired=false;
-            group.ForceLOD(-1);
+            // Pooled and just-spawned bodies can receive the rig before the
+            // native group is enabled. Unity rejects ForceLOD in that state.
+            // Apply the desired level on the first visible frame instead.
+            resetLodWhenVisible=!group.enabled||!group.gameObject.activeInHierarchy;
+            if(!resetLodWhenVisible)group.ForceLOD(-1);
             previous=transform.position;previousDatum=Datum.originPosition;current=null;
         }
         private void SelectBaseClip(string clip)
@@ -376,11 +404,18 @@ namespace NOInfantry.Squads
             if (state==null) return;
             if (clip!=current)
             {
+                bool groundPosture=squad.Mode==SquadMode.Ground&&
+                    (current=="LowReady"||current=="Idle"||current=="CombatCrouch"||current=="Crouch"||current=="Aim"||current=="GoProne"||current=="Prone")&&
+                    (clip=="Aim"||clip=="LowReady"||clip=="Idle"||clip=="CombatCrouch"||clip=="Crouch"||clip=="GoProne"||clip=="Prone");
+                // Sleeping rigs pause their base animation. Restart the old
+                // sampled posture before crossfading so a wake cannot snap.
+                if(groundPosture&&!animation.IsPlaying(current)&&animation[current]!=null)animation.Play(current);
                 if (fadingBase!=null && fadingBase!=clip) animation.Stop(fadingBase);
                 if (current!=null && animation.IsPlaying(current) && clip!="Sit")
                 {
                     fadingBase=current;
-                    float duration=clip=="Freefall"?.31f:clip=="Parachute"&&current=="Freefall"?.43f:.14f;
+                    float duration=clip=="Freefall"?.31f:clip=="Parachute"&&current=="Freefall"?.43f:
+                        groundPosture?(clip=="Prone"||current=="Prone"?.18f:.29f):.14f;
                     baseFadeUntil=Time.time+duration+.02f;
                     animation.CrossFade(clip,duration);
                 }
@@ -704,15 +739,11 @@ namespace NOInfantry.Squads
             if(member==null||squad==null||!squad.Initialized)return;
             // Do not request a new detailed rig after handing off the old one.
             if(member.Model.Dead&&visual==null)return;
-            if(visual==null&&Time.unscaledTime>=nextLookup)
+            if(visual==null&&Time.unscaledTime>=nextLookup&&CanBuildRig())
             {
                 nextLookup=Time.unscaledTime+2;
                 var view=SquadVisual(squad.Spec,member.Role,transform,FactionUniform.For(squad.Vehicle),FactionUniform.Special(squad.Spec));
-                if(view!=null)
-                {
-                    Adopt(view);
-                    Plugin.Log.LogInfo("Attached Blueprinter visual for "+member.Role+" to squad "+squad.Vehicle.persistentID.Id);
-                }
+                if(view!=null)Adopt(view);
             }
             FieldOperators.Present(member);
             if(memberSlot<0||memberSlot>=squad.Members.Length||squad.Members[memberSlot]!=member)
@@ -799,9 +830,10 @@ namespace NOInfantry.Squads
                 specialPose=!fieldPose;
             }
             if(!fieldPose)DistantActions.Reset(member.Model);
-            if(fullPoseRequired!=specialPose)
+            if((resetLodWhenVisible||fullPoseRequired!=specialPose)&&member.Model.LOD.gameObject.activeInHierarchy)
             {
                 member.Model.LOD.ForceLOD(specialPose?0:-1);
+                resetLodWhenVisible=false;
                 fullPoseRequired=specialPose;
             }
             if(!portable)sight?.Hide();
@@ -827,9 +859,11 @@ namespace NOInfantry.Squads
             bool launchWindow=airborne!=null&&
                 (airborne.Phase==FlightPhase.Falling&&airborne.Age<1.6f||
                  airborne.Phase==FlightPhase.Chute&&airborne.Age<1.35f||
-                 airborne.Phase==FlightPhase.Waiting&&airborne.CabinSpeed>.1f||
+                 airborne.Phase==FlightPhase.Waiting&&(airborne.CabinSpeed>.1f||airborne.OnRampSurface||
+                    !squad.Server&&airborne.CabinStand>.99f)||
                  airborne.Phase==FlightPhase.Landing);
-            if(closeSampling&&!launchWindow&&!confined&&(!portable&&!crossingDoor||!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,modelSize)))
+            bool recentGesture=Time.time<poseSamplingUntil&&squad.Mode==SquadMode.Ground&&!detached;
+            if(closeSampling&&!recentGesture&&!launchWindow&&!confined&&(!portable&&!crossingDoor||!InfantryViewCache.DetailedPose(transform.position,Plugin.AnimationDistance.Value,modelSize)))
                 SetCloseSampling(false);
             weaponPose?.OperatorVisibility(atControls||portable);
             if(detached)
@@ -843,6 +877,7 @@ namespace NOInfantry.Squads
             // full rate; only skip expensive visual clip/blend/IK evaluation
             // for soldiers outside the configured animation distance.
             Vector3 atRig=transform.position;
+            fieldDetail.Project(atRig,animationCamera);
             float radius=Plugin.AnimationDistance.Value;
             // The game can change zoom or render a targeting camera after
             // this frame's main-camera snapshot. The body (not the distant
@@ -893,8 +928,19 @@ namespace NOInfantry.Squads
                 CombatIdleBudget.Sleeping(squad) && displacement.sqrMagnitude<.00001f &&
                 (weaponPose==null || weaponPose.AtLauncherRest(launcherReady)) &&
                 !hasTarget;
-            bool scan=watch&&BinocularLookout.Scan(squad,member,index)&&!launcherReady;
+            bool scan=(squad.DroneTeam==null||!squad.DroneTeam.SettingUp)&&watch&&BinocularLookout.Scan(squad,member,index)&&!launcherReady;
             if(!scan&&binocularLookout?.Raised==true)binocularLookout.Apply(false,weaponPose,animation);
+            var exchange=watch&&!launcherReady&&!scan&&!detached?IdleExchange.Sample(squad,index):default;
+            // The first newly visible frame of a culled legacy clip can
+            // resample over the hand or lean that LateUpdate just applied.
+            // Keep only nearby, actively gesturing rigs awake through the blend.
+            if((exchange.Active||scan||member.CoverPose!=null||member.Street.Until>Time.time)&&
+                InfantryViewCache.Near(atRig,175f))
+            {
+                poseSamplingUntil=Time.time+.24f;
+                SetCloseSampling(true);
+            }
+            quietPose&=!exchange.Active&&fadingBase==null&&Time.time>=member.Street.Until;
             if(quietPose&&Time.time<nextQuietPose&&!scan)
             {
                 if(watch)visual.transform.localRotation=Quaternion.RotateTowards(visual.transform.localRotation,LookoutRotation(index),42f*Time.deltaTime);
@@ -907,7 +953,12 @@ namespace NOInfantry.Squads
             // has no walking speed. Large frame-to-frame corrections must not drive
             // the imported rig at 4x speed and hyperextend its knee animation.
             displacement.y=0;
-            float speed=squad.Mode==SquadMode.Carried?0f:Mathf.Min(6f,displacement.magnitude/Mathf.Max(Time.deltaTime,.001f));
+            // VisualDisplacement is carrier-relative. A moving, standing
+            // passenger can walk; never drive a seated rig from vehicle speed.
+            bool walkingCabin=member.CabinStanding&&(squad.Mode==SquadMode.Carried||
+                squad.Mode==SquadMode.Boarding&&squad.Boarding?.Phases[index]==4);
+            float speed=squad.Mode==SquadMode.Carried&&!walkingCabin?0f:
+                Mathf.Min(walkingCabin?1.9f:6f,displacement.magnitude/Mathf.Max(Time.deltaTime,.001f));
             // A single missing movement tick is not a stop. Do not select
             // a stationary turn or shoulder a launcher for that frame.
             // Weapon safety and emplacement checks still read measured speed.
@@ -933,8 +984,10 @@ namespace NOInfantry.Squads
             if(clip=="ClimbIn"&&animation["ClimbIn"]==null)clip="Board";
             if(clip=="StepOut"&&animation["StepOut"]==null)clip="Dismount";
             if(clip=="Board"&&animation["Board"]==null)clip="Dismount";
-            if(squad.Mode==SquadMode.Carried)clip=member.CabinStanding?"Idle":"Sit";
+            var post=squad.Mode==SquadMode.Carried?CabinDefense.Station(member):null;
+            if(squad.Mode==SquadMode.Carried)clip=post!=null?post.Clip:member.CabinStanding?"Idle":"Sit";
             if(squad.Mode==SquadMode.Boarding&&squad.Boarding!=null&&squad.Boarding.Phases[index]==4)clip=member.CabinStanding?"Idle":"Sit";
+            if(walkingCabin&&post==null&&poseSpeed>.24f)clip="Walk";
             bool boardingWalking=squad.Mode==SquadMode.Boarding&&squad.Boarding!=null&&squad.Boarding.Phases[index]!=4;
             if(boardingWalking)seatingArmed=true;
             bool seated=squad.Mode==SquadMode.Carried||squad.Mode==SquadMode.Boarding&&squad.Boarding!=null&&squad.Boarding.Phases[index]==4;
@@ -979,7 +1032,7 @@ namespace NOInfantry.Squads
             }
             if(brace<0f)strideSupport.LeavingCanopy();
             if(squad.Mode==SquadMode.ExternalLift){clip="FastRope";speed=0f;}
-            bool ground=squad.Mode==SquadMode.Ground;
+            bool ground=Dismount.OnFoot(squad,index);
             bool guard=squad.Mode==SquadMode.Deploying && squad.Deployment!=null && squad.Deployment.Covering(index);
             bool assembled=squad.Mode==SquadMode.Paradropping && squad.Flight!=null && squad.Flight.CombatReady(index);
             bool combat=ground || guard || assembled;
@@ -1005,7 +1058,8 @@ namespace NOInfantry.Squads
             else if (combat && atRest)
             {
                 if (shoulder) clip="Shoulder";
-                else if (ground && crouchRole && !reloading && (aim||squad.Combat.UnderFire||member.CoverPose!=null||watch&&LookoutCrouches(index)) &&
+                else if (ground && crouchRole && !reloading && (aim||squad.Combat.UnderFire||member.CoverPose!=null||watch&&LookoutCrouches(index)||
+                    UrbanShelter.Inside(squad,index)&&(squad.ShelterWindows?.RoomFor(index)??index)>=3) &&
                     weaponPose!=null && (!aim||weaponPose.CanCrouch()))
                     clip="CombatCrouch";
                 else clip=aim ? "Aim" : "LowReady";
@@ -1014,7 +1068,7 @@ namespace NOInfantry.Squads
             // A supported prone hold is a separate animation. Reversing the
             // entry avoids a pop if an order arrives while going to ground.
             bool low=ground&&member.CombatProne&&!activeLauncher&&!crewPosition;
-            bool authoredProne=animation["GoProne"]!=null&&animation["Prone"]!=null;
+            bool authoredProne=hasProneClips;
             proneBlend=ground?Mathf.MoveTowards(proneBlend,low?1f:0f,
                 Time.deltaTime*(authoredProne?(low?1.54f:speed>.3f?3.7f:1.75f):4f)):0f;
             if(ground&&(low||proneBlend>.001f)&&!activeLauncher&&!crewPosition)
@@ -1035,7 +1089,7 @@ namespace NOInfantry.Squads
                 (clip=="Sit"||clip=="StandUp"||clip=="Crouch"||clip=="Land");
             float seatedWeight=clip=="Sit"?1:clip=="StandUp"?1-Mathf.Clamp01(stand):clip=="Crouch"?.50f:clip=="Land"?.35f:0;
             if(proceduralSeat)clip="Idle"; // Prevent the broken baked seated transforms from competing.
-            if(animation[clip]==null&&clip=="Sit")clip="Crouch";
+            if(clip=="Sit"&&animation[clip]==null)clip="Crouch";
             TransitionSound(clip);
             SelectBaseClip(clip);
             if(clip=="BraceLand")
@@ -1045,7 +1099,7 @@ namespace NOInfantry.Squads
             }
             if(clip=="GoProne")
             {
-                var state=animation[clip];state.speed=0f;state.normalizedTime=proneBlend;
+                var state=animation[clip];state.speed=0f;state.normalizedTime=Mathf.SmoothStep(0f,1f,proneBlend);
                 animation.Sample();
             }
             if(movingLauncher!=null)
@@ -1063,7 +1117,8 @@ namespace NOInfantry.Squads
                 animation.Sample();
             }
             bool stepping=clip=="Walk"||clip=="Run"||clip=="Dismount"||clip=="Board"||clip=="StepOut"||clip=="ClimbIn";
-            if(stepping&&animation[clip]!=null)
+            var stepClip=stepping?animation[clip]:null;
+            if(stepClip!=null)
             {
                 float advanced=footstepPhase+StepSupport.Advance(clip,displacement.magnitude,Time.deltaTime);
                 if(Mathf.FloorToInt(advanced*2f)!=Mathf.FloorToInt(footstepPhase*2f) && !member.CombatProne &&
@@ -1072,9 +1127,11 @@ namespace NOInfantry.Squads
                         squad.Flight.Members[index].Phase==FlightPhase.Assembling))&&!Motorbikes.Riding(squad))
                     InfantryFootsteps.Plant(transform.position,animationCamera,previousMotionFrame!=0,clip=="Run",UrbanShelter.Inside(squad,index),motionCarrier is Aircraft,transform);
                 footstepPhase=Mathf.Repeat(advanced,1f);
-                animation[clip].speed=0f;
-                animation[clip].normalizedTime=footstepPhase;
-                animation.Sample();
+                stepClip.speed=0f;
+                stepClip.normalizedTime=footstepPhase;
+                // The combat path samples immediately before foot and weapon
+                // IK. Non-combat transfers still need the pose before fitting.
+                if(!combat||weaponPose==null)animation.Sample();
             }
             // Native turret yaw remains authoritative; the model follows it while grounded.
             var desired=Quaternion.identity;
@@ -1086,6 +1143,14 @@ namespace NOInfantry.Squads
                 else if(member.Turret!=null&&member.Turret.GetTarget()!=null)
                     desired=Quaternion.Euler(0,Mathf.DeltaAngle(transform.eulerAngles.y,member.Turret.transform.eulerAngles.y),0);
                 else if(watch)desired=LookoutRotation(index);
+                else if(UrbanShelter.Inside(squad,index)&&squad.Facade.Outward.sqrMagnitude>.8f)
+                {
+                    // Hold an outlook from the occupied side of the shell
+                    // instead of retaining the entrance heading into the wall.
+                    var outward=squad.transform.TransformDirection(squad.Facade.Outward);
+                    float sweep=(index%3-1)*15f+5f*Mathf.Sin(Time.time*.48f+index*1.41f);
+                    desired=Quaternion.Inverse(transform.rotation)*Quaternion.AngleAxis(sweep,Vector3.up)*Quaternion.LookRotation(outward);
+                }
                 else if(!squad.Combat.UnderFire&&!squad.HasDestination)
                 {
                     // A soldier can land while outside the animation budget.
@@ -1096,7 +1161,7 @@ namespace NOInfantry.Squads
                 }
             }
             float lean=ground&&speed<.25f&&!shoulder&&!crewPosition&&proneBlend==0f?member.CoverPose?.Lean??0f:0f;
-            leanWeight=ground?Mathf.MoveTowards(leanWeight,lean,Time.deltaTime*6f):0f;
+            leanWeight=ground?Mathf.MoveTowards(leanWeight,lean,Time.deltaTime*(Mathf.Abs(lean)<Mathf.Abs(leanWeight)?6f:4.7f)):0f;
             if(proneBlend>0f&&!authoredProne)
             {
                 desired=Quaternion.Slerp(desired,desired*Quaternion.Euler(77f,0f,0f),Mathf.SmoothStep(0f,1f,proneBlend));
@@ -1155,8 +1220,18 @@ namespace NOInfantry.Squads
                     if(jacket!=null&&Mathf.Abs(leanWeight)>.001f)
                     {
                         var axis=visual.transform.forward;
-                        jacket.rotation=Quaternion.AngleAxis(-22f*leanWeight,axis)*jacket.rotation;
-                        if(headBone!=null)headBone.rotation=Quaternion.AngleAxis(12f*leanWeight,axis)*headBone.rotation;
+                        // Transfer weight over the supporting boot, then bend
+                        // the torso and counter-rotate the head before hand IK.
+                        float shift=Mathf.SmoothStep(0,1,Mathf.Abs(leanWeight))*Mathf.Sign(leanWeight);
+                        if(pelvisBone)pelvisBone.position+=visual.transform.right*(.063f*shift);
+                        jacket.rotation=Quaternion.AngleAxis(-27f*shift,axis)*jacket.rotation;
+                        if(headBone!=null)headBone.rotation=Quaternion.AngleAxis(14f*shift,axis)*headBone.rotation;
+                    }
+                    if(ground&&!shoulder&&!portable&&!crewPosition)
+                    {
+                        if(exchange.Active)exchange.Look(squad,visual.transform,headBone);
+                        if(Time.time<member.Street.Until&&!reloading)
+                            member.Street.Flinch(visual.transform,jacket,headBone,(aim||recentShot?.3f:1f)*(1-proneBlend));
                     }
                     // Separate the short pad compression from the slower
                     // shoulder recovery. Keep feet, hit volumes and the
@@ -1179,10 +1254,17 @@ namespace NOInfantry.Squads
                         weaponPose.TravelLook(poseSpeed,turn,footstepPhase);
                     weaponPose.Apply(aim,shoulder,reloading,crew,recentShot&&lastShotWasSecondary,kick,activeLauncher,
                         speed,reloading ? reload.normalizedTime : 0f,clip=="GoProne"&&!recentShot&&proneBlend>.19f&&proneBlend<.81f);
+                    if(exchange.Tap>0&&!aim&&!shoulder&&!recentShot&&!reloading&&!crewPosition)
+                        weaponPose.Headset(headBone,exchange.Tap);
+                }
+                else if(post!=null&&post.Move>=.97f)
+                {
+                    if(!confined)animation.Sample();
+                    post.Aim(weaponPose);
                 }
                 else if (!combat) weaponPose.Carry(clip,cabinBlend,threshold);
             }
-            if(cabinBlend>0 && (squad.Mode!=SquadMode.Paradropping||
+            if(post==null && cabinBlend>0 && (squad.Mode!=SquadMode.Paradropping||
                squad.Flight!=null&&squad.Flight.Members[index].Phase==FlightPhase.Waiting))
                 compactCabin.Tuck(CompactAirTransport.Vepr(smallAircraft.definition),cabinBlend);
             if(squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&
@@ -1198,8 +1280,10 @@ namespace NOInfantry.Squads
                     var f=visual.transform.forward;var up=visual.transform.up;
                     AlignBone(left?leftThigh:rightThigh,left?leftShin:rightShin,f*.31f-up*.26f,jump.Step);
                     AlignBone(left?leftShin:rightShin,left?leftFoot:rightFoot,-up*.39f-f*.15f,jump.Step);
-                    AlignBone(left?rightThigh:leftThigh,left?rightShin:leftShin,-f*.14f-up*.36f,jump.Step);
-                    AlignBone(left?rightShin:leftShin,left?rightFoot:leftFoot,-f*.27f-up*.31f,jump.Step);
+                    // Draw the trailing heel up before the body starts to descend.
+                    float tuck=Mathf.Max(jump.Step,JumpMotion.Ease(0f,.105f,jump.Age)*(1-JumpMotion.Ease(.16f,.31f,jump.Age)));
+                    AlignBone(left?rightThigh:leftThigh,left?rightShin:leftShin,-f*.073f-up*.38f,tuck);
+                    AlignBone(left?rightShin:leftShin,left?rightFoot:leftFoot,-f*.386f-up*.112f,tuck);
                 }
             }
             if(ropePose!=null&&squad.Mode==SquadMode.Paradropping&&squad.Flight!=null&&
@@ -1225,6 +1309,12 @@ namespace NOInfantry.Squads
             if(stepping&&!Motorbikes.Riding(squad))
                 strideSupport.Adjust(visual.transform,leftThigh,leftShin,leftFoot,rightThigh,rightShin,rightFoot,
                     footstepPhase,clip,previousMotionFrame!=0,animationCamera,groundVehicle?rearDoor:null);
+            if(squad.Mode==SquadMode.Paradropping&&squad.Flight!=null)
+            {
+                var exitPose=squad.Flight.JumpView(index);
+                exitPose?.CarryStride(visual.transform,pelvisBone);
+                strideSupport.RampContact(exitPose,visual.transform,leftThigh,leftShin,leftFoot,rightThigh,rightShin,rightFoot);
+            }
             // Apply after legacy Animation and visual-root orientation, late in
             // the frame. Do not alter native hitboxes, damage or walk animations.
             if(proceduralSeat)
@@ -1257,6 +1347,8 @@ namespace NOInfantry.Squads
             else spotterPose?.Apply(weaponPose,animation);
             if(scan&&binocularLookout==null)binocularLookout=new BinocularLookout(visual.transform);
             binocularLookout?.Apply(scan,weaponPose,animation);
+            if(squad.DroneTeam!=null&&(squad.DroneTeam.SettingUp||!scan&&!aim&&!recentShot&&!reloading))
+                squad.DroneTeam.Pose(index,visual.transform,weaponPose,animation);
         }
     }
     internal sealed class FallenAppearance : MonoBehaviour

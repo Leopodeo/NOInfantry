@@ -33,6 +33,23 @@ namespace NOInfantry.Squads
                 var point=fitted[i];var w=weights[i];
                 float chest=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.985f,1.083f,point.y));
                 if(i>=IbisHeadAssets.SeatedBodySurfaceVertices)chest=w.boneIndex0;
+                else
+                {
+                    // Only the underlying body surface. Keep the plate, belt,
+                    // pockets, rear pack and fitted hardware at their real sizes.
+                    // Taper continuously between the belt and collar; preserve
+                    // the collar contact and the original spine pivot.
+                    float shell=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.925f,1.09f,point.y))*
+                        (1-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.38f,1.46f,point.y)));
+                    float taper=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.08f,1.33f,point.y));
+                    float side=1f-shell*(.072f+.03f*taper),depth=1f-shell*.106f;
+                    point.x*=side;point.z=.01f+(point.z-.01f)*depth;
+                    var normal=normals[i];normal.x/=side;normal.z/=depth;
+                    normals[i]=normal.normalized;
+                    var tangent=tangents[i];
+                    var line=new Vector3(tangent.x*side,tangent.y,tangent.z*depth).normalized;
+                    tangents[i]=new Vector4(line.x,line.y,line.z,tangent.w);
+                }
                 points.Add(point);n.Add(normals[i]);t.Add(tangents[i]);uv.Add(sourceUV[i]);colors.Add(tint[i]);
                 skin.Add(new BoneWeight{boneIndex0=chest>.5f?1:0,boneIndex1=chest>.5f?0:1,
                     weight0=Mathf.Max(chest,1f-chest),weight1=Mathf.Min(chest,1f-chest)});

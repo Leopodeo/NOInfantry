@@ -116,7 +116,7 @@ namespace NOInfantry.Squads
                 if(target is GroundVehicle&&Catalog.Is(target.definition)&&target.TryGetComponent<Squad>(out var team))
                 {
                     magnification*=Plugin.InfantryOpticalMultiplier.Value;
-                    radius*=InfantryVisibility.RangeScale(team.Spec);
+                    if(InfantryVisibility.Matched)radius*=InfantryVisibility.RangeScale(team.Spec);
                 }
                 radius=Mathf.Min(radius,signature*magnification);
                 if(ReconDroneAirframe.Is(target))radius=Mathf.Min(radius,DroneVisibility.VisualRange);

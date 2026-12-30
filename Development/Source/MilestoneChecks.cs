@@ -169,8 +169,9 @@ namespace NOInfantry.Squads
             Check(squads[1].Deployment.BatchId==squads[0].Deployment.BatchId,"Two committed pre-exit squads did not join one aircraft batch.");
             Check(squads.Sum(s=>s.AliveCount)==16,"Two standard squads do not contain 16 soldiers.");
             // Avoid physics changing native landed inputs between checks in the test scene.
-            float start=Time.time;bool sawWalking=false,sawCover=false,sawRegroup=false,capturedCover=false,checkedManifest=false,sawGuardFire=false;int captures=0;
-            while(squads.Any(s=>s.Mode==SquadMode.Deploying)&&Time.time-start<40)
+            var manifests=squads.Select(team=>team.Deployment).ToArray();
+            float start=Time.time;bool sawWalking=false,sawCover=false,sawClear=false,checkedManifest=false,sawGuardFire=false,sawRifleFire=false;int captures=0;
+            while((!sawClear||squads.Any(s=>s.Mode==SquadMode.Deploying))&&Time.time-start<40)
             {
                 F.Set(carrier,"radarAlt",0f);F.Set(carrier,"speed",0f);
                 if(!checkedManifest&&squads.All(s=>s.Deployment!=null&&s.Deployment.Ready))
@@ -188,20 +189,20 @@ namespace NOInfantry.Squads
                     {
                         bool guard=deployed.Deployment.Covering(i);var member=deployed.Members[i];
                         if(guard&&deployed.CanFire(member.Weapon)&&member.Weapon.enabled)sawGuardFire=true;
-                        if(!guard)Check(!deployed.CanFire(member.Weapon),"An exiting/rejoining soldier can fire before normal movement resumes.");
+                        if(!deployed.Deployment.Grounded(i))
+                            Check(!deployed.CanFire(member.Weapon),"A passenger could fire from inside the carrier or on the ramp.");
+                        else if(!guard&&member.Role==Role.Rifle&&deployed.Deployment.Inside(deployed)>0)
+                            sawRifleFire|=deployed.CanFire(member.Weapon)&&member.Hitbox.enabled;
                     }
-                    if(deployed.Deployment.RegroupAt>=0)
-                    {
-                        sawRegroup=true;
-                        Check(squads.All(other=>other.Deployment==null||other.Deployment.RegroupAt>=0),"A squad regrouped before the other squad completed its exits.");
-                        if(!capturedCover)
-                        {
-                            capturedCover=true;
-                            var guards=squads.SelectMany(other=>other.Members).ToArray();
-                            for(int i=0;i<guards.Length;i++)for(int j=i+1;j<guards.Length;j++)Check(Vector3.Distance(guards[i].Part.transform.position,guards[j].Part.transform.position)>.8f,"Covering soldiers overlap.");
-                            if(Environment.GetCommandLineArgs().Contains("--infantry-dismount-preview"))DismountPreview.Capture(carrier,"covering-"+airframe.ToLowerInvariant());
-                        }
-                    }
+                }
+                if(!sawClear&&manifests.Any(d=>d.AirframeClear))
+                {
+                    sawClear=true;
+                    Check(manifests.All(d=>d.AirframeClear&&d.RegroupAt>=0&&Enumerable.Range(0,8).All(d.Outside)),
+                        "Shared clearance preceded the last passenger's safe step.");
+                    var guards=squads.SelectMany(other=>other.Members).ToArray();
+                    for(int i=0;i<guards.Length;i++)for(int j=i+1;j<guards.Length;j++)Check(Vector3.Distance(guards[i].Part.transform.position,guards[j].Part.transform.position)>.8f,"Covering soldiers overlap.");
+                    if(Environment.GetCommandLineArgs().Contains("--infantry-dismount-preview"))DismountPreview.Capture(carrier,"covering-"+airframe.ToLowerInvariant());
                 }
                 if(squads.Any(s=>s.Mode==SquadMode.Deploying&&s.Members.Any(m=>m.Hitbox.enabled)))sawWalking=true;
                 if(squads.Any(s=>s.Mode==SquadMode.Deploying&&s.Deployment!=null&&s.Deployment.Ready&&!s.Deployment.AirframeClear))
@@ -215,11 +216,11 @@ namespace NOInfantry.Squads
                 await UniTask.Yield(PlayerLoopTiming.LastUpdate);
             }
             Check(sawWalking&&squads.All(s=>s.Mode==SquadMode.Ground&&s.AliveCount==8&&s.DugIn),"Sequential dismount did not finish with two intact ground squads.");
-            Check(checkedManifest&&sawCover&&sawRegroup&&sawGuardFire,"Committed shared manifest, native-ready guards and coordinated regroup were not observed: manifest="+checkedManifest+", cover="+sawCover+", regroup="+sawRegroup+", guardFire="+sawGuardFire);
-            Record("PASS: confirmed two-squad batch; exactly two guards (one per squad, opposite sides), one single-file aircraft queue, guards eligible for native fire, all-outside barrier, each guard rejoined its original squad.");
+            Check(checkedManifest&&sawCover&&sawClear&&sawGuardFire&&sawRifleFire,"Missing hot-exit evidence: manifest="+checkedManifest+", cover="+sawCover+", clearance="+sawClear+", guard="+sawGuardFire+", rifle="+sawRifleFire);
+            Record("PASS: two opposite guards, a shared ramp queue, early rifle and guard fire, and all passengers outside before clearance.");
             if(Environment.GetCommandLineArgs().Contains("--infantry-dismount-preview"))DismountPreview.Capture(carrier,"regrouped-"+airframe.ToLowerInvariant());
             Check(squads.All(s=>s.Members.All(m=>m.Hitbox.enabled)),"Dismount left soldier hitboxes disabled.");
-            Record("PASS: "+airframe+": two native eight-member squads deployed as 16 soldiers; controller stayed kinematic, map orders/fire blocked during exit, member hitboxes appeared, and ground control/dig-in resumed.");
+            Record("PASS: "+airframe+" handed off all 16 soldiers, kept passengers protected until their own exit and retained the kinematic controller.");
             // Late arrivals join the active ramp queue without changing the original guards.
             squads[0].SetMode(SquadMode.Carried,carrier.persistentID.Id,0);squads[0].Deploy(carrier,false,0);
             float lateStart=Time.time;

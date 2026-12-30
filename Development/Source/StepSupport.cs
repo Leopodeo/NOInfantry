@@ -114,6 +114,46 @@ namespace NOInfantry.Squads
         }
         internal void LeavingCanopy(){nextAltitude=flare=0;}
 
+        internal void RampContact(JumpMotion motion,Transform root,Transform lt,Transform ls,Transform lf,
+                                  Transform rt,Transform rs,Transform rf)
+        {
+            if(motion==null||!motion.Support(out var floor,out var normal,out var away))return;
+            ClearSole(left,lt,ls,lf,floor,normal,away,root.forward-root.right*.14f,motion.Hinge);
+            ClearSole(right,rt,rs,rf,floor,normal,away,root.forward+root.right*.14f,motion.Hinge);
+        }
+        static void ClearSole(in Boot boot,Transform thigh,Transform shin,Transform foot,
+                              Vector3 floor,Vector3 normal,Vector3 away,Vector3 forward,RampSurface hinge)
+        {
+            if(!foot||!shin||!thigh)return;
+            var ankle=foot.position;
+            var offset=ankle-floor;
+            float beyond=Vector3.Dot(offset,away);
+            if(beyond>.38f)return;
+            var saved=foot.rotation;
+            float depth=boot.Tread!=null?BootContactShape.Depth(boot.Tread,saved,normal):.115f;
+            // RampSurface's reference is 25 mm above the mesh. Allow
+            // a small tread margin for changes in pitch over a boot length.
+            float penetration=depth-Vector3.Dot(offset,normal)-.009f;
+            // Only a near-contact foot crossing the joint needs a mesh probe.
+            // At that joint the leading sole can be on a different panel.
+            if(hinge!=null&&penetration>-.09f&&boot.Tread!=null)
+            {
+                var lowest=ankle;
+                foreach(var v in boot.Tread)
+                {
+                    var at=ankle+saved*v;
+                    if(at.y<lowest.y)lowest=at;
+                }
+                if(hinge.TryFoot(lowest,out var actual))
+                    penetration=Mathf.Max(penetration,(actual.y-lowest.y-.009f)/Mathf.Max(.55f,normal.y));
+            }
+            if(penetration<=0f)return;
+            float lift=Mathf.Min(.22f,penetration)*(1f-JumpMotion.Ease(.18f,.38f,beyond));
+            var bend=Vector3.ProjectOnPlane(shin.position-thigh.position,ankle-thigh.position);
+            RopeGripPose.Solve(thigh,shin,foot,ankle+normal*lift,bend.sqrMagnitude>.0001f?bend:forward);
+            foot.rotation=saved;
+        }
+
         private void Floor(ref Boot boot,Vector3 centre,Vector3 ankle,Vector3 forward,bool inside)
         {
             boot.Surface=Vector3.up;boot.Desired=0;boot.Grounded=false;

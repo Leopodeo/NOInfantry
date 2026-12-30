@@ -51,7 +51,7 @@ namespace NOInfantry.Squads
         internal static Cabin.Layout Layout(Aircraft a) => Vepr(a.definition)
             ? new Cabin.Layout{Floor=-.875f,HalfWidth=.76f,Rear=-.49f,Front=1.99f,Pitch=.70f}
             : new Cabin.Layout{Floor=-1.055f,HalfWidth=.70f,Rear=-.045f,Front=2.63f,Pitch=.77f,Outboard=true};
-        internal static bool Usable(Aircraft a,TeamSpec spec) => !Is(a.definition) ||
+        internal static bool Usable(Aircraft a,TeamSpec spec) => !Is(a.definition) ? HelicopterTransport.Allows(a.definition,spec) :
             (!Motorbikes.Is(spec) && spec.Members.Length<=Seats);
         // Both preview and host validation use this same classification. The Vepr
         // laser occupies its entire cabin even when the cabin dropdown is empty.

@@ -38,7 +38,7 @@ namespace NOInfantry.Squads
             for(int k=0;k<queue.Length;k++)
             {
                 int first=queue[k];
-                if(squad.Members[first].Part.hitPoints<=0f || boarding.Phases[first]==4)continue;
+                if(squad.Members[first].Part.hitPoints<=0f || boarding.Independent(first) || boarding.Phases[first]==4)continue;
                 if(boarding.Phases[first]!=0)return;
                 float gap=Vector3.Distance(step,squad.transform.TransformPoint(boarding.Positions[first]));
                 if(order.QueueLeader!=first || gap+.2f<order.QueueBestGap)
@@ -56,7 +56,7 @@ namespace NOInfantry.Squads
                 for(int j=k+1;j<queue.Length;j++)
                 {
                     int i=queue[j];
-                    if(squad.Members[i].Part.hitPoints<=0f || boarding.Phases[i]!=0)continue;
+                    if(squad.Members[i].Part.hitPoints<=0f || boarding.Independent(i) || boarding.Phases[i]!=0)continue;
                     float distance=Vector3.Distance(step,squad.transform.TransformPoint(boarding.Positions[i]));
                     if(distance>=nearest)continue;
                     nearest=distance;

@@ -38,7 +38,9 @@ namespace NOInfantry.Squads
             Encyclopedia.i?.aircraft.FirstOrDefault(d=>d.jsonKey==saved.type);
 
         internal static EditorInsertion[] Modes(AircraftDefinition definition) =>
-            DoorRouting.RearRampOnly(definition)||PrimroseCompatibility.Is(definition)
+            HelicopterTransport.RampOnly(definition)
+                ? new[]{EditorInsertion.Automatic,EditorInsertion.Ground,EditorInsertion.HotDrop,EditorInsertion.Parachute,EditorInsertion.Halo,EditorInsertion.Haho}
+                : DoorRouting.RearRampOnly(definition)||PrimroseCompatibility.Is(definition)
                 ? new[]{EditorInsertion.Automatic,EditorInsertion.Parachute,EditorInsertion.Halo,EditorInsertion.Haho}
                 : (EditorInsertion[])Enum.GetValues(typeof(EditorInsertion));
 

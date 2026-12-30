@@ -14,19 +14,23 @@ namespace NOInfantry.Squads
         static void Postfix(Ship __instance)
         {
             if(!__instance||GameManager.IsHeadless||SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null||
-                __instance.GetComponent<DeckCrew>()||!__instance.GetComponentInChildren<Airbase>(true))return;
+                __instance.GetComponent<DeckCrew>()||DeckCrew.Profile(__instance.transform).Length==0)return;
             __instance.gameObject.AddComponent<DeckCrew>();
         }
     }
 
-    internal enum DeckJob { Director, Fuel, Ordnance, Watch }
+    internal enum DeckJob { Director, Fuel, Ordnance, Watch, Handler, Mechanic, Safety, Tractor, Rescue }
     internal readonly struct DeckPost
     {
         internal readonly DeckJob Job;
-        internal readonly Vector3 Local;
+        internal readonly Vector3 Local,End;
         internal readonly float Yaw;
         internal DeckPost(DeckJob job,float x,float y,float z,float yaw)
-        { Job=job; Local=new Vector3(x,y,z); Yaw=yaw; }
+        { Job=job; Local=End=new Vector3(x,y,z); Yaw=yaw; }
+        internal DeckPost(DeckJob job,float x,float y,float z,float endX,float endZ,float yaw)
+        { Job=job; Local=new Vector3(x,y,z); End=new Vector3(endX,y,endZ); Yaw=yaw; }
+        internal bool Mobile=>Local!=End;
+        internal bool Driving=>Job==DeckJob.Tractor;
         internal bool Cart=>Job==DeckJob.Fuel||Job==DeckJob.Ordnance;
         internal Vector3 Gear=>Local+Quaternion.Euler(0,Yaw,0)*Vector3.forward*.94f;
     }
@@ -36,36 +40,134 @@ namespace NOInfantry.Squads
         private Ship ship;
         private Transform group;
         private readonly List<DeckHand> hands=new List<DeckHand>();
-        private float refresh,poseAt,stepAt;
-        private static DeckPost Director(float x,float y,float z,float yaw)=>new DeckPost(DeckJob.Director,x,y,z,yaw);
-        private static DeckPost Fuel(float x,float y,float z,float yaw)=>new DeckPost(DeckJob.Fuel,x,y,z,yaw);
-        private static DeckPost Arms(float x,float y,float z,float yaw)=>new DeckPost(DeckJob.Ordnance,x,y,z,yaw);
-        private static DeckPost Watch(float x,float y,float z,float yaw)=>new DeckPost(DeckJob.Watch,x,y,z,yaw);
-
-        // Ship-local feet on the rendered decks and observation galleries.
-        // Colliders alone miss the catwalks and often span elevators/railings.
-        // Match the native hull mesh, never localised names or a ship's callsign.
+        private float refresh,poseAt;
+        private DeckTraffic traffic;
+        private CrewOperations service;
+        void Incoming(Missile m){if(m)service?.Alert(Time.time);}
+        void OnEnable()
+        {
+            ship=GetComponent<Ship>();refresh=poseAt=0;
+            if(ship)ship.onRegisterMissile+=Incoming;
+        }
+        void OnDisable()
+        {
+            if(ship)ship.onRegisterMissile-=Incoming;
+            traffic?.Reset(Time.time);service?.Reset();if(group)group.gameObject.SetActive(false);
+        }
+        // Floor-level corridors sampled against the native hulls. No upper
+        // superstructure, weapons, elevators or catwalk roofs are used.
         private static readonly DeckPost[] annex={
-            Director(-3.1f,13.47f,-46,-112),Director(-3.1f,13.47f,27,-120),
-            Fuel(-.9f,13.47f,-52,180),Arms(-.7f,13.47f,34,0),
-            Arms(9.1f,13.46f,-84,180),Fuel(9.1f,13.46f,-94,0),
-            Watch(-.1f,20.97f,-28,-90),Watch(-.1f,20.97f,-32,-115),
-            Watch(10.3f,13.46f,-89,95),Watch(1,13.47f,88,20)};
-        private static readonly DeckPost[] hyperion={
-            Director(12.9f,10.01f,-39,-120),Director(14,10.01f,-47,-125),
-            Fuel(25,10.01f,-33,0),Arms(25,10.01f,-39,180),
-            Fuel(24,10.01f,12,0),Arms(27,10.01f,-92,180),
-            Watch(14,15.85f,-13,-110),Watch(14,15.85f,-10,-75),
-            Watch(20.5f,22.25f,-20,90),Watch(19,22.25f,-24,175)};
-        private static readonly DeckPost[] cursor={
-            Director(-6.9f,4.07f,27,120),Fuel(-7.3f,4.07f,31,0),Arms(-7.2f,4.07f,36,0),
-            Watch(-11,6.85f,27,110),Watch(-13,7.5f,34,-10),Watch(-12,4.07f,17,-110)};
+            new DeckPost(DeckJob.Tractor,3f,13.47f,-104f,3f,-73f,0f),
+            new DeckPost(DeckJob.Director,-3f,13.47f,-47f,-92f),
+            new DeckPost(DeckJob.Director,-3f,13.47f,27f,-105f),
+            new DeckPost(DeckJob.Director,-3f,13.47f,76f,-95f),
+            new DeckPost(DeckJob.Rescue,-3f,13.47f,-103f,-3f,-81f,0f),
+            new DeckPost(DeckJob.Handler,-3f,13.47f,-76f,-3f,-52f,0f),
+            new DeckPost(DeckJob.Mechanic,6f,13.47f,-97f,6f,-79f,0f),
+            new DeckPost(DeckJob.Safety,-3f,13.47f,-40f,-3f,-20f,0f),
+            new DeckPost(DeckJob.Handler,-3.5f,13.47f,31f,-3.5f,55f,0f),
+            new DeckPost(DeckJob.Mechanic,-1.5f,13.47f,11f,-1.5f,23f,0f),
+            new DeckPost(DeckJob.Rescue,-3.5f,13.47f,80f,-3.5f,93f,0f),
+            new DeckPost(DeckJob.Safety,9f,13.47f,-55f,9f,-33f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,-91f,-1f,-97f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,-87f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,-66f,-1f,-72f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,-62f,3.5f,-62f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,-44f,-1f,-50f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,-40f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,27f,-1f,24.5f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,31f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,48f,-1f,42f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,52f,0f),
+            new DeckPost(DeckJob.Fuel,-1f,13.47f,88f,-1f,82f,0f),
+            new DeckPost(DeckJob.Ordnance,-1f,13.47f,92f,5f,92f,0f),
+            new DeckPost(DeckJob.Watch,10f,13.47f,-104f,65f),
+            new DeckPost(DeckJob.Watch,10f,13.47f,-75f,65f),
+            new DeckPost(DeckJob.Watch,4f,13.47f,-37f,65f),
+            new DeckPost(DeckJob.Watch,4f,13.47f,90f,65f),
+            // Tower galleries, measured in native ship coordinates. Keep
+            // watch on this level instead of walking towards aircraft below.
+            new DeckPost(DeckJob.Watch,1.75f,15.98f,47.5f,-79f),
+            new DeckPost(DeckJob.Watch,2.75f,15.98f,52.25f,-25f)};
+        private static readonly DeckPost[] shard={
+            new DeckPost(DeckJob.Director,-4f,-1.95f,-24f,149f),
+            new DeckPost(DeckJob.Rescue,-4f,-1.95f,-22f,4f,-22f,0f),
+            new DeckPost(DeckJob.Handler,-4f,-1.95f,-20f,1f,-20f,0f),
+            new DeckPost(DeckJob.Watch,4f,-1.95f,-24f,180f),
+            new DeckPost(DeckJob.Safety,3f,-1.95f,-20f,5f,-20f,0f),
+            new DeckPost(DeckJob.Watch,0f,-1.95f,-24f,180f)};
         private static readonly DeckPost[] dynamo={
-            Director(7.5f,-.85f,-62,-152),Fuel(7.1f,-.85f,-58,180),Arms(-7.35f,-.85f,-59,180),
-            Watch(-3,6.93f,-50,-145),Watch(3,6.93f,-50,145)};
+            new DeckPost(DeckJob.Director,7f,-0.85f,-64f,190f),
+            new DeckPost(DeckJob.Rescue,-7f,-0.85f,-65f,4f,-65f,0f),
+            new DeckPost(DeckJob.Safety,-5f,-0.85f,-82f,5f,-82f,0f),
+            new DeckPost(DeckJob.Mechanic,-7f,-0.85f,-61f,6f,-61f,0f),
+            new DeckPost(DeckJob.Handler,-5f,-0.85f,-57f,5f,-57f,0f),
+            new DeckPost(DeckJob.Fuel,-7f,-0.85f,-59f,-7f,-56.5f,90f),
+            new DeckPost(DeckJob.Ordnance,7f,-0.85f,-59f,7f,-56.5f,-90f),
+            new DeckPost(DeckJob.Watch,7f,-0.85f,-84f,180f),
+            new DeckPost(DeckJob.Watch,-7f,-0.85f,-84f,180f),
+            new DeckPost(DeckJob.Watch,8f,-0.85f,-62f,180f),
+            new DeckPost(DeckJob.Watch,-8f,-0.85f,-63f,180f)};
+        private static readonly DeckPost[] hyperion={
+            new DeckPost(DeckJob.Tractor,16f,10f,-106f,16f,-79f,0f),
+            new DeckPost(DeckJob.Director,12.5f,10f,-39f,-112f),
+            new DeckPost(DeckJob.Director,12f,10f,-49f,-110f),
+            new DeckPost(DeckJob.Director,21f,10f,43f,0f),
+            new DeckPost(DeckJob.Rescue,12.5f,10f,-105f,12.5f,-81f,0f),
+            new DeckPost(DeckJob.Handler,12.5f,10f,-64f,12.5f,-52f,0f),
+            new DeckPost(DeckJob.Mechanic,19.5f,10f,-105f,19.5f,-80f,0f),
+            new DeckPost(DeckJob.Safety,14.5f,10f,-61f,14.5f,-43f,0f),
+            new DeckPost(DeckJob.Handler,12.5f,10f,-34f,12.5f,-5f,0f),
+            new DeckPost(DeckJob.Rescue,12.5f,10f,-2f,12.5f,18f,0f),
+            new DeckPost(DeckJob.Mechanic,21f,10f,16f,21f,36f,0f),
+            new DeckPost(DeckJob.Safety,13f,10f,22f,13f,39f,0f),
+            new DeckPost(DeckJob.Fuel,23f,10f,-105f,23f,-110.5f,0f),
+            new DeckPost(DeckJob.Ordnance,23f,10f,-101f,25.5f,-101f,0f),
+            new DeckPost(DeckJob.Fuel,23f,10f,-85f,23f,-91f,0f),
+            new DeckPost(DeckJob.Ordnance,23f,10f,-81f,21f,-81f,0f),
+            new DeckPost(DeckJob.Fuel,17f,10f,-53f,17f,-59f,0f),
+            new DeckPost(DeckJob.Ordnance,17f,10f,-49f,23f,-49f,0f),
+            new DeckPost(DeckJob.Fuel,20f,10f,-47f,24f,-47f,0f),
+            new DeckPost(DeckJob.Ordnance,20f,10f,-43f,16f,-43f,0f),
+            new DeckPost(DeckJob.Fuel,16f,10f,19f,16f,14.5f,0f),
+            new DeckPost(DeckJob.Ordnance,16f,10f,23f,19.5f,23f,0f),
+            new DeckPost(DeckJob.Fuel,16f,10f,36f,16f,30f,0f),
+            new DeckPost(DeckJob.Ordnance,16f,10f,40f,22f,40f,0f),
+            new DeckPost(DeckJob.Watch,23f,10f,-93f,90f),
+            new DeckPost(DeckJob.Watch,20f,10f,-55f,90f),
+            new DeckPost(DeckJob.Watch,23f,10f,33f,90f),
+            new DeckPost(DeckJob.Watch,19f,10f,29f,90f),
+            new DeckPost(DeckJob.Watch,14f,15.85f,-12.75f,-105f),
+            new DeckPost(DeckJob.Watch,14f,15.85f,-10.25f,-74f)};
         private static readonly DeckPost[] argus={
-            Director(-5.1f,.75f,-38.5f,145),Fuel(-4.5f,.75f,-35.8f,180),Arms(4.5f,.75f,-36,180),
-            Watch(5.9f,3.44f,-26,100),Watch(-5.9f,3.44f,-26,-95)};
+            new DeckPost(DeckJob.Director,-4f,0.75f,-38f,150f),
+            new DeckPost(DeckJob.Rescue,-2f,0.75f,-37.5f,3f,-37.5f,0f),
+            new DeckPost(DeckJob.Handler,-3f,0.75f,-34.5f,3f,-34.5f,0f),
+            new DeckPost(DeckJob.Fuel,-4f,0.75f,-36f,90f),
+            new DeckPost(DeckJob.Ordnance,4f,0.75f,-36f,-90f),
+            new DeckPost(DeckJob.Watch,-2f,0.75f,-33f,180f),
+            new DeckPost(DeckJob.Watch,2f,0.75f,-33f,180f),
+            new DeckPost(DeckJob.Safety,-1f,0.75f,-36f,1f,-36f,0f),
+            new DeckPost(DeckJob.Watch,-5.25f,5.07f,15.25f,-85f),
+            new DeckPost(DeckJob.Watch,5.25f,5.07f,15.75f,84f)};
+        private static readonly DeckPost[] surf={
+            new DeckPost(DeckJob.Watch,-2.5f,-.45f,-11.75f,-114f),
+            new DeckPost(DeckJob.Watch,2.5f,-.45f,-11.25f,119f)};
+        private static readonly DeckPost[] cursor={
+            new DeckPost(DeckJob.Director,-9f,4.07f,24f,125f),
+            new DeckPost(DeckJob.Director,-5.5f,4.07f,-27.1f,62f),
+            new DeckPost(DeckJob.Rescue,-9f,4.07f,12.5f,-9f,21f,0f),
+            new DeckPost(DeckJob.Handler,-11.5f,4.07f,11f,-11.5f,18f,0f),
+            // The port strip belongs to the hull, not the moving lift.
+            // Keep the wider service gear on the apron just ahead of it.
+            new DeckPost(DeckJob.Mechanic,-13f,4.07f,-41f,-13f,-39f,85f),
+            new DeckPost(DeckJob.Safety,-13f,4.07f,-31f,-13f,-28.5f,87f),
+            new DeckPost(DeckJob.Fuel,-11.9f,4.07f,-25.5f,-11.9f,-24.5f,180f),
+            new DeckPost(DeckJob.Ordnance,-9.35f,4.07f,-26.15f,-9.35f,-25.45f,180f),
+            new DeckPost(DeckJob.Watch,-8f,4.07f,28f,115f),
+            new DeckPost(DeckJob.Watch,-7f,4.07f,15f,-90f),
+            new DeckPost(DeckJob.Watch,-13f,4.07f,-32.75f,-90f),
+            new DeckPost(DeckJob.Watch,-10.5f,4.07f,21.5f,-90f)};
 
         internal static DeckPost[] Profile(Transform root)
         {
@@ -78,6 +180,8 @@ namespace NOInfantry.Squads
                 case "smallCarrier1_hull":return cursor;
                 case "destroyer1_hull":return dynamo;
                 case "frigate1_hull":return argus;
+                case "corvette1_bridge":return shard;
+                case "patrolBoat1_main":return surf;
                 default:return Array.Empty<DeckPost>();
             }
         }
@@ -86,11 +190,15 @@ namespace NOInfantry.Squads
         // layout. A moved spawn or lengthened runway invalidates nearby posts.
         internal static bool Clear(Transform root,Airbase deck,DeckPost post)
         {
+            bool stern=Profile(root)==shard;
+            if(!deck&&!stern&&Profile(root)!=surf)return false;
             bool ClearAt(Vector3 p,float radius)
             {
+                if(stern&&(p-new Vector3(0,-1.95f,-32f)).sqrMagnitude<(6.8f+radius)*(6.8f+radius))return false;
+                if(!deck)return true;
                 if(deck.runways!=null)foreach(var strip in deck.runways)
                 {
-                    if(!strip.Start||!strip.End)continue;
+                    if(strip==null||!strip.Start||!strip.End)continue;
                     var start=root.InverseTransformPoint(strip.Start.position);
                     var delta=root.InverseTransformPoint(strip.End.position)-start;
                     var at=start+delta*Mathf.Clamp01(Vector3.Dot(p-start,delta)/Mathf.Max(.01f,delta.sqrMagnitude));
@@ -99,13 +207,19 @@ namespace NOInfantry.Squads
                 }
                 if(deck.verticalLandingPoints!=null)foreach(var pad in deck.verticalLandingPoints)
                 {
-                    if(!pad.point)continue;
+                    if(pad==null||!pad.point)continue;
                     float r=pad.size*.5f+radius;
                     if((p-root.InverseTransformPoint(pad.point.position)).sqrMagnitude<r*r)return false;
                 }
                 return true;
             }
-            if(!ClearAt(post.Local,.95f)||post.Cart&&!ClearAt(post.Gear,1.1f))return false;
+            if(post.Cart&&!ClearAt(post.Gear,1.1f))return false;
+            var from=post.Local;
+            var to=post.End;
+            if(post.Driving){var forward=(to-from).normalized;from-=forward*3.1f;to+=forward*1.35f;}
+            int segments=Mathf.CeilToInt((to-from).magnitude);
+            for(int i=0;i<=segments;i++)
+                if(!ClearAt(Vector3.Lerp(from,to,i/(float)Math.Max(1,segments)),post.Driving?1.4f:.95f))return false;
             return true;
         }
 
@@ -122,15 +236,18 @@ namespace NOInfantry.Squads
             {
                 if(!Clear(root,deck,post))continue;
                 bool blocked=false;
+                var span=post.End-post.Local;
+                var radius=post.Driving?10.5f:7f;
                 foreach(var pos in excluded)
-                    if((pos-post.Local).sqrMagnitude<7*7||post.Cart&&(pos-post.Gear).sqrMagnitude<8*8)
+                {
+                    var nearest=post.Local+span*Mathf.Clamp01(Vector3.Dot(pos-post.Local,span)/Mathf.Max(.001f,span.sqrMagnitude));
+                    if((pos-nearest).sqrMagnitude<radius*radius||post.Cart&&(pos-post.Gear).sqrMagnitude<8*8)
                     {blocked=true;break;}
+                }
                 if(!blocked)list.Add(new DeckHand(parent,post,list.Count));
             }
         }
 
-        void OnEnable(){ship=GetComponent<Ship>();refresh=poseAt=0;}
-        void OnDisable(){if(group)group.gameObject.SetActive(false);}
         void LateUpdate()
         {
             float now=Time.time;
@@ -138,25 +255,28 @@ namespace NOInfantry.Squads
             {
                 refresh=now+.24f;
                 bool near=ship&&!ship.disabled&&GameManager.gameState!=GameState.Editor&&
-                    InfantryViewCache.Visible(transform.position,1550f,325);
+                    (InfantryViewCache.Near(transform.position,180f)||InfantryViewCache.Visible(transform.position,1550f,325));
                 var deck=near?ship.GetAirbase():null;
-                if(!near||!deck||deck.disabled)
-                {if(group&&group.gameObject.activeSelf)group.gameObject.SetActive(false);return;}
+                if(!near||(!deck&&Profile(transform)!=shard&&Profile(transform)!=surf)||(deck&&deck.disabled))
+                {if(group&&group.gameObject.activeSelf){traffic?.Reset(now);service?.Reset();group.gameObject.SetActive(false);}return;}
                 if(!group)
                 {
                     group=new GameObject("NO Infantry deck crew").transform;
                     group.SetParent(transform,false);
                     Populate(transform,deck,group,hands);
+                    if(Profile(transform)!=surf)traffic=new DeckTraffic(ship,deck,hands);
+                    service=new CrewOperations(transform,hands,ship,deck);
                     if(hands.Count==0){enabled=false;return;}
                 }
                 if(!group.gameObject.activeSelf)group.gameObject.SetActive(true);
-                foreach(var hand in hands)hand.Scan(ship);
+                service.Update(now);
+                traffic?.Update(now,service.Danger(now));
             }
             if(!group||!group.gameObject.activeSelf||now<poseAt)return;
-            float dt=Mathf.Clamp(now-stepAt,0,.2f);stepAt=now;
             float sq=(InfantryViewCache.Position-transform.position).sqrMagnitude;
             poseAt=now+(sq<220*220?0:sq<600*600?.055f:.14f);
-            foreach(var hand in hands)hand.Pose(now,dt);
+            foreach(var hand in hands)hand.Pose(now);
         }
     }
 }
+

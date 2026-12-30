@@ -10,7 +10,7 @@ namespace NOInfantry.Squads
     {
         internal sealed class Entry
         {
-            internal Transform Normal,Ramp;internal Mesh Mesh;
+            internal Transform Normal,Ramp;internal BoxCollider Toe;internal Mesh Mesh;
             internal BayDoor[] Doors=new BayDoor[0];
             internal readonly Vector3[] Corners=new Vector3[4],LocalCorners=new Vector3[4];
             internal float Refresh;internal bool HadAnchors;
@@ -30,7 +30,28 @@ namespace NOInfantry.Squads
             e.Normal=Array.Find(all,t=>t.name=="rampSurfaceNormal");
             e.Ramp=Array.Find(all,t=>ChimeraCompatibility.RampMesh(t.GetComponent<MeshFilter>()));
             e.Mesh=e.Ramp==null?null:e.Ramp.GetComponent<MeshFilter>().sharedMesh;
-            e.Doors=parts.SelectMany(p=>p.GetComponentsInChildren<BayDoor>(true)).Where(d=>d!=null&&d.name.IndexOf("ramp",StringComparison.OrdinalIgnoreCase)>=0).Distinct().ToArray();
+            if(HelicopterTransport.Behemoth(a.definition))
+            {
+                // Both clamshell doors must clear the folding ramp and toe.
+                e.Normal=Array.Find(all,t=>t.name=="ramp");
+                e.Ramp=Array.Find(all,t=>t.name=="Big_in_ramp");
+                e.Mesh=e.Ramp?.GetComponent<MeshFilter>()?.sharedMesh;
+                // rampPlate is a sibling of the animated toe under its axis.
+                e.Toe=all.Where(t=>t.name=="rampPlate").Select(t=>t.GetComponent<BoxCollider>())
+                    .FirstOrDefault(c=>c!=null&&c.size.z<1f);
+                e.Doors=all.Where(t=>t.name=="ramp"||t.name=="rampToe"||t.name=="tailDoor_L"||t.name=="tailDoor_R")
+                    .Select(t=>t.GetComponent<BayDoor>()).Where(d=>d!=null).ToArray();
+            }
+            else
+            {
+                // AL-62 skins the door separately. Its physical collider follows the native hinge.
+                if(e.Mesh==null && a.definition?.jsonKey=="AL62"){
+                    e.Ramp=Array.Find(all,t=>t.name=="ramp"&&t.GetComponent<CargoRamp>()!=null);
+                    e.Mesh=e.Ramp?.GetComponent<MeshCollider>()?.sharedMesh;
+                }
+                e.Doors=all.Where(t=>t.name.IndexOf("ramp",StringComparison.OrdinalIgnoreCase)>=0)
+                    .Select(t=>t.GetComponent<BayDoor>()).Where(d=>d!=null).ToArray();
+            }
             e.HadAnchors=e.Normal!=null&&e.Ramp!=null&&e.Mesh!=null;
             if(e.Mesh!=null){var b=e.Mesh.bounds;int i=0;for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)e.Corners[i++]=b.center+Vector3.Scale(b.extents,new Vector3(x,1,z));}
             return e;

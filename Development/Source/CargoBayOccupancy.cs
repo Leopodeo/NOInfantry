@@ -90,6 +90,8 @@ namespace NOInfantry.Squads
             var arranged=FieldCabin.Passengers(a);
             if(arranged!=null)return Mathf.Min(full,arranged.Count);
             if(bays==Bays.None)return full;
+            // The Super Ibis only uses its eight rear seats, even with no missile launcher.
+            if(HelicopterTransport.Super(a.definition))return bays==Bays.Front?full:0;
             if(CompactAirTransport.Is(a.definition))return bays==Bays.Port||bays==Bays.Starboard?full/2:0;
             return Supported(bays)&&!(bays==Bays.Rear&&DoorRouting.RearRampOnly(a.definition))?Mathf.Min(full/2,SeatMap(a,bays).Length):0;
         }
@@ -126,7 +128,7 @@ namespace NOInfantry.Squads
         internal static int PhysicalSeat(Aircraft a,int slot)=>PhysicalSeat(a,slot,ForLoadout(a));
         // Presentation callers may reuse the verified loadout snapshot for one pose pass.
         internal static int PhysicalSeat(Aircraft a,int slot,Bays bays){
-            if(bays==Bays.None)return slot;
+            if(bays==Bays.None||HelicopterTransport.Super(a.definition)&&bays==Bays.Front)return slot;
             if(slot<0||slot>=MaxInfantry(a,bays))throw new InvalidOperationException("Infantry seat exceeds the verified free cabin section.");
             if(bays==Bays.Port||bays==Bays.Starboard)return slot*2+(bays==Bays.Port?1:0);
             return SeatMap(a,bays)[slot];
@@ -138,6 +140,7 @@ namespace NOInfantry.Squads
             var bays=FieldCabin.HasLoad(a)||FieldCabin.RampBusy(a)?ForLoadout(a):NativeLoadout(a,a.loadout);
             if(FieldCabin.HasLoad(a))return FieldCabin.Passengers(a)?.Count>0?6:0;
             if(CompactAirTransport.Is(a.definition))return CompactAirTransport.Sides(a,bays);
+            if(HelicopterTransport.RampOnly(a.definition))return bays==Bays.None||bays==Bays.Front?1:0;
             if(bays==Bays.Front)return 1; // free rear half: rear ramp
             if(bays==Bays.Rear)return DoorRouting.RearRampOnly(a.definition)?0:6; // free front: side doors
             if(!Supported(bays))return 0;
