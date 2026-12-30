@@ -44,7 +44,21 @@ Load troops through **INF CARGO**. Soldiers board, take their seats and leave th
 | SAH-24 Wild Vepr | Up to eight soldiers use the port hatch. The aircraft's own troop package, cabin weapons and internal laser installation take priority. |
 | QS-46 Vandal | Four seats per side. A supply load in one compartment leaves the other available. Equipment spanning both compartments blocks passenger space. |
 
-The Wild Vepr, Vandal, P220 Primrose and MC-260 Chimera are supported through separate aircraft mods. Check the seat counter in **INF CARGO** for the capacity of your current loadout.
+The Wild Vepr, Vandal, P220 Primrose, MC-260 Chimera and the helicopters below require their respective aircraft mods. Check the seat counter in **INF CARGO** for the capacity of your current loadout.
+
+#### Additional helicopter transports
+
+These six helicopters carry infantry on foot. The seat counts below assume default host settings and a free cabin. Recovered soldiers also count toward capacity. Motorbike squads need a different transport.
+
+| Helicopter | Seats | How to load and unload |
+| --- | ---: | --- |
+| CAH-621 Behemoth | 32 | Clear **Cargo Bay** and **Troop Seats**. Use the rear ramp. |
+| AH-90 Super Ibis | 8 | Load the rear cabin through **Infantry Bay**. The forward missile launcher can stay fitted. Use the rear ramp. |
+| AH-90 Imp | 20 | The front and rear selectors share cabin space. Remove the full-width launcher. Use the ramp or side doors. |
+| VL-85 Goliath | 40 | Clear the single hold and use the rear ramp. |
+| AL-62 and VL-62 Goliath | 50 each | The split hold supports the rear ramp and side doors. Occupied bays can restrict exits. |
+
+The Behemoth, Super Ibis and VL-85 support rear-ramp boarding and dismounts only. Fast roping is unavailable on those three aircraft.
 
 ![Mercator paratrooper exit](images/mercator-airborne.jpg)
 
@@ -195,6 +209,8 @@ Ordinary squads equipped with **CHUTES** use round parachutes for standard drops
 
 The UI distinguishes having parachutes equipped from having an assigned LZ. Assigning a location does not automatically release a group, and changing a plan does not retroactively change the plan of troops already released. Do not expect every squad type or transport to offer the same options.
 
+Once all survivors have landed and finished their landing animations, the squad can move and fight. Soldiers outside the **Airdrop join distance** (15 m by default) walk back to join the squad.
+
 ![Parachute descent in the game](images/canopy-formation.jpg)
 
 ### Airfield defence and visibility
@@ -232,11 +248,15 @@ With automatic shelter enabled, soldiers can occupy a building while others take
 
 While the building stands, the percentage of its full health lost in a hit sets each occupant’s injury chance and damage. A 10% loss gives each occupant a 10% chance of losing 10 HP. Injury is capped at 75 HP per hit. Collapse deals 75–150 damage to each soldier still inside. Survivors keep their squad. Direct hits and explosions can cause additional damage.
 
-### Ground drone launchers
+### Reconnaissance drones and ground launchers
 
 The **Recon Drone Team** carries one drone and a folding rail. Stop the six scouts on open ground and allow time for setup. **Hold Fire** prevents launch. The team can investigate lost contacts between 3 and 15 km away.
 
 Mission creators can also choose **MSV Drone Launcher** variants. Strike and Recon each carry five drones of their respective type. Mixed carries three strike and two reconnaissance drones. The vehicle must stop to launch.
+
+Reconnaissance drones share search assignments so nearby launchers can investigate different lost contacts. Strike launchers normally assign one drone per target. Air defences, high-value targets and especially durable targets can receive two.
+
+**F1 → AI → AI reconnaissance drones** lets AI pilots equip a spare compatible station and investigate lost ground and naval contacts. It is enabled by default. Player aircraft and bulk pallets stay under manual control.
 
 ### Ground vehicles, engineers, logistics and rescue
 
@@ -251,6 +271,10 @@ Mission creators can also choose **MSV Drone Launcher** variants. Strike and Rec
 | ![Infantry leaving an APC](images/apc-dismount.jpg) | ![Engineering equipment in game](images/construction.jpg) |
 
 ### Creating your own missions
+
+Search the Infantry category for **Solo** to place a single soldier. The 11 roles cover rifles, machine guns, automatic rifles, RPGs, guided AT, air defence, scouting, mortars, sniping, grenades and demolition. These units also have cargo entries.
+
+The **Heavy Sniper Team** pairs a shooter with a spotter. **Solo Sniper** deploys the shooter alone. Both use a 20 mm anti-materiel rifle with a 3,100 m range. Under **F1 → Combat Balance**, the magazine count includes the loaded magazine. The default is six magazines of three rounds each.
 
 The mod adds supported infantry and equipment types to the mission editor. Select their unit entries, assign a faction and initial location, and use the game's existing objective and waypoint tools. Compatible aircraft can have infantry cargo configured through their loadout screen. Airborne teams and supported editor options can use landing-zone plans.
 
@@ -311,7 +335,9 @@ KAR 1.1.2 is optional. Supported AFV8 and Linebreaker loadouts accept infantry. 
 | A command screen will not open | Check F6 and F7 bindings in Configuration Manager for conflicts with other mods. |
 | Models or sounds are missing | Check the [installation files](#installation), including the visual pack, baked meshes and Audio folder. Check the mix in F1. |
 
-For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log`. **Export Log** in F6 or **INF Diagnostics** can provide additional details.
+For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log`.
+
+On the tactical map, open **INF → Orders** or **INF → Support**. **Export LOG** saves a diagnostic report. For stutters, choose **Trace 30 s** while the problem is happening. **Stop trace** ends the recording early. Look in the mod's **Diagnostics** folder for the files.
 
 Gameplay screenshots include staged cinematic footage and earlier development builds. The combined-arms image is promotional artwork based on in-game imagery.
 
