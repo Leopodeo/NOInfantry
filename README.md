@@ -12,7 +12,7 @@ Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases
 
 ## BattleSpace
 
-![BattleSpace gameplay](images/BattleSpace.jpg)
+![Vehicle commander displays, an IFV through a rifle sight, and a field gun reload in BattleSpace](images/BattleSpace-Gameplay.jpg)
 
 BattleSpace is included and starts off on a fresh install. Choose **Activate** in the startup gallery and restart Nuclear Option once. Choose **Not now** for standard NOInfantry or **Don’t ask again** to hide the gallery. You can always reopen it above **Singleplayer**. Existing players keep their saved preference. On the tactical map press **E** on a friendly squad or **J** on a vehicle. Press **Q** for commands, platoons and the controls for your role. **F9** returns control to AI. The infantry simulation also works with BattleSpace turned off.
 
