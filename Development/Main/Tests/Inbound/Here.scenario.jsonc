@@ -1,0 +1,43 @@
+{
+  "mission": "../../Training/VCS Field School.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 475,
+  "steps": [
+    {"label": "Selected parked squad","wait": {"path": "mods.leo.vcs.inbound.selected","eq": true},"timeout": 40},
+    {"input": {"key": "F8","press": "tap","frames": 2}},
+    {"label": "Leading the fireteam","wait": {"path": "mods.leo.vcs.inbound.foot","eq": true},"timeout": 10},
+    {"input": {"key": "E","press": "tap","frames": 2}},
+    {"label": "Same six passengers seated in the Ibis cabin","wait": {"path": "mods.leo.vcs.inbound.joined","eq": true},"timeout": 55},
+    {"screenshot": {"name": "Boarded","hide_chat": true}},
+    {"config": {"guid": "leo.vcs.inbound","section": "Probe","key": "Step","value": 5}},
+    {"label": "Current landing position accepted without a new takeoff","wait": {"path": "mods.leo.vcs.inbound.lz","eq": -19287},"timeout": 10},
+    {"label": "Pilot stays on the ground","check": {"path": "mods.leo.vcs.inbound.auto","eq": false}},
+    {"label": "Stable touchdown near destination","wait": {"path": "mods.leo.vcs.inbound.landed","eq": true},"timeout": 238},
+    {"label": "Horizontal distance to LZ on touchdown in metres","record": {"path": "mods.leo.vcs.inbound.touchdown"}},
+    {"label": "Dismount begins with no E input","wait": {"path": "mods.leo.vcs.inbound.delivered","eq": true},"timeout": 16},
+    {"screenshot": {"name": "Exit","hide_chat": true}},
+    {"label": "Original squad fully disembarks","wait": {"path": "mods.leo.vcs.inbound.stage","eq": 6},"timeout": 66},
+    {"label": "Rifle control restored automatically","wait": {"path": "mods.leo.vcs.inbound.foot","eq": true},"timeout": 10},
+    {"screenshot": {"name": "OnFoot","hide_chat": true}},
+    {"label": "Unchanged squad, leader, owner and pilot identity","check": {"path": "mods.leo.vcs.inbound.same","eq": true}},
+    {"label": "No reserve passengers left","check": {"path": "mods.leo.vcs.inbound.seats","eq": 0}},
+    {"label": "No new flight for already-reached LZ","check": {"path": "mods.leo.vcs.inbound.peak","lt": 3}},
+    {"input": {"key": "F9","press": "tap","frames": 2}},
+    {"label": "Return to cockpit with no input or view overrides","wait": {"path": "mods.leo.vcs.inbound.return","eq": true},"timeout": 10},
+    {"label": "Original AI leader advances toward new squad waypoint","wait": {"path": "mods.leo.vcs.inbound.ai","eq": true},"timeout": 35},
+    {"label": "AI leader progress in metres","record": {"path": "mods.leo.vcs.inbound.progress"}},
+    {"record": {"path": "mods.leo.vcs.inbound.roadActive"}},
+    {"record": {"path": "mods.leo.vcs.inbound.goalX"}},
+    {"record": {"path": "mods.leo.vcs.inbound.goalZ"}},
+    {"label": "Original order actually completed with the released leader near the waypoint","wait": {"path": "mods.leo.vcs.inbound.arrived","eq": true},"timeout": 55},
+    {"record": {"path": "mods.leo.vcs.inbound.goalRange"}},
+    {"record": {"path": "mods.leo.vcs.inbound.leaderRange"}},
+    {"screenshot": {"name": "AtGoal","hide_chat": true}},
+    {"label": "No probe exceptions","check": {"path": "mods.leo.vcs.inbound.errors","eq": 0}}
+  ]
+}

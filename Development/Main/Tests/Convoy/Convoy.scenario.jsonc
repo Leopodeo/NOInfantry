@@ -1,0 +1,31 @@
+{
+  "mission":"Convoy.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","Probe"],
+  "timeout":315,
+  "steps":[
+    {"label":"Parked APC with nearby friendly six-person team","wait":{"path":"mods.leo.vcs.convoy.ready","eq":true},"timeout":40},
+    {"config":{"guid":"leo.vcs.convoy","section":"Probe","key":"Run","value":1}},
+    {"label":"No destination request from outside the carrier","wait":{"path":"mods.leo.vcs.convoy.occupied_only","eq":true},"timeout":10},
+    {"label":"Same soldier riding inside the APC","wait":{"path":"mods.leo.vcs.convoy.riding","eq":true},"timeout":110},
+    {"record":{"path":"mods.leo.vcs.convoy.message"}},
+    {"check":{"path":"mods.leo.vcs.convoy.invalid_rejected","eq":true}},
+    {"check":{"path":"mods.leo.vcs.convoy.hold_rejected","eq":true}},
+    {"label":"Passenger retasked their existing move and their own LZ","check":{"path":"mods.leo.vcs.convoy.accepted","eq":true}},
+    {"record":{"path":"mods.leo.vcs.convoy.origin_x"}},
+    {"record":{"path":"mods.leo.vcs.convoy.origin_z"}},
+    {"record":{"path":"mods.leo.vcs.convoy.destination_x"}},
+    {"record":{"path":"mods.leo.vcs.convoy.destination_z"}},
+    {"label":"Carrier actually drove more than 20 metres","wait":{"path":"mods.leo.vcs.convoy.moved_m","gt":20},"timeout":50},
+    {"record":{"path":"mods.leo.vcs.convoy.status"}},
+    {"record":{"path":"mods.leo.vcs.convoy.eye_m"}},
+    {"screenshot":{"hide_chat":true,"name":"EnRoute"}},
+    {"label":"Automatic deployment near the requested LZ","wait":{"path":"mods.leo.vcs.convoy.deployed","eq":true},"timeout":60},
+    {"record":{"path":"mods.leo.vcs.convoy.exit_distance_m"}},
+    {"record":{"path":"mods.leo.vcs.convoy.moved_m"}},
+    {"screenshot":{"hide_chat":true,"name":"Deployment"}},
+    {"label":"Original soldier on foot with AI driver released and no stale destination","wait":{"path":"mods.leo.vcs.convoy.returned","eq":true},"timeout":45},
+    {"check":{"path":"mods.leo.vcs.convoy.same_soldier","eq":true}},
+    {"check":{"path":"mods.leo.vcs.convoy.errors","eq":0}}
+  ]
+}

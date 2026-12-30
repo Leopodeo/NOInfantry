@@ -1,0 +1,37 @@
+{
+  "mission": "Recon.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "ReconProbe"
+  ],
+  "timeout": 150,
+  "steps":[
+    {"label":"Possess Atlas leader at Sandrift","wait":{"path":"mods.leo.vcs.recon.controlled","eq":true},"timeout":45},
+    {"record":{"path":"mods.leo.vcs.recon.pilot"}},
+    {"record":{"path":"mods.leo.vcs.recon.ammo"}},
+    {"config":{"guid":"leo.vcs.recon","section":"Probe","key":"Step","value":1}},
+    {"label":"Stage the hostile tank on a clear lane and report it to friendly HQ","wait":{"path":"mods.leo.vcs.recon.reported","eq":true},"timeout":16},
+    {"label":"Soldier can pick the reported contact through the normal reticle","wait":{"path":"mods.leo.vcs.recon.hover","eq":true},"timeout":8},
+    {"record":{"path":"mods.leo.vcs.recon.rejection"}},
+    {"check":{"path":"mods.leo.vcs.recon.denied","eq":true}},
+    {"label":"Laser active in friendly HQ after switching to binoculars","wait":{"path":"mods.leo.vcs.recon.lased","eq":true},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.recon.observed","eq":true}},
+    {"check":{"path":"mods.leo.vcs.recon.private","eq":true}},
+    {"record":{"path":"mods.leo.vcs.recon.notice"}},
+    {"label":"Host assigns the armed AI Ibis to the contact","wait":{"path":"mods.leo.vcs.recon.assigned","eq":true},"timeout":8},
+    {"record":{"path":"mods.leo.vcs.recon.assessments"}},
+    {"record":{"path":"mods.leo.vcs.recon.priority"}},
+    {"label":"The native pilot assesses and selects the tank with an active target preference","wait":{"path":"mods.leo.vcs.recon.responded","eq":true},"timeout":12},
+    {"check":{"path":"mods.leo.vcs.recon.cooldown","eq":true}},
+    {"screenshot":{"name":"DesignatedArmor","hide_chat":true}},
+    {"config":{"guid":"leo.vcs.recon","section":"Probe","key":"Step","value":2}},
+    {"label":"Returning to the rifle clears the infantry beam and field observation","wait":{"path":"mods.leo.vcs.recon.unmarked","eq":true},"timeout":8},
+    {"record":{"path":"mods.leo.vcs.recon.ammoSpent"}},
+    {"config":{"guid":"leo.vcs.recon","section":"Probe","key":"Step","value":3}},
+    {"label":"AI squad and parked player aircraft restored with no lingering laser","wait":{"path":"mods.leo.vcs.recon.restored","eq":true},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.recon.changed","eq":false}},
+    {"check":{"path":"mods.leo.vcs.recon.errors","eq":0}}
+  ]
+}

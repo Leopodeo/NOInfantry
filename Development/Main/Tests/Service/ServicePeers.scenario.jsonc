@@ -1,0 +1,88 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 365,
+  "steps": [
+    {"label":"Two friendly pilots joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"host parked and ready","wait":{"path":"mods.leo.vcs.service.ready","eq":true},"timeout":65},
+    {"on":"client","label":"client parked and ready","wait":{"path":"mods.leo.vcs.service.ready","eq":true},"timeout":65},
+    {"on":"host","config":{"guid":"leo.vcs.service","section":"Probe","key":"Mode","value":2}},
+    {"on":"client","config":{"guid":"leo.vcs.service","section":"Probe","key":"Mode","value":3}},
+    {"on":"client","label":"Client receives two real supply requests from host","wait":{"path":"mods.leo.vcs.service.listed","eq":true},"timeout":64},
+    {"on":"client","label":"Client cancelled first preview and received driver handoff","wait":{"path":"mods.leo.vcs.service.confirmed","eq":true},"timeout":25},
+    {"on":"host","label":"Server received an authorized command for the selected tank","wait":{"path":"mods.leo.vcs.service.ordered","eq":true},"timeout":15},
+    {"on":"host","label":"Server confirmed real refill and release","wait":{"path":"mods.leo.vcs.service.done","eq":true},"timeout":175},
+    {"on":"client","label":"Client saw stock and magazine updates and relinquished seat","wait":{"path":"mods.leo.vcs.service.done","eq":true},"timeout":35},
+    {"on":"host","label":"host errors","check":{"path":"mods.leo.vcs.service.errors","eq":0}},
+    {"on":"host","label":"host faults","check":{"path":"mods.leo.vcs.service.faults","eq":0}},
+    {"on":"host","label":"host manual","check":{"path":"mods.leo.vcs.service.manual","eq":true}},
+    {"on":"host","label":"host ordered","check":{"path":"mods.leo.vcs.service.ordered","eq":true}},
+    {"on":"host","label":"host moved","check":{"path":"mods.leo.vcs.service.moved","eq":true}},
+    {"on":"host","label":"host inRange","check":{"path":"mods.leo.vcs.service.inRange","eq":true}},
+    {"on":"host","label":"host rearmed","check":{"path":"mods.leo.vcs.service.rearmed","eq":true}},
+    {"on":"host","label":"host cleared","check":{"path":"mods.leo.vcs.service.cleared","eq":true}},
+    {"on":"host","label":"host released","check":{"path":"mods.leo.vcs.service.released","eq":true}},
+    {"on":"host","label":"host unchanged","check":{"path":"mods.leo.vcs.service.unchanged","eq":true}},
+    {"on":"host","label":"host parked","check":{"path":"mods.leo.vcs.service.parked","eq":true}},
+    {"on":"host","label":"host complete","check":{"path":"mods.leo.vcs.service.complete","eq":true}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.truck"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.tank"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.pressed"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.metres"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.stock"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.remaining"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.initial"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.full"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.current"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.service.events"}},
+    {"on":"client","label":"client errors","check":{"path":"mods.leo.vcs.service.errors","eq":0}},
+    {"on":"client","label":"client faults","check":{"path":"mods.leo.vcs.service.faults","eq":0}},
+    {"on":"client","label":"client manual","check":{"path":"mods.leo.vcs.service.manual","eq":true}},
+    {"on":"client","label":"client listed","check":{"path":"mods.leo.vcs.service.listed","eq":true}},
+    {"on":"client","label":"client cycled","check":{"path":"mods.leo.vcs.service.cycled","eq":true}},
+    {"on":"client","label":"client disarmed","check":{"path":"mods.leo.vcs.service.disarmed","eq":true}},
+    {"on":"client","label":"client confirmed","check":{"path":"mods.leo.vcs.service.confirmed","eq":true}},
+    {"on":"client","label":"client moved","check":{"path":"mods.leo.vcs.service.moved","eq":true}},
+    {"on":"client","label":"client inRange","check":{"path":"mods.leo.vcs.service.inRange","eq":true}},
+    {"on":"client","label":"client rearmed","check":{"path":"mods.leo.vcs.service.rearmed","eq":true}},
+    {"on":"client","label":"client cleared","check":{"path":"mods.leo.vcs.service.cleared","eq":true}},
+    {"on":"client","label":"client released","check":{"path":"mods.leo.vcs.service.released","eq":true}},
+    {"on":"client","label":"client unchanged","check":{"path":"mods.leo.vcs.service.unchanged","eq":true}},
+    {"on":"client","label":"client parked","check":{"path":"mods.leo.vcs.service.parked","eq":true}},
+    {"on":"client","label":"client complete","check":{"path":"mods.leo.vcs.service.complete","eq":true}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.truck"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.tank"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.pressed"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.metres"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.stock"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.remaining"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.initial"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.full"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.current"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.service.reports"}}
+  ]
+}

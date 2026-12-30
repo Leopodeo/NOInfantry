@@ -1,0 +1,732 @@
+{
+  "mission": "Kit.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 250,
+  "steps": [
+    {
+      "label": "Select Atlas on the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.kit.selected",
+        "eq": true
+      },
+      "timeout": 40
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Squad leader on foot",
+      "wait": {
+        "path": "mods.leo.vcs.kit.lead",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "Pointer-01-Field",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Q opens a squad menu",
+      "wait": {
+        "path": "mods.leo.vcs.kit.commanding",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "Pointer-02-Commands",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "pointer": "87,711"
+      }
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "label": "Hover alone opens Support without Alt or a click",
+      "wait": {
+        "path": "mods.leo.vcs.kit.category",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "screenshot": {
+        "name": "Pointer-03-Support",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "pointer": "221,792"
+      }
+    },
+    {
+      "sleep": 0.26
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Left click selects Controls",
+      "wait": {
+        "path": "mods.leo.vcs.kit.sheet",
+        "eq": "Display"
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Right click exits command mode",
+      "wait": {
+        "path": "mods.leo.vcs.kit.commanding",
+        "eq": false
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Q opens a squad menu",
+      "wait": {
+        "path": "mods.leo.vcs.kit.commanding",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "02-Commands",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Choose Support",
+      "wait": {
+        "path": "mods.leo.vcs.kit.category",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "RightArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "03-Support",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Control guide is reachable on foot",
+      "wait": {
+        "path": "mods.leo.vcs.kit.sheet",
+        "eq": "Display"
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Minimal selected",
+      "wait": {
+        "path": "mods.leo.vcs.kit.visual",
+        "eq": 1
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Q closes without losing the soldier",
+      "wait": {
+        "path": "mods.leo.vcs.kit.commanding",
+        "eq": false
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "04-Minimal",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Section selected",
+      "wait": {
+        "path": "mods.leo.vcs.kit.visual",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "screenshot": {
+        "name": "05-Section",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Field restored",
+      "wait": {
+        "path": "mods.leo.vcs.kit.visual",
+        "eq": 0
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "No use of the weapon by the menu",
+      "wait": {
+        "path": "mods.leo.vcs.kit.shots",
+        "eq": 0
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "S",
+        "press": "tap",
+        "seconds": 0.8
+      }
+    },
+    {
+      "label": "Leader moved physically",
+      "wait": {
+        "path": "mods.leo.vcs.kit.walk",
+        "gt": 1
+      },
+      "timeout": 8
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.35
+      }
+    },
+    {
+      "label": "Controlled rifle emitted rounds",
+      "wait": {
+        "path": "mods.leo.vcs.kit.shots",
+        "gt": 0
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.shots"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.flash"
+      }
+    },
+    {
+      "input": {
+        "key": "B",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Raised binoculars and zoomed",
+      "wait": {
+        "path": "mods.leo.vcs.kit.binoculars",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "First zoom step",
+      "wait": {
+        "path": "mods.leo.vcs.kit.zoom",
+        "eq": 8
+      },
+      "timeout": 3
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Second zoom step",
+      "wait": {
+        "path": "mods.leo.vcs.kit.zoom",
+        "eq": 16
+      },
+      "timeout": 3
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "screenshot": {
+        "name": "Binoculars",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "B",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Stowed binoculars and restored rifle",
+      "wait": {
+        "path": "mods.leo.vcs.kit.primary",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "tap",
+        "frames": 1
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "down"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Moving with sprint latched after Shift released",
+      "wait": {
+        "path": "mods.leo.vcs.kit.running",
+        "eq": true
+      },
+      "timeout": 4
+    },
+    {
+      "label": "Aiming while sprinting",
+      "check": {
+        "path": "mods.leo.vcs.kit.ads",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Roster open",
+      "wait": {
+        "path": "mods.leo.vcs.kit.roster",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "06-Squad",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "pointer": "181,359"
+      }
+    },
+    {
+      "label": "Pointer moves to MANPADS row",
+      "wait": {
+        "path": "mods.leo.vcs.kit.cursor",
+        "eq": 6
+      },
+      "timeout": 3
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 3
+      }
+    },
+    {
+      "label": "Controlling seventh member",
+      "wait": {
+        "path": "mods.leo.vcs.kit.seventh",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Left click closes roster",
+      "check": {
+        "path": "mods.leo.vcs.kit.roster",
+        "eq": false
+      }
+    },
+    {
+      "label": "Selection did not leave the trigger held",
+      "check": {
+        "path": "mods.leo.vcs.kit.trigger",
+        "eq": false
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.role"
+      }
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Actual MANPADS equipped",
+      "wait": {
+        "path": "mods.leo.vcs.kit.secondary",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Operator aiming secondary",
+      "wait": {
+        "path": "mods.leo.vcs.kit.aim",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.38
+    },
+    {
+      "screenshot": {
+        "name": "Manpads",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.icons"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Primary weapon restored",
+      "wait": {
+        "path": "mods.leo.vcs.kit.primary",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Roster open",
+      "wait": {
+        "path": "mods.leo.vcs.kit.roster",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Roster number key returns to leader",
+      "wait": {
+        "path": "mods.leo.vcs.kit.lead",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "No soldier drivers, ownership unchanged and cockpit restored",
+      "wait": {
+        "path": "mods.leo.vcs.kit.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.kit.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

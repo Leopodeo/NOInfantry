@@ -1,0 +1,82 @@
+{
+  "mission": "CabinLoss.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 375,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":40}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":41}},
+    {"on":"host","label":"host sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","label":"client sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":42}},
+    {"on":"host","label":"Native pilot receives control request","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"host","label":"Receiving the offer did not activate fresh cargo","check":{"path":"mods.leo.vcs.transport.fresh","eq":1}},
+    {"sleep":0.45},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":43}},
+    {"on":"host","label":"host confirms pilot refusal left all six troops on the rail","wait":{"path":"mods.leo.vcs.transport.refused","eq":true},"timeout":14},
+    {"on":"client","label":"client confirms pilot refusal left all six troops on the rail","wait":{"path":"mods.leo.vcs.transport.refused","eq":true},"timeout":14},
+    {"sleep":0.65},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":44}},
+    {"on":"host","label":"New handoff ticket delivered to pilot","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":45}},
+    {"on":"host","label":"host sees one controlled team, six seats, native recovered cargo and no standing driver","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"on":"host","record":{"path":"mods.leo.vcs.transport.id"}},
+    {"on":"host","label":"Aircraft identity and pilot still match","check":{"path":"mods.leo.vcs.transport.pilotControl","eq":true}},
+    {"on":"host","label":"The original mount is spent","check":{"path":"mods.leo.vcs.transport.fresh","eq":0}},
+    {"on":"client","label":"client sees one controlled team, six seats, native recovered cargo and no standing driver","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.id"}},
+    {"on":"client","label":"Aircraft identity and pilot still match","check":{"path":"mods.leo.vcs.transport.pilotControl","eq":true}},
+    {"on":"client","label":"The original mount is spent","check":{"path":"mods.leo.vcs.transport.fresh","eq":0}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":49}},
+    {"sleep":1},
+    {"on":"host","label":"Pilot cannot claim a soldier out from under the passenger","check":{"path":"mods.leo.vcs.transport.passenger","eq":false}},
+    {"on":"client","label":"Passenger retains squad","check":{"path":"mods.leo.vcs.transport.passenger","eq":true}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":27}},
+    {"on":"host","label":"Pilot receives the passenger's chosen destination","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"host","label":"Pilot marker is at the passenger's chosen dry ground","check":{"path":"mods.leo.vcs.transport.pilotMark","eq":true}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":46}},
+    {"on":"host","label":"Accepted route seen by host","wait":{"path":"mods.leo.vcs.transport.accepted","eq":true},"timeout":14},
+    {"on":"client","label":"Accepted route seen by client","wait":{"path":"mods.leo.vcs.transport.accepted","eq":true},"timeout":14},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":80}},
+    {"on":"host","label":"Host observes physical crash ejection","wait":{"path":"mods.leo.vcs.transport.ejection","eq":true},"timeout":8},
+    {"on":"host","label":"Disabled aircraft and stale ticket cleared on host","wait":{"path":"mods.leo.vcs.transport.lost","eq":true},"timeout":12},
+    {"on":"host","label":"Same passenger retains control of the original survivors on host","wait":{"path":"mods.leo.vcs.transport.resumed","eq":true},"timeout":48},
+    {"on":"host","label":"The old cabin is empty","check":{"path":"mods.leo.vcs.transport.manifest","eq":false}},
+    {"on":"host","label":"No new fresh rail appeared","check":{"path":"mods.leo.vcs.transport.fresh","eq":0}},
+    {"on":"client","label":"Disabled aircraft and stale ticket cleared on client","wait":{"path":"mods.leo.vcs.transport.lost","eq":true},"timeout":12},
+    {"on":"client","label":"Same passenger retains control of the original survivors on client","wait":{"path":"mods.leo.vcs.transport.resumed","eq":true},"timeout":48},
+    {"on":"client","label":"The old cabin is empty","check":{"path":"mods.leo.vcs.transport.manifest","eq":false}},
+    {"on":"client","label":"No new fresh rail appeared","check":{"path":"mods.leo.vcs.transport.fresh","eq":0}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":25}},
+    {"on":"host","label":"Post-ejection handback to squad AI","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":12},
+    {"on":"host","label":"No duplicate squad","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"host","label":"No test exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"client","label":"Post-ejection handback to squad AI","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":12},
+    {"on":"client","label":"No duplicate squad","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"client","label":"No test exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

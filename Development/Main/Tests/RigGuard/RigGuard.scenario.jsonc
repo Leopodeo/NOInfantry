@@ -1,0 +1,156 @@
+{
+  "mission": "RigGuard.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 191,
+  "steps": [
+    {
+      "label": "Acquire native MBT and verified rifle LODs",
+      "wait": {
+        "path": "mods.leo.vcs.rigguard.started",
+        "eq": true
+      },
+      "timeout": 58
+    },
+    {
+      "label": "Complete 640-frame optical stress test",
+      "wait": {
+        "path": "mods.leo.vcs.rigguard.finished",
+        "eq": true
+      },
+      "timeout": 77
+    },
+    {
+      "label": "Released test seat",
+      "wait": {
+        "path": "mods.leo.vcs.rigguard.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.gunSwaps"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.kitSwaps"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.close"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.medium"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.thermal"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.checks"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.accepted"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.delayed"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.strideErrors"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rigguard.errors"
+      }
+    },
+    {
+      "label": "Verify gunSwaps",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.gunSwaps",
+        "gt": 20
+      }
+    },
+    {
+      "label": "Verify kitSwaps",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.kitSwaps",
+        "gt": 20
+      }
+    },
+    {
+      "label": "Verify close",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.close",
+        "gt": 80
+      }
+    },
+    {
+      "label": "Verify medium",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.medium",
+        "gt": 80
+      }
+    },
+    {
+      "label": "Verify thermal",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.thermal",
+        "gt": 100
+      }
+    },
+    {
+      "label": "Verify checks",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.checks",
+        "gt": 400
+      }
+    },
+    {
+      "label": "Verify accepted",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.accepted",
+        "gt": 20
+      }
+    },
+    {
+      "label": "Verify delayed",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.delayed",
+        "gt": 1
+      }
+    },
+    {
+      "label": "No strideErrors",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.strideErrors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No errors",
+      "check": {
+        "path": "mods.leo.vcs.rigguard.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

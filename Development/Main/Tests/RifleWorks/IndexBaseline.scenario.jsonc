@@ -1,0 +1,34 @@
+{
+  "mission": "RifleWorks.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "Stock",
+    "Snapshot"
+  ],
+  "timeout": 135,
+  "steps": [
+    {
+      "label": "Full native index snapshot",
+      "wait": {
+        "path": "mods.leo.vcs.catalogsnapshot.complete",
+        "eq": true
+      },
+      "timeout": 58
+    },
+    {
+      "label": "Valid reverse map",
+      "check": {
+        "path": "mods.leo.vcs.catalogsnapshot.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Core only",
+      "check": {
+        "path": "mods.leo.vcs.catalogsnapshot.extras",
+        "eq": 0
+      }
+    }
+  ]
+}

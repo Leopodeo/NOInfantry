@@ -1,0 +1,81 @@
+{
+  "mission": "Remote.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 164,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"client","label":"Authored six-person team and parked local aircraft","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":50},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":10}},
+    {"on":"client","label":"Player leases the squad leader","wait":{"path":"mods.leo.vcs.transport.claimed","eq":true},"timeout":14},
+    {"sleep":0.5},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":11}},
+    {"on":"client","label":"Host-supplied transport catalogue","wait":{"path":"mods.leo.vcs.transport.menu","eq":true},"timeout":14},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.groundChoice"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.airChoice"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.groundSale"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.airSale"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.count"}},
+    {"on":"client","label":"A factory ground transport was quoted","check":{"path":"mods.leo.vcs.transport.groundSale","eq":true}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":14}},
+    {"on":"client","label":"Client selects a ground vehicle and loadout","wait":{"path":"mods.leo.vcs.transport.page","eq":"Purchase"},"timeout":16},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":16}},
+    {"on":"client","label":"Client sees the price before confirming","wait":{"path":"mods.leo.vcs.transport.page","eq":"Review"},"timeout":16},
+    {"sleep":0.55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":17}},
+    {"on":"client","label":"Client sees exactly one native personal debit","wait":{"path":"mods.leo.vcs.transport.paid","eq":true},"timeout":16},
+    {"on":"client","label":"Four-second refundable reservation arrived without a hull","wait":{"path":"mods.leo.vcs.transport.reservation","eq":true},"timeout":12},
+    {"on":"client","label":"The host starts a real AI driver","wait":{"path":"mods.leo.vcs.transport.transit","eq":true},"timeout":30},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":95}},
+    {"on":"client","label":"A late refund packet cannot cancel the dispatched driver","wait":{"path":"mods.leo.vcs.transport.info","eq":"Already dispatched   /   Pickup remains active"},"timeout":9},
+    {"on":"client","label":"The purchase remains debited","check":{"path":"mods.leo.vcs.transport.paid","eq":true}},
+    {"on":"client","label":"The dispatched vehicle retains the active ticket","check":{"path":"mods.leo.vcs.transport.empty","eq":false}},
+    {"sleep":0.55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":11}},
+    {"on":"client","label":"Client inspects the active pickup","wait":{"path":"mods.leo.vcs.transport.page","eq":"Ride"},"timeout":16},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":18}},
+    {"on":"client","label":"Cancellation requires confirmation","wait":{"path":"mods.leo.vcs.transport.page","eq":"Cancel"},"timeout":16},
+    {"sleep":0.55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":19}},
+    {"on":"client","label":"Host releases the reservation","wait":{"path":"mods.leo.vcs.transport.empty","eq":true},"timeout":16},
+    {"sleep":0.55},
+    {"on":"client","label":"Dispatched equipment remains paid for","check":{"path":"mods.leo.vcs.transport.paid","eq":true}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":24}},
+    {"on":"client","label":"A fresh packet carries the spent quote","wait":{"path":"mods.leo.vcs.transport.replay","eq":true},"timeout":16},
+    {"sleep":1.0},
+    {"on":"client","label":"The old quote cannot create another assignment","check":{"path":"mods.leo.vcs.transport.empty","eq":true}},
+    {"on":"client","label":"The old quote cannot debit twice","check":{"path":"mods.leo.vcs.transport.paid","eq":true}},
+    {"on":"client","label":"The original team remains under player control","check":{"path":"mods.leo.vcs.transport.claimed","eq":true}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.type"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.price"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.debit"}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":25}},
+    {"on":"host","label":"host observes release","wait":{"path":"mods.leo.vcs.transport.active","eq":0},"timeout":14},
+    {"on":"host","label":"host has no probe exception","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"client","label":"client observes release","wait":{"path":"mods.leo.vcs.transport.active","eq":0},"timeout":14},
+    {"on":"client","label":"client has no probe exception","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

@@ -1,0 +1,605 @@
+{
+  "mission": "Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 190,
+  "steps": [
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.ready",
+        "eq": true
+      },
+      "timeout": 68
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 40
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceSpawned",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 41
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.keys",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.desk",
+        "eq": "Surface"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 42
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reported",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.rejected",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.surfaceFilter",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 43
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceSelected",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.status",
+        "eq": "Ready"
+      },
+      "timeout": 19
+    },
+    {
+      "screenshot": {
+        "name": "01-Spearhead-Track",
+        "hide_chat": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.sameTrack",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.span",
+        "eq": 15000
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.closedPanel",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.glass",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.sameTrack",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "02-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.sameTrack",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.closedPanel",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "input": {
+        "key": "K",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.outside",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.sameTrack",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "03-Chase",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.overlay",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "screenshot": {
+        "name": "04-Reach",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.overlay",
+        "eq": false
+      },
+      "timeout": 9
+    },
+    {
+      "input": {
+        "key": "L",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.tracking",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "screenshot": {
+        "name": "05-Target",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "L",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.outside",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.optic",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.zoom",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.thermal",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "06-Day",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "N",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.thermal",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.hotFrames",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "screenshot": {
+        "name": "07-IR",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "P",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.polarity",
+        "eq": false
+      },
+      "timeout": 9
+    },
+    {
+      "screenshot": {
+        "name": "08-Black",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "N",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.thermal",
+        "eq": false
+      },
+      "timeout": 9
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.outside",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.sameTrack",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 2
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.idle",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "09-Second",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 2
+      }
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 3
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.idle",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "10-Third",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 1
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.idle",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 2
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.idle",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 1
+      },
+      "timeout": 8
+    },
+    {
+      "input": {
+        "key": "Keypad3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 3
+      },
+      "timeout": 8
+    },
+    {
+      "input": {
+        "key": "Keypad1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.slot",
+        "eq": 1
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.surfaceShots",
+        "eq": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 46
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceReleased",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.errors",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.unityFaults",
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "mission": "Rifles.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 210,
+  "steps": [
+    {
+      "label": "Field gun, team and unoccupied mount",
+      "wait": {
+        "path": "mods.leo.vcs.rifles.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "camera": {
+        "mode": "free",
+        "x": 27910,
+        "z": -19318,
+        "alt_msl_m": 139,
+        "hdg_deg": 113,
+        "pitch_deg": -9
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "label": "Normal soldier rig",
+      "wait": {
+        "path": "mods.leo.vcs.rifles.detailed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Deployed VR-96 on operator",
+      "wait": {
+        "path": "mods.leo.vcs.rifles.unpacked",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "VR96ObserverFront",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rifles.gripError"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rifles.tipError"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "sleep": 0.85
+    },
+    {
+      "screenshot": {
+        "name": "VR96ObserverRear",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 22
+      }
+    },
+    {
+      "sleep": 1.7
+    },
+    {
+      "screenshot": {
+        "name": "VR96MarchLeft",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 23
+      }
+    },
+    {
+      "sleep": 0.85
+    },
+    {
+      "screenshot": {
+        "name": "VR96MarchRight",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rifles.walked"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.rifles.worn"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 24
+      }
+    },
+    {
+      "label": "Native hold redeploys the gun",
+      "wait": {
+        "path": "mods.leo.vcs.rifles.tripodBack",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "sleep": 0.6
+    },
+    {
+      "screenshot": {
+        "name": "VR96Redeploy",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 25
+      }
+    },
+    {
+      "label": "Two visible operators at field mount",
+      "wait": {
+        "path": "mods.leo.vcs.rifles.crewSeen",
+        "eq": true
+      },
+      "timeout": 27
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "VR96FieldFront",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 26
+      }
+    },
+    {
+      "sleep": 0.85
+    },
+    {
+      "screenshot": {
+        "name": "VR96FieldRear",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 27
+      }
+    },
+    {
+      "sleep": 1.3
+    },
+    {
+      "screenshot": {
+        "name": "VR96Distant",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 28
+      }
+    },
+    {
+      "sleep": 0.85
+    },
+    {
+      "screenshot": {
+        "name": "VR96FieldReturn",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Packed geometry appeared while walking",
+      "check": {
+        "path": "mods.leo.vcs.rifles.observerPacked",
+        "eq": true
+      }
+    },
+    {
+      "label": "Close soldier LOD owns folded tube",
+      "check": {
+        "path": "mods.leo.vcs.rifles.foldedLod",
+        "eq": true
+      }
+    },
+    {
+      "label": "Close soldier LOD owns deployed tube",
+      "check": {
+        "path": "mods.leo.vcs.rifles.seatedLod",
+        "eq": true
+      }
+    },
+    {
+      "label": "Distant field geometry took over",
+      "check": {
+        "path": "mods.leo.vcs.rifles.distant",
+        "eq": true
+      }
+    },
+    {
+      "label": "Correct world muzzle attachment",
+      "check": {
+        "path": "mods.leo.vcs.rifles.tipError",
+        "near": 0,
+        "tol": 0.012
+      }
+    },
+    {
+      "label": "Observer did not fire",
+      "check": {
+        "path": "mods.leo.vcs.rifles.rounds",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No ownership taken",
+      "check": {
+        "path": "mods.leo.vcs.rifles.free",
+        "eq": true
+      }
+    },
+    {
+      "label": "No errors",
+      "check": {
+        "path": "mods.leo.vcs.rifles.errors",
+        "eq": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifles",
+        "section": "Probe",
+        "key": "Step",
+        "value": 29
+      }
+    },
+    {
+      "camera": {
+        "mode": "game"
+      }
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "label": "Parked aircraft still present",
+      "check": {
+        "path": "mods.leo.vcs.rifles.parked",
+        "eq": true
+      }
+    }
+  ]
+}

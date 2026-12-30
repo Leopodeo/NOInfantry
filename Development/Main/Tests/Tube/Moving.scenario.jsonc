@@ -1,0 +1,495 @@
+{
+  "mission": "Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 324,
+  "steps": [
+    {
+      "label": "Stationary Atlas mortar selected on the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.tube.selected",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.tube",
+        "section": "Probe",
+        "key": "Moving",
+        "value": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.tube",
+        "section": "Probe",
+        "key": "Tracked",
+        "value": true
+      }
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Took the existing gunner with the real tube deployed",
+      "wait": {
+        "path": "mods.leo.vcs.tube.control",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Stable mortar position",
+      "check": {
+        "path": "mods.leo.vcs.tube.deployed",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.before"
+      }
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "Gunner",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Set up and move onto display",
+      "wait": {
+        "path": "mods.leo.vcs.tube.focus",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Physical world tube found",
+      "wait": {
+        "path": "mods.leo.vcs.tube.hasTube",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "pointer": "512,439"
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "screenshot": {
+        "name": "Tube",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "label": "Right click designated a point on dry land",
+      "wait": {
+        "path": "mods.leo.vcs.tube.designated",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.range"
+      }
+    },
+    {
+      "label": "track = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.track",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 2",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 5",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 5
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 6",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 6
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 7",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 7
+      },
+      "timeout": 10
+    },
+    {
+      "label": "The MBT is moving under the native driver",
+      "wait": {
+        "path": "mods.leo.vcs.tube.distanceMoved",
+        "gt": 3
+      },
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "Confirm",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Confirmed manual fire plan",
+      "wait": {
+        "path": "mods.leo.vcs.tube.active",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Gunner back at tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "screenshot": {
+        "name": "Mortar",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "remaining = 7",
+      "check": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 7
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "used = 1",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 1
+      },
+      "timeout": 32
+    },
+    {
+      "label": "remaining = 6",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 6
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "used = 2",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 2
+      },
+      "timeout": 32
+    },
+    {
+      "label": "remaining = 5",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 5
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "used = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 3
+      },
+      "timeout": 32
+    },
+    {
+      "label": "remaining = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "used = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 4
+      },
+      "timeout": 32
+    },
+    {
+      "label": "remaining = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.peak"
+      }
+    },
+    {
+      "label": "four = True",
+      "check": {
+        "path": "mods.leo.vcs.tube.four",
+        "eq": true
+      }
+    },
+    {
+      "label": "manual = True",
+      "check": {
+        "path": "mods.leo.vcs.tube.manual",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.distanceMoved"
+      }
+    },
+    {
+      "label": "At least two releases had a moving target on the correct mission",
+      "check": {
+        "path": "mods.leo.vcs.tube.movingShots",
+        "gt": 1
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Released gunner and panel, returned to the original aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.tube.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "ai = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.ai",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "label": "used = 4",
+      "check": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 4
+      }
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.tube.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

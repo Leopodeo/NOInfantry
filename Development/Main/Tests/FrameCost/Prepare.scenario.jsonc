@@ -1,0 +1,72 @@
+{
+  "mission": "../Fleet/Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 160,
+  "steps": [
+    {
+      "config": {
+        "guid": "leo.vcs.firstloss",
+        "section": "Probe",
+        "key": "MethodCheck",
+        "value": 1
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.firstloss",
+        "section": "Probe",
+        "key": "QuietFrames",
+        "value": 340
+      }
+    },
+    {
+      "label": "ready",
+      "wait": {
+        "path": "mods.leo.vcs.firstloss.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "label": "done",
+      "wait": {
+        "path": "mods.leo.vcs.firstloss.done",
+        "eq": 4
+      },
+      "timeout": 45
+    },
+    {
+      "label": "seen",
+      "check": {
+        "path": "mods.leo.vcs.firstloss.seen",
+        "eq": 4
+      }
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.firstloss.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "loaded",
+      "check": {
+        "path": "mods.leo.vcs.firstloss.loaded",
+        "eq": true
+      }
+    },
+    {
+      "label": "core presence",
+      "check": {
+        "path": "mods.leo.vcs.firstloss.core",
+        "eq": true
+      }
+    }
+  ]
+}

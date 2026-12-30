@@ -1,0 +1,352 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "headless": true
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 220,
+  "steps": [
+    {
+      "label": "ready",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.ready",
+        "eq": true
+      },
+      "timeout": 60,
+      "on": "host"
+    },
+    {
+      "label": "ready",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.ready",
+        "eq": true
+      },
+      "timeout": 60,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "granted",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.granted",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "available",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.available",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "paid",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.paid",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "client"
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "orders",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.orders",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "AI driver covered ground",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.travel",
+        "gt": 3
+      },
+      "timeout": 28,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      },
+      "on": "host"
+    },
+    {
+      "label": "Host rejects another commander or stale token",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.secure",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "All three linked native destinations persist through a full retry and heartbeat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.sustained",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "Client sees a MOVE or SET assignment for each vehicle",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.reported",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      },
+      "on": "client"
+    },
+    {
+      "label": "layout",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.layout",
+        "eq": "COLUMN"
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "serial",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.serial",
+        "eq": 2
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "All three destinations still match live native orders after the layout change",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.confirmed",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      },
+      "on": "client"
+    },
+    {
+      "label": "spacing",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.spacing",
+        "eq": 42
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "Native destinations follow three separate column slots",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.gapChanged",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      },
+      "on": "client"
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "halted",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.halted",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      },
+      "on": "client"
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "label": "Client sees all three drivers resume after the halt",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.reported",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "All three resumed drivers are linked to active native destinations",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.confirmed",
+        "eq": 3
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      },
+      "on": "client"
+    },
+    {
+      "label": "left",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.left",
+        "eq": true
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15,
+      "on": "client"
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "timeout": 15,
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.errors",
+        "eq": 0
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.errors",
+        "eq": 0
+      },
+      "on": "host"
+    }
+  ]
+}

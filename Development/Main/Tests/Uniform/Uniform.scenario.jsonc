@@ -1,0 +1,422 @@
+{
+  "mission": "Uniform.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 180,
+  "steps": [
+    {
+      "label": "AI rifle leader in natural daylight",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "screenshot": {
+        "name": "01-Standing",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "AI retains actor",
+      "check": {
+        "path": "mods.leo.vcs.uniform.unpossessed",
+        "eq": true
+      }
+    },
+    {
+      "label": "head",
+      "record": {
+        "path": "mods.leo.vcs.uniform.head"
+      }
+    },
+    {
+      "label": "kit",
+      "record": {
+        "path": "mods.leo.vcs.uniform.kit"
+      }
+    },
+    {
+      "label": "Weapon pose and bounds",
+      "record": {
+        "path": "mods.leo.vcs.uniform.weaponPair"
+      }
+    },
+    {
+      "label": "Kit pose and bounds",
+      "record": {
+        "path": "mods.leo.vcs.uniform.uniformPair"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 1
+      }
+    },
+    {
+      "label": "Camera view 1",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "02-PALA-NVG",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Opaque paired objectives and centre sensor",
+      "check": {
+        "path": "mods.leo.vcs.uniform.nvg",
+        "eq": true
+      }
+    },
+    {
+      "label": "PALA helmet atlas",
+      "check": {
+        "path": "mods.leo.vcs.uniform.pala",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 5
+      }
+    },
+    {
+      "label": "BDF preview",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 5
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "02-BDF-NVG",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "BDF helmet atlas and opaque lens geometry",
+      "check": {
+        "path": "mods.leo.vcs.uniform.bdf",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 9
+      }
+    },
+    {
+      "label": "Lowered night optics in profile",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 9
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "02-Profile",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 10
+      }
+    },
+    {
+      "label": "Mask and collar in daylight",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 10
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "02-ThreeQuarter",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 6
+      }
+    },
+    {
+      "label": "Exact side profile",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 6
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "03-Side",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Original materials restored",
+      "check": {
+        "path": "mods.leo.vcs.uniform.original",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 2
+      }
+    },
+    {
+      "label": "Camera view 2",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "03-Shoulder",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 7
+      }
+    },
+    {
+      "label": "Boot angle",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 7
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Boot settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "03-Boots",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 8
+      }
+    },
+    {
+      "label": "Boot angle",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 8
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Boot settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "03-Sole",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 3
+      }
+    },
+    {
+      "label": "Camera view 3",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Settled",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.settled",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "AI travelling on a live waypoint",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.moving",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "screenshot": {
+        "name": "04-Stride",
+        "hide_chat": true
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "05-Stride",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "distance",
+      "record": {
+        "path": "mods.leo.vcs.uniform.distance"
+      }
+    },
+    {
+      "label": "speed",
+      "record": {
+        "path": "mods.leo.vcs.uniform.speed"
+      }
+    },
+    {
+      "label": "Unpossessed while moving",
+      "check": {
+        "path": "mods.leo.vcs.uniform.unpossessed",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.uniform",
+        "section": "Probe",
+        "key": "View",
+        "value": 4
+      }
+    },
+    {
+      "label": "Camera view 4",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.view",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Aircraft camera returned",
+      "wait": {
+        "path": "mods.leo.vcs.uniform.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No fixture exceptions",
+      "check": {
+        "path": "mods.leo.vcs.uniform.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

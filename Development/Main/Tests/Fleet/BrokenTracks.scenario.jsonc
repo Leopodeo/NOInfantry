@@ -1,0 +1,73 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 14
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Confirmed",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Confirmed"
+      },
+      "timeout": 165
+    },
+    {
+      "screenshot": {
+        "name": "01-Linebreaker_SAM-Confirmed",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 105
+    },
+    {
+      "label": "Skip destroyed target, cancel and hold without a duplicate shot",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

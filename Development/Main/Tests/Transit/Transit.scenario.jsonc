@@ -1,0 +1,853 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 600,
+  "steps": [
+    {
+      "label": "Private two-player AFV8 session",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host ready with parked aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "client",
+      "label": "client ready with parked aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host resolves the original six-person IFV manifest",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.live",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.teamId"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.vehicleId"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client resolves the original six-person IFV manifest",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.live",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.teamId"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.vehicleId"
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.driver",
+        "eq": true
+      },
+      "timeout": 24
+    },
+    {
+      "on": "host",
+      "label": "host sees the initial unload complete with the ramp resealed",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.ground",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "client",
+      "label": "client sees the initial unload complete with the ramp resealed",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.ground",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.assigned",
+        "eq": true
+      },
+      "timeout": 24
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host confirms the remote infantry controller",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      },
+      "timeout": 36
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.link"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client confirms the remote infantry controller",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      },
+      "timeout": 36
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.link"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.offer",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees the first complete boarding and a closed hatch",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.firstRide",
+        "eq": true
+      },
+      "timeout": 85
+    },
+    {
+      "on": "client",
+      "label": "client sees the first complete boarding and a closed hatch",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.firstRide",
+        "eq": true
+      },
+      "timeout": 85
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.allSeated",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Measure actual hull motion under manual throttle",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.moving",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "on": "client",
+      "label": "Capture the seated cabin from the moving passenger's first-person view",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.shots",
+        "eq": 1
+      },
+      "timeout": 28
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.stopped",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.moving",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.distance"
+      }
+    },
+    {
+      "on": "client",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.stopped",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.moving",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.distance"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Save the original first-person camera after verified forward movement",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.shots",
+        "eq": 3
+      },
+      "timeout": 24
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.aisle",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.walkSpan"
+      }
+    },
+    {
+      "on": "client",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.aisle",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.walkSpan"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Record the moving passenger crossing the ramp",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.shots",
+        "eq": 7
+      },
+      "timeout": 40
+    },
+    {
+      "on": "host",
+      "label": "Individual feet reach ground before the squad completes its exit",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.early",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "on": "host",
+      "label": "host observes all six out, separated, and once again hittable",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.outside",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.exitSpan"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.near"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client observes all six out, separated, and once again hittable",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.outside",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.exitSpan"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.near"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.offer",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees manual entry while other soldiers are still boarding",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.entered",
+        "eq": true
+      },
+      "timeout": 90
+    },
+    {
+      "on": "host",
+      "label": "host sees the squad back aboard and the hatch closed",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.seatedAgain",
+        "eq": true
+      },
+      "timeout": 78
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.trace"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.reason"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.walkSamples"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.outSamples"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.inSamples"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.entrySpan"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.worstStep"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.minSpacing"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.maxModelGap"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.maxEyeGap"
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.rides",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Passenger model and synchronized position agree on all three walking legs",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.alignment",
+        "eq": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Observe successive intermediate positions on the aisle, exit and return",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.steps",
+        "eq": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "client sees manual entry while other soldiers are still boarding",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.entered",
+        "eq": true
+      },
+      "timeout": 90
+    },
+    {
+      "on": "client",
+      "label": "client sees the squad back aboard and the hatch closed",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.seatedAgain",
+        "eq": true
+      },
+      "timeout": 78
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.trace"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.reason"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.walkSamples"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.benchFrames"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.aisleFrames"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.fastest"
+      }
+    },
+    {
+      "on": "client",
+      "label": "No separated uniforms or equipment during the bench and aisle samples",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.skinErrors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.outSamples"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.inSamples"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.entrySpan"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.worstStep"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.minSpacing"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.maxModelGap"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.transitproof.maxEyeGap"
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.rides",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.controlled",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Passenger model and synchronized position agree on all three walking legs",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.alignment",
+        "eq": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "Observe successive intermediate positions on the aisle, exit and return",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.steps",
+        "eq": 7
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.driver",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.accepts",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Both boarding passes reached the native seated phase for all six soldiers",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.allSeated",
+        "eq": 3
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.pulses",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.requests",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host retains the same driver and passenger through the settled return",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.pass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client retains the same driver and passenger through the settled return",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.pass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 90
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.transitproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 90
+      }
+    },
+    {
+      "on": "host",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.finished",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "wait": {
+        "path": "mods.leo.vcs.transitproof.finished",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.transitproof.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

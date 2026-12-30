@@ -1,0 +1,99 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 530,
+  "steps": [
+    {
+      "timeout": 65,
+      "wait": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.ready"
+      },
+      "label": "Friendly parked host and vehicle catalogue ready"
+    },
+    {
+      "config": {
+        "value": 6,
+        "guid": "leo.vcs.fleet",
+        "key": "Mode",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 375,
+      "wait": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.done"
+      },
+      "label": "All native mobile hulls and seats surveyed"
+    },
+    {
+      "check": {
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.errors"
+      },
+      "label": "errors"
+    },
+    {
+      "check": {
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.faults"
+      },
+      "label": "faults"
+    },
+    {
+      "check": {
+        "eq": 49,
+        "path": "mods.leo.vcs.fleet.catalog"
+      },
+      "label": "catalog"
+    },
+    {
+      "check": {
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.captured"
+      },
+      "label": "captured"
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.complete"
+      },
+      "label": "complete"
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.clean"
+      },
+      "label": "clean"
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.parked"
+      },
+      "label": "parked"
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.unchanged"
+      },
+      "label": "unchanged"
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.noShots"
+      },
+      "label": "noShots"
+    }
+  ]
+}

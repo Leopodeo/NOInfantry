@@ -1,0 +1,382 @@
+{
+  "mission": "Intercept.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 210,
+  "steps": [
+    {
+      "label": "Parked host, stock LADS and native early warning radar",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.ready",
+        "eq": true
+      },
+      "timeout": 58
+    },
+    {
+      "label": "Native LADS weapon",
+      "record": {
+        "path": "mods.leo.vcs.intercept.device"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Gunner in front of physical station",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.console",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.seat",
+        "eq": "Gunner"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.own",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "R1 defence desk, L2 missile picture and R4 without a designation",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.picture",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.calls",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.command",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "01-MissilePicture",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Live hostile launch and outcome, with no screenshot pause in flight",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.finished",
+        "eq": true
+      },
+      "timeout": 66
+    },
+    {
+      "label": "Engagement outcome",
+      "record": {
+        "path": "mods.leo.vcs.intercept.outcome"
+      }
+    },
+    {
+      "label": "Native store",
+      "record": {
+        "path": "mods.leo.vcs.intercept.missile"
+      }
+    },
+    {
+      "label": "Hostile persistent ID",
+      "record": {
+        "path": "mods.leo.vcs.intercept.threatId"
+      }
+    },
+    {
+      "label": "Range at launch",
+      "record": {
+        "path": "mods.leo.vcs.intercept.launchRange"
+      }
+    },
+    {
+      "label": "Launcher ammunition consumed",
+      "record": {
+        "path": "mods.leo.vcs.intercept.ammoSpent"
+      }
+    },
+    {
+      "label": "Target and owner authenticated together at native launch",
+      "record": {
+        "path": "mods.leo.vcs.intercept.direct"
+      }
+    },
+    {
+      "label": "Native owner ID at launch",
+      "record": {
+        "path": "mods.leo.vcs.intercept.launchOwner"
+      }
+    },
+    {
+      "label": "Native target ID at launch",
+      "record": {
+        "path": "mods.leo.vcs.intercept.launchTarget"
+      }
+    },
+    {
+      "label": "Registered launcher and exact owner object",
+      "record": {
+        "path": "mods.leo.vcs.intercept.ownerVerified"
+      }
+    },
+    {
+      "label": "Registered defender and exact native target object",
+      "record": {
+        "path": "mods.leo.vcs.intercept.targetVerified"
+      }
+    },
+    {
+      "label": "Defender still tracked during a live report",
+      "record": {
+        "path": "mods.leo.vcs.intercept.directOnScreen"
+      }
+    },
+    {
+      "label": "Defender still tracked at L3 selection",
+      "record": {
+        "path": "mods.leo.vcs.intercept.directAtSelection"
+      }
+    },
+    {
+      "label": "Last native target before detonation",
+      "record": {
+        "path": "mods.leo.vcs.intercept.lastTarget"
+      }
+    },
+    {
+      "label": "Native sensor events",
+      "record": {
+        "path": "mods.leo.vcs.intercept.detectorEvents"
+      }
+    },
+    {
+      "label": "First local detector if available",
+      "record": {
+        "path": "mods.leo.vcs.intercept.reportedBy"
+      }
+    },
+    {
+      "label": "Observed HQ track",
+      "record": {
+        "path": "mods.leo.vcs.intercept.seen"
+      }
+    },
+    {
+      "label": "Seconds to first known position",
+      "record": {
+        "path": "mods.leo.vcs.intercept.firstReport"
+      }
+    },
+    {
+      "label": "Physical L3 selected same missile",
+      "record": {
+        "path": "mods.leo.vcs.intercept.selected"
+      }
+    },
+    {
+      "label": "Actual FCS data field",
+      "record": {
+        "path": "mods.leo.vcs.intercept.desk"
+      }
+    },
+    {
+      "label": "Matching HUD designation",
+      "record": {
+        "path": "mods.leo.vcs.intercept.hud"
+      }
+    },
+    {
+      "label": "Specific missile type and network identity",
+      "check": {
+        "path": "mods.leo.vcs.intercept.named",
+        "eq": true
+      }
+    },
+    {
+      "label": "Reported missile acquired without firing",
+      "record": {
+        "path": "mods.leo.vcs.intercept.idleTrack"
+      }
+    },
+    {
+      "label": "Held R4 began in READY",
+      "record": {
+        "path": "mods.leo.vcs.intercept.fireReady"
+      }
+    },
+    {
+      "label": "Native Laser.Fire calls by this lease",
+      "record": {
+        "path": "mods.leo.vcs.intercept.calls"
+      }
+    },
+    {
+      "label": "Visible and networked emission frames",
+      "record": {
+        "path": "mods.leo.vcs.intercept.frames"
+      }
+    },
+    {
+      "label": "Stock remote firing bit",
+      "record": {
+        "path": "mods.leo.vcs.intercept.mask"
+      }
+    },
+    {
+      "label": "Missile HP at launch",
+      "record": {
+        "path": "mods.leo.vcs.intercept.initialHp"
+      }
+    },
+    {
+      "label": "Damage ticks from gunner",
+      "record": {
+        "path": "mods.leo.vcs.intercept.damageTicks"
+      }
+    },
+    {
+      "label": "HP after gunner damage",
+      "record": {
+        "path": "mods.leo.vcs.intercept.lastHp"
+      }
+    },
+    {
+      "label": "Range at last hit",
+      "record": {
+        "path": "mods.leo.vcs.intercept.hitRange"
+      }
+    },
+    {
+      "label": "Damage credited to this LADS",
+      "record": {
+        "path": "mods.leo.vcs.intercept.credited"
+      }
+    },
+    {
+      "label": "Same gunner took missile through zero HP",
+      "record": {
+        "path": "mods.leo.vcs.intercept.lethal"
+      }
+    },
+    {
+      "label": "Native ReportKilled",
+      "record": {
+        "path": "mods.leo.vcs.intercept.killed"
+      }
+    },
+    {
+      "label": "Native Detonate",
+      "record": {
+        "path": "mods.leo.vcs.intercept.detonated"
+      }
+    },
+    {
+      "label": "Missing proof criteria if any",
+      "record": {
+        "path": "mods.leo.vcs.intercept.missing"
+      }
+    },
+    {
+      "label": "First exception if any",
+      "record": {
+        "path": "mods.leo.vcs.intercept.reason"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "02-AfterEngagement",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Release trigger and confirm no remote firing bit, command or beam",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.stopped",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Original aircraft restored and all crew reservations cleared",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.released",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.manual",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.ownerOK",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.errors",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.faults",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.proof",
+        "eq": true
+      }
+    }
+  ]
+}

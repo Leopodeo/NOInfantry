@@ -1,0 +1,67 @@
+{
+  "mission": "Remote.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 375,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"client","label":"Authored six-person team and parked local aircraft","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":50},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":10}},
+    {"on":"client","label":"Player leases the squad leader","wait":{"path":"mods.leo.vcs.transport.claimed","eq":true},"timeout":14},
+    {"sleep":0.5},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":11}},
+    {"on":"client","label":"Host-supplied transport catalogue","wait":{"path":"mods.leo.vcs.transport.menu","eq":true},"timeout":14},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.groundChoice"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.airChoice"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.groundSale"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.airSale"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.count"}},
+    {"on":"client","label":"Eligible nearby ground transport","check":{"path":"mods.leo.vcs.transport.groundChoice","eq":true}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":12}},
+    {"on":"client","label":"Real AI assignment accepted","wait":{"path":"mods.leo.vcs.transport.transit","eq":true},"timeout":14},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.origin"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.type"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.capacity"}},
+    {"on":"client","label":"The replica reports a moving carrier, its bearing, speed, pickup distance and ETA twice on approach","wait":{"path":"mods.leo.vcs.transport.clientTracking","eq":true},"timeout":68},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.telemetry"}},
+    {"on":"client","label":"Replicated movement still yields ground speed with no rigidbody velocity","record":{"path":"mods.leo.vcs.transport.zeroBodyEstimate"}},
+    {"on":"client","label":"Vehicle reaches pickup and boards the original squad","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":150},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.travel"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.closest"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.transport.id"}},
+    {"sleep":0.55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":20}},
+    {"on":"client","label":"Passenger sees safe dismount","wait":{"path":"mods.leo.vcs.transport.canExit","eq":true},"timeout":28},
+    {"sleep":0.65},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":21}},
+    {"on":"client","label":"Control retained after dismount","wait":{"path":"mods.leo.vcs.transport.ground","eq":true},"timeout":48},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":25}},
+    {"on":"client","label":"Control returned to squad AI on client","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":18},
+    {"on":"client","label":"Six survivors, no duplicate, one driver at most","check":{"path":"mods.leo.vcs.transport.valid","eq":true}},
+    {"on":"client","label":"One passenger squad, no additional team created for this carrier","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"client","label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

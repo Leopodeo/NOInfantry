@@ -1,0 +1,691 @@
+{
+  "mission": "PairTube.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 290,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host ready = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.ready",
+        "eq": true
+      },
+      "timeout": 62
+    },
+    {
+      "on": "client",
+      "label": "client ready = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.ready",
+        "eq": true
+      },
+      "timeout": 62
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host authority = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.authority",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client own = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.own",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host denied = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.denied",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host other eq True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.other",
+        "eq": true
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "host observed = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.observed",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client observed = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.observed",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host remaining = 7",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 7
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client remaining = 7",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 7
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host separate eq True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.separate",
+        "eq": true
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host partnerLeft eq 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.partnerLeft",
+        "eq": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host remaining eq 7",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 7
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "host shots = 1",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.shots",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client seenShots = 1",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.seenShots",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client remaining = 6",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 6
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host spent = 1",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.spent",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "host shots = 2",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.shots",
+        "eq": 2
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client seenShots = 2",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.seenShots",
+        "eq": 2
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client remaining = 5",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 5
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host spent = 2",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.spent",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "host shots = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.shots",
+        "eq": 3
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client seenShots = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.seenShots",
+        "eq": 3
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client remaining = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 4
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host spent = 3",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.spent",
+        "eq": 3
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "label": "host shots = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.shots",
+        "eq": 4
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client seenShots = 4",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.seenShots",
+        "eq": 4
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client remaining = 3",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.remaining",
+        "eq": 3
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host spent = 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.spent",
+        "eq": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "host fire panel peak",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.airborne",
+        "eq": 4
+      },
+      "timeout": 3
+    },
+    {
+      "on": "client",
+      "label": "client fire panel peak",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.airborne",
+        "eq": 4
+      },
+      "timeout": 3
+    },
+    {
+      "on": "host",
+      "label": "host four = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.four",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host manual = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.manual",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host native = 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.native",
+        "eq": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "client loads = 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.loads",
+        "eq": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "client loading = 15",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.loading",
+        "eq": 15
+      }
+    },
+    {
+      "on": "client",
+      "label": "client simulations = 0",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.simulations",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client native = 0",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.native",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host partnerNative eq 1",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerNative",
+        "eq": 1
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host partnerLeft eq 3",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerLeft",
+        "eq": 3
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host partnerPeak eq 1",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerPeak",
+        "eq": 1
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host peak gt 4",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.peak",
+        "gt": 4
+      },
+      "timeout": 13
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "host",
+      "label": "host ai = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.ai",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host released = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.released",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client released = True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.released",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Host partnerLeft eq 3",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.partnerLeft",
+        "eq": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host other eq True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.other",
+        "eq": true
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host partnerNative eq 2",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerNative",
+        "eq": 2
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host partnerLeft eq 2",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerLeft",
+        "eq": 2
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "label": "Host partnerPeak eq 2",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerPeak",
+        "eq": 2
+      },
+      "timeout": 13
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tubenet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host partnerReleased eq True",
+      "wait": {
+        "path": "mods.leo.vcs.tubenet.partnerReleased",
+        "eq": true
+      },
+      "timeout": 13
+    },
+    {
+      "sleep": 2.2
+    },
+    {
+      "on": "host",
+      "label": "host parked = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.parked",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host intact = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.intact",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host errors = 0",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "host active = False",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.active",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "client parked = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.parked",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client intact = True",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.intact",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client errors = 0",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client active = False",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.active",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "host spent = 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.spent",
+        "eq": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "host native = 4",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.native",
+        "eq": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host partnerNative eq 2",
+      "check": {
+        "path": "mods.leo.vcs.tubenet.partnerNative",
+        "eq": 2
+      }
+    }
+  ]
+}

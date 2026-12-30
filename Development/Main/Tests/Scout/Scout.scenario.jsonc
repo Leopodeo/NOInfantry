@@ -1,0 +1,555 @@
+{
+  "mission": "Scout.mission.json",
+  "timeout": 220,
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {
+      "label": "Operator / ready True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Operator / step 1",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / foot True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.foot",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Operator / step 2",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 2
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / desk True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.desk",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Operator / step 3",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 3
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / rail True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.rail",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Operator / step 4",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 4
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / aborted True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.aborted",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Operator / step 5",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 5
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / rail True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.rail",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Rail remains active through assembly",
+      "require": {
+        "path": "mods.leo.vcs.scoutprobe.rail",
+        "eq": true
+      },
+      "for": 9
+    },
+    {
+      "label": "Authority / operator reached a real assembly station",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.station",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "Rail",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Operator / spent True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.spent",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "label": "Operator / link True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.link",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / camera True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.camera",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "label": "Authority / step 14",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 14
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Authority / invalidDenied True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.invalidDenied",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Operator / step 6",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 6
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / height 250",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.height",
+        "eq": 250
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Operator / step 7",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 7
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / speed 55",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.speed",
+        "eq": 55
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "label": "Operator / step 8",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 8
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / steered True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.steered",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Authority / accepted right turn changed heading by more than ten degrees",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.observedTurn",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "Bank",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "label": "Operator / step 9",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 9
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / thermal True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.thermal",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "label": "Operator / step 15",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 15
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / simultaneous throttle and altitude applied to speed",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.speed",
+        "eq": 43
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / simultaneous throttle and altitude applied to height",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.height",
+        "eq": 190
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "label": "Operator / step 18",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 18
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Authority / patrol matches the marked terrain coordinates",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.terrainObserved",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / terrain patrol replicated to the receiver",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.terrainOrder",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "label": "Operator / step 16",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 16
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / new local orbit away from crew",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.circle",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "label": "Operator / step 17",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 17
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / gimbal quick zoom",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.zoom",
+        "eq": 2
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "Operator / step 10",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 10
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / orbitsHome True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.orbitsHome",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "Thermal",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "Operator / step 11",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 11
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / closed True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.closed",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "label": "Operator / step 12",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 12
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / same True",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.same",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.scoutprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "label": "Operator / step 13",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.step",
+        "eq": 13
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / active False",
+      "wait": {
+        "path": "mods.leo.vcs.scoutprobe.active",
+        "eq": false
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Operator / flights 1",
+      "check": {
+        "path": "mods.leo.vcs.scoutprobe.flights",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Operator / safe True",
+      "check": {
+        "path": "mods.leo.vcs.scoutprobe.safe",
+        "eq": true
+      }
+    },
+    {
+      "label": "Operator / errors 0",
+      "check": {
+        "path": "mods.leo.vcs.scoutprobe.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

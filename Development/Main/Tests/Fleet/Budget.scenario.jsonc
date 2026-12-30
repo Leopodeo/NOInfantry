@@ -1,0 +1,95 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 9
+      }
+    },
+    {
+      "label": "MBT1-Picture",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Picture"
+      },
+      "timeout": 76
+    },
+    {
+      "screenshot": {
+        "name": "MBT1-Picture",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-Sight",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Sight"
+      },
+      "timeout": 76
+    },
+    {
+      "screenshot": {
+        "name": "MBT1-Sight",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "label": "Four instrumented views and full handback",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

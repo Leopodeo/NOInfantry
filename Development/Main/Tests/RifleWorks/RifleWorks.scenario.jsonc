@@ -1,0 +1,288 @@
+{
+  "mission": "RifleWorks.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 180,
+  "steps": [
+    {
+      "label": "Engineer team on host",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "label": "Reverse lookup and cargo order preserved",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.checked",
+        "eq": true
+      }
+    },
+    {
+      "label": "First nine projects preserved",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.originals",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifleworks",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Take engineer leader",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.mine",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "6",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Construction kit active",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.kit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "LeftBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Cycle back to project 0",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.project",
+        "eq": 0
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "LeftBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Wrap to VR-96",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.selected",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "RifleWorks",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifleworks",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "label": "Crew approaching a site 40 m away",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.trip",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "h",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "H cancels the approach before construction starts",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.held",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Abandoned site cost no supplies",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.stock",
+        "eq": 480
+      }
+    },
+    {
+      "label": "No rifle at the abandoned site",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.mounts",
+        "eq": 0
+      }
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.18
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Construction accepted",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.accepted",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.18
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Duplicate denied without resetting the timer",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.duplicateRejected",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "No early supply deduction",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.stock",
+        "eq": 480
+      }
+    },
+    {
+      "label": "No early gun",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.mounts",
+        "eq": 0
+      }
+    },
+    {
+      "label": "New native mount available",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.built",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "label": "Correct crew, faction and ammo on host",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.built",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "One 100 supply debit on host",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.charged",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "One mount only",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.mounts",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.errors",
+        "eq": 0
+      }
+    },
+    {
+      "screenshot": {
+        "name": "RifleComplete",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.rifleworks",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Return control",
+      "wait": {
+        "path": "mods.leo.vcs.rifleworks.free",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "label": "Own aircraft remains available",
+      "check": {
+        "path": "mods.leo.vcs.rifleworks.parked",
+        "eq": true
+      }
+    }
+  ]
+}

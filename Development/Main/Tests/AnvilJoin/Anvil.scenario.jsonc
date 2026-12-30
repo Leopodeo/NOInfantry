@@ -1,0 +1,409 @@
+{
+  "mission": "Anvil.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/JoinFix/Pair",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/JoinFix/Pair",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 302,
+  "steps": [
+    {
+      "label": "Both private peers joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host parked and friendly Anvil initialized",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "on": "client",
+      "label": "Client parked and same hull visible",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "on": "host",
+      "label": "host missing cockpit leaves rail with collision restored",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.rail",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client missing cockpit leaves rail with collision restored",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.rail",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host owns Anvil",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 15
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "client",
+      "label": "Empty purchase stays reserved",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.guarded",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "host",
+      "label": "Owner enters commander seat",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Commander"
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Commander initially has weapon",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.gun",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "on": "client",
+      "label": "Default join takes free driver seat",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Driver"
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client manual driver has focus brake",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.routeBrake",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "Client dispatch releases temporary brake and selects AUTO",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.autoRoute",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Host released manual driving lease",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.driver",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Host sees native AI drive to mark",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.travel",
+        "gt": 2
+      },
+      "timeout": 23
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client switches to gunner",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Gunner"
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "Client gets turret",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.gun",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Host gives gun priority",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.gun",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Host remains commander",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Commander"
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client gunner marks for AI commander without taking the wheel",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.autoRoute",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "on": "client",
+      "label": "Seat conflict refused",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.notice",
+        "eq": "This station is occupied. Choose another seat."
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "Client retains gunner",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Gunner"
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client exits",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.own",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Commander regains turret",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.gun",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "on": "host",
+      "label": "Commander manual console has temporary brake",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.routeBrake",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "Commander marks and resumes AUTO",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.autoRoute",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host no probe errors",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.errors",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host original Mirage owner unchanged",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.unchanged",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client no probe errors",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.errors",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client original Mirage owner unchanged",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.unchanged",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Both peers remain connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "for": 2
+    },
+    {
+      "label": "No message errors",
+      "check": {
+        "path": "net.error_kicks",
+        "eq": 0
+      }
+    }
+  ]
+}

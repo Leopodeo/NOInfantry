@@ -1,0 +1,929 @@
+{
+  "mission": "Selectors.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 215,
+  "steps": [
+    {
+      "label": "Parked host and native MBT ready",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Step 1 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 1
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Commander seated",
+      "check": {
+        "path": "mods.leo.vcs.selectors.seat",
+        "eq": "Commander"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "01-SelectorsFree",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Step 2 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Glass negative clicks passed",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.inert",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Glass clicks did not actuate any hardware",
+      "check": {
+        "path": "mods.leo.vcs.selectors.glassCount",
+        "eq": 16
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Step 3 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 3
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Parking lever engaged the brake",
+      "check": {
+        "path": "mods.leo.vcs.selectors.brake",
+        "eq": true
+      }
+    },
+    {
+      "label": "Parking lever took the wheel from AI",
+      "check": {
+        "path": "mods.leo.vcs.selectors.aiDrive",
+        "eq": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Step 4 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 4
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Turret selector lights AUTO",
+      "check": {
+        "path": "mods.leo.vcs.selectors.turret",
+        "eq": true
+      }
+    },
+    {
+      "label": "AI gunner has the weapon",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.gunFree",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "02-SelectorsLatched",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Step 5 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 5
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Exit key returned to vehicle view",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.closed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Both latches persist across exit",
+      "check": {
+        "path": "mods.leo.vcs.selectors.latched",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "03-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Live hull camera feed from the seated commander",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.monitorReady",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "label": "Physical CAM selects a live rear view",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.rear",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "screenshot": {
+        "name": "02a-Rear",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 22
+      }
+    },
+    {
+      "label": "Physical CAM, ZOOM and SYM show a clean 3x sight picture",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.bore",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "screenshot": {
+        "name": "02b-Sight",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 23
+      }
+    },
+    {
+      "label": "Physical power switch halts auxiliary camera work",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stopped",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 24
+      }
+    },
+    {
+      "label": "Return to live 1x forward picture and markings",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.restarted",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "screenshot": {
+        "name": "02c-Front",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Releasing Alt restores look at the same scale",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.closed",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Step 6 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 6
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Brake stays held after reopening",
+      "check": {
+        "path": "mods.leo.vcs.selectors.brake",
+        "eq": true
+      }
+    },
+    {
+      "label": "AI gunner stays active after reopening",
+      "check": {
+        "path": "mods.leo.vcs.selectors.turret",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Step 7 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 7
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Parking selector can unlatch",
+      "check": {
+        "path": "mods.leo.vcs.selectors.brake",
+        "eq": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "label": "Step 8 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 8
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Turret selector can unlatch",
+      "check": {
+        "path": "mods.leo.vcs.selectors.turret",
+        "eq": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "label": "Step 9 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 9
+      },
+      "timeout": 5
+    },
+    {
+      "label": "AI drive key moved in and returned",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.travel",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "L4 restores AI drive",
+      "check": {
+        "path": "mods.leo.vcs.selectors.aiDrive",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "Step 10 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 10
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Driver station granted from physical seat key",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.seat",
+        "eq": "Driver"
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Driver enters the ordinary cabin",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.closed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "04-DriverCabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Check number",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.number",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check planar",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.planar",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Check moving",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.moving",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "04a-Motion",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Check reached",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.reached",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check driveThrough",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.driveThrough",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check planar",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.planar",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      }
+    },
+    {
+      "label": "Check changed",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.changed",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "All twelve keys, levers and dials reachable from seat",
+      "check": {
+        "path": "mods.leo.vcs.selectors.reachCount",
+        "eq": 16
+      }
+    },
+    {
+      "label": "Seated page navigation and nine map positions match glass",
+      "check": {
+        "path": "mods.leo.vcs.selectors.reachTest",
+        "eq": true
+      }
+    },
+    {
+      "label": "Check lit",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.lit",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check turn",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.turn",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "screenshot": {
+        "name": "04b-Dimmer",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Check closed",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.closed",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check number",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.number",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "Step 11 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 11
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Yoke moved clear of lower selectors",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.yoke",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "05-DriverSelectors",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "label": "Check brightAgain",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.brightAgain",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "Check planar",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.planar",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "label": "Step 12 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 12
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Glass negative clicks passed",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.inert",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Glass clicks did not actuate any hardware",
+      "check": {
+        "path": "mods.leo.vcs.selectors.glassCount",
+        "eq": 32
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "label": "Step 13 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 13
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Driver cannot switch the AI gunner",
+      "check": {
+        "path": "mods.leo.vcs.selectors.gated",
+        "eq": true
+      }
+    },
+    {
+      "label": "Driver can hold parking brake",
+      "check": {
+        "path": "mods.leo.vcs.selectors.brake",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "label": "Step 14 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 14
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Gunner station granted from physical seat key",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.seat",
+        "eq": "Gunner"
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Gunner has left the panel",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.closed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "label": "Step 15 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 15
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "06-GunnerSelectors",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "label": "Step 16 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 16
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Glass negative clicks passed",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.inert",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Glass clicks did not actuate any hardware",
+      "check": {
+        "path": "mods.leo.vcs.selectors.glassCount",
+        "eq": 48
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "label": "Step 17 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 17
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Live lever rotations match their command state",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.stable",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Gunner cannot take either commander lever",
+      "check": {
+        "path": "mods.leo.vcs.selectors.gated",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.selectors",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "label": "Step 18 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.step",
+        "eq": 18
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Release key clears both controls and returns to aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.selectors.release",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Native owner unchanged",
+      "check": {
+        "path": "mods.leo.vcs.selectors.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.selectors.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

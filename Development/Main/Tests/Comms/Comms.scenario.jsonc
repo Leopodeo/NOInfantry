@@ -1,0 +1,39 @@
+{
+  "mission": "../Truck/Truck.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 270,
+  "steps": [
+    {"label": "Player is in a live mission, audio output available","wait": {"path": "mods.leo.vcs.comms.ready","eq": true},"timeout": 55},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 1}},
+    {"label": "Played the first-person control cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 1},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 2}},
+    {"label": "Played the release cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 2},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 3}},
+    {"label": "Played the accepted cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 3},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 4}},
+    {"label": "Played the rejected cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 4},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 5}},
+    {"label": "Played the landing zone cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 5},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"config": {"guid": "leo.vcs.comms","section": "Probe","key": "Step","value": 6}},
+    {"label": "Played the crew ready cue through VCS","wait": {"path": "mods.leo.vcs.comms.played","eq": 6},"timeout": 6},
+    {"record": {"path": "mods.leo.vcs.comms.samples"}},
+    {"sleep": 1.2},
+    {"label": "All six sounds match their PCM data","check": {"path": "mods.leo.vcs.comms.verified","eq": 6}},
+    {"label": "No probe exceptions","check": {"path": "mods.leo.vcs.comms.errors","eq": 0}}
+  ]
+}

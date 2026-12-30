@@ -1,0 +1,64 @@
+{
+  "mission": "../Operators/Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 325,
+  "steps": [
+    {
+      "label": "Parked host with native HLT and MSV stations",
+      "wait": {
+        "path": "mods.leo.vcs.salvovehicle.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.salvovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "label": "NAV, steering, seat transfers, manual release and AI handback",
+      "wait": {
+        "path": "mods.leo.vcs.salvovehicle.parkDone",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "label": "parks",
+      "check": {
+        "path": "mods.leo.vcs.salvovehicle.parks",
+        "eq": 10
+      }
+    },
+    {
+      "label": "releasedParks",
+      "check": {
+        "path": "mods.leo.vcs.salvovehicle.releasedParks",
+        "eq": 2
+      }
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.salvovehicle.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "faults",
+      "check": {
+        "path": "mods.leo.vcs.salvovehicle.faults",
+        "eq": 0
+      }
+    }
+  ]
+}

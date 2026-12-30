@@ -1,0 +1,117 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 5
+      }
+    },
+    {
+      "label": "MBT1-Panned",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Panned"
+      },
+      "timeout": 32
+    },
+    {
+      "screenshot": {
+        "name": "MBT1-Panned",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-Rotated",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Rotated"
+      },
+      "timeout": 32
+    },
+    {
+      "screenshot": {
+        "name": "MBT1-Rotated",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "HLT-MART-Panned",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-MART-Panned"
+      },
+      "timeout": 32
+    },
+    {
+      "screenshot": {
+        "name": "HLT-MART-Panned",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "label": "map pan",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

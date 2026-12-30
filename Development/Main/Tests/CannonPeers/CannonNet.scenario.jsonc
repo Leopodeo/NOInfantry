@@ -1,0 +1,90 @@
+{
+  "mission": "CannonNet.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 290,
+  "steps": [
+    {"label":"Two players joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"host parked with the pre-placed 120 mm team","wait":{"path":"mods.leo.vcs.cannonnet.ready","eq":true},"timeout":50},
+    {"on":"client","label":"client parked with the pre-placed 120 mm team","wait":{"path":"mods.leo.vcs.cannonnet.ready","eq":true},"timeout":50},
+    {"on":"client","label":"Remote Unity player is running in batch mode with a null graphics device","check":{"path":"mods.leo.vcs.cannonnet.headless","eq":true}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.gameHeadless"}},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Only the authenticated remote player controls the deployed gun","wait":{"path":"mods.leo.vcs.cannonnet.authority","eq":true},"timeout":14},
+    {"on":"client","label":"Remote gunner owns the confirmed lease while only the host simulates it","wait":{"path":"mods.leo.vcs.cannonnet.authority","eq":true},"timeout":14},
+    {"on":"client","label":"The client has received a cannon snapshot for its own assignment","check":{"path":"mods.leo.vcs.cannonnet.snapshots","gt":0}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.motor"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.presentations"}},
+    {"on":"host","label":"Host actually simulates the assigned member","check":{"path":"mods.leo.vcs.cannonnet.simulations","gt":0}},
+    {"on":"host","label":"Host advances the real cannon cycle","check":{"path":"mods.leo.vcs.cannonnet.weaponTicks","gt":0}},
+    {"on":"host","label":"host initial shell inventory","check":{"path":"mods.leo.vcs.cannonnet.rounds","eq":25}},
+    {"on":"client","label":"client initial shell inventory","check":{"path":"mods.leo.vcs.cannonnet.rounds","eq":25}},
+    {"on":"host","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Host takeover refused without replacing the lease","wait":{"path":"mods.leo.vcs.cannonnet.denied","eq":true},"timeout":14},
+    {"on":"host","label":"A live AI crew member has reached the gun","wait":{"path":"mods.leo.vcs.cannonnet.crew","gt":0},"timeout":22},
+    {"on":"client","label":"Helper identities and on-station count match three host reports","wait":{"path":"mods.leo.vcs.cannonnet.sync","gt":2},"timeout":20},
+    {"on":"host","record":{"path":"mods.leo.vcs.cannonnet.token"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.cannonnet.packed"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.token"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.packed"}},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":2}},
+    {"on":"host","label":"host confirms the first shell and spent breech with 24 rounds","wait":{"path":"mods.leo.vcs.cannonnet.first","eq":true},"timeout":14},
+    {"on":"client","label":"client confirms the first shell and spent breech with 24 rounds","wait":{"path":"mods.leo.vcs.cannonnet.first","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":3}},
+    {"on":"host","label":"Out-of-order close input arrived and left the first step unchanged","wait":{"path":"mods.leo.vcs.cannonnet.wrong","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":4}},
+    {"on":"host","label":"An old-cycle stroke was received but could not move the block","wait":{"path":"mods.leo.vcs.cannonnet.stale","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":5}},
+    {"on":"host","label":"Even a fresh trigger after the native cooldown cannot fire an empty breech","wait":{"path":"mods.leo.vcs.cannonnet.early","eq":true},"timeout":22},
+    {"on":"host","label":"Only one shell spawned during rejected inputs","check":{"path":"mods.leo.vcs.cannonnet.native","eq":1}},
+    {"on":"client","label":"No duplicate debit on the remote client","check":{"path":"mods.leo.vcs.cannonnet.rounds","eq":24}},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":6}},
+    {"on":"host","label":"host observes five strokes, automatic ejection and completion, then a confirmed loaded chamber","wait":{"path":"mods.leo.vcs.cannonnet.loaded","eq":true},"timeout":28},
+    {"on":"host","record":{"path":"mods.leo.vcs.cannonnet.mid"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.cannonnet.stages"}},
+    {"on":"client","label":"client observes five strokes, automatic ejection and completion, then a confirmed loaded chamber","wait":{"path":"mods.leo.vcs.cannonnet.loaded","eq":true},"timeout":28},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.mid"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.cannonnet.stages"}},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":7}},
+    {"on":"host","label":"host confirms shot two, 23 shells and another spent chamber","wait":{"path":"mods.leo.vcs.cannonnet.second","eq":true},"timeout":14},
+    {"on":"client","label":"client confirms shot two, 23 shells and another spent chamber","wait":{"path":"mods.leo.vcs.cannonnet.second","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.cannonnet","section":"Probe","key":"Step","value":8}},
+    {"on":"host","label":"host released the gunner, crew and assignment and retained the parked aircraft","wait":{"path":"mods.leo.vcs.cannonnet.released","eq":true},"timeout":14},
+    {"on":"host","label":"host retains the same eight soldiers and command owner","check":{"path":"mods.leo.vcs.cannonnet.intact","eq":true}},
+    {"on":"host","label":"host confirms exactly 23 rounds","check":{"path":"mods.leo.vcs.cannonnet.rounds","eq":23}},
+    {"on":"host","label":"host no errors","check":{"path":"mods.leo.vcs.cannonnet.errors","eq":0}},
+    {"on":"client","label":"client released the gunner, crew and assignment and retained the parked aircraft","wait":{"path":"mods.leo.vcs.cannonnet.released","eq":true},"timeout":14},
+    {"on":"client","label":"client retains the same eight soldiers and command owner","check":{"path":"mods.leo.vcs.cannonnet.intact","eq":true}},
+    {"on":"client","label":"client confirms exactly 23 rounds","check":{"path":"mods.leo.vcs.cannonnet.rounds","eq":23}},
+    {"on":"client","label":"Client never ran authoritative member simulation","check":{"path":"mods.leo.vcs.cannonnet.simulations","eq":0}},
+    {"on":"client","label":"Client never ran the cannon simulation","check":{"path":"mods.leo.vcs.cannonnet.weaponTicks","eq":0}},
+    {"on":"client","label":"Client did not pull a local gun trigger or emit authoritative rounds","check":{"path":"mods.leo.vcs.cannonnet.replicaFired","eq":false}},
+    {"on":"client","label":"Client released its presentation driver","check":{"path":"mods.leo.vcs.cannonnet.motor","eq":false}},
+    {"on":"client","label":"client no errors","check":{"path":"mods.leo.vcs.cannonnet.errors","eq":0}},
+    {"on":"host","label":"Exactly two native server-side projectile spawns","check":{"path":"mods.leo.vcs.cannonnet.native","eq":2}}
+  ]
+}
+

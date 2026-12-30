@@ -1,0 +1,21 @@
+{
+  "mission":"../Kit/Kit.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","WheelProbe"],
+  "timeout":130,
+  "steps":[
+    {"label":"Possess Atlas leader after the parked aircraft settles","wait":{"path":"mods.leo.vcs.wheel.controlled","eq":true},"timeout":45},
+    {"config":{"guid":"leo.vcs.wheel","section":"Probe","key":"Step","value":3}},
+    {"label":"Begin watching an area during two ordered waypoints","wait":{"path":"mods.leo.vcs.wheel.area","eq":true},"timeout":15},
+    {"label":"First G activates follow and sets aside both waypoints","wait":{"path":"mods.leo.vcs.wheel.followStarted","eq":true},"timeout":6},
+    {"label":"Follow ends the temporary fire pause without waiting out the timer","wait":{"path":"mods.leo.vcs.wheel.followInterrupted","eq":true},"timeout":6},
+    {"record":{"path":"mods.leo.vcs.wheel.duration"}},
+    {"label":"Second G restores both ordered map waypoints","wait":{"path":"mods.leo.vcs.wheel.followRestored","eq":true},"timeout":6},
+    {"label":"Squad starts advancing again","wait":{"path":"mods.leo.vcs.wheel.resumed","eq":true},"timeout":12},
+    {"record":{"path":"mods.leo.vcs.wheel.progress"}},
+    {"config":{"guid":"leo.vcs.wheel","section":"Probe","key":"Step","value":2}},
+    {"label":"Releasing direct control preserves both remaining waypoints","wait":{"path":"mods.leo.vcs.wheel.restored","eq":true},"timeout":5},
+    {"check":{"path":"mods.leo.vcs.wheel.changed","eq":false}},
+    {"check":{"path":"mods.leo.vcs.wheel.errors","eq":0}}
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "mission":"Charges.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","Probe"],
+  "timeout":115,
+  "steps":[
+    {"label":"Parked beside the crews","wait":{"path":"mods.leo.vcs.charges.ready","eq":true},"timeout":45},
+    {"config":{"guid":"leo.vcs.charges","section":"Probe","key":"Step","value":1}},
+    {"label":"Operate the .50 position","wait":{"path":"mods.leo.vcs.charges.atGun","eq":true},"timeout":15},
+    {"config":{"guid":"leo.vcs.charges","section":"Probe","key":"Step","value":7}},
+    {"label":"Two rounds delivered during sustained fire without interrupting the trigger or turret","wait":{"path":"mods.leo.vcs.charges.stable","eq":true},"timeout":9},
+    {"record":{"path":"mods.leo.vcs.charges.belt"}},
+    {"record":{"path":"mods.leo.vcs.charges.initialStock"}},
+    {"label":"The first delivery added only two reserve rounds","check":{"path":"mods.leo.vcs.charges.delta","eq":2}},
+    {"label":"One further round delivered during a real reload and service gesture","wait":{"path":"mods.leo.vcs.charges.strokeHeld","eq":true},"timeout":12},
+    {"label":"One station update per delivery, both with the correct reload flag","check":{"path":"mods.leo.vcs.charges.notices","eq":2}},
+    {"label":"Native cycle loaded exactly one partial belt","wait":{"path":"mods.leo.vcs.charges.partialLoaded","eq":true},"timeout":18},
+    {"label":"The two deliveries left three rounds in the chamber","check":{"path":"mods.leo.vcs.charges.loaded","eq":3}},
+    {"label":"No phantom reserve","check":{"path":"mods.leo.vcs.charges.total","eq":3}},
+    {"config":{"guid":"leo.vcs.charges","section":"Probe","key":"Step","value":8}},
+    {"label":"Completed service and fired exactly 12 original plus 3 delivered rounds","wait":{"path":"mods.leo.vcs.charges.spentFinal","eq":true},"timeout":15},
+    {"sleep":1},
+    {"label":"Holding the trigger cannot create extra rounds","check":{"path":"mods.leo.vcs.charges.shots","eq":15}},
+    {"label":"The station remains empty","check":{"path":"mods.leo.vcs.charges.total","eq":0}},
+    {"config":{"guid":"leo.vcs.charges","section":"Probe","key":"Step","value":6}},
+    {"label":"Crew released","wait":{"path":"mods.leo.vcs.charges.free","eq":true},"timeout":12},
+    {"label":"Parked aircraft still present","check":{"path":"mods.leo.vcs.charges.parked","eq":true}},
+    {"label":"Probe clean","check":{"path":"mods.leo.vcs.charges.errors","eq":0}}
+  ]
+}

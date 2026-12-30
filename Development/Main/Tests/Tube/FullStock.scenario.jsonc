@@ -1,0 +1,978 @@
+{
+  "mission": "Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 324,
+  "steps": [
+    {
+      "label": "Stationary Atlas mortar selected on the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.tube.selected",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Took the existing gunner with the real tube deployed",
+      "wait": {
+        "path": "mods.leo.vcs.tube.control",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Stable mortar position",
+      "check": {
+        "path": "mods.leo.vcs.tube.deployed",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.before"
+      }
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "Gunner",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Set up and move onto display",
+      "wait": {
+        "path": "mods.leo.vcs.tube.focus",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Physical world tube found",
+      "wait": {
+        "path": "mods.leo.vcs.tube.hasTube",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "pointer": "512,439"
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "screenshot": {
+        "name": "Tube",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "label": "Right click designated a point on dry land",
+      "wait": {
+        "path": "mods.leo.vcs.tube.designated",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.range"
+      }
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "down"
+      }
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Shift and plus selects the entire stock of shells",
+      "wait": {
+        "path": "mods.leo.vcs.tube.allStock",
+        "eq": true
+      },
+      "timeout": 4
+    },
+    {
+      "screenshot": {
+        "name": "FullStock",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "cannot order more rounds than the actual magazine",
+      "check": {
+        "path": "mods.leo.vcs.tube.allStock",
+        "eq": true
+      }
+    },
+    {
+      "label": "All 18 rounds selected",
+      "check": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 18
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Confirm",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Confirmed manual fire plan",
+      "wait": {
+        "path": "mods.leo.vcs.tube.active",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Gunner back at tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "screenshot": {
+        "name": "Mortar",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Mission accepts full load",
+      "check": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 18
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 1 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 1
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 17",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 17
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 2 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 2
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 16",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 16
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 3 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 3
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 15",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 15
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 4 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 4
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 14",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 14
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.peak"
+      }
+    },
+    {
+      "label": "four = True",
+      "check": {
+        "path": "mods.leo.vcs.tube.four",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 5 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 5
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 13",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 13
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 6 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 6
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 12",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 12
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.airborne"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Stock6",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 7 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 7
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 11",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 11
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 8 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 8
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 10",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 10
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 9 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 9
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 9",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 9
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 10 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 10
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 8",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 8
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 11 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 11
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 7",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 7
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 12 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 12
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 6",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 6
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.airborne"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Stock12",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 13 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 13
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 5",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 5
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 14 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 14
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 4",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 15 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 15
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 3",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 16 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 16
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 2",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 17 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 17
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 1",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.airborne"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Stock17",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "busy = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Spent 18 of 18 rounds",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 18
+      },
+      "timeout": 32
+    },
+    {
+      "label": "Remaining 0",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.64
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.peak"
+      }
+    },
+    {
+      "label": "unlock = True",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "All ammunition spent",
+      "check": {
+        "path": "mods.leo.vcs.tube.ammo",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Nothing else ordered",
+      "check": {
+        "path": "mods.leo.vcs.tube.clean",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Empty",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "label": "Dry press cannot create another round",
+      "check": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 18
+      }
+    },
+    {
+      "label": "No loading cycle",
+      "check": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": false
+      }
+    },
+    {
+      "label": "Wait for all current rounds to land",
+      "wait": {
+        "path": "mods.leo.vcs.tube.airborne",
+        "eq": 0
+      },
+      "timeout": 45
+    },
+    {
+      "label": "Still in first person at empty",
+      "check": {
+        "path": "mods.leo.vcs.tube.control",
+        "eq": true
+      }
+    },
+    {
+      "label": "Ammunition balance",
+      "check": {
+        "path": "mods.leo.vcs.tube.ammo",
+        "eq": 0
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Released gunner and panel, returned to the original aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.tube.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.tube.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

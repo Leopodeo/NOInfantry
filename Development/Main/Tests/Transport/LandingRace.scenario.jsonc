@@ -1,0 +1,58 @@
+{
+  "mission": "Shared.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 375,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":40}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":41}},
+    {"on":"host","label":"host sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","label":"client sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":90}},
+    {"on":"host","label":"Pilot receives fresh rail request","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"sleep":0.35},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":45}},
+    {"on":"host","label":"Real rail spent once and recovered under pilot authority","wait":{"path":"mods.leo.vcs.transport.pilotHeld","eq":true},"timeout":14},
+    {"on":"client","label":"Guest received approval and exact squad identity, has no control","wait":{"path":"mods.leo.vcs.transport.guestWaiting","eq":true},"timeout":14},
+    {"on":"host","record":{"path":"mods.leo.vcs.transport.id"}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":48}},
+    {"on":"client","label":"The pilot deployed while this guest was still waiting for the squad","wait":{"path":"mods.leo.vcs.transport.unloadingPending","eq":true},"timeout":4},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":94}},
+    {"on":"host","label":"Native deployment began before the host received a soldier request","wait":{"path":"mods.leo.vcs.transport.unloadingPending","eq":true},"timeout":3},
+    {"on":"host","label":"host sees deployment and the original soldier active on foot","wait":{"path":"mods.leo.vcs.transport.ground","eq":true},"timeout":55},
+    {"on":"client","label":"client sees deployment and the original soldier active on foot","wait":{"path":"mods.leo.vcs.transport.ground","eq":true},"timeout":55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":25}},
+    {"on":"host","label":"Control returned to squad AI on host","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":18},
+    {"on":"host","label":"Six survivors, no duplicate, one driver at most","check":{"path":"mods.leo.vcs.transport.valid","eq":true}},
+    {"on":"host","label":"One passenger squad, no additional team created for this carrier","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"host","label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"client","label":"Control returned to squad AI on client","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":18},
+    {"on":"client","label":"Six survivors, no duplicate, one driver at most","check":{"path":"mods.leo.vcs.transport.valid","eq":true}},
+    {"on":"client","label":"One passenger squad, no additional team created for this carrier","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"client","label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

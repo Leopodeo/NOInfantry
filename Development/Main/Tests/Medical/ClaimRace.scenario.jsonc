@@ -1,0 +1,397 @@
+{
+  "mission": "DeathPeers.mission.json",
+  "timeout": 235,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "DeathProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "DeathProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 130,
+    "drop": 0.015
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "label": "Find both vehicles and a friendly rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.ready",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "client"
+    },
+    {
+      "label": "Host is authoritative",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.ready",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 1 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 1
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Controlling the original rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.foot",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host sees client assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      },
+      "on": "client"
+    },
+    {
+      "label": "Switch 9 accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 9
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "F8 and roster request did not interrupt the vehicle offer",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.crewFirst",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The host handed back the old infantry assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": false
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "The remote commander has authority on the host",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.drive",
+        "eq": true
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "The correct client entered the tank",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.tank",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The previous soldier is no longer controlled",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.foot",
+        "eq": false
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "No stale request on client",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.settled",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      },
+      "on": "client"
+    },
+    {
+      "label": "Switch 10 accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 10
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "A pending infantry request takes priority over a new driving request",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.footFirst",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "Host received handback of the tank",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.drive",
+        "eq": false
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "Host registered the new soldier",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": true
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "Client received the selected squad member and did not lose it to a stray leave",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.different",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "Vehicle controls released on the client",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.tank",
+        "eq": false
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "Both channels are stable after the reverse handoff",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.settled",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      },
+      "on": "client"
+    },
+    {
+      "label": "Switch 11 accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 11
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "Client cancelled while the grant was in flight",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.cancelled",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The host let go of the infantry assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": false
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "No residual driving assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.drive",
+        "eq": false
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "sleep": 1.5
+    },
+    {
+      "label": "A late grant cannot steal the view",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.idle",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      },
+      "on": "client"
+    },
+    {
+      "label": "Switch 12 accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 12
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The same client can rejoin the team",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.foot",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The new infantry assignment reached authority",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": true
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      },
+      "on": "client"
+    },
+    {
+      "label": "Switch 13 accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 13
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "The original squad is available again",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": false
+      },
+      "on": "host",
+      "timeout": 14
+    },
+    {
+      "label": "The client released both control paths",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.idle",
+        "eq": true
+      },
+      "on": "client",
+      "timeout": 14
+    },
+    {
+      "label": "No unintended death during the switches",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.transitions",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.errors",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "label": "No unintended death during the switches",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.transitions",
+        "eq": 0
+      },
+      "on": "client"
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.errors",
+        "eq": 0
+      },
+      "on": "client"
+    }
+  ]
+}

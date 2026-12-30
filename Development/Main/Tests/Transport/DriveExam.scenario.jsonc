@@ -1,0 +1,36 @@
+{
+  "mission": "Dispatch.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 140,
+  "steps": [
+    {"label":"Authored six-person team and parked local aircraft","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":50},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":10}},
+    {"label":"Player leases the squad leader","wait":{"path":"mods.leo.vcs.transport.claimed","eq":true},"timeout":14},
+    {"sleep":0.5},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":11}},
+    {"label":"Host-supplied transport catalogue","wait":{"path":"mods.leo.vcs.transport.menu","eq":true},"timeout":14},
+    {"record":{"path":"mods.leo.vcs.transport.groundChoice"}},
+    {"record":{"path":"mods.leo.vcs.transport.airChoice"}},
+    {"record":{"path":"mods.leo.vcs.transport.groundSale"}},
+    {"record":{"path":"mods.leo.vcs.transport.airSale"}},
+    {"record":{"path":"mods.leo.vcs.transport.count"}},
+    {"screenshot":{"name":"01-Transport-selector","hide_chat":true}},
+    {"label":"Eligible nearby ground transport","check":{"path":"mods.leo.vcs.transport.groundChoice","eq":true}},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":12}},
+    {"label":"Real AI assignment accepted","wait":{"path":"mods.leo.vcs.transport.transit","eq":true},"timeout":14},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":84}},
+    {"sleep":2.5},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":85}},
+    {"sleep":9},
+    {"record":{"path":"mods.leo.vcs.transport.detail"}},
+    {"record":{"path":"mods.leo.vcs.transport.normal"}},
+    {"record":{"path":"mods.leo.vcs.transport.high"}},
+    {"screenshot":{"name":"DriveExam","hide_chat":true}},
+    {"label":"Telemetry available","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

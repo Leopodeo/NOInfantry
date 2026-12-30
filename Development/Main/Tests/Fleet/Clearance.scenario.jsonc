@@ -1,0 +1,139 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 17
+      }
+    },
+    {
+      "label": "RadarSAM1-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-V"
+      },
+      "timeout": 165
+    },
+    {
+      "screenshot": {
+        "name": "01-RadarSAM1-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "RadarSAM1-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-Gun"
+      },
+      "timeout": 165
+    },
+    {
+      "screenshot": {
+        "name": "02-RadarSAM1-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "Truck2-LADS-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-V"
+      },
+      "timeout": 165
+    },
+    {
+      "screenshot": {
+        "name": "03-Truck2-LADS-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "Truck2-LADS-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-Gun"
+      },
+      "timeout": 165
+    },
+    {
+      "screenshot": {
+        "name": "04-Truck2-LADS-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 4
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 105
+    },
+    {
+      "label": "Camera seat clearance",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

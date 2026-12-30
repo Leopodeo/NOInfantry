@@ -1,0 +1,537 @@
+{
+  "mission": "../../Training/VCS Gun Line.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 324,
+  "steps": [
+    {
+      "config": {
+        "guid": "leo.vcs.battery",
+        "section": "Probe",
+        "key": "GunLine",
+        "value": true
+      }
+    },
+    {
+      "label": "Long range crew and parked Ibis ready",
+      "wait": {
+        "path": "mods.leo.vcs.battery.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.battery",
+        "section": "Probe",
+        "key": "FlightCount",
+        "value": 4
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.battery",
+        "section": "Probe",
+        "key": "Resume",
+        "value": 99
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.battery",
+        "section": "Probe",
+        "key": "Station",
+        "value": 6
+      }
+    },
+    {
+      "label": "Howitzer crew selected",
+      "wait": {
+        "path": "mods.leo.vcs.battery.profile",
+        "eq": 6
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Howitzer leader has the active host lease",
+      "wait": {
+        "path": "mods.leo.vcs.battery.control",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Vacant field weapon is reachable",
+      "wait": {
+        "path": "mods.leo.vcs.battery.near",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Howitzer gunner and crew are in position",
+      "wait": {
+        "path": "mods.leo.vcs.battery.station",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "label": "Howitzer native crew count",
+      "check": {
+        "path": "mods.leo.vcs.battery.crew",
+        "eq": 3
+      }
+    },
+    {
+      "label": "Howitzer emplacement slot",
+      "wait": {
+        "path": "mods.leo.vcs.battery.slot",
+        "eq": 2
+      },
+      "timeout": 7
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.battery.initial"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.battery.belt"
+      }
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "panel = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.panel",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Far target observed by game sensors",
+      "wait": {
+        "path": "mods.leo.vcs.battery.range",
+        "eq": true
+      },
+      "timeout": 66
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 2",
+      "wait": {
+        "path": "mods.leo.vcs.battery.salvo",
+        "eq": 2
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 3",
+      "wait": {
+        "path": "mods.leo.vcs.battery.salvo",
+        "eq": 3
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "salvo = 4",
+      "wait": {
+        "path": "mods.leo.vcs.battery.salvo",
+        "eq": 4
+      },
+      "timeout": 14
+    },
+    {
+      "screenshot": {
+        "name": "FarLane",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "End",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Inspect the same contact on a close plot",
+      "wait": {
+        "path": "mods.leo.vcs.battery.detail",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "screenshot": {
+        "name": "Inspect",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "End",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Return to the battery overview",
+      "wait": {
+        "path": "mods.leo.vcs.battery.overview",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Four rounds accepted by native mission",
+      "wait": {
+        "path": "mods.leo.vcs.battery.mission",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "No discharge before loading",
+      "check": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 0
+      }
+    },
+    {
+      "label": "The unfired howitzer has no pull events",
+      "check": {
+        "path": "mods.leo.vcs.battery.pulls",
+        "eq": 0
+      }
+    },
+    {
+      "screenshot": {
+        "name": "06-Howitzer-Station",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Howitzer ready to begin manual service",
+      "wait": {
+        "path": "mods.leo.vcs.battery.service",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "active = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "cycles = 1",
+      "wait": {
+        "path": "mods.leo.vcs.battery.cycles",
+        "eq": 1
+      },
+      "timeout": 32
+    },
+    {
+      "label": "shots = 1",
+      "wait": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 1
+      },
+      "timeout": 28
+    },
+    {
+      "label": "consumed = 1",
+      "check": {
+        "path": "mods.leo.vcs.battery.consumed",
+        "eq": 1
+      }
+    },
+    {
+      "sleep": 0.95
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "active = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "cycles = 2",
+      "wait": {
+        "path": "mods.leo.vcs.battery.cycles",
+        "eq": 2
+      },
+      "timeout": 32
+    },
+    {
+      "label": "shots = 2",
+      "wait": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 2
+      },
+      "timeout": 28
+    },
+    {
+      "label": "consumed = 2",
+      "check": {
+        "path": "mods.leo.vcs.battery.consumed",
+        "eq": 2
+      }
+    },
+    {
+      "sleep": 0.95
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "active = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "cycles = 3",
+      "wait": {
+        "path": "mods.leo.vcs.battery.cycles",
+        "eq": 3
+      },
+      "timeout": 32
+    },
+    {
+      "label": "shots = 3",
+      "wait": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 3
+      },
+      "timeout": 28
+    },
+    {
+      "label": "consumed = 3",
+      "check": {
+        "path": "mods.leo.vcs.battery.consumed",
+        "eq": 3
+      }
+    },
+    {
+      "sleep": 0.95
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "active = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "cycles = 4",
+      "wait": {
+        "path": "mods.leo.vcs.battery.cycles",
+        "eq": 4
+      },
+      "timeout": 32
+    },
+    {
+      "label": "shots = 4",
+      "wait": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 4
+      },
+      "timeout": 28
+    },
+    {
+      "label": "consumed = 4",
+      "check": {
+        "path": "mods.leo.vcs.battery.consumed",
+        "eq": 4
+      }
+    },
+    {
+      "sleep": 0.95
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.battery.peakFlights"
+      }
+    },
+    {
+      "label": "fourLive = True",
+      "check": {
+        "path": "mods.leo.vcs.battery.fourLive",
+        "eq": true
+      }
+    },
+    {
+      "label": "return = True",
+      "wait": {
+        "path": "mods.leo.vcs.battery.return",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "shots = 4",
+      "check": {
+        "path": "mods.leo.vcs.battery.shots",
+        "eq": 4
+      }
+    },
+    {
+      "label": "pulls = 4",
+      "check": {
+        "path": "mods.leo.vcs.battery.pulls",
+        "eq": 4
+      }
+    },
+    {
+      "label": "No test exceptions",
+      "check": {
+        "path": "mods.leo.vcs.battery.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No game errors",
+      "check": {
+        "path": "mods.leo.vcs.battery.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Far objective disabled",
+      "wait": {
+        "path": "mods.leo.vcs.battery.rangeHit",
+        "eq": true
+      },
+      "timeout": 90
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Howitzer returned to AI and original camera restored",
+      "wait": {
+        "path": "mods.leo.vcs.battery.done",
+        "eq": 6
+      },
+      "timeout": 14
+    },
+    {
+      "label": "No lanyard left after release",
+      "wait": {
+        "path": "mods.leo.vcs.battery.rigClear",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "No exceptions on release",
+      "check": {
+        "path": "mods.leo.vcs.battery.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No game errors on release",
+      "check": {
+        "path": "mods.leo.vcs.battery.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Three trucks disabled and native victory",
+      "wait": {
+        "path": "mods.leo.vcs.battery.finish",
+        "eq": true
+      },
+      "timeout": 35
+    }
+  ]
+}

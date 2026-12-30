@@ -1,0 +1,21 @@
+{
+  "mission": "../Tube/Tube.mission.json",
+  "mods": "clean",
+  "plugins": ["Blueprinter", "../../Build/Expansion", "Probe"],
+  "timeout": 125,
+  "steps": [
+    {"label":"Parked host with a friendly airbase","wait":{"path":"mods.leo.vcs.deploy.ready","eq":true},"timeout":55},
+    {"config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":23}},
+    {"label":"Two MBT variants accepted with live IDs and correct charge","wait":{"path":"mods.leo.vcs.deploy.valid","eq":true},"timeout":10},
+    {"record":{"path":"mods.leo.vcs.deploy.status"}},
+    {"label":"Both pivots and track beds clear terrain before physics","check":{"path":"mods.leo.vcs.deploy.tankInitial","eq":true}},
+    {"check":{"path":"mods.leo.vcs.deploy.vehicleOwner","eq":true}},
+    {"record":{"path":"mods.leo.vcs.deploy.dp"}},
+    {"record":{"path":"mods.leo.vcs.deploy.separation"}},
+    {"record":{"path":"mods.leo.vcs.deploy.tankGap"}},
+    {"label":"Seven seconds of live suspension and AI","wait":{"path":"mods.leo.vcs.deploy.tankSettled","eq":true},"timeout":18},
+    {"check":{"path":"mods.leo.vcs.deploy.tankSamples","gt":10}},
+    {"record":{"path":"mods.leo.vcs.deploy.tankClearance"}},
+    {"check":{"path":"mods.leo.vcs.deploy.errors","eq":0}}
+  ]
+}

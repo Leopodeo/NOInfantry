@@ -1,0 +1,646 @@
+{
+  "mission": "Cab.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 260,
+  "steps": [
+    {
+      "label": "Check ready true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.ready",
+        "eq": true
+      },
+      "timeout": 66
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "label": "Check step 20",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 20
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check seat Driver",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Driver"
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check glass true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check cab true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.cab",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "01-Drive",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "label": "Check step 21",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 21
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "02-Wheel",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 22
+      }
+    },
+    {
+      "label": "Check step 22",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 22
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "03-Pedals",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 23
+      }
+    },
+    {
+      "label": "Check step 23",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 23
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "04-Left",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 24
+      }
+    },
+    {
+      "label": "Check step 24",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 24
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "05-Aft",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 25
+      }
+    },
+    {
+      "label": "Check step 25",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 25
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "06-Roof",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 26
+      }
+    },
+    {
+      "label": "Check step 26",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 26
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "07-Forward",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Check neutral true",
+      "check": {
+        "path": "mods.leo.vcs.vehicle.neutral",
+        "eq": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check screen true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check glass false",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": false
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "08-Focus",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check glass true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "V",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check clear true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.clear",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "09-Hatch",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "V",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check glass true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 29
+      }
+    },
+    {
+      "label": "Check step 29",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 29
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check seat Commander",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Commander"
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check glass true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "10-Commander",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      }
+    },
+    {
+      "label": "Check step 30",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 30
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "11-CommandStation",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 31
+      }
+    },
+    {
+      "label": "Check step 31",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 31
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check seat Gunner",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.seat",
+        "eq": "Gunner"
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check glass true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.glass",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 32
+      }
+    },
+    {
+      "label": "Check step 32",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 32
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "12-Gunner",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "V",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check clear true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.clear",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "13-Sight",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check screen true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "14-Nav",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check clear true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.clear",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "V",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.56
+    },
+    {
+      "label": "Check cab true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.cab",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.vehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Check step 7",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.step",
+        "eq": 7
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check sample true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.sample",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check restored true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.restored",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check clear true",
+      "wait": {
+        "path": "mods.leo.vcs.vehicle.clear",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Check unchanged true",
+      "check": {
+        "path": "mods.leo.vcs.vehicle.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "Check errors 0",
+      "check": {
+        "path": "mods.leo.vcs.vehicle.errors",
+        "eq": 0
+      }
+    },
+    {
+      "screenshot": {
+        "name": "15-Release",
+        "hide_chat": true
+      }
+    }
+  ]
+}

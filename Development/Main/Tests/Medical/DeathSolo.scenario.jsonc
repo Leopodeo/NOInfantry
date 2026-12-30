@@ -1,0 +1,411 @@
+{
+  "mission": "DeathSolo.mission.json",
+  "timeout": 140,
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "DeathProbe"
+  ],
+  "steps": [
+    {
+      "label": "Find both vehicles and a friendly rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.ready",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Step 1 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Controlling the original rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.foot",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Control is masked during handoff 1",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "DeathBlackout",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Step 2 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 2
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Opaque frame present",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.masked",
+        "eq": true
+      },
+      "timeout": 3
+    },
+    {
+      "label": "Transition 1 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.roster",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.survivor",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "DeathSurvivor",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Step 3 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 3
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Native MRAP boarding keeps the surviving assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.passenger",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Step 4 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 4
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Borrow the driver station",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.mounted",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Step 5 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 5
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Control is masked during handoff 2",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Opaque frame present",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.masked",
+        "eq": true
+      },
+      "timeout": 3
+    },
+    {
+      "label": "Transition 2 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.borrowedSurvivor",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.cockpit",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Step 6 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 6
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Control is masked during handoff 3",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Opaque frame present",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.masked",
+        "eq": true
+      },
+      "timeout": 3
+    },
+    {
+      "label": "Transition 3 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.free",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Step 7 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 7
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Enter a direct MBT commander station",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.tank",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "label": "Step 8 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 8
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Control is masked during handoff 4",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Opaque frame present",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.masked",
+        "eq": true
+      },
+      "timeout": 3
+    },
+    {
+      "label": "Transition 4 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.free",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "VehicleDeathFreecam",
+        "hide_chat": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.transitions",
+        "eq": 4
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

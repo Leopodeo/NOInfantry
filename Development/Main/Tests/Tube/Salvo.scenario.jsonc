@@ -1,0 +1,417 @@
+{
+  "mission": "Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 180,
+  "steps": [
+    {
+      "label": "Stationary Atlas mortar selected on the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.tube.selected",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Took the existing gunner with the real tube deployed",
+      "wait": {
+        "path": "mods.leo.vcs.tube.control",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Stable mortar position",
+      "check": {
+        "path": "mods.leo.vcs.tube.deployed",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.before"
+      }
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "Gunner",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Set up and move onto display",
+      "wait": {
+        "path": "mods.leo.vcs.tube.focus",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Physical world tube found",
+      "wait": {
+        "path": "mods.leo.vcs.tube.hasTube",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "pointer": "512,439"
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "screenshot": {
+        "name": "Tube",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "label": "Right click designated a point on dry land",
+      "wait": {
+        "path": "mods.leo.vcs.tube.designated",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.range"
+      }
+    },
+    {
+      "input": {
+        "key": "RightBracket",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Salvo set to two",
+      "wait": {
+        "path": "mods.leo.vcs.tube.salvo",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "Confirm",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Confirmed manual fire plan",
+      "wait": {
+        "path": "mods.leo.vcs.tube.active",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Gunner back at tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "screenshot": {
+        "name": "Mortar",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Manual load in progress",
+      "wait": {
+        "path": "mods.leo.vcs.tube.loading",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 0.74
+    },
+    {
+      "screenshot": {
+        "name": "Load",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Native tube expended one round",
+      "wait": {
+        "path": "mods.leo.vcs.tube.fired",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.tube.ammo"
+      }
+    },
+    {
+      "label": "One reserved shot still needs a load",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 4
+    },
+    {
+      "label": "No second round fired automatically",
+      "check": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 1
+      }
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Second round starts loading",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.71
+    },
+    {
+      "screenshot": {
+        "name": "SecondLoad",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "The second round left the tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 2
+      },
+      "timeout": 35
+    },
+    {
+      "label": "Completed salvo no longer occupies the tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.remaining",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Can move again",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "3",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Re-enter panel",
+      "wait": {
+        "path": "mods.leo.vcs.tube.focus",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.52
+    },
+    {
+      "input": {
+        "pointer": "512,439"
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "New mission accepted",
+      "wait": {
+        "path": "mods.leo.vcs.tube.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Returned to tube",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.26
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Loading can be interrupted",
+      "wait": {
+        "path": "mods.leo.vcs.tube.busy",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.25
+    },
+    {
+      "input": {
+        "key": "X",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Mission cleared",
+      "wait": {
+        "path": "mods.leo.vcs.tube.active",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Hands free after cancellation",
+      "wait": {
+        "path": "mods.leo.vcs.tube.unlock",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 3.2
+    },
+    {
+      "label": "Cancelled load preserved ammunition",
+      "check": {
+        "path": "mods.leo.vcs.tube.used",
+        "eq": 2
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Released gunner and panel, returned to the original aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.tube.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.tube.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

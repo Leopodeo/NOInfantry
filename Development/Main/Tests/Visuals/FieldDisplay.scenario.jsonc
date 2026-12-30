@@ -1,0 +1,492 @@
+{
+  "mission": "Visuals.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 250,
+  "steps": [
+    {
+      "label": "Native selection RIFLE_SQUAD",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.selected",
+        "eq": "RIFLE_SQUAD"
+      },
+      "timeout": 45
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Controlled RIFLE_SQUAD",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.control",
+        "eq": "RIFLE_SQUAD"
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.weapon"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.initial"
+      }
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "01-Rifle",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.44
+    },
+    {
+      "screenshot": {
+        "name": "01b-Squad",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.42
+    },
+    {
+      "input": {
+        "button": "middle",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.6
+    },
+    {
+      "screenshot": {
+        "name": "01c-Wheel",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "middle",
+        "press": "up"
+      }
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Reflex sight",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.reflex",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "02-Reflex",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Lowered primary",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.hip",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.31
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Iron sight under F1 override",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.iron",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "03-Iron",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.26
+      }
+    },
+    {
+      "label": "Rifle fired and ammunition deducted",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.rifle",
+        "gt": 0
+      },
+      "timeout": 8
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "sleep": 0.44
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Native reload started",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.reloaded",
+        "eq": true
+      },
+      "timeout": 6
+    },
+    {
+      "sleep": 0.68
+    },
+    {
+      "screenshot": {
+        "name": "04-Reload",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Native reload complete",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.reload",
+        "eq": false
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Original aircraft, crew and ownership restored 1",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.restores",
+        "eq": 1
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Native selection SNIPER_TEAM",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.selected",
+        "eq": "SNIPER_TEAM"
+      },
+      "timeout": 20
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Controlled SNIPER_TEAM",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.control",
+        "eq": "SNIPER_TEAM"
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.weapon"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.initial"
+      }
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "05-20mm",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "20 mm optic, heavy profile, three rounds",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.scope",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "06-Scope",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.26
+      }
+    },
+    {
+      "label": "Heavy rifle fired and ammunition deducted",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.heavy",
+        "gt": 0
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.ammo"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Original aircraft, crew and ownership restored 2",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.restores",
+        "eq": 2
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Native selection MG_TEAM",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.selected",
+        "eq": "MG_TEAM"
+      },
+      "timeout": 20
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Controlled MG_TEAM",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.control",
+        "eq": "MG_TEAM"
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.weapon"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.initial"
+      }
+    },
+    {
+      "label": "Stationary tripod operator idle 2.3 seconds",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.ready",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.sleeping"
+      }
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "07-Tripod",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Tripod ADS",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.ads",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.55
+      }
+    },
+    {
+      "label": "Idle tripod resumed native fire",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.mg",
+        "gt": 0
+      },
+      "timeout": 10
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.ammo"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.visuals.shots"
+      }
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "screenshot": {
+        "name": "08-TripodADS",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Original aircraft, crew and ownership restored 3",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.restores",
+        "eq": 3
+      },
+      "timeout": 12
+    },
+    {
+      "label": "All three subjects returned to AI",
+      "wait": {
+        "path": "mods.leo.vcs.visuals.restored",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.visuals.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

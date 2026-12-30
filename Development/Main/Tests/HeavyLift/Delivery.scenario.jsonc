@@ -1,0 +1,20 @@
+{
+  "mission": "HeavyLift.mission.json",
+  "mods": "clean",
+  "plugins": ["../Transport/Blueprinter", "../../Build/Expansion", "Probe"],
+  "timeout": 245,
+  "steps": [
+    {"label":"Private host is ready","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":50},
+    {"config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":119}},
+    {"label":"Loaded aircraft reports its native controls and seats","wait":{"path":"mods.leo.vcs.transport.sampled","eq":true},"timeout":8},
+    {"record":{"path":"mods.leo.vcs.transport.airframe"}},
+    {"label":"Loaded AI Tarantula takes an authored ground delivery","wait":{"path":"mods.leo.vcs.transport.insertion","eq":true},"timeout":20},
+    {"label":"Loaded VL-49 lands near the accepted site","wait":{"path":"mods.leo.vcs.transport.landed","eq":true},"timeout":140},
+    {"record":{"path":"mods.leo.vcs.transport.arrival"}},
+    {"record":{"path":"mods.leo.vcs.transport.seconds"}},
+    {"record":{"path":"mods.leo.vcs.transport.offset"}},
+    {"label":"Straight final stays within 30 m of the direct track","check":{"path":"mods.leo.vcs.transport.straight","eq":true}},
+    {"label":"Same coordinated approach gates as Air","check":{"path":"mods.leo.vcs.transport.coordinated","eq":true}},
+    {"label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

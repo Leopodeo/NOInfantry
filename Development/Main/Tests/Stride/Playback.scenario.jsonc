@@ -1,0 +1,337 @@
+{
+  "mission": "Stride.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 190,
+  "steps": [
+    {
+      "label": "Select the native rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.stride.selected",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.stride",
+        "section": "Probe",
+        "key": "Handling",
+        "value": 1
+      }
+    },
+    {
+      "label": "Playback and posed-part observers attached",
+      "wait": {
+        "path": "mods.leo.vcs.stride.observing",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Audio requires the original focus guard to pass",
+      "wait": {
+        "path": "mods.leo.vcs.stride.focus",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Rifle and camera settle in point aim",
+      "wait": {
+        "path": "mods.leo.vcs.stride.aligned",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.rounds"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.spares"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Raised to ADS through intermediate frames",
+      "wait": {
+        "path": "mods.leo.vcs.stride.aimIn",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.upFrames"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "01-Sight",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.32
+      }
+    },
+    {
+      "label": "Actual shots consumed only part of the issued magazine",
+      "wait": {
+        "path": "mods.leo.vcs.stride.partial",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.shots"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.rounds"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Rifle lowered through intermediate frames",
+      "wait": {
+        "path": "mods.leo.vcs.stride.aimOut",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.downFrames"
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 3
+      }
+    },
+    {
+      "label": "Native gun and operator agree that a reload is underway",
+      "wait": {
+        "path": "mods.leo.vcs.stride.reload",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Magazine starts to leave the receiver",
+      "wait": {
+        "path": "mods.leo.vcs.stride.phase",
+        "gt": 0.19
+      },
+      "timeout": 6
+    },
+    {
+      "screenshot": {
+        "name": "02-Exchange",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Reload finished with a full rifle and one fewer spare magazine",
+      "wait": {
+        "path": "mods.leo.vcs.stride.done",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "sleep": 0.4
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.rounds"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.spares"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.sequence"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.audio"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.clips"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.playing"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.dsp"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.poses"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.frames"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.feedTravel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.handTravel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.boltTravel"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "03-Ready",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Return to the original aircraft with the soldier under AI control",
+      "wait": {
+        "path": "mods.leo.vcs.stride.restored",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Actual magazine withdrawal, disappearance, insertion, bolt cycle and support hand motion",
+      "check": {
+        "path": "mods.leo.vcs.stride.poses",
+        "eq": 31
+      }
+    },
+    {
+      "label": "Unity audio clock advanced",
+      "check": {
+        "path": "mods.leo.vcs.stride.dsp",
+        "gt": 0.1
+      }
+    },
+    {
+      "label": "All seven handling cues returned success",
+      "check": {
+        "path": "mods.leo.vcs.stride.audio",
+        "eq": 127
+      }
+    },
+    {
+      "label": "Every cue used a non-muted source and a populated audio clip",
+      "check": {
+        "path": "mods.leo.vcs.stride.clips",
+        "eq": 127
+      }
+    },
+    {
+      "label": "Every observed channel entered playback",
+      "check": {
+        "path": "mods.leo.vcs.stride.playing",
+        "eq": 127
+      }
+    },
+    {
+      "label": "No rejected or muted handling events",
+      "check": {
+        "path": "mods.leo.vcs.stride.declined",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No duplicate handling events",
+      "check": {
+        "path": "mods.leo.vcs.stride.duplicates",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Raising, shouldering, lowering, sling, magazine out, magazine in and action in order",
+      "check": {
+        "path": "mods.leo.vcs.stride.ordered",
+        "eq": true
+      }
+    },
+    {
+      "label": "No observer errors",
+      "check": {
+        "path": "mods.leo.vcs.stride.errors",
+        "eq": 0
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.stride.minimumPeak"
+      }
+    },
+    {
+      "label": "All seven individual VCS AudioSource outputs measured nonzero signal",
+      "check": {
+        "path": "mods.leo.vcs.stride.signal",
+        "eq": 127
+      }
+    }
+  ]
+}

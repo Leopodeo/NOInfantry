@@ -1,0 +1,42 @@
+{
+  "mission": "../Kit/Kit.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "WheelProbe"
+  ],
+  "timeout": 255,
+  "steps":[
+    {"label":"Possess Atlas leader after the parked aircraft settles","wait":{"path":"mods.leo.vcs.wheel.controlled","eq":true},"timeout":45},
+    {"config":{"guid":"leo.vcs.wheel","section":"Probe","key":"Step","value":1}},
+    {"label":"Host rejects a friendly aircraft submitted as an enemy","wait":{"path":"mods.leo.vcs.wheel.friendlySafe","eq":true},"timeout":8},
+    {"label":"Use the wheel to watch open ground during a two-point map route","wait":{"path":"mods.leo.vcs.wheel.area","eq":true},"timeout":15},
+    {"check":{"path":"mods.leo.vcs.wheel.queue","eq":2}},
+    {"screenshot":{"name":"SuppressArea","hide_chat":true}},
+    {"label":"Both ordered waypoints and their revision stay intact for the combat pause","wait":{"path":"mods.leo.vcs.wheel.queueIntact","eq":true},"timeout":22},
+    {"check":{"path":"mods.leo.vcs.wheel.emptySafe","eq":true}},
+    {"label":"After 16 seconds the formation advances along the same route","wait":{"path":"mods.leo.vcs.wheel.resumed","eq":true},"timeout":17},
+    {"record":{"path":"mods.leo.vcs.wheel.duration"}},
+    {"record":{"path":"mods.leo.vcs.wheel.maxDrift"}},
+    {"record":{"path":"mods.leo.vcs.wheel.progress"}},
+    {"label":"Assault replaces a second watched area and supersedes the earlier route","wait":{"path":"mods.leo.vcs.wheel.assault","eq":true},"timeout":12},
+    {"check":{"path":"mods.leo.vcs.wheel.override","eq":true}},
+    {"label":"Arrival changes assault into a local defense","wait":{"path":"mods.leo.vcs.wheel.secured","eq":true},"timeout":35},
+    {"label":"Defend routes to a different position through the tactical wheel","wait":{"path":"mods.leo.vcs.wheel.defend","eq":true},"timeout":8},
+    {"label":"The formation occupies the new point","wait":{"path":"mods.leo.vcs.wheel.defended","eq":true},"timeout":30},
+    {"label":"Hold fire rejects a valid hostile contact without spending ammunition","wait":{"path":"mods.leo.vcs.wheel.holdSafe","eq":true},"timeout":8},
+    {"label":"Wheel suppression retains a visible hostile vehicle","wait":{"path":"mods.leo.vcs.wheel.contact","eq":true},"timeout":8},
+    {"label":"Hold fire interrupts contact suppression","wait":{"path":"mods.leo.vcs.wheel.stopped","eq":true},"timeout":8},
+    {"label":"A ground watch can acquire a reported target inside its radius","wait":{"path":"mods.leo.vcs.wheel.watchContact","eq":true},"timeout":8},
+    {"label":"A shared contact directs squadmates behind the test wall","wait":{"path":"mods.leo.vcs.wheel.cover","eq":true},"timeout":8},
+    {"label":"An AI member reaches an assigned post and uses a native crouch or lean","wait":{"path":"mods.leo.vcs.wheel.pose","eq":true},"timeout":25},
+    {"screenshot":{"name":"TakeCover","hide_chat":true}},
+    {"record":{"path":"mods.leo.vcs.wheel.uses"}},
+    {"record":{"path":"mods.leo.vcs.wheel.notice"}},
+    {"config":{"guid":"leo.vcs.wheel","section":"Probe","key":"Step","value":2}},
+    {"label":"AI handback leaves no driven members and keeps hold fire","wait":{"path":"mods.leo.vcs.wheel.restored","eq":true},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.wheel.changed","eq":false}},
+    {"check":{"path":"mods.leo.vcs.wheel.errors","eq":0}}
+  ]
+}

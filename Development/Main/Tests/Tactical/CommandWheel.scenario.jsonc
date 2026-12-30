@@ -1,0 +1,153 @@
+{
+  "mission": "../Kit/Kit.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "WheelProbe"
+  ],
+  "timeout": 255,
+  "steps": [
+    {
+      "label": "Possess Atlas leader after the parked aircraft settles",
+      "wait": {
+        "path": "mods.leo.vcs.wheel.controlled",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wheel",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.wheel",
+        "eq": true
+      },
+      "label": "wheel",
+      "timeout": 10
+    },
+    {
+      "screenshot": {
+        "name": "CommandWheel",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wheel",
+        "section": "Probe",
+        "key": "Step",
+        "value": 40
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.stage",
+        "eq": 31
+      },
+      "label": "stage",
+      "timeout": 10
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.fireBlocked",
+        "eq": true
+      },
+      "label": "fireBlocked",
+      "timeout": 10
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wheel",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.stage",
+        "eq": 33
+      },
+      "label": "stage",
+      "timeout": 10
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.fireBlocked",
+        "eq": false
+      },
+      "label": "fireBlocked",
+      "timeout": 10
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wheel",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.stage",
+        "eq": 35
+      },
+      "label": "stage",
+      "timeout": 10
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.menu",
+        "eq": true
+      },
+      "label": "menu",
+      "timeout": 10
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "screenshot": {
+        "name": "RequestTransport",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wheel",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.menu",
+        "eq": false
+      },
+      "label": "menu",
+      "timeout": 10
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wheel.restored",
+        "eq": true
+      },
+      "label": "restored",
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.wheel.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

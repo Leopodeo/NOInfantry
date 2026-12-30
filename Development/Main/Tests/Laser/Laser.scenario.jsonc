@@ -1,0 +1,254 @@
+{
+  "mission": "Laser.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 175,
+  "steps": [
+    {
+      "label": "Parked host, friendly MSV laser and separate MBT protection laser",
+      "wait": {
+        "path": "mods.leo.vcs.laser.ready",
+        "eq": true
+      },
+      "timeout": 66
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Commander entry leaves native missile defence automatic",
+      "wait": {
+        "path": "mods.leo.vcs.laser.auto",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "screenshot": {
+        "name": "01-Automatic",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "G and V articulate the controlled emitter onto clear sky",
+      "wait": {
+        "path": "mods.leo.vcs.laser.manual",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "A sustained native beam carries the automatic fire mask",
+      "wait": {
+        "path": "mods.leo.vcs.laser.lit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "screenshot": {
+        "name": "02-Beam",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Releasing fire clears the latch, emitter and network mask",
+      "wait": {
+        "path": "mods.leo.vcs.laser.stopped",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "G returns safety, trigger and turret target to AI",
+      "wait": {
+        "path": "mods.leo.vcs.laser.resumed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Choosing gunner is explicit manual control",
+      "wait": {
+        "path": "mods.leo.vcs.laser.gunner",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Gunner can emit a second sustained native beam",
+      "wait": {
+        "path": "mods.leo.vcs.laser.lit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "label": "Leaving while firing immediately cancels trigger and mask",
+      "wait": {
+        "path": "mods.leo.vcs.laser.emergency",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "label": "Spearhead has physical protection laser excluded from manual mounts",
+      "wait": {
+        "path": "mods.leo.vcs.laser.excluded",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.laser",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "Parked pilot and both independent vehicles released",
+      "wait": {
+        "path": "mods.leo.vcs.laser.released",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "screenshot": {
+        "name": "03-Handback",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Final errors",
+      "check": {
+        "path": "mods.leo.vcs.laser.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Final faults",
+      "check": {
+        "path": "mods.leo.vcs.laser.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Final parked",
+      "check": {
+        "path": "mods.leo.vcs.laser.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "Final unchanged",
+      "check": {
+        "path": "mods.leo.vcs.laser.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "Final mask",
+      "check": {
+        "path": "mods.leo.vcs.laser.mask",
+        "eq": false
+      }
+    },
+    {
+      "label": "Final emitting",
+      "check": {
+        "path": "mods.leo.vcs.laser.emitting",
+        "eq": false
+      }
+    },
+    {
+      "label": "Final calls",
+      "check": {
+        "path": "mods.leo.vcs.laser.calls",
+        "gt": 7
+      }
+    },
+    {
+      "label": "Final frames",
+      "check": {
+        "path": "mods.leo.vcs.laser.frames",
+        "gt": 7
+      }
+    }
+  ]
+}

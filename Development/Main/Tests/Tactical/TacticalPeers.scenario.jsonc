@@ -1,0 +1,76 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PairProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PairProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 285,
+  "steps": [
+    {"label":"Two players joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"host parked with a friendly rifle squad","wait":{"path":"mods.leo.vcs.care.ready","eq":true},"timeout":50},
+    {"on":"client","label":"client parked with a friendly rifle squad","wait":{"path":"mods.leo.vcs.care.ready","eq":true},"timeout":50},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":1}},
+    {"on":"client","label":"client has possession","wait":{"path":"mods.leo.vcs.care.own","eq":true},"timeout":12},
+    {"on":"host","label":"host simulates remote soldier","wait":{"path":"mods.leo.vcs.care.driver","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.care.own","eq":false}},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":2}},
+    {"on":"client","label":"client received rejection for stale assignment","wait":{"path":"mods.leo.vcs.care.stale","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.care.spread","eq":false}},
+    {"sleep":0.45},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":3}},
+    {"on":"host","label":"host sees spacing order","wait":{"path":"mods.leo.vcs.care.spread","eq":true},"timeout":12},
+    {"on":"client","label":"client sees spacing order","wait":{"path":"mods.leo.vcs.care.spread","eq":true},"timeout":12},
+    {"on":"host","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"host sees incapacitated and unselectable rifleman","wait":{"path":"mods.leo.vcs.care.down","eq":true},"timeout":12},
+    {"on":"client","label":"client sees incapacitated and unselectable rifleman","wait":{"path":"mods.leo.vcs.care.down","eq":true},"timeout":12},
+    {"sleep":0.7},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":4}},
+    {"on":"host","label":"host sees attached casualty","wait":{"path":"mods.leo.vcs.care.dragging","eq":true},"timeout":12},
+    {"on":"client","label":"client sees attached casualty","wait":{"path":"mods.leo.vcs.care.dragging","eq":true},"timeout":12},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":5}},
+    {"on":"host","label":"host saw casualty move","wait":{"path":"mods.leo.vcs.care.dragDistance","gt":0.55},"timeout":12},
+    {"on":"client","label":"client saw casualty move","wait":{"path":"mods.leo.vcs.care.dragDistance","gt":0.55},"timeout":12},
+    {"on":"host","record":{"path":"mods.leo.vcs.care.dragDistance"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.care.dragDistance"}},
+    {"sleep":0.6},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":6}},
+    {"on":"host","label":"host sees casualty released","wait":{"path":"mods.leo.vcs.care.dragging","eq":false},"timeout":12},
+    {"on":"client","label":"client sees casualty released","wait":{"path":"mods.leo.vcs.care.dragging","eq":false},"timeout":12},
+    {"sleep":0.7},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":7}},
+    {"on":"host","label":"host sees treatment begin","wait":{"path":"mods.leo.vcs.care.treating","eq":true},"timeout":12},
+    {"on":"client","label":"client sees treatment begin","wait":{"path":"mods.leo.vcs.care.treating","eq":true},"timeout":12},
+    {"on":"host","label":"host sees survivor and restored eligibility","wait":{"path":"mods.leo.vcs.care.revived","eq":true},"timeout":12},
+    {"on":"client","label":"client sees survivor and restored eligibility","wait":{"path":"mods.leo.vcs.care.revived","eq":true},"timeout":12},
+    {"on":"host","record":{"path":"mods.leo.vcs.care.hp"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.care.hp"}},
+    {"on":"client","config":{"guid":"leo.vcs.care","section":"Probe","key":"Step","value":8}},
+    {"on":"host","label":"host sees control return to AI","wait":{"path":"mods.leo.vcs.care.released","eq":true},"timeout":12},
+    {"on":"client","label":"client sees control return to AI","wait":{"path":"mods.leo.vcs.care.released","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.care.ownerChanged","eq":false}},
+    {"on":"host","check":{"path":"mods.leo.vcs.care.errors","eq":0}},
+    {"on":"client","check":{"path":"mods.leo.vcs.care.ownerChanged","eq":false}},
+    {"on":"client","check":{"path":"mods.leo.vcs.care.errors","eq":0}}
+  ]
+}

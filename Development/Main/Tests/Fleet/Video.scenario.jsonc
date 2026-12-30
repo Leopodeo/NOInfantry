@@ -1,0 +1,206 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 18
+      }
+    },
+    {
+      "label": "MBT1-UpperDay",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-UpperDay"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "01-MBT1-UpperDay",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-UpperIR",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-UpperIR"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "02-MBT1-UpperIR",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "MBT1-SharedSight",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-SharedSight"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "03-MBT1-SharedSight",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "MBT1-AimOnGlass",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-AimOnGlass"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "04-MBT1-AimOnGlass",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 4
+      }
+    },
+    {
+      "label": "MBT1-TrackOnGlass",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-TrackOnGlass"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "05-MBT1-TrackOnGlass",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 5
+      }
+    },
+    {
+      "label": "MBT1-SavedZero",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-SavedZero"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "06-MBT1-SavedZero",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 6
+      }
+    },
+    {
+      "label": "MBT1-GlassZero",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-GlassZero"
+      },
+      "timeout": 30
+    },
+    {
+      "screenshot": {
+        "name": "07-MBT1-GlassZero",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 7
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 105
+    },
+    {
+      "label": "Cab monitor, hardware keys, active video selection and sensor continuity",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

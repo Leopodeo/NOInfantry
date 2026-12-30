@@ -1,0 +1,84 @@
+{
+  "mission": "../../Training/VCS Inbound.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/NOInfantry",
+    "Probe"
+  ],
+  "config": {
+    "leo.vcs.infantry": {
+      "General": {
+        "BattleSpaceEnabled": true
+      }
+    },
+    "leo.vcs.dropmenu": {
+      "Probe": {
+        "Ground": false
+      }
+    }
+  },
+  "timeout": 180,
+  "steps": [
+    {"label":"Select the occupied friendly Ibis while the local pilot is parked","wait":{"path":"mods.leo.vcs.dropmenu.ready","eq":true},"timeout":65},
+    {"check":{"path":"mods.leo.vcs.dropmenu.ground","eq":false}},
+    {"input":{"key":"E","press":"tap","frames":2}},
+    {"label":"E puts the selected squad leader in the passenger view","wait":{"path":"mods.leo.vcs.dropmenu.seated","eq":true},"timeout":18},
+    {"input":{"key":"Q","press":"tap","frames":2}},
+    {"label":"Q opens the passenger menu","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":4},"timeout":8},
+    {"input":{"pointer":"124,762"}},
+    {"sleep":0.22},
+    {"input":{"button":"left","press":"tap","frames":2}},
+    {"label":"Destination shows Landing zone","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":5},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.dropmenu.action","eq":"Landing zone"}},
+    {"input":{"pointer":"335,763"}},
+    {"sleep":0.25},
+    {"screenshot":{"name":"Ibis-01-Destination","hide_chat":true}},
+    {"input":{"button":"left","press":"tap","frames":2}},
+    {"label":"Clicking Landing zone opens map placement","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":6},"timeout":8},
+    {"sleep":0.5},
+    {"input":{"pointer":"800,450"}},
+    {"label":"The cursor is over usable terrain away from the original route","wait":{"path":"mods.leo.vcs.dropmenu.centered","eq":true},"timeout":12},
+    {"check":{"path":"mods.leo.vcs.dropmenu.orders","eq":0}},
+    {"screenshot":{"name":"Ibis-02-Placement","hide_chat":true}},
+    {"input":{"button":"left","press":"tap","frames":2}},
+    {"label":"A single left click replaces the inbound route with a landing order for the AI pilot","wait":{"path":"mods.leo.vcs.dropmenu.tracked","eq":true},"timeout":8},
+    {"screenshot":{"name":"Ibis-03-Dispatch","hide_chat":true}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.orders","eq":1}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.accepted","eq":1}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.from_cursor","eq":true}},
+    {"record":{"path":"mods.leo.vcs.dropmenu.receipt"}},
+    {"record":{"path":"mods.leo.vcs.dropmenu.destinationX"}},
+    {"record":{"path":"mods.leo.vcs.dropmenu.destinationZ"}},
+    {"record":{"path":"mods.leo.vcs.dropmenu.phase"}},
+    {"input":{"key":"Q","press":"tap","frames":2}},
+    {"label":"Q reopens the same passenger menu","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":8},"timeout":8},
+    {"input":{"pointer":"124,762"}},
+    {"sleep":0.22},
+    {"input":{"button":"left","press":"tap","frames":2}},
+    {"label":"Destination shows Landing zone","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":9},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.dropmenu.action","eq":"Landing zone"}},
+    {"input":{"pointer":"335,763"}},
+    {"sleep":0.25},
+    {"input":{"button":"left","press":"tap","frames":2}},
+    {"label":"Clicking Landing zone opens map placement","wait":{"path":"mods.leo.vcs.dropmenu.stage","eq":10},"timeout":8},
+    {"sleep":0.5},
+    {"input":{"pointer":"800,450"}},
+    {"label":"The second point is well clear of the active destination","wait":{"path":"mods.leo.vcs.dropmenu.centered","eq":true},"timeout":12},
+    {"check":{"path":"mods.leo.vcs.dropmenu.orders","eq":1}},
+    {"input":{"key":"Q","press":"tap","frames":2}},
+    {"label":"Q cancels placement and returns to the original soldier with the accepted route intact","wait":{"path":"mods.leo.vcs.dropmenu.cancelled","eq":true},"timeout":8},
+    {"screenshot":{"name":"Ibis-04-Cancel","hide_chat":true}},
+    {"input":{"pointer":"off"}},
+    {"input":{"key":"T","press":"tap","frames":2}},
+    {"label":"The command menu leaves T unconsumed for chat","wait":{"path":"mods.leo.vcs.dropmenu.chat_free","eq":true},"timeout":8},
+    {"label":"The same six passengers, control assignment and AI order survive cancellation and T","wait":{"path":"mods.leo.vcs.dropmenu.same_trip","eq":true},"timeout":8},
+    {"record":{"path":"mods.leo.vcs.dropmenu.text_entry"}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.orders","eq":1}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.accepted","eq":1}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.exits","eq":0}},
+    {"record":{"path":"mods.leo.vcs.dropmenu.reason"}},
+    {"check":{"path":"mods.leo.vcs.dropmenu.errors","eq":0}}
+  ]
+}

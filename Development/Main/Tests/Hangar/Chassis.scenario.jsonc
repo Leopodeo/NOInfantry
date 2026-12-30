@@ -1,0 +1,316 @@
+{
+  "mission": "../Uniform/Uniform.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 200,
+  "steps": [
+    {
+      "label": "ready True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "screenshot": {
+        "name": "01-NativeAircraft",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "tabs 2",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.tabs",
+        "eq": 2
+      },
+      "timeout": 42
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 1
+      }
+    },
+    {
+      "label": "view 1",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 1
+      },
+      "timeout": 42
+    },
+    {
+      "label": "settled True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "label": "open True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.open",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "label": "Native buttons prepared a mounted squad",
+      "check": {
+        "path": "mods.leo.vcs.hangar.prepared",
+        "eq": true
+      }
+    },
+    {
+      "label": "sameBase True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.sameBase",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "label": "assigned True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.assigned",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "screenshot": {
+        "name": "02-Infantry",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 11
+      }
+    },
+    {
+      "label": "Check view",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 11
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "03-AFV6",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 6
+      }
+    },
+    {
+      "label": "Check view",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 6
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "04-Spearhead",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 12
+      }
+    },
+    {
+      "label": "Check view",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 12
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "05-Type12",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 13
+      }
+    },
+    {
+      "label": "Check view",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 13
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 14
+      }
+    },
+    {
+      "label": "Check view",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 14
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "06-Linebreaker",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Check afv",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.afv",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check variant",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.variant",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 8
+      }
+    },
+    {
+      "label": "Check tank",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.tank",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "Check flank",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.flank",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "sleep": 1.7
+    },
+    {
+      "screenshot": {
+        "name": "07-Commander",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 9
+      }
+    },
+    {
+      "label": "Check returned",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.returned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.hangar.errors",
+        "eq": 0
+      }
+    },
+    {
+      "screenshot": {
+        "name": "08-Pilot",
+        "hide_chat": true
+      }
+    }
+  ]
+}

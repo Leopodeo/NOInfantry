@@ -1,0 +1,366 @@
+{
+  "mission": "../../Training/VCS Field School.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 260,
+  "steps": [
+    {
+      "label": "Friendly squad selected on tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.follow.selected",
+        "eq": true
+      },
+      "timeout": 40
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Took control of the leader with two saved waypoints",
+      "wait": {
+        "path": "mods.leo.vcs.follow.ready",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Taking the leader automatically suspends both waypoints",
+      "wait": {
+        "path": "mods.leo.vcs.follow.autoStarted",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Roster open",
+      "wait": {
+        "path": "mods.leo.vcs.follow.roster",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Second soldier",
+      "wait": {
+        "path": "mods.leo.vcs.follow.alternate",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Switching to the second soldier preserves Follow Me",
+      "wait": {
+        "path": "mods.leo.vcs.follow.inherited",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Host rejects the old assignment and a mismatched unit",
+      "wait": {
+        "path": "mods.leo.vcs.follow.identityDenied",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "G",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Second soldier can resume both original waypoints",
+      "wait": {
+        "path": "mods.leo.vcs.follow.memberResumed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Follow Me is off for the current member",
+      "wait": {
+        "path": "mods.leo.vcs.follow.paused",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "G",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Second soldier can call Follow Me without changing seniority",
+      "wait": {
+        "path": "mods.leo.vcs.follow.memberStarted",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "S",
+        "press": "tap",
+        "seconds": 2.65
+      }
+    },
+    {
+      "label": "Second soldier physically moves away",
+      "wait": {
+        "path": "mods.leo.vcs.follow.memberTravel",
+        "gt": 5
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Squad follows the second soldier on foot",
+      "wait": {
+        "path": "mods.leo.vcs.follow.memberRoot",
+        "gt": 2
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "FollowSecond",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Roster reopened",
+      "wait": {
+        "path": "mods.leo.vcs.follow.roster",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "1",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Back to original leader",
+      "wait": {
+        "path": "mods.leo.vcs.follow.lead",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "The original leader resumes follow without a key press",
+      "wait": {
+        "path": "mods.leo.vcs.follow.paused",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Neither previous assignment can cancel the current follow order",
+      "wait": {
+        "path": "mods.leo.vcs.follow.staleDenied",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "A native waypoint follows both original legs in order",
+      "check": {
+        "path": "mods.leo.vcs.follow.nativeQueued",
+        "eq": true
+      }
+    },
+    {
+      "label": "A full 16-point route stays intact when an append is rejected",
+      "check": {
+        "path": "mods.leo.vcs.follow.fullProtected",
+        "eq": true
+      }
+    },
+    {
+      "label": "No active waypoint left",
+      "wait": {
+        "path": "mods.leo.vcs.follow.queue",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "S",
+        "press": "tap",
+        "seconds": 3.1
+      }
+    },
+    {
+      "label": "Leader actually moved",
+      "wait": {
+        "path": "mods.leo.vcs.follow.travel",
+        "gt": 7
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Squad proxy followed on foot",
+      "wait": {
+        "path": "mods.leo.vcs.follow.root",
+        "gt": 4
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.follow.travel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.follow.root"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "Follow",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "G",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "First leader G resumes route",
+      "wait": {
+        "path": "mods.leo.vcs.follow.paused",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Both original waypoints preserved in order",
+      "wait": {
+        "path": "mods.leo.vcs.follow.original",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Squad advancing toward first waypoint",
+      "wait": {
+        "path": "mods.leo.vcs.follow.progress",
+        "gt": 2
+      },
+      "timeout": 12
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.follow.progress"
+      }
+    },
+    {
+      "input": {
+        "key": "G",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Follow on again",
+      "wait": {
+        "path": "mods.leo.vcs.follow.paused",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Release clears follow",
+      "wait": {
+        "path": "mods.leo.vcs.follow.paused",
+        "eq": false
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Release restores both waypoints",
+      "wait": {
+        "path": "mods.leo.vcs.follow.original",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "AI reaches the final waypoint",
+      "wait": {
+        "path": "mods.leo.vcs.follow.arrived",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.follow.distance"
+      }
+    },
+    {
+      "label": "Ownership unchanged",
+      "wait": {
+        "path": "mods.leo.vcs.follow.same",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.follow.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

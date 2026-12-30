@@ -1,0 +1,190 @@
+{
+  "mission": "Evac.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "EvacProbe"
+  ],
+  "timeout": 130,
+  "steps": [
+    {
+      "label": "Possess Atlas leader with the original aircraft parked",
+      "wait": {
+        "path": "mods.leo.vcs.evac.controlled",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evac.pilot"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.evac",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Native damage incapacitates the selected rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.evac.down",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evac.response"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evac.pilot"
+      }
+    },
+    {
+      "label": "Host accepts an authenticated pickup request for the same AI Ibis",
+      "wait": {
+        "path": "mods.leo.vcs.evac.inbound",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "The incoming flight preserves the casualty timer",
+      "wait": {
+        "path": "mods.leo.vcs.evac.protected",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Rendered requester sees live medical aircraft telemetry",
+      "wait": {
+        "path": "mods.leo.vcs.evac.readout",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "screenshot": {
+        "name": "EvacTelemetry",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.evac",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "U action opens a rendered medical status page for the same flight",
+      "wait": {
+        "path": "mods.leo.vcs.evac.desk",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "screenshot": {
+        "name": "EvacDesk",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.evac",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "A second authenticated order recalls the inbound aircraft without healing the casualty",
+      "wait": {
+        "path": "mods.leo.vcs.evac.recalled",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evac.response"
+      }
+    },
+    {
+      "label": "The casualty timer resumes when the aircraft is released",
+      "wait": {
+        "path": "mods.leo.vcs.evac.clockResumed",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.boarding",
+        "eq": false
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evac.hp"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.evac",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Release the assignment and return to the original aircraft with the same AI squad",
+      "wait": {
+        "path": "mods.leo.vcs.evac.restored",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.ownerChanged",
+        "eq": false
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.interrupted",
+        "eq": false
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.rewards",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.errors",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evac.closed",
+        "eq": true
+      }
+    }
+  ]
+}

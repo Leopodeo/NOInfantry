@@ -1,0 +1,256 @@
+{
+  "mission": "Rotary.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 200,
+  "steps": [
+    {
+      "label": "Select Atlas on the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.kit.selected",
+        "eq": true
+      },
+      "timeout": 40
+    },
+    {
+      "input": {
+        "key": "F8",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Squad leader on foot",
+      "wait": {
+        "path": "mods.leo.vcs.kit.lead",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Equipped 40 mm",
+      "wait": {
+        "path": "mods.leo.vcs.kit.secondary",
+        "eq": true
+      },
+      "timeout": 6
+    },
+    {
+      "label": "Six chambers loaded",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 6
+      },
+      "timeout": 6
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.res"
+      }
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "screenshot": {
+        "name": "M32Hip",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.5
+    },
+    {
+      "screenshot": {
+        "name": "M32Sight",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 1",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 5
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 2",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 4
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 3",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 3
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 4",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 2
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 5",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 1
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "seconds": 0.13
+      }
+    },
+    {
+      "label": "Shot 6",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 0
+      },
+      "timeout": 2
+    },
+    {
+      "sleep": 0.53
+    },
+    {
+      "label": "Automatic reload",
+      "wait": {
+        "path": "mods.leo.vcs.kit.reloading",
+        "eq": true
+      },
+      "timeout": 6
+    },
+    {
+      "sleep": 1
+    },
+    {
+      "screenshot": {
+        "name": "M32Reload",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Second cylinder loaded",
+      "wait": {
+        "path": "mods.leo.vcs.kit.loaded",
+        "eq": 6
+      },
+      "timeout": 9
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.kit.res"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "No soldier drivers, ownership unchanged and cockpit restored",
+      "wait": {
+        "path": "mods.leo.vcs.kit.restored",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.kit.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

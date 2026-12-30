@@ -1,0 +1,179 @@
+{
+  "mission": "R9.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Acquire the parked helicopter's local crew and enter a native radar launcher",
+      "wait": {
+        "path": "mods.leo.vcs.launch.entered",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "label": "Correct stock launcher",
+      "check": {
+        "path": "mods.leo.vcs.launch.key",
+        "eq": "Truck2-RSAM"
+      }
+    },
+    {
+      "label": "Native search for a linked radar succeeds",
+      "wait": {
+        "path": "mods.leo.vcs.launch.radar",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "label": "Mark an off-axis Chicane in the 397 m AGL test corridor",
+      "wait": {
+        "path": "mods.leo.vcs.launch.marked",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "label": "Automatic physical alignment at 5.6 km with a valid radar report",
+      "wait": {
+        "path": "mods.leo.vcs.launch.ready",
+        "eq": true
+      },
+      "timeout": 27
+    },
+    {
+      "label": "Range-dependent altitude eligibility",
+      "check": { "path": "mods.leo.vcs.launch.envelope", "eq": true }
+    },
+    {
+      "label": "Selection alone did not fire",
+      "check": {
+        "path": "mods.leo.vcs.launch.quiet",
+        "eq": true
+      }
+    },
+    {
+      "label": "No firing errors before the trigger",
+      "check": {
+        "path": "mods.leo.vcs.launch.errors",
+        "eq": 0
+      }
+    },
+    {
+      "screenshot": {
+        "name": "R9-Ready",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.launch",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "One deliberate trigger input",
+      "wait": {
+        "path": "mods.leo.vcs.launch.pressed",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "One native missile at this designation",
+      "wait": {
+        "path": "mods.leo.vcs.launch.matched",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Native reload or launch interval progresses monotonically",
+      "wait": {
+        "path": "mods.leo.vcs.launch.progressed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "R9-Cycle",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Progress finishes with physical cycle rather than a fixed HUD timer",
+      "wait": {
+        "path": "mods.leo.vcs.launch.finished",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "label": "Exactly one missile spawned",
+      "check": {
+        "path": "mods.leo.vcs.launch.spawned",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Exactly one round left the rack",
+      "check": {
+        "path": "mods.leo.vcs.launch.spent",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Manual gunner only counted one trigger",
+      "check": {
+        "path": "mods.leo.vcs.launch.shots",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No probe errors",
+      "check": {
+        "path": "mods.leo.vcs.launch.errors",
+        "eq": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.launch",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Clear launcher reservation on handback",
+      "wait": {
+        "path": "mods.leo.vcs.launch.returned",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Network owner unchanged",
+      "check": {
+        "path": "mods.leo.vcs.launch.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "No probe exceptions at handback",
+      "check": {
+        "path": "mods.leo.vcs.launch.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "mission": "Survey.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 120,
+  "steps": [
+    {
+      "label": "Wait for the parked Ibis and native terrain",
+      "wait": {
+        "path": "mods.leo.vcs.gunline.ready",
+        "eq": true
+      },
+      "timeout": 48
+    },
+    {
+      "label": "inventory",
+      "check": {
+        "path": "mods.leo.vcs.gunline.inventory",
+        "eq": true
+      }
+    },
+    {
+      "label": "gun",
+      "check": {
+        "path": "mods.leo.vcs.gunline.gun",
+        "eq": true
+      }
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.gunline.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "near",
+      "check": {
+        "path": "mods.leo.vcs.gunline.near",
+        "gt": 0
+      }
+    },
+    {
+      "label": "far",
+      "check": {
+        "path": "mods.leo.vcs.gunline.far",
+        "gt": 0
+      }
+    }
+  ]
+}

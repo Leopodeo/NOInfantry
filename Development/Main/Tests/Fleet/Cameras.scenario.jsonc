@@ -1,0 +1,1698 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 620,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 8
+      }
+    },
+    {
+      "label": "MBT1-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "01-MBT1-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "02-MBT1-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "MBT-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "03-MBT-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "MBT-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "04-MBT-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 4
+      }
+    },
+    {
+      "label": "RadarSAM1-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "05-RadarSAM1-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 5
+      }
+    },
+    {
+      "label": "RadarSAM1-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "06-RadarSAM1-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 6
+      }
+    },
+    {
+      "label": "Linebreaker_APC-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_APC-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "07-Linebreaker_APC-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 7
+      }
+    },
+    {
+      "label": "Linebreaker_APC-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_APC-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "08-Linebreaker_APC-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 8
+      }
+    },
+    {
+      "label": "Linebreaker_IFV-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_IFV-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "09-Linebreaker_IFV-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 9
+      }
+    },
+    {
+      "label": "Linebreaker_IFV-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_IFV-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "10-Linebreaker_IFV-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 10
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "11-Linebreaker_SAM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 11
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "12-Linebreaker_SAM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 12
+      }
+    },
+    {
+      "label": "AFV8_APC-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_APC-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "13-AFV8_APC-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 13
+      }
+    },
+    {
+      "label": "AFV8_APC-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_APC-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "14-AFV8_APC-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 14
+      }
+    },
+    {
+      "label": "AFV8_IFV-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_IFV-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "15-AFV8_IFV-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 15
+      }
+    },
+    {
+      "label": "AFV8_IFV-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_IFV-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "16-AFV8_IFV-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 16
+      }
+    },
+    {
+      "label": "AFV8_SAM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_SAM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "17-AFV8_SAM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 17
+      }
+    },
+    {
+      "label": "AFV8_SAM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_SAM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "18-AFV8_SAM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 18
+      }
+    },
+    {
+      "label": "6x6_1_IFV-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "19-6x6_1_IFV-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 19
+      }
+    },
+    {
+      "label": "6x6_1_IFV-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "20-6x6_1_IFV-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 20
+      }
+    },
+    {
+      "label": "6x6_1_AA-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AA-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "21-6x6_1_AA-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 21
+      }
+    },
+    {
+      "label": "6x6_1_AA-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AA-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "22-6x6_1_AA-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 22
+      }
+    },
+    {
+      "label": "Truck2-MRAP-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MRAP-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "23-Truck2-MRAP-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 23
+      }
+    },
+    {
+      "label": "Truck2-MRAP-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MRAP-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "24-Truck2-MRAP-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 24
+      }
+    },
+    {
+      "label": "HLT-MART-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-MART-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "25-HLT-MART-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 25
+      }
+    },
+    {
+      "label": "HLT-MART-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-MART-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "26-HLT-MART-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 26
+      }
+    },
+    {
+      "label": "HLT-R-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-R-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "27-HLT-R-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 27
+      }
+    },
+    {
+      "label": "Truck2-MLRS-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MLRS-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "28-Truck2-MLRS-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 28
+      }
+    },
+    {
+      "label": "Truck2-MLRS-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MLRS-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "29-Truck2-MLRS-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 29
+      }
+    },
+    {
+      "label": "Truck2-M-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-M-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "30-Truck2-M-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 30
+      }
+    },
+    {
+      "label": "LCV45-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LCV45-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "31-LCV45-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 31
+      }
+    },
+    {
+      "label": "LCV45-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LCV45-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "32-LCV45-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 32
+      }
+    },
+    {
+      "label": "SPAAG1-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "33-SPAAG1-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 33
+      }
+    },
+    {
+      "label": "SPAAG1-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "34-SPAAG1-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 34
+      }
+    },
+    {
+      "label": "SPAAG2-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG2-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "35-SPAAG2-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 35
+      }
+    },
+    {
+      "label": "SPAAG2-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG2-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "36-SPAAG2-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 36
+      }
+    },
+    {
+      "label": "UGV1_SAM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_SAM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "37-UGV1_SAM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 37
+      }
+    },
+    {
+      "label": "UGV1_SAM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_SAM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "38-UGV1_SAM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 38
+      }
+    },
+    {
+      "label": "UGVDozer1-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGVDozer1-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "39-UGVDozer1-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 39
+      }
+    },
+    {
+      "label": "6x6_1_APC-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_APC-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "40-6x6_1_APC-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 40
+      }
+    },
+    {
+      "label": "6x6_1_APC-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_APC-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "41-6x6_1_APC-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 41
+      }
+    },
+    {
+      "label": "6x6_1_AT-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AT-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "42-6x6_1_AT-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 42
+      }
+    },
+    {
+      "label": "6x6_1_AT-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AT-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "43-6x6_1_AT-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 43
+      }
+    },
+    {
+      "label": "HLT-E-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-E-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "44-HLT-E-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 44
+      }
+    },
+    {
+      "label": "HLT-FC-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-FC-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "45-HLT-FC-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 45
+      }
+    },
+    {
+      "label": "HLT-FT-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-FT-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "46-HLT-FT-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 46
+      }
+    },
+    {
+      "label": "HLT-L-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-L-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "47-HLT-L-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 47
+      }
+    },
+    {
+      "label": "HLT-M-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-M-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "48-HLT-M-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 48
+      }
+    },
+    {
+      "label": "HLT-T-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-T-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "49-HLT-T-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 49
+      }
+    },
+    {
+      "label": "HLT-TBM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-TBM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "50-HLT-TBM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 50
+      }
+    },
+    {
+      "label": "HLT-TBM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-TBM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "51-HLT-TBM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 51
+      }
+    },
+    {
+      "label": "HLT-TBM-N-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-TBM-N-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "52-HLT-TBM-N-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 52
+      }
+    },
+    {
+      "label": "LightTruck1_AA-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LightTruck1_AA-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "53-LightTruck1_AA-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 53
+      }
+    },
+    {
+      "label": "LightTruck1_AA-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LightTruck1_AA-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "54-LightTruck1_AA-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 54
+      }
+    },
+    {
+      "label": "LightTruck1_AT-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LightTruck1_AT-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "55-LightTruck1_AT-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 55
+      }
+    },
+    {
+      "label": "LightTruck1_AT-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LightTruck1_AT-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "56-LightTruck1_AT-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 56
+      }
+    },
+    {
+      "label": "Truck2-CRAM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-CRAM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "57-Truck2-CRAM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 57
+      }
+    },
+    {
+      "label": "Truck2-CRAM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-CRAM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "58-Truck2-CRAM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 58
+      }
+    },
+    {
+      "label": "Truck2-FC-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-FC-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "59-Truck2-FC-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 59
+      }
+    },
+    {
+      "label": "Truck2-FT-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-FT-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "60-Truck2-FT-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 60
+      }
+    },
+    {
+      "label": "Truck2-L-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-L-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "61-Truck2-L-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 61
+      }
+    },
+    {
+      "label": "Truck2-LADS-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "62-Truck2-LADS-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 62
+      }
+    },
+    {
+      "label": "Truck2-LADS-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "63-Truck2-LADS-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 63
+      }
+    },
+    {
+      "label": "Truck2-R-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-R-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "64-Truck2-R-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 64
+      }
+    },
+    {
+      "label": "Truck2-RSAM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-RSAM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "65-Truck2-RSAM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 65
+      }
+    },
+    {
+      "label": "Truck2-RSAM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-RSAM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "66-Truck2-RSAM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 66
+      }
+    },
+    {
+      "label": "Truck2-T-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-T-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "67-Truck2-T-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 67
+      }
+    },
+    {
+      "label": "Truck2-TBM-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-TBM-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "68-Truck2-TBM-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 68
+      }
+    },
+    {
+      "label": "Truck2-TBM-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-TBM-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "69-Truck2-TBM-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 69
+      }
+    },
+    {
+      "label": "Truck2-TBM-N-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-TBM-N-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "70-Truck2-TBM-N-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 70
+      }
+    },
+    {
+      "label": "UGV1_grenade-V",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_grenade-V"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "71-UGV1_grenade-V",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 71
+      }
+    },
+    {
+      "label": "UGV1_grenade-Gun",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_grenade-Gun"
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "72-UGV1_grenade-Gun",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 72
+      }
+    },
+    {
+      "label": "Return vehicles to AI",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.fleet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "faults",
+      "check": {
+        "path": "mods.leo.vcs.fleet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "verified",
+      "check": {
+        "path": "mods.leo.vcs.fleet.verified",
+        "eq": 44
+      }
+    },
+    {
+      "label": "removed",
+      "check": {
+        "path": "mods.leo.vcs.fleet.removed",
+        "eq": 44
+      }
+    },
+    {
+      "label": "captured",
+      "check": {
+        "path": "mods.leo.vcs.fleet.captured",
+        "eq": 72
+      }
+    },
+    {
+      "label": "noShots",
+      "check": {
+        "path": "mods.leo.vcs.fleet.noShots",
+        "eq": true
+      }
+    },
+    {
+      "label": "unchanged",
+      "check": {
+        "path": "mods.leo.vcs.fleet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "parked",
+      "check": {
+        "path": "mods.leo.vcs.fleet.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "clean",
+      "check": {
+        "path": "mods.leo.vcs.fleet.clean",
+        "eq": true
+      }
+    },
+    {
+      "label": "complete",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

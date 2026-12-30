@@ -1,0 +1,583 @@
+{
+  "mission": "Performance.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 240,
+  "steps": [
+    {
+      "label": "Four friendly six-man squads",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "label": "near sample complete",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.done",
+        "eq": 0
+      },
+      "timeout": 35
+    },
+    {
+      "label": "frames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.frames"
+      }
+    },
+    {
+      "label": "fps",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fps"
+      }
+    },
+    {
+      "label": "medianMs",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.medianMs"
+      }
+    },
+    {
+      "label": "p95Ms",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.p95Ms"
+      }
+    },
+    {
+      "label": "gpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuMedian"
+      }
+    },
+    {
+      "label": "gpuP95",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuP95"
+      }
+    },
+    {
+      "label": "cpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.cpuMedian"
+      }
+    },
+    {
+      "label": "gpuFrames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuFrames"
+      }
+    },
+    {
+      "label": "high",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.high"
+      }
+    },
+    {
+      "label": "head",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.head"
+      }
+    },
+    {
+      "label": "proxy",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.proxy"
+      }
+    },
+    {
+      "label": "parts",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.parts"
+      }
+    },
+    {
+      "label": "active",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.active"
+      }
+    },
+    {
+      "label": "fov",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fov"
+      }
+    },
+    {
+      "label": "bias",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.bias"
+      }
+    },
+    {
+      "label": "focus",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.focus"
+      }
+    },
+    {
+      "label": "soldiers",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.soldiers"
+      }
+    },
+    {
+      "label": "resolution",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.resolution"
+      }
+    },
+    {
+      "label": "soldiers",
+      "check": {
+        "path": "mods.leo.vcs.benchmark.soldiers",
+        "eq": 24
+      }
+    },
+    {
+      "screenshot": {
+        "name": "near",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.benchmark",
+        "section": "Probe",
+        "key": "View",
+        "value": 1
+      }
+    },
+    {
+      "label": "mid sample complete",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.done",
+        "eq": 1
+      },
+      "timeout": 35
+    },
+    {
+      "label": "frames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.frames"
+      }
+    },
+    {
+      "label": "fps",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fps"
+      }
+    },
+    {
+      "label": "medianMs",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.medianMs"
+      }
+    },
+    {
+      "label": "p95Ms",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.p95Ms"
+      }
+    },
+    {
+      "label": "gpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuMedian"
+      }
+    },
+    {
+      "label": "gpuP95",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuP95"
+      }
+    },
+    {
+      "label": "cpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.cpuMedian"
+      }
+    },
+    {
+      "label": "gpuFrames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuFrames"
+      }
+    },
+    {
+      "label": "high",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.high"
+      }
+    },
+    {
+      "label": "head",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.head"
+      }
+    },
+    {
+      "label": "proxy",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.proxy"
+      }
+    },
+    {
+      "label": "parts",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.parts"
+      }
+    },
+    {
+      "label": "active",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.active"
+      }
+    },
+    {
+      "label": "fov",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fov"
+      }
+    },
+    {
+      "label": "bias",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.bias"
+      }
+    },
+    {
+      "label": "focus",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.focus"
+      }
+    },
+    {
+      "label": "soldiers",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.soldiers"
+      }
+    },
+    {
+      "label": "resolution",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.resolution"
+      }
+    },
+    {
+      "label": "soldiers",
+      "check": {
+        "path": "mods.leo.vcs.benchmark.soldiers",
+        "eq": 24
+      }
+    },
+    {
+      "screenshot": {
+        "name": "mid",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.benchmark",
+        "section": "Probe",
+        "key": "View",
+        "value": 2
+      }
+    },
+    {
+      "label": "far sample complete",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.done",
+        "eq": 2
+      },
+      "timeout": 35
+    },
+    {
+      "label": "frames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.frames"
+      }
+    },
+    {
+      "label": "fps",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fps"
+      }
+    },
+    {
+      "label": "medianMs",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.medianMs"
+      }
+    },
+    {
+      "label": "p95Ms",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.p95Ms"
+      }
+    },
+    {
+      "label": "gpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuMedian"
+      }
+    },
+    {
+      "label": "gpuP95",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuP95"
+      }
+    },
+    {
+      "label": "cpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.cpuMedian"
+      }
+    },
+    {
+      "label": "gpuFrames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuFrames"
+      }
+    },
+    {
+      "label": "high",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.high"
+      }
+    },
+    {
+      "label": "head",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.head"
+      }
+    },
+    {
+      "label": "proxy",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.proxy"
+      }
+    },
+    {
+      "label": "parts",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.parts"
+      }
+    },
+    {
+      "label": "active",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.active"
+      }
+    },
+    {
+      "label": "fov",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fov"
+      }
+    },
+    {
+      "label": "bias",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.bias"
+      }
+    },
+    {
+      "label": "focus",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.focus"
+      }
+    },
+    {
+      "label": "soldiers",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.soldiers"
+      }
+    },
+    {
+      "label": "resolution",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.resolution"
+      }
+    },
+    {
+      "label": "soldiers",
+      "check": {
+        "path": "mods.leo.vcs.benchmark.soldiers",
+        "eq": 24
+      }
+    },
+    {
+      "screenshot": {
+        "name": "far",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.benchmark",
+        "section": "Probe",
+        "key": "View",
+        "value": 3
+      }
+    },
+    {
+      "label": "repeat sample complete",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.done",
+        "eq": 3
+      },
+      "timeout": 35
+    },
+    {
+      "label": "frames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.frames"
+      }
+    },
+    {
+      "label": "fps",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fps"
+      }
+    },
+    {
+      "label": "medianMs",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.medianMs"
+      }
+    },
+    {
+      "label": "p95Ms",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.p95Ms"
+      }
+    },
+    {
+      "label": "gpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuMedian"
+      }
+    },
+    {
+      "label": "gpuP95",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuP95"
+      }
+    },
+    {
+      "label": "cpuMedian",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.cpuMedian"
+      }
+    },
+    {
+      "label": "gpuFrames",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.gpuFrames"
+      }
+    },
+    {
+      "label": "high",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.high"
+      }
+    },
+    {
+      "label": "head",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.head"
+      }
+    },
+    {
+      "label": "proxy",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.proxy"
+      }
+    },
+    {
+      "label": "parts",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.parts"
+      }
+    },
+    {
+      "label": "active",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.active"
+      }
+    },
+    {
+      "label": "fov",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.fov"
+      }
+    },
+    {
+      "label": "bias",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.bias"
+      }
+    },
+    {
+      "label": "focus",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.focus"
+      }
+    },
+    {
+      "label": "soldiers",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.soldiers"
+      }
+    },
+    {
+      "label": "resolution",
+      "record": {
+        "path": "mods.leo.vcs.benchmark.resolution"
+      }
+    },
+    {
+      "label": "soldiers",
+      "check": {
+        "path": "mods.leo.vcs.benchmark.soldiers",
+        "eq": 24
+      }
+    },
+    {
+      "screenshot": {
+        "name": "repeat",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.benchmark",
+        "section": "Probe",
+        "key": "View",
+        "value": 4
+      }
+    },
+    {
+      "label": "View restored",
+      "wait": {
+        "path": "mods.leo.vcs.benchmark.restored",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.benchmark.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

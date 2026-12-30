@@ -1,0 +1,289 @@
+{
+  "mission": "Systems.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 480,
+  "steps": [
+    {
+      "label": "Friendly parked host and vehicle catalogue ready",
+      "wait": {
+        "path": "mods.leo.vcs.systems.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "section": "Probe",
+        "value": 0,
+        "key": "Ack",
+        "guid": "leo.vcs.systems"
+      }
+    },
+    {
+      "config": {
+        "section": "Probe",
+        "value": 2,
+        "key": "Mode",
+        "guid": "leo.vcs.systems"
+      }
+    },
+    {
+      "label": "All driver displays and installed Mission pages checked",
+      "wait": {
+        "path": "mods.leo.vcs.systems.done",
+        "eq": true
+      },
+      "timeout": 330
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.systems.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "faults",
+      "check": {
+        "path": "mods.leo.vcs.systems.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "catalog",
+      "check": {
+        "path": "mods.leo.vcs.systems.catalog",
+        "eq": 49
+      }
+    },
+    {
+      "label": "mobile",
+      "check": {
+        "path": "mods.leo.vcs.systems.mobile",
+        "eq": 44
+      }
+    },
+    {
+      "label": "skipped",
+      "check": {
+        "path": "mods.leo.vcs.systems.skipped",
+        "eq": 5
+      }
+    },
+    {
+      "label": "hulls",
+      "check": {
+        "path": "mods.leo.vcs.systems.hulls",
+        "eq": 44
+      }
+    },
+    {
+      "label": "drivers",
+      "check": {
+        "path": "mods.leo.vcs.systems.drivers",
+        "eq": 44
+      }
+    },
+    {
+      "label": "overview",
+      "check": {
+        "path": "mods.leo.vcs.systems.overview",
+        "eq": 44
+      }
+    },
+    {
+      "label": "mobility",
+      "check": {
+        "path": "mods.leo.vcs.systems.mobility",
+        "eq": 44
+      }
+    },
+    {
+      "label": "mission",
+      "check": {
+        "path": "mods.leo.vcs.systems.mission",
+        "eq": 44
+      }
+    },
+    {
+      "label": "limiter",
+      "check": {
+        "path": "mods.leo.vcs.systems.limiter",
+        "eq": 44
+      }
+    },
+    {
+      "label": "holdChecked",
+      "check": {
+        "path": "mods.leo.vcs.systems.holdChecked",
+        "eq": 44
+      }
+    },
+    {
+      "label": "rearChecked",
+      "check": {
+        "path": "mods.leo.vcs.systems.rearChecked",
+        "eq": 44
+      }
+    },
+    {
+      "label": "passiveGlass",
+      "check": {
+        "path": "mods.leo.vcs.systems.passiveGlass",
+        "eq": 132
+      }
+    },
+    {
+      "label": "cycles",
+      "check": {
+        "path": "mods.leo.vcs.systems.cycles",
+        "eq": 44
+      }
+    },
+    {
+      "label": "condition",
+      "check": {
+        "path": "mods.leo.vcs.systems.condition",
+        "eq": 44
+      }
+    },
+    {
+      "label": "released",
+      "check": {
+        "path": "mods.leo.vcs.systems.released",
+        "eq": 44
+      }
+    },
+    {
+      "label": "removed",
+      "check": {
+        "path": "mods.leo.vcs.systems.removed",
+        "eq": 44
+      }
+    },
+    {
+      "label": "captured",
+      "check": {
+        "path": "mods.leo.vcs.systems.captured",
+        "eq": 0
+      }
+    },
+    {
+      "label": "issues",
+      "check": {
+        "path": "mods.leo.vcs.systems.issues",
+        "eq": 0
+      }
+    },
+    {
+      "label": "complete",
+      "check": {
+        "path": "mods.leo.vcs.systems.complete",
+        "eq": true
+      }
+    },
+    {
+      "label": "clean",
+      "check": {
+        "path": "mods.leo.vcs.systems.clean",
+        "eq": true
+      }
+    },
+    {
+      "label": "parked",
+      "check": {
+        "path": "mods.leo.vcs.systems.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "unchanged",
+      "check": {
+        "path": "mods.leo.vcs.systems.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "noShots",
+      "check": {
+        "path": "mods.leo.vcs.systems.noShots",
+        "eq": true
+      }
+    },
+    {
+      "label": "secondaryGlass",
+      "check": {
+        "path": "mods.leo.vcs.systems.secondaryGlass",
+        "gt": 0
+      }
+    },
+    {
+      "label": "manifests",
+      "check": {
+        "path": "mods.leo.vcs.systems.manifests",
+        "gt": 0
+      }
+    },
+    {
+      "label": "pickups",
+      "check": {
+        "path": "mods.leo.vcs.systems.pickups",
+        "gt": 0
+      }
+    },
+    {
+      "label": "stores",
+      "check": {
+        "path": "mods.leo.vcs.systems.stores",
+        "gt": 0
+      }
+    },
+    {
+      "label": "tracks",
+      "check": {
+        "path": "mods.leo.vcs.systems.tracks",
+        "gt": 0
+      }
+    },
+    {
+      "label": "service",
+      "check": {
+        "path": "mods.leo.vcs.systems.service",
+        "gt": 0
+      }
+    },
+    {
+      "label": "storesBrowsed",
+      "check": {
+        "path": "mods.leo.vcs.systems.storesBrowsed",
+        "gt": 0
+      }
+    },
+    {
+      "label": "storeSteps",
+      "check": {
+        "path": "mods.leo.vcs.systems.storeSteps",
+        "gt": 0
+      }
+    },
+    {
+      "label": "conditionShortcuts",
+      "check": {
+        "path": "mods.leo.vcs.systems.conditionShortcuts",
+        "gt": 0
+      }
+    },
+    {
+      "label": "Mission includes secondary pages",
+      "check": {
+        "path": "mods.leo.vcs.systems.missionPages",
+        "gt": 44
+      }
+    }
+  ]
+}

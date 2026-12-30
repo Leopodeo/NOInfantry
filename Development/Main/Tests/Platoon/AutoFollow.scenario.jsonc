@@ -1,0 +1,175 @@
+{
+  "mission": "../Tube/Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "config": {
+    "leo.vcs.infantry": {
+      "General": {
+        "BattleSpaceEnabled": true
+      }
+    }
+  },
+  "timeout": 160,
+  "steps": [
+    {
+      "label": "Host has a parked pilot and a friendly airbase",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Host approved the four purchased tanks",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.granted",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Buyer holds the lead commander seat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.available",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Buyer sees the automatic escort",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Host assigned all three AI drivers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15
+    },
+    {
+      "label": "All three native destinations match the buyer's orders",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.confirmed",
+        "eq": 3
+      },
+      "timeout": 22
+    },
+    {
+      "label": "Buyer sees MOVE or SET for all three followers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.reported",
+        "eq": 3
+      },
+      "timeout": 20
+    },
+    {
+      "label": "All three orders persisted through a retry and heartbeat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.sustained",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "An AI follower moved at least three metres",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.travel",
+        "gt": 3
+      },
+      "timeout": 30
+    },
+    {
+      "label": "The only buyer action was deployment",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.step",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No manual formation request preceded the escort",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.serial",
+        "eq": 0
+      }
+    },
+    {
+      "label": "All followers remain assigned",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      }
+    },
+    {
+      "label": "The buyer still controls the lead vehicle",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.lead",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Releasing control returns the buyer to the parked aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.left",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "The local escort link ended",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Host released all three followers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Released followers stay independent",
+      "require": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "for": 2
+    },
+    {
+      "label": "No host observer failures",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

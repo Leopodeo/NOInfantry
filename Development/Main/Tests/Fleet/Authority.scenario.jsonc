@@ -1,0 +1,125 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 275,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 16
+      }
+    },
+    {
+      "label": "MBT1-HoldV",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-HoldV"
+      },
+      "timeout": 54
+    },
+    {
+      "screenshot": {
+        "name": "01-MBT1-HoldV",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-Marked",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Marked"
+      },
+      "timeout": 54
+    },
+    {
+      "screenshot": {
+        "name": "02-MBT1-Marked",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "MBT1-Route",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Route"
+      },
+      "timeout": 54
+    },
+    {
+      "screenshot": {
+        "name": "03-MBT1-Route",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "handback",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 105
+    },
+    {
+      "label": "One intentional cannon shot at the fixed point",
+      "check": {
+        "path": "mods.leo.vcs.fleet.fired",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Drag and R ground designation, E transfer, slew, thermal, stations and AI driver",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

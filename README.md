@@ -1,14 +1,28 @@
-# NOInfantry
+# NOInfantry: BattleSpace
 
-**Nuclear Option 0.35.4 · Early Access · 0.9.31**
+**Nuclear Option 0.35.4 · Early Access · 0.9.32**
 
-Fly troops into a contested airfield, command them from the tactical map and bring the survivors home. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
+Fly troops into a contested airfield, take control of a soldier and bring the survivors home. The optional **BattleSpace 0.11.0** expansion is included. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.31 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.32 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.2. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
 
 > **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
+
+## BattleSpace
+
+Activate the expansion on the main menu. On the tactical map press **E** on a friendly squad or **J** on a vehicle. Press **Q** for commands, platoons and the controls for your role. **F9** returns control to AI. The infantry simulation also works with BattleSpace turned off.
+
+[First steps](START-HERE.md) · [Controls](CONTROLS.md) · [Patch notes](PATCH-NOTES.md) · [Test coverage](TESTED.md)
+
+| Infantry and optics | Artillery station |
+| --- | --- |
+| ![Rifle sight](images/Optics-02-Prism-4x.png) | ![Artillery controls](images/Crew-06-HLT-MART-Director.png) |
+| **First-person command** | **Platoon orders** |
+| ![Infantry view](images/Infantry-01-Field.png) | ![Vehicle spacing](images/Orders-05-Spacing.png) |
+
+Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Multiplayer crews should match both plugins and activation. Keyboard and mouse recommended while controller coverage is partial.
 
 ## GREEN SMOKE | NOInfantry cinematic trailer
 
@@ -302,16 +316,16 @@ Use matching game and mod versions across the session. The host sets passenger l
 
 ## Source code
 
-The supplied 0.9.31 C# source snapshot and build script are included in [Development](Development/) and the [code-only source ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Source.zip). Private roadmaps, authoring projects, runtime binaries and game assemblies are not included. See [source notes](Development/README.md) for build requirements.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.2 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.31 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.31/NOInfantry-0.9.31-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.32 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
-4. Check that the folder contains `NOInfantry.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
+4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
 
 The version numbers on `NOInfantryVisuals_0.8.35.nobp` and `VisualBake_0.9.10` are intentional. Keep both from the Complete ZIP. The 164 Ogg files contain 37 indexed voice recordings and 127 individual effects.

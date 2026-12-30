@@ -1,0 +1,421 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 4
+      }
+    },
+    {
+      "label": "MBT1-Focused",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Focused"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "01-MBT1-Focused",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "MBT1-Seated",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Seated"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "02-MBT1-Seated",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "MBT1-Day",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Day"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "03-MBT1-Day",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "MBT1-Thermal",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Thermal"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "04-MBT1-Thermal",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 4
+      }
+    },
+    {
+      "label": "MBT1-Pointer",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Pointer"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "05-MBT1-Pointer",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 5
+      }
+    },
+    {
+      "label": "MBT1-External",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-External"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "06-MBT1-External",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 6
+      }
+    },
+    {
+      "label": "SPAAG1-Day",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Day"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "07-SPAAG1-Day",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 7
+      }
+    },
+    {
+      "label": "SPAAG1-Thermal",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Thermal"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "08-SPAAG1-Thermal",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 8
+      }
+    },
+    {
+      "label": "SPAAG1-External",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-External"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "09-SPAAG1-External",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 9
+      }
+    },
+    {
+      "label": "SPAAG1-Turret",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Turret"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "10-SPAAG1-Turret",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 10
+      }
+    },
+    {
+      "label": "6x6_1_IFV-Day",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-Day"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "11-6x6_1_IFV-Day",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 11
+      }
+    },
+    {
+      "label": "6x6_1_IFV-Thermal",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-Thermal"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "12-6x6_1_IFV-Thermal",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 12
+      }
+    },
+    {
+      "label": "6x6_1_IFV-External",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-External"
+      },
+      "timeout": 28
+    },
+    {
+      "screenshot": {
+        "name": "13-6x6_1_IFV-External",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 13
+      }
+    },
+    {
+      "label": "All three gunners back under AI control",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.fleet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "faults",
+      "check": {
+        "path": "mods.leo.vcs.fleet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "handoffs",
+      "check": {
+        "path": "mods.leo.vcs.fleet.handoffs",
+        "eq": 2
+      }
+    },
+    {
+      "label": "controls",
+      "check": {
+        "path": "mods.leo.vcs.fleet.controls",
+        "eq": 3
+      }
+    },
+    {
+      "label": "channels",
+      "check": {
+        "path": "mods.leo.vcs.fleet.channels",
+        "eq": 3
+      }
+    },
+    {
+      "label": "observed",
+      "check": {
+        "path": "mods.leo.vcs.fleet.observed",
+        "eq": 3
+      }
+    },
+    {
+      "label": "released",
+      "check": {
+        "path": "mods.leo.vcs.fleet.released",
+        "eq": 3
+      }
+    },
+    {
+      "label": "captured",
+      "check": {
+        "path": "mods.leo.vcs.fleet.captured",
+        "eq": 13
+      }
+    },
+    {
+      "label": "noShots",
+      "check": {
+        "path": "mods.leo.vcs.fleet.noShots",
+        "eq": true
+      }
+    },
+    {
+      "label": "unchanged",
+      "check": {
+        "path": "mods.leo.vcs.fleet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "parked",
+      "check": {
+        "path": "mods.leo.vcs.fleet.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "clean",
+      "check": {
+        "path": "mods.leo.vcs.fleet.clean",
+        "eq": true
+      }
+    },
+    {
+      "label": "complete",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

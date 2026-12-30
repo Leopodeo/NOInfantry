@@ -1,0 +1,23 @@
+{
+  "mission": "Garrison.mission.json",
+  "peers": {
+    "host": { "role": "host", "mods": "clean", "plugins": ["../Charges/Blueprinter", "../../Build/Expansion", "Probe"] },
+    "client": { "role": "client", "headless": true, "mods": "clean", "plugins": ["../Charges/Blueprinter", "../../Build/Expansion", "Probe"] }
+  },
+  "lag": { "latency_ms": 100, "drop": 0.01 },
+  "timeout": 215,
+  "steps": [
+    { "label": "Both players joined the private mission", "require": { "path": "net.players", "eq": 2 } },
+    { "on": "host", "config": { "guid": "leo.vcs.garrison", "section": "Probe", "key": "Step", "value": 1 } },
+    { "on": "host", "label": "Hold fire and a solid obstruction both prevent launches", "wait": { "path": "mods.leo.vcs.garrison.constraints", "eq": true }, "timeout": 35 },
+    { "on": "host", "label": "A late hold order cancels a queued RPG without spending it", "wait": { "path": "mods.leo.vcs.garrison.cancelled", "eq": true }, "timeout": 15 },
+    { "on": "host", "label": "AT-145 and RPG each launched once from their actual exterior windows", "wait": { "path": "mods.leo.vcs.garrison.shots", "eq": true }, "timeout": 23 },
+    { "on": "client", "label": "Remote garrison and both launcher ammunition changes arrived", "wait": { "path": "mods.leo.vcs.garrison.mirrored", "eq": true }, "timeout": 18 },
+    { "on": "host", "label": "Engineers found a site with a valid footprint and approach", "require": { "path": "mods.leo.vcs.garrison.site_error", "eq": "" } },
+    { "on": "host", "label": "The project advanced, built one barricade and spent one recipe", "wait": { "path": "mods.leo.vcs.garrison.completed", "eq": true }, "timeout": 85 },
+    { "on": "client", "label": "The client meter advanced, then cleared at completion", "wait": { "path": "mods.leo.vcs.garrison.completed", "eq": true }, "timeout": 16 },
+    { "on": "host", "label": "Host fixture passed", "check": { "path": "mods.leo.vcs.garrison.error", "eq": "" } },
+    { "on": "client", "label": "Client fixture passed", "check": { "path": "mods.leo.vcs.garrison.error", "eq": "" } },
+    { "label": "No network errors", "check": { "path": "net.error_kicks", "eq": 0 } }
+  ]
+}

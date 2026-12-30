@@ -1,0 +1,204 @@
+{
+  "mission": "Rifle.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Stock89",
+    "Probe"
+  ],
+  "timeout": 220,
+  "steps": [
+    {
+      "label": "ready = True",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.ready",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.actioncost",
+        "section": "Probe",
+        "key": "Stage",
+        "value": 1
+      }
+    },
+    {
+      "label": "done = 1",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.done",
+        "eq": 1
+      },
+      "timeout": 35
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "down"
+      }
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "down"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.actioncost",
+        "section": "Probe",
+        "key": "Stage",
+        "value": 2
+      }
+    },
+    {
+      "label": "done = 2",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.done",
+        "eq": 2
+      },
+      "timeout": 35
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.actioncost",
+        "section": "Probe",
+        "key": "Stage",
+        "value": 3
+      }
+    },
+    {
+      "label": "done = 3",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.done",
+        "eq": 3
+      },
+      "timeout": 35
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.actioncost",
+        "section": "Probe",
+        "key": "Stage",
+        "value": 4
+      }
+    },
+    {
+      "label": "done = 4",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.done",
+        "eq": 4
+      },
+      "timeout": 35
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.actioncost",
+        "section": "Probe",
+        "key": "Stage",
+        "value": 5
+      }
+    },
+    {
+      "label": "done = 5",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.done",
+        "eq": 5
+      },
+      "timeout": 35
+    },
+    {
+      "screenshot": {
+        "name": "RifleContacts",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F9",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "restored = True",
+      "wait": {
+        "path": "mods.leo.vcs.actioncost.restored",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "run",
+      "check": {
+        "path": "mods.leo.vcs.actioncost.run",
+        "eq": true
+      }
+    },
+    {
+      "label": "aim",
+      "check": {
+        "path": "mods.leo.vcs.actioncost.aim",
+        "eq": true
+      }
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.actioncost.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "linked",
+      "check": {
+        "path": "mods.leo.vcs.actioncost.linked",
+        "gt": 40
+      }
+    },
+    {
+      "label": "shots",
+      "check": {
+        "path": "mods.leo.vcs.actioncost.shots",
+        "gt": 1
+      }
+    }
+  ]
+}

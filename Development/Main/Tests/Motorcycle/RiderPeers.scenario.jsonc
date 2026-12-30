@@ -1,0 +1,819 @@
+{
+  "mission": "RiderPeers.mission.json",
+  "timeout": 230,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "RiderProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "RiderProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "label": "Motorbike squad ready",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.ready",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "client"
+    },
+    {
+      "label": "Native squad size",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.members",
+        "eq": 6
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host ready",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.host",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 1 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 1
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Leased scout",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mine",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Parked motorcycle near owner",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.near",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Initial assignment synchronized the parked motorcycle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.firstPark",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 2 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 2
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Mounted the native motorcycle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host sees the client mounted",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Cannot use another player\u2019s key",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.denied",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Received rider poses",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.replicated",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 3 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 3
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Throttle locked until the key is turned",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.still",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 4 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 4
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Starter engaged",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.starting",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Ignition running",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.running",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 5 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 5
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Moved under power",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.accelerated",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Turned away from original course",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.steered",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host refused to cut ignition at speed",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.cutBlocked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 6 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 6
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Brakes stopped the motorcycle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.stopped",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Squad followed the moving rider",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.formationMoved",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 7 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 7
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Cut ignition",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.off",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 8 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 8
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Dismounted",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Kept control of the soldier",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mine",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Parked the motorcycle beside soldier",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.near",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host confirms dismount",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Host and client agree on the first parked position and heading",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.cutPark",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      },
+      "on": "client"
+    },
+    {
+      "label": "Remount requires a fresh key turn",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.remounted",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      },
+      "on": "client"
+    },
+    {
+      "label": "Restarted the parked bike",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.restarted",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      },
+      "on": "client"
+    },
+    {
+      "label": "Backed up along the motorcycle heading",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.reversed",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      },
+      "on": "client"
+    },
+    {
+      "label": "Brake holds after reverse with the engine running",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.parked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Riders still following after remount",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.follow",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      },
+      "on": "client"
+    },
+    {
+      "label": "End follow while mounted",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.follow",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      },
+      "on": "client"
+    },
+    {
+      "label": "Resume follow while mounted",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.follow",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      },
+      "on": "client"
+    },
+    {
+      "label": "Park directly from idle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Can return to the same motorcycle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.near",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host confirms parking from idle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mounted",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Parked position and heading match after dismount from idle",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.idlePark",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      },
+      "on": "client"
+    },
+    {
+      "label": "Client handed back the parked bike",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host cleared the first assignment",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      },
+      "on": "client"
+    },
+    {
+      "label": "Client started with a stale parked model",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.simulated",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Client retook the original soldier",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.mine",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Fresh assignment corrected the same parked bike and heading",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.recovered",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Corrected motorcycle can be mounted again",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.near",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 9 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 9
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Returned to AI",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host released rider",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riderprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      },
+      "on": "host"
+    },
+    {
+      "label": "Step 10 received",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.step",
+        "eq": 10
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Native AI remounted for a long journey",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.auto",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "No rider probe errors",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.errors",
+        "eq": 0
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "No authority errors",
+      "wait": {
+        "path": "mods.leo.vcs.riderprobe.errors",
+        "eq": 0
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.still",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.starting",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.running",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.accelerated",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.steered",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.stopped",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.off",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.errors",
+        "eq": 0
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.auto",
+        "eq": true
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.formationMoved",
+        "eq": true
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.replicated",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.denied",
+        "eq": true
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.errors",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.riderprobe.lease",
+        "eq": false
+      },
+      "on": "host"
+    }
+  ]
+}

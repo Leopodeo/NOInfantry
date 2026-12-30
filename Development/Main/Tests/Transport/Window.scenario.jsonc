@@ -1,0 +1,82 @@
+{
+  "mission": "Shared.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 375,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":40}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":41}},
+    {"on":"host","label":"host sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","label":"client sees a parked Ibis with six infantry on one fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":90}},
+    {"on":"host","label":"Pilot receives fresh rail request","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"sleep":0.35},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":45}},
+    {"on":"host","label":"Real rail spent once and recovered under pilot authority","wait":{"path":"mods.leo.vcs.transport.pilotHeld","eq":true},"timeout":14},
+    {"on":"client","label":"Guest received approval and exact squad identity, has no control","wait":{"path":"mods.leo.vcs.transport.guestWaiting","eq":true},"timeout":14},
+    {"on":"host","record":{"path":"mods.leo.vcs.transport.id"}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":91}},
+    {"on":"client","label":"Cancel clears only this guest request","wait":{"path":"mods.leo.vcs.transport.pending","eq":false},"timeout":2},
+    {"on":"host","label":"Explicit cancel restores free aircraft access before the six-second timeout","wait":{"path":"mods.leo.vcs.transport.pilotFree","eq":true},"timeout":3},
+    {"sleep":0.6},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":92}},
+    {"on":"host","label":"Same recovered squad still needs pilot approval","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":46}},
+    {"on":"host","label":"Pilot retains command while the new approval is in transit","wait":{"path":"mods.leo.vcs.transport.pilotHeld","eq":true},"timeout":14},
+    {"on":"client","label":"Second grant identifies the same team without a second spawn","wait":{"path":"mods.leo.vcs.transport.guestWaiting","eq":true},"timeout":14},
+    {"on":"host","label":"Unclaimed grant expires on the host without a guest cancellation","wait":{"path":"mods.leo.vcs.transport.pilotFree","eq":true},"timeout":12},
+    {"on":"client","label":"Client has not sent any cancellation or acquisition","wait":{"path":"mods.leo.vcs.transport.guestWaiting","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":93}},
+    {"on":"client","label":"Delayed cancellation acknowledged locally","wait":{"path":"mods.leo.vcs.transport.pending","eq":false},"timeout":2},
+    {"sleep":0.6},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":53}},
+    {"on":"host","label":"Guest can request the live team again","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":47}},
+    {"on":"host","label":"Pilot and passenger have independent control (host)","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"on":"client","label":"Pilot and passenger have independent control (client)","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"sleep":0.6},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":54}},
+    {"on":"host","label":"After a successful grant F9 releases the soldier but preserves passenger command","wait":{"path":"mods.leo.vcs.transport.guestKept","eq":true},"timeout":14},
+    {"on":"client","label":"Guest released direct control","wait":{"path":"mods.leo.vcs.transport.passenger","eq":false},"timeout":8},
+    {"sleep":0.6},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":55}},
+    {"on":"host","label":"Passenger can rejoin without duplicate team or another pilot invitation (host)","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":22},
+    {"on":"client","label":"Passenger can rejoin without duplicate team or another pilot invitation (client)","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":22},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":48}},
+    {"on":"host","label":"host sees deployment and the original soldier active on foot","wait":{"path":"mods.leo.vcs.transport.ground","eq":true},"timeout":55},
+    {"on":"client","label":"client sees deployment and the original soldier active on foot","wait":{"path":"mods.leo.vcs.transport.ground","eq":true},"timeout":55},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":25}},
+    {"on":"host","label":"Control returned to squad AI on host","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":18},
+    {"on":"host","label":"Six survivors, no duplicate, one driver at most","check":{"path":"mods.leo.vcs.transport.valid","eq":true}},
+    {"on":"host","label":"One passenger squad, no additional team created for this carrier","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"host","label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"client","label":"Control returned to squad AI on client","wait":{"path":"mods.leo.vcs.transport.released","eq":true},"timeout":18},
+    {"on":"client","label":"Six survivors, no duplicate, one driver at most","check":{"path":"mods.leo.vcs.transport.valid","eq":true}},
+    {"on":"client","label":"One passenger squad, no additional team created for this carrier","check":{"path":"mods.leo.vcs.transport.peak","eq":1}},
+    {"on":"client","label":"No probe exceptions","check":{"path":"mods.leo.vcs.transport.errors","eq":0}}
+  ]
+}

@@ -1,0 +1,694 @@
+{
+  "mission": "Manual.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "NetBlueprinter",
+        "../../Build/Expansion",
+        "NetProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "NetBlueprinter",
+        "../../Build/Expansion",
+        "NetProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 253,
+  "steps": [
+    {
+      "label": "Two connected private peers",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host ready",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.ready",
+        "eq": true
+      },
+      "timeout": 85
+    },
+    {
+      "on": "client",
+      "label": "client ready",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.ready",
+        "eq": true
+      },
+      "timeout": 85
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client station",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.station",
+        "eq": true
+      },
+      "timeout": 24
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "label": "host auto",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.auto",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client auto",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.auto",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "on": "host",
+      "label": "host keeps AUTO through optic Tab",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.autoStore",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client keeps AUTO through optic Tab",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.autoStore",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "on": "host",
+      "label": "host keeps AUTO on return to main gun",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.autoReturn",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client keeps AUTO on return to main gun",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.autoReturn",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "on": "host",
+      "label": "host retains solo gunner PARK under lag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.parkHeld",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client retains solo gunner PARK under lag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.parkHeld",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "host manual",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.manual",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "host",
+      "label": "host stopped",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.stopped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client stopped",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.stopped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.angle"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.creep"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.angle"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.creep"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.ackDelay"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.ackSeq"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.releasedYaw"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.hostYaw"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.correction"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.hostDrift"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.residual"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "sleep": 0.2
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "client",
+      "label": "client switched",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.switched",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host switched",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.switched",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host freezes the selected bore after cycling during a drag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.cycleStopped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client freezes the selected bore after cycling during a drag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.cycleStopped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleGap"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleGap"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleSlip"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleSlip"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleAckDelay"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleCorrection"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleHostDrift"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.tracknet.cycleResidual"
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "on": "host",
+      "label": "host receives a ground contact",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.targets",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client receives a ground contact",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.targets",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "on": "host",
+      "label": "host acquires the truck without firing",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.markHeld",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client acquires the truck without firing",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.markHeld",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      }
+    },
+    {
+      "on": "host",
+      "label": "host clears the mark while holding physical bearing",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.markDropped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client clears the mark while holding physical bearing",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.markDropped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "on": "host",
+      "label": "host brings gun to sight on direct sight press",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.retookSight",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client brings gun to sight on direct sight press",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.retookSight",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host confirms one scoped shot",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.fired",
+        "eq": 1
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "client confirms one scoped shot",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.fired",
+        "eq": 1
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "Host sampled the active tank cannon's physical reload",
+      "wait": { "path": "mods.leo.vcs.tracknet.reloadConfirmed", "eq": true },
+      "timeout": 9
+    },
+    {
+      "on": "client",
+      "label": "Remote gunner sees the transmitted reload advance on the selected cannon",
+      "wait": { "path": "mods.leo.vcs.tracknet.reloadConfirmed", "eq": true },
+      "timeout": 9
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "on": "host",
+      "label": "host keeps PARK released under lag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.parkFree",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client keeps PARK released under lag",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.parkFree",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "on": "client",
+      "label": "client drive",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.drive",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host moved",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.moved",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "client",
+      "label": "client released",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.released",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.fired",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host released",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.released",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.tracknet.fired",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.tracknet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 22
+      }
+    },
+    {
+      "on": "host",
+      "label": "Range contact removed",
+      "wait": {
+        "path": "mods.leo.vcs.tracknet.cleared",
+        "eq": true
+      },
+      "timeout": 12
+    }
+  ]
+}

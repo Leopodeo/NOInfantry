@@ -1,0 +1,80 @@
+{
+  "mission": "SharedLift.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/NOInfantry",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/NOInfantry",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 565,
+  "steps": [
+    {"label":"Two local peers connected","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"Three live rifle squads and a parked player aircraft","wait":{"path":"mods.leo.vcs.sharedlift.ready","eq":true},"timeout":50},
+    {"on":"client","label":"Three live rifle squads and a parked player aircraft","wait":{"path":"mods.leo.vcs.sharedlift.ready","eq":true},"timeout":50},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Passenger commander controls the first squad","wait":{"path":"mods.leo.vcs.sharedlift.claimed","eq":true},"timeout":18},
+    {"on":"client","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":1}},
+    {"on":"client","label":"Second player controls the third squad","wait":{"path":"mods.leo.vcs.sharedlift.claimed","eq":true},"timeout":18},
+    {"sleep":0.65},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":2}},
+    {"on":"host","label":"Native empty Ibis has capacity for two squads and is available for pickup","wait":{"path":"mods.leo.vcs.sharedlift.eligible","eq":true},"timeout":20},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":3}},
+    {"on":"host","label":"Live transport catalogue offers an aircraft","wait":{"path":"mods.leo.vcs.sharedlift.menu","eq":true},"timeout":16},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":4}},
+    {"on":"host","label":"The AI pilot accepts the first squad’s pickup request","wait":{"path":"mods.leo.vcs.sharedlift.ordered","eq":true},"timeout":16},
+    {"on":"host","label":"First six passengers board and the summoned AI parks","wait":{"path":"mods.leo.vcs.sharedlift.first","eq":true},"timeout":170},
+    {"on":"client","label":"Client sees the same first squad aboard the parked helicopter","wait":{"path":"mods.leo.vcs.sharedlift.first","eq":true},"timeout":22},
+    {"on":"host","record":{"path":"mods.leo.vcs.sharedlift.carrier"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.sharedlift.carrier"}},
+    {"on":"client","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":5}},
+    {"on":"client","label":"Server rejects a boarding order sent by a player outside the helicopter","wait":{"path":"mods.leo.vcs.sharedlift.denied","eq":true},"timeout":16},
+    {"on":"client","record":{"path":"mods.leo.vcs.sharedlift.receipt"}},
+    {"on":"host","label":"Rejected order leaves the public team on foot","check":{"path":"mods.leo.vcs.sharedlift.guest","eq":"Ground"}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":6}},
+    {"on":"host","label":"Protected third squad stays put and the native map selects the public squad","wait":{"path":"mods.leo.vcs.sharedlift.map","eq":true},"timeout":15},
+    {"sleep":0.45},
+    {"on":"host","screenshot":{"name":"01-Selected-public-squad","hide_chat":true}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":7}},
+    {"on":"host","label":"Right-click handler consumes the live AI helicopter icon","wait":{"path":"mods.leo.vcs.sharedlift.clicked","eq":true},"timeout":10},
+    {"on":"host","label":"Pilot refuses departure while the additional team walks in","check":{"path":"mods.leo.vcs.sharedlift.held","eq":true}},
+    {"on":"host","record":{"path":"mods.leo.vcs.sharedlift.receipt"}},
+    {"on":"host","label":"The second squad enters the native boarding phase","check":{"path":"mods.leo.vcs.sharedlift.boarding","eq":true}},
+    {"on":"host","label":"Two separate seat ranges with the original commander and parked AI pilot","wait":{"path":"mods.leo.vcs.sharedlift.pair","eq":true},"timeout":95},
+    {"on":"client","label":"Boarding poses replicate to the other peer","wait":{"path":"mods.leo.vcs.sharedlift.boarding","eq":true},"timeout":15},
+    {"on":"client","label":"Second peer sees both teams aboard and its own team still on foot","wait":{"path":"mods.leo.vcs.sharedlift.pair","eq":true},"timeout":24},
+    {"on":"host","label":"Exactly twelve infantry seats are occupied","check":{"path":"mods.leo.vcs.sharedlift.seats","eq":12}},
+    {"on":"client","label":"Exactly twelve infantry seats are occupied","check":{"path":"mods.leo.vcs.sharedlift.seats","eq":12}},
+    {"sleep":1},
+    {"on":"host","screenshot":{"name":"02-Shared-flight","hide_chat":true}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedlift","section":"Probe","key":"Step","value":8}},
+    {"on":"host","label":"The original passenger’s onward order sends the same AI and both teams airborne","wait":{"path":"mods.leo.vcs.sharedlift.departed","eq":true},"timeout":65},
+    {"on":"host","record":{"path":"mods.leo.vcs.sharedlift.pilot"}},
+    {"on":"host","label":"Original player assignments, identities, seat ranges and all eighteen soldiers preserved","check":{"path":"mods.leo.vcs.sharedlift.stable","eq":true}},
+    {"on":"host","label":"Both teams remain in the same aircraft at departure","check":{"path":"mods.leo.vcs.sharedlift.pair","eq":true}},
+    {"on":"host","record":{"path":"mods.leo.vcs.sharedlift.detail"}},
+    {"on":"host","label":"No probe errors","check":{"path":"mods.leo.vcs.sharedlift.errors","eq":0}},
+    {"on":"client","label":"Original player assignments, identities, seat ranges and all eighteen soldiers preserved","check":{"path":"mods.leo.vcs.sharedlift.stable","eq":true}},
+    {"on":"client","label":"Both teams remain in the same aircraft at departure","check":{"path":"mods.leo.vcs.sharedlift.pair","eq":true}},
+    {"on":"client","record":{"path":"mods.leo.vcs.sharedlift.detail"}},
+    {"on":"client","label":"No probe errors","check":{"path":"mods.leo.vcs.sharedlift.errors","eq":0}}
+  ]
+}

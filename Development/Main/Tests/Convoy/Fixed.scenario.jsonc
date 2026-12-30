@@ -1,0 +1,21 @@
+{
+  "mission":"Convoy.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","Probe"],
+  "timeout":255,
+  "steps":[
+    {"label":"Held APC and friendly infantry","wait":{"path":"mods.leo.vcs.convoy.ready","eq":true},"timeout":40},
+    {"config":{"guid":"leo.vcs.convoy","section":"Probe","key":"Run","value":4}},
+    {"label":"Boarded into a fixed AI route with autonomous objective search disabled for this test APC","wait":{"path":"mods.leo.vcs.convoy.riding","eq":true},"timeout":105},
+    {"check":{"path":"mods.leo.vcs.convoy.navigation","eq":false}},
+    {"check":{"path":"mods.leo.vcs.convoy.protected_route","eq":true}},
+    {"check":{"path":"mods.leo.vcs.convoy.accepted","eq":true}},
+    {"label":"Arrived at the original waypoint and stayed aboard for three seconds","wait":{"path":"mods.leo.vcs.convoy.original_stop","eq":true},"timeout":70},
+    {"record":{"path":"mods.leo.vcs.convoy.outcome"}},
+    {"record":{"path":"mods.leo.vcs.convoy.remaining_m"}},
+    {"record":{"path":"mods.leo.vcs.convoy.moved_m"}},
+    {"check":{"path":"mods.leo.vcs.convoy.subsequent_commands","eq":0}},
+    {"check":{"path":"mods.leo.vcs.convoy.same_soldier","eq":true}},
+    {"check":{"path":"mods.leo.vcs.convoy.errors","eq":0}}
+  ]
+}

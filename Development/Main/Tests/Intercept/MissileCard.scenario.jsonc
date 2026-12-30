@@ -1,0 +1,170 @@
+{
+  "mission": "Intercept.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 210,
+  "steps": [
+    {
+      "label": "Parked host, stock LADS and native early warning radar",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.ready",
+        "eq": true
+      },
+      "timeout": 58
+    },
+    {
+      "label": "Native LADS weapon",
+      "record": {
+        "path": "mods.leo.vcs.intercept.device"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Gunner in front of physical station",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.console",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.seat",
+        "eq": "Gunner"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.own",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "R1 defence desk, L2 missile picture and R4 without a designation",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.picture",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.calls",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.command",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "01-MissilePicture",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Selected incoming weapon shown in the FCS",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.named",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "screenshot": {
+        "name": "02-LiveMissileCard",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Native item",
+      "record": {
+        "path": "mods.leo.vcs.intercept.missile"
+      }
+    },
+    {
+      "label": "Native missile identity",
+      "record": {
+        "path": "mods.leo.vcs.intercept.threatId"
+      }
+    },
+    {
+      "label": "Actual FCS data field",
+      "record": {
+        "path": "mods.leo.vcs.intercept.desk"
+      }
+    },
+    {
+      "label": "Matching HUD designation",
+      "record": {
+        "path": "mods.leo.vcs.intercept.hud"
+      }
+    },
+    {
+      "label": "Specific missile type and network identity",
+      "check": {
+        "path": "mods.leo.vcs.intercept.named",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.calls",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.intercept.errors",
+        "eq": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.intercept",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Passenger and vehicle leases clear",
+      "wait": {
+        "path": "mods.leo.vcs.intercept.released",
+        "eq": true
+      },
+      "timeout": 14
+    }
+  ]
+}

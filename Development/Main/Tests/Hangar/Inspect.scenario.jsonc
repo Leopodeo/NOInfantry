@@ -1,0 +1,33 @@
+{
+  "mission": "../Uniform/Uniform.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 200,
+  "steps": [
+    {
+      "label": "ready True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "screenshot": {
+        "name": "01-NativeAircraft",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "No scene errors",
+      "check": {
+        "path": "mods.leo.vcs.hangar.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

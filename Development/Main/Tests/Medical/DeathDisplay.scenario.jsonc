@@ -1,0 +1,659 @@
+{
+  "mission": "DeathPeers.mission.json",
+  "timeout": 305,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "DeathProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "DeathProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "label": "Find both vehicles and a friendly rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.ready",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "client"
+    },
+    {
+      "label": "Host is authoritative",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.ready",
+        "eq": true
+      },
+      "timeout": 42,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 1 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 1
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Controlling the original rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.foot",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Host sees client assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 2 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 2
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "host"
+    },
+    {
+      "label": "Control is masked during handoff 1",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Black1",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 2 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 2
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Black overlay is opaque on the rendered client 1",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 0.8
+      },
+      "timeout": 3,
+      "on": "client"
+    },
+    {
+      "label": "Transition 1 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 1
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "label": "Client remained black until handoff 1",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 2.7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Fade and recovery 1",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Return1",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.roster",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.survivor",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      },
+      "on": "host"
+    },
+    {
+      "label": "Step 3 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 3
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Native MRAP boarding keeps the surviving assignment",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.passenger",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 4 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 4
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Borrow the driver station",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.mounted",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 5 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 5
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      },
+      "on": "host"
+    },
+    {
+      "label": "Control is masked during handoff 2",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Black2",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 5 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 5
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Black overlay is opaque on the rendered client 2",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 0.8
+      },
+      "timeout": 3,
+      "on": "client"
+    },
+    {
+      "label": "Transition 2 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 2
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "label": "Client remained black until handoff 2",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 2.7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Fade and recovery 2",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Return2",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.borrowedSurvivor",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      },
+      "on": "host"
+    },
+    {
+      "label": "Control is masked during handoff 3",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Black3",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 6 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 6
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Black overlay is opaque on the rendered client 3",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 0.8
+      },
+      "timeout": 3,
+      "on": "client"
+    },
+    {
+      "label": "Transition 3 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 3
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "label": "Client remained black until handoff 3",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 2.7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Fade and recovery 3",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Return3",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.free",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 7 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 7
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Enter a direct MBT commander station",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.tank",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transitionprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      },
+      "on": "host"
+    },
+    {
+      "label": "Control is masked during handoff 4",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.blocked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Black4",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "label": "Step 8 received",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.step",
+        "eq": 8
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Black overlay is opaque on the rendered client 4",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 0.8
+      },
+      "timeout": 3,
+      "on": "client"
+    },
+    {
+      "label": "Transition 4 finished without waiting indefinitely",
+      "wait": {
+        "path": "mods.leo.vcs.transitionprobe.finished",
+        "eq": 4
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "label": "Client remained black until handoff 4",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.opaque",
+        "gt": 2.7
+      },
+      "on": "client"
+    },
+    {
+      "label": "Fade and recovery 4",
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "screenshot": {
+        "name": "Return4",
+        "hide_chat": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.smooth",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.clean",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transitionprobe.duration"
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.free",
+        "eq": true
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.packets",
+        "gt": 1
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.active",
+        "eq": false
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.errors",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.transitions",
+        "eq": 4
+      },
+      "on": "client"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.transitionprobe.errors",
+        "eq": 0
+      },
+      "on": "client"
+    }
+  ]
+}

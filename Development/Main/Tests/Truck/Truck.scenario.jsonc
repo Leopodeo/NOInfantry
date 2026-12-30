@@ -1,0 +1,39 @@
+{
+  "mission": "Truck.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 270,
+  "steps": [
+    {"label": "Friendly six-person rifle squad near a parked empty APC","wait": {"path": "mods.leo.vcs.truck.ready","eq": true},"timeout": 35},
+    {"label": "Distance from leader to APC","record": {"path": "mods.leo.vcs.truck.range"}},
+    {"config": {"guid": "leo.vcs.truck","section": "Probe","key": "Step","value": 1}},
+    {"label": "Infantry camera and driver active, normal E search found APC","wait": {"path": "mods.leo.vcs.truck.foot","eq": true},"timeout": 12},
+    {"screenshot": {"hide_chat": true,"name": "Approach"}},
+    {"config": {"guid": "leo.vcs.truck","section": "Probe","key": "Step","value": 2}},
+    {"label": "Board request status","record": {"path": "mods.leo.vcs.truck.notice"}},
+    {"label": "Boarding animation takes over motion","wait": {"path": "mods.leo.vcs.truck.boarding","eq": true},"timeout": 80},
+    {"screenshot": {"hide_chat": true,"name": "Boarding"}},
+    {"label": "Same squad is carried, same leader has an interior view","wait": {"path": "mods.leo.vcs.truck.cabin","eq": true},"timeout": 55},
+    {"label": "Distance between camera and APC centre","record": {"path": "mods.leo.vcs.truck.camera_range"}},
+    {"screenshot": {"hide_chat": true,"name": "Cabin"}},
+    {"config": {"guid": "leo.vcs.truck","section": "Probe","key": "Step","value": 3}},
+    {"label": "Doors physically opened and the leader is seated","wait": {"path": "mods.leo.vcs.truck.exitReady","eq": true},"timeout": 18},
+    {"sleep": 1.1},
+    {"label": "No automatic exit after first press","check": {"path": "mods.leo.vcs.truck.exitReady","eq": true}},
+    {"screenshot": {"name": "DoorsReady","hide_chat": true}},
+    {"config": {"guid": "leo.vcs.truck","section": "Probe","key": "Step","value": 5}},
+    {"label": "Dismount request status","record": {"path": "mods.leo.vcs.truck.notice"}},
+    {"label": "Deployment owns the exit path","wait": {"path": "mods.leo.vcs.truck.deploying","eq": true},"timeout": 20},
+    {"screenshot": {"hide_chat": true,"name": "Leaving"}},
+    {"label": "Original member and active FPS camera on foot for 12 frames, no passenger","wait": {"path": "mods.leo.vcs.truck.returned","eq": true},"timeout": 50},
+    {"screenshot": {"hide_chat": true,"name": "Dismounted"}},
+    {"label": "Same control and command owner across transfers","check": {"path": "mods.leo.vcs.truck.interrupted","eq": false}},
+    {"config": {"guid": "leo.vcs.truck","section": "Probe","key": "Step","value": 4}},
+    {"label": "View released and turret returned to AI","wait": {"path": "mods.leo.vcs.truck.restored","eq": true},"timeout": 10},
+    {"label": "No probe exceptions","check": {"path": "mods.leo.vcs.truck.errors","eq": 0}}
+  ]
+}

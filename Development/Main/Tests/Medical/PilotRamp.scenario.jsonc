@@ -1,0 +1,770 @@
+{
+  "mission": "PilotShift.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PilotShiftProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PilotShiftProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "timeout": 425,
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host has a friendly squad and an independent player-owned Ibis",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "on": "client",
+      "label": "client has a friendly squad and an independent player-owned Ibis",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client controls the original squad leader",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.own",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "Server recognizes the remote assignment",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.active",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Bind the field team to the authenticated remote player",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.bound",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees the incapacitated rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.down",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client sees the incapacitated rifleman",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.down",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Pilot sees a request for the correct casualty",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.offered",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "MedicalPilotOffer",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Accept the flight and take a tank before pickup, clearing both reservations",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.stopped",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.accepted",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.tank",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host ends a pickup when the accepted pilot leaves for the tank",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.declined",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "Requester sees the pickup end without an unstaffed boarding",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.declined",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.empty",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.rewards",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.down",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Return to the cockpit before a fresh request",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.released",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "sleep": 1
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Pilot receives a second, independent request",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.offered",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "label": "Pilot accepts and sees a pickup marker",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.accepted",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "Accepted pilot has the same marker as the assigned medical flight",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.tracked",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "Rendered pilot guidance displays the pickup",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.pilotDisplay",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "MedicalPickupMarker",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Requester sees a friendly inbound medical Ibis, its point and tracking action",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.tracked",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.carrierId"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupX"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupY"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupZ"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.carrierId"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupX"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupY"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.rescueprobe.pickupZ"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees only the casualty enter the door queue",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.boarding",
+        "eq": true
+      },
+      "timeout": 76
+    },
+    {
+      "on": "host",
+      "label": "host sees the same stabilized patient",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.stabilized",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host sees a one-patient cabin",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.carried",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "host",
+      "label": "host sees a confirmed return leg",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.returning",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.seenTransfer",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client sees only the casualty enter the door queue",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.boarding",
+        "eq": true
+      },
+      "timeout": 76
+    },
+    {
+      "on": "client",
+      "label": "client sees the same stabilized patient",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.stabilized",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client sees a one-patient cabin",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.carried",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "client",
+      "label": "client sees a confirmed return leg",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.returning",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.seenTransfer",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.rewards",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host retires the pickup marker after boarding",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.cleared",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "Client retires the pickup marker after boarding",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.cleared",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "client",
+      "label": "The remote player's direct claim on a medical passenger is rejected without losing the field squad",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.reserved",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "MedicalReturnMarker",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Park again and move to armour without moving the boarded patient or the aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.paused",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.tank",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.custody",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Resume with the same pilot, medical manifest and home marker",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.rejoined",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.rescueprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Test pilot lifts the occupied Ibis under physics",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.departed",
+        "eq": true
+      },
+      "timeout": 20
+    },
+    {
+      "on": "host",
+      "label": "Switch to armour during the verified landed dismount",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.atRamp",
+        "eq": true
+      },
+      "timeout": 150
+    },
+    {
+      "on": "host",
+      "label": "host observes actual base handover",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.delivered",
+        "eq": true
+      },
+      "timeout": 150
+    },
+    {
+      "on": "host",
+      "label": "host has a healthy soldier in the receiving team",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.healed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.separate",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.conserved",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client observes actual base handover",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.delivered",
+        "eq": true
+      },
+      "timeout": 150
+    },
+    {
+      "on": "client",
+      "label": "client has a healthy soldier in the receiving team",
+      "wait": {
+        "path": "mods.leo.vcs.rescueprobe.healed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.separate",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.conserved",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.errors",
+        "eq": 0
+      }
+    },
+    {
+      "sleep": 3
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.foreign",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.early",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "No payment to a pilot who left before the final handoff",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.rewards",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.received",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.travel",
+        "gt": 50
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.empty",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.rescueprobe.own",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Treat the patient at base and release both reservations",
+      "wait": {
+        "path": "mods.leo.vcs.pilotshift.discharged",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.custody",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.original",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.pilotshift.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.pilotshift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 0
+      }
+    }
+  ]
+}

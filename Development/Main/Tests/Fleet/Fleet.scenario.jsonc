@@ -1,0 +1,1109 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 530,
+  "steps": [
+    {
+      "timeout": 65,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "label": "Friendly parked host and vehicle catalogue ready"
+    },
+    {
+      "config": {
+        "key": "Mode",
+        "value": 1,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Driver"
+      },
+      "label": "MBT1-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "01-MBT1-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 1,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Systems"
+      },
+      "label": "MBT1-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "02-MBT1-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 2,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Commander"
+      },
+      "label": "MBT1-Commander"
+    },
+    {
+      "screenshot": {
+        "name": "03-MBT1-Commander",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 3,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT1-Mission"
+      },
+      "label": "MBT1-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "04-MBT1-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 4,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT-Driver"
+      },
+      "label": "MBT-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "05-MBT-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 5,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT-Commander"
+      },
+      "label": "MBT-Commander"
+    },
+    {
+      "screenshot": {
+        "name": "06-MBT-Commander",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 6,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "MBT-Mission"
+      },
+      "label": "MBT-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "07-MBT-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 7,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-Driver"
+      },
+      "label": "RadarSAM1-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "08-RadarSAM1-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 8,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-Systems"
+      },
+      "label": "RadarSAM1-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "09-RadarSAM1-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 9,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "RadarSAM1-Mission"
+      },
+      "label": "RadarSAM1-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "10-RadarSAM1-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 10,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_APC-Driver"
+      },
+      "label": "Linebreaker_APC-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "11-Linebreaker_APC-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 11,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_APC-Systems"
+      },
+      "label": "Linebreaker_APC-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "12-Linebreaker_APC-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 12,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_IFV-Driver"
+      },
+      "label": "Linebreaker_IFV-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "13-Linebreaker_IFV-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 13,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_IFV-Mission"
+      },
+      "label": "Linebreaker_IFV-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "14-Linebreaker_IFV-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 14,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Systems"
+      },
+      "label": "Linebreaker_SAM-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "15-Linebreaker_SAM-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 15,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Mission"
+      },
+      "label": "Linebreaker_SAM-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "16-Linebreaker_SAM-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 16,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_APC-Driver"
+      },
+      "label": "AFV8_APC-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "17-AFV8_APC-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 17,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_APC-Systems"
+      },
+      "label": "AFV8_APC-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "18-AFV8_APC-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 18,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_IFV-Driver"
+      },
+      "label": "AFV8_IFV-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "19-AFV8_IFV-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 19,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_IFV-Commander"
+      },
+      "label": "AFV8_IFV-Commander"
+    },
+    {
+      "screenshot": {
+        "name": "20-AFV8_IFV-Commander",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 20,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_IFV-Mission"
+      },
+      "label": "AFV8_IFV-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "21-AFV8_IFV-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 21,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_SAM-Systems"
+      },
+      "label": "AFV8_SAM-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "22-AFV8_SAM-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 22,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "AFV8_SAM-Mission"
+      },
+      "label": "AFV8_SAM-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "23-AFV8_SAM-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 23,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-Driver"
+      },
+      "label": "6x6_1_IFV-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "24-6x6_1_IFV-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 24,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_IFV-Mission"
+      },
+      "label": "6x6_1_IFV-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "25-6x6_1_IFV-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 25,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AA-Systems"
+      },
+      "label": "6x6_1_AA-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "26-6x6_1_AA-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 26,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "6x6_1_AA-Mission"
+      },
+      "label": "6x6_1_AA-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "27-6x6_1_AA-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 27,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MRAP-Driver"
+      },
+      "label": "Truck2-MRAP-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "28-Truck2-MRAP-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 28,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MRAP-Systems"
+      },
+      "label": "Truck2-MRAP-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "29-Truck2-MRAP-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 29,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MRAP-Mission"
+      },
+      "label": "Truck2-MRAP-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "30-Truck2-MRAP-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 30,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-MART-Driver"
+      },
+      "label": "HLT-MART-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "31-HLT-MART-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 31,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-MART-Mission"
+      },
+      "label": "HLT-MART-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "32-HLT-MART-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 32,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "HLT-R-Systems"
+      },
+      "label": "HLT-R-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "33-HLT-R-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 33,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MLRS-Driver"
+      },
+      "label": "Truck2-MLRS-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "34-Truck2-MLRS-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 34,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-MLRS-Mission"
+      },
+      "label": "Truck2-MLRS-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "35-Truck2-MLRS-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 35,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-M-Systems"
+      },
+      "label": "Truck2-M-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "36-Truck2-M-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 36,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LCV45-Driver"
+      },
+      "label": "LCV45-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "37-LCV45-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 37,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "LCV45-Mission"
+      },
+      "label": "LCV45-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "38-LCV45-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 38,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Driver"
+      },
+      "label": "SPAAG1-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "39-SPAAG1-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 39,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Mission"
+      },
+      "label": "SPAAG1-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "40-SPAAG1-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 40,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG2-Systems"
+      },
+      "label": "SPAAG2-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "41-SPAAG2-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 41,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_SAM-Driver"
+      },
+      "label": "UGV1_SAM-Driver"
+    },
+    {
+      "screenshot": {
+        "name": "42-UGV1_SAM-Driver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 42,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGV1_SAM-Mission"
+      },
+      "label": "UGV1_SAM-Mission"
+    },
+    {
+      "screenshot": {
+        "name": "43-UGV1_SAM-Mission",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 43,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 45,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "UGVDozer1-Systems"
+      },
+      "label": "UGVDozer1-Systems"
+    },
+    {
+      "screenshot": {
+        "name": "44-UGVDozer1-Systems",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "key": "Ack",
+        "value": 44,
+        "guid": "leo.vcs.fleet",
+        "section": "Probe"
+      }
+    },
+    {
+      "timeout": 375,
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "label": "All native mobile hulls and seats surveyed"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.errors",
+        "eq": 0
+      },
+      "label": "errors"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.faults",
+        "eq": 0
+      },
+      "label": "faults"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.catalog",
+        "eq": 49
+      },
+      "label": "catalog"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.captured",
+        "eq": 44
+      },
+      "label": "captured"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      },
+      "label": "complete"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.clean",
+        "eq": true
+      },
+      "label": "clean"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.parked",
+        "eq": true
+      },
+      "label": "parked"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.unchanged",
+        "eq": true
+      },
+      "label": "unchanged"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.noShots",
+        "eq": true
+      },
+      "label": "noShots"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.drivers",
+        "gt": 0
+      },
+      "label": "drivers"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.commanders",
+        "gt": 0
+      },
+      "label": "commanders"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.gunners",
+        "gt": 0
+      },
+      "label": "gunners"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.systems",
+        "gt": 0
+      },
+      "label": "systems"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.operatorPages",
+        "gt": 0
+      },
+      "label": "operatorPages"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fleet.released",
+        "gt": 0
+      },
+      "label": "released"
+    }
+  ]
+}

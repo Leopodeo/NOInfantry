@@ -1,0 +1,208 @@
+{
+  "mission": "Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 190,
+  "steps": [
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.ready",
+        "eq": true
+      },
+      "timeout": 68
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 40
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceSpawned",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 41
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.keys",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.desk",
+        "eq": "Surface"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 42
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reported",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.rejected",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.surfaceFilter",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 43
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceSelected",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.status",
+        "eq": "Ready"
+      },
+      "timeout": 19
+    },
+    {
+      "screenshot": {
+        "name": "01-Spearhead-Track",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 44
+      }
+    },
+    {
+      "label": "Observe idle trigger after selecting the surface mark",
+      "wait": { "path": "mods.leo.vcs.operators.step", "eq": 44 },
+      "timeout": 9
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.status",
+        "eq": "Ready"
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.idle",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.surfaceIdle",
+        "eq": true
+      }
+    },
+    {
+      "screenshot": {
+        "name": "02-Spearhead-Ready",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 45
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceSpent",
+        "eq": 1
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.surfaceShots",
+        "eq": 1
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 46
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.surfaceReleased",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.errors",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.unityFaults",
+        "eq": 0
+      }
+    }
+  ]
+}

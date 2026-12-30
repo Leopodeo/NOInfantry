@@ -1,0 +1,38 @@
+{
+  "mission": "../../Training/VCS Inbound.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 475,
+  "steps": [
+    {"label": "Airborne Ibis selected, original manifest and LZ intact","wait": {"path": "mods.leo.vcs.inbound.opened","eq": true},"timeout": 40},
+    {"screenshot": {"name": "Manifest","hide_chat": true}},
+    {"input": {"key": "F8","press": "tap","frames": 2}},
+    {"label": "Same six passengers seated in the Ibis cabin","wait": {"path": "mods.leo.vcs.inbound.joined","eq": true},"timeout": 55},
+    {"screenshot": {"name": "Boarded","hide_chat": true}},
+    {"label": "The original pilot plan continues without issuing an order","wait": {"path": "mods.leo.vcs.inbound.passive","eq": true},"timeout": 10},
+    {"config": {"guid": "leo.vcs.inbound","section": "Probe","key": "Step","value": 1}},
+    {"label": "Requested LZ confirmed by host","wait": {"path": "mods.leo.vcs.inbound.lz","eq": -18860},"timeout": 12},
+    {"label": "Status during the trip","record": {"path": "mods.leo.vcs.inbound.plan"}},
+    {"label": "Camera to live passenger","record": {"path": "mods.leo.vcs.inbound.eye"}},
+    {"label": "Pilot state","record": {"path": "mods.leo.vcs.inbound.pilot"}},
+    {"screenshot": {"name": "EnRoute","hide_chat": true}},
+    {"label": "Stable touchdown near destination","wait": {"path": "mods.leo.vcs.inbound.landed","eq": true},"timeout": 238},
+    {"label": "Horizontal distance to LZ on touchdown in metres","record": {"path": "mods.leo.vcs.inbound.touchdown"}},
+    {"label": "Dismount begins with no E input","wait": {"path": "mods.leo.vcs.inbound.delivered","eq": true},"timeout": 16},
+    {"screenshot": {"name": "Exit","hide_chat": true}},
+    {"label": "Original squad fully disembarks","wait": {"path": "mods.leo.vcs.inbound.stage","eq": 6},"timeout": 66},
+    {"label": "Rifle control restored automatically","wait": {"path": "mods.leo.vcs.inbound.foot","eq": true},"timeout": 10},
+    {"screenshot": {"name": "OnFoot","hide_chat": true}},
+    {"label": "Unchanged squad, leader, owner and pilot identity","check": {"path": "mods.leo.vcs.inbound.same","eq": true}},
+    {"label": "No reserve passengers left","check": {"path": "mods.leo.vcs.inbound.seats","eq": 0}},
+    {"input": {"key": "F9","press": "tap","frames": 2}},
+    {"label": "Return to cockpit with no input or view overrides","wait": {"path": "mods.leo.vcs.inbound.return","eq": true},"timeout": 10},
+    {"label": "Original AI leader advances toward new squad waypoint","wait": {"path": "mods.leo.vcs.inbound.ai","eq": true},"timeout": 35},
+    {"label": "AI leader progress in metres","record": {"path": "mods.leo.vcs.inbound.progress"}},
+    {"label": "No probe exceptions","check": {"path": "mods.leo.vcs.inbound.errors","eq": 0}}
+  ]
+}

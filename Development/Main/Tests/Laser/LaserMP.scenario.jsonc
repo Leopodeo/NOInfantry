@@ -1,0 +1,438 @@
+{
+  "mission": "LaserMP.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "NetBlueprinter",
+        "../../Build/Expansion",
+        "NetProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "NetBlueprinter",
+        "../../Build/Expansion",
+        "NetProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 302,
+  "steps": [
+    {
+      "label": "Two connected private peers",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Parked host sees native MSV and station",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.ready",
+        "eq": true
+      },
+      "timeout": 59
+    },
+    {
+      "on": "client",
+      "label": "Parked client sees native MSV and station",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.ready",
+        "eq": true
+      },
+      "timeout": 59
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Remote commander keeps AI defence on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.auto",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Remote commander keeps AI defence on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.auto",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Commander manual lease validated on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.claimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Commander manual lease validated on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.claimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "First native beam, renderer and automatic mask on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.burst",
+        "eq": 1
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "First native beam, renderer and automatic mask on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.burst",
+        "eq": 1
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Normal stop clears trigger and mask on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.dark",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Normal stop clears trigger and mask on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.dark",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Client returns automatic defence on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.auto",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Client returns automatic defence on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.auto",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client switches to gunner",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.seat",
+        "eq": "Gunner"
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "Gunner has a live beam solution on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.claimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Gunner has a live beam solution on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.claimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Gunner beam and replicated mask on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.burst",
+        "eq": 2
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Gunner beam and replicated mask on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.burst",
+        "eq": 2
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host drops stale trigger before lease expiry",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.grace",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "Beam extinguished and expired station cleared on host",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.expired",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "client",
+      "label": "Beam extinguished and expired station cleared on client",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.expired",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "on": "host",
+      "label": "Local replacement can operate the same station",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.reclaimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.beamnet",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host gives the empty station back to the AI",
+      "wait": {
+        "path": "mods.leo.vcs.beamnet.finished",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "host final calls",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.calls",
+        "gt": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final frames",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.frames",
+        "gt": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final unchanged",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final parked",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.parked",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final dark",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.dark",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final errors",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "host final faults",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final calls",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.calls",
+        "gt": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final frames",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.frames",
+        "gt": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final unchanged",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final parked",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.parked",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final dark",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.dark",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final errors",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client final faults",
+      "check": {
+        "path": "mods.leo.vcs.beamnet.faults",
+        "eq": 0
+      }
+    }
+  ]
+}

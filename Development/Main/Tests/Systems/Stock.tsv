@@ -1,0 +1,50 @@
+jsonKey	unitName	vehicleType	series	shots
+MBT1	Spearhead MBT	MBT	Spearhead	OMPR
+MBT	Type-12 MBT	MBT	Type12	-
+RadarSAM1	T9K41 Boltstrike	R_SAM	Boltstrike	-
+Linebreaker_APC	Linebreaker APC	AFV	Linebreaker	-
+Linebreaker_IFV	Linebreaker IFV	AFV	Linebreaker	P
+Linebreaker_SAM	Linebreaker SAM	IR_SAM	Linebreaker	-
+AFV8_APC	AFV8 APC	AFV	AFV8	-
+AFV8_IFV	AFV8 IFV	AFV	AFV8	M
+AFV8_SAM	AFV8 Mobile Air Defense	IR_SAM	AFV8	-
+6x6_1_IFV	AFV6 IFV	AFV	SixWheel	-
+6x6_1_AA	AFV6 AA	IR_SAM	SixWheel	-
+Truck2-MRAP	MSV MRAP	LCV	MRAP	-
+HLT-MART	HLT Mobile Artillery	ART	HeavyTruck	P
+HLT-R	HLT Radar Truck	RDR	HeavyTruck	P
+Truck2-MLRS	MSV MLRS	ART	Truck	-
+Truck2-M	MSV Munitions	TRUCK	Truck	P
+LCV45	LCV45 Recon Truck	LCV	Patrol	-
+SPAAG1	AeroSentry SPAAG	AAA	AirDefense	-
+SPAAG2	FGA-57 Anvil	AAA	AirDefense	P
+UGV1_SAM	Hexhound SAM	UGV	Remote	-
+UGVDozer1	M12 Jackknife	UGV	Remote	P
+6x6_1_APC	AFV6 APC	AFV	SixWheel	-
+6x6_1_AT	AFV6 AT	AFV	SixWheel	-
+CRAMTrailer1	HLT-CRAM	AAA	Utility	-
+HLT-E	HLT CEV	TRUCK	HeavyTruck	P
+HLT-FC	HLT Fire Control	TRUCK	HeavyTruck	-
+HLT-FT	HLT Fuel Tanker	TRUCK	HeavyTruck	-
+HLT-L	HLT Flatbed	TRUCK	HeavyTruck	-
+HLT-M	HLT Munitions Truck	TRUCK	HeavyTruck	-
+HLT-T	HLT Tractor	TRUCK	HeavyTruck	-
+HLT-TBM	HLT TBM Launcher	ART	HeavyTruck	-
+HLT-TBM-N	HLT Nuclear TBM Launcher	ART	HeavyTruck	-
+LaserTrailer1	HLT-HEL	AAA	Utility	-
+LightTruck1_AA	LCV25 AA	IR_SAM	Patrol	-
+LightTruck1_AT	LCV25 AT	AFV	Patrol	-
+RadarContainer1	Radar Container	RDR	Utility	-
+SAMTrailer1	StratoLance R9 Launcher	R_SAM	Utility	-
+SAMTurret1	Boltstrike RAM45 Launcher	R_SAM	Utility	-
+Truck2-CRAM	MSV CRAM	AAA	Truck	-
+Truck2-FC	MSV Fire Control	TRUCK	Truck	-
+Truck2-FT	MSV Fuel Tanker	TRUCK	Truck	-
+Truck2-L	MSV Flatbed	TRUCK	Truck	-
+Truck2-LADS	MSV LADS	AAA	Truck	-
+Truck2-R	MSV Radar	RDR	Truck	-
+Truck2-RSAM	MSV R9 Stratolance Launcher	R_SAM	Truck	-
+Truck2-T	MSV Tractor	TRUCK	Truck	-
+Truck2-TBM	MSV Ballistic Missile Launcher	ART	Truck	-
+Truck2-TBM-N	MSV Nuclear Ballistic Missile Launcher	ART	Truck	-
+UGV1_grenade	Hexhound GMG	UGV	Remote	-

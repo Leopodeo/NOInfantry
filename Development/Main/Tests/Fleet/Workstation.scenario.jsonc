@@ -1,0 +1,312 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 240,
+  "steps": [
+    {
+      "label": "Parked pilot and stock catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 0
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 7
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Observe",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Observe"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "01-Linebreaker_SAM-Observe",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 1
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Monitor",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Monitor"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "02-Linebreaker_SAM-Monitor",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 2
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Track",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Track"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "03-Linebreaker_SAM-Track",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 3
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Selected",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Selected"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "04-Linebreaker_SAM-Selected",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 4
+      }
+    },
+    {
+      "label": "Linebreaker_SAM-Fired",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Linebreaker_SAM-Fired"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "05-Linebreaker_SAM-Fired",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 5
+      }
+    },
+    {
+      "label": "SPAAG1-Selected",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Selected"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "06-SPAAG1-Selected",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 6
+      }
+    },
+    {
+      "label": "SPAAG1-Second",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "SPAAG1-Second"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "07-SPAAG1-Second",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 7
+      }
+    },
+    {
+      "label": "Truck2-LADS-Selected",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-Selected"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "08-Truck2-LADS-Selected",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 8
+      }
+    },
+    {
+      "label": "Truck2-LADS-Second",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.capture",
+        "eq": "Truck2-LADS-Second"
+      },
+      "timeout": 50
+    },
+    {
+      "screenshot": {
+        "name": "09-Truck2-LADS-Second",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fleet",
+        "section": "Probe",
+        "key": "Ack",
+        "value": 9
+      }
+    },
+    {
+      "label": "Return vehicles to AI",
+      "wait": {
+        "path": "mods.leo.vcs.fleet.done",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "label": "errors",
+      "check": {
+        "path": "mods.leo.vcs.fleet.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "faults",
+      "check": {
+        "path": "mods.leo.vcs.fleet.faults",
+        "eq": 0
+      }
+    },
+    {
+      "label": "verified",
+      "check": {
+        "path": "mods.leo.vcs.fleet.verified",
+        "eq": 3
+      }
+    },
+    {
+      "label": "removed",
+      "check": {
+        "path": "mods.leo.vcs.fleet.removed",
+        "eq": 3
+      }
+    },
+    {
+      "label": "captured",
+      "check": {
+        "path": "mods.leo.vcs.fleet.captured",
+        "eq": 9
+      }
+    },
+    {
+      "label": "noShots",
+      "check": {
+        "path": "mods.leo.vcs.fleet.noShots",
+        "eq": true
+      }
+    },
+    {
+      "label": "unchanged",
+      "check": {
+        "path": "mods.leo.vcs.fleet.unchanged",
+        "eq": true
+      }
+    },
+    {
+      "label": "parked",
+      "check": {
+        "path": "mods.leo.vcs.fleet.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "clean",
+      "check": {
+        "path": "mods.leo.vcs.fleet.clean",
+        "eq": true
+      }
+    },
+    {
+      "label": "complete",
+      "check": {
+        "path": "mods.leo.vcs.fleet.complete",
+        "eq": true
+      }
+    }
+  ]
+}

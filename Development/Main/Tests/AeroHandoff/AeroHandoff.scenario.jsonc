@@ -1,0 +1,133 @@
+{
+  "mission": "AeroHandoff.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 180,
+  "steps": [
+    {
+      "label": "Player aircraft has independent aerodynamic parts",
+      "wait": {
+        "path": "mods.leo.vcs.aerohandoff.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.aerohandoff",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "sleep": 0.6
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.parts"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.reason"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.phase"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.updated"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.applied"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.controlApplied"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.aerohandoff.tree"
+      }
+    },
+    {
+      "label": "Native body transfer, child and control jobs completed",
+      "wait": {
+        "path": "mods.leo.vcs.aerohandoff.phase",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Verified old colliding wing, child and control bodies before Unity destruction",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.collision",
+        "eq": true
+      }
+    },
+    {
+      "label": "Correct comparison lane",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.baseline",
+        "eq": false
+      }
+    },
+    {
+      "label": "No premature split while old bodies were still present",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.deferred",
+        "eq": true
+      }
+    },
+    {
+      "label": "Wing and nested part each regained exactly one local body",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.restored",
+        "eq": true
+      }
+    },
+    {
+      "label": "A normal late break stayed synchronous",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.ordinary",
+        "eq": true
+      }
+    },
+    {
+      "label": "One wing detach callback only",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.detached",
+        "eq": 1
+      }
+    },
+    {
+      "sleep": 1.2
+    },
+    {
+      "label": "No physics errors in continued gameplay",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.jobErrors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "No assertion failures",
+      "check": {
+        "path": "mods.leo.vcs.aerohandoff.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

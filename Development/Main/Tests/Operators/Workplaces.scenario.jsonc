@@ -1,0 +1,414 @@
+{
+  "mission": "Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 210,
+  "steps": [
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 30
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.wide",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 31
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 31
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.operator",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.mark",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "01-HLT-155-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.keys",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "02-HLT-155-Screen",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 35
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 35
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.wide",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 36
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 36
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.operator",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "03-MLRS-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.keys",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "04-MLRS-Screen",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 32
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 32
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.wide",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "down"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 33
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 33
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.operator",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reported",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 34
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 34
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.tracked",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.reach",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "05-AirDefence-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "F",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftAlt",
+        "press": "up"
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.keys",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "screenshot": {
+        "name": "06-AirDefence-Screen",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 15
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 21
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.release",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.unchanged",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

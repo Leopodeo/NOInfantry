@@ -1,0 +1,373 @@
+{
+  "mission": "Charges.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 180,
+  "steps": [
+    {
+      "label": "Parked with five friendly squads and APC",
+      "wait": {
+        "path": "mods.leo.vcs.charges.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Operate the .50 position",
+      "wait": {
+        "path": "mods.leo.vcs.charges.atGun",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Native weapon spent a burst",
+      "wait": {
+        "path": "mods.leo.vcs.charges.shots",
+        "gt": 2
+      },
+      "timeout": 18
+    },
+    {
+      "sleep": 1
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Native supply kept current belt and cover",
+      "wait": {
+        "path": "mods.leo.vcs.charges.stable",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Exact loaded plus reserve, including partial spare",
+      "wait": {
+        "path": "mods.leo.vcs.charges.full",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "No forced cover opening",
+      "check": {
+        "path": "mods.leo.vcs.charges.open",
+        "eq": false
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.belt"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.initialStock"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.delta"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.total"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Same belt fired again without a reload",
+      "wait": {
+        "path": "mods.leo.vcs.charges.more",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Genuinely empty belt opens feed",
+      "wait": {
+        "path": "mods.leo.vcs.charges.open",
+        "eq": true
+      },
+      "timeout": 36
+    },
+    {
+      "label": "Delivery preserves native reload time and drag stroke",
+      "wait": {
+        "path": "mods.leo.vcs.charges.timer",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Ongoing drag retained 210 ms after rearm",
+      "wait": {
+        "path": "mods.leo.vcs.charges.strokeHeld",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.progress"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Crew released",
+      "wait": {
+        "path": "mods.leo.vcs.charges.free",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "label": "Change soldiers away from blast",
+      "wait": {
+        "path": "mods.leo.vcs.charges.radio",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 24
+      }
+    },
+    {
+      "input": {
+        "key": "7",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Equipped frag",
+      "wait": {
+        "path": "mods.leo.vcs.charges.fragReady",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Grenade primed",
+      "wait": {
+        "path": "mods.leo.vcs.charges.primed",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "down"
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Still primed while sprinting",
+      "wait": {
+        "path": "mods.leo.vcs.charges.sprinting",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Moved at least half a metre with continuous grenade aim",
+      "wait": {
+        "path": "mods.leo.vcs.charges.movedPrimed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "sleep": 0.12
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Throw consumed one grenade",
+      "wait": {
+        "path": "mods.leo.vcs.charges.spent",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Short flash and no URP removal errors",
+      "wait": {
+        "path": "mods.leo.vcs.charges.shortFlash",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Measured an emitting live point light at burst",
+      "check": {
+        "path": "mods.leo.vcs.charges.sawLight",
+        "eq": true
+      }
+    },
+    {
+      "label": "Light and its object both gone",
+      "check": {
+        "path": "mods.leo.vcs.charges.noLight",
+        "eq": true
+      }
+    },
+    {
+      "label": "Dust emitter remains alive independently",
+      "check": {
+        "path": "mods.leo.vcs.charges.dustAlive",
+        "eq": true
+      }
+    },
+    {
+      "sleep": 1.75
+    },
+    {
+      "label": "No light returns after the flash",
+      "check": {
+        "path": "mods.leo.vcs.charges.noLight",
+        "eq": true
+      }
+    },
+    {
+      "label": "Exactly one explosion",
+      "check": {
+        "path": "mods.leo.vcs.charges.blast",
+        "eq": 1
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 25
+      }
+    },
+    {
+      "label": "Returned to aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.charges.free",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "label": "Parked aircraft still present",
+      "check": {
+        "path": "mods.leo.vcs.charges.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "Probe and light checks clean",
+      "check": {
+        "path": "mods.leo.vcs.charges.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,311 @@
+{
+  "mission": "../Tube/Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 315,
+  "steps": [
+    {
+      "label": "ready",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "granted",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.granted",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "available",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.available",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "paid",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.paid",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15
+    },
+    {
+      "label": "orders",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.orders",
+        "eq": 3
+      },
+      "timeout": 15
+    },
+    {
+      "label": "AI driver covered ground",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.travel",
+        "gt": 3
+      },
+      "timeout": 28
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "label": "Host rejects another commander or stale token",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.secure",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "label": "panel",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.panel",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "layout",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.layout",
+        "eq": "COLUMN"
+      },
+      "timeout": 15
+    },
+    {
+      "label": "serial",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.serial",
+        "eq": 2
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "spacing",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.spacing",
+        "eq": 42
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Native destinations follow three separate column slots",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.gapChanged",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "Platoon",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "label": "Lead follows an actual driver order",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.leadMotion",
+        "gt": 32
+      },
+      "timeout": 50
+    },
+    {
+      "label": "All three escort destinations follow the moving hull",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.newOrders",
+        "gt": 2
+      },
+      "timeout": 23
+    },
+    {
+      "label": "Every escort physically travels after departure",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.wingTravel",
+        "gt": 17
+      },
+      "timeout": 45
+    },
+    {
+      "label": "Wings continue reporting correct column slots while moving",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.following",
+        "gt": 6
+      },
+      "timeout": 22
+    },
+    {
+      "screenshot": {
+        "name": "ColumnDriving",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15
+    },
+    {
+      "label": "halted",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.halted",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "left",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.left",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "linked",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15
+    },
+    {
+      "label": "assignments",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "timeout": 15
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

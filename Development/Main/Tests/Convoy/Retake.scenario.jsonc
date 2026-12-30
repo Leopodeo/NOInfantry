@@ -1,0 +1,28 @@
+{
+  "mission":"Convoy.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","Probe"],
+  "timeout":310,
+  "steps":[
+    {"label":"Friendly rifle squad and idle transport ready","wait":{"path":"mods.leo.vcs.convoy.ready","eq":true},"timeout":40},
+    {"config":{"guid":"leo.vcs.convoy","section":"Probe","key":"Run","value":3}},
+    {"label":"Original leader aboard and explicit passenger LZ confirmed","wait":{"path":"mods.leo.vcs.convoy.accepted","eq":true},"timeout":110},
+    {"label":"Native driver is moving","wait":{"path":"mods.leo.vcs.convoy.moved_m","gt":3},"timeout":35},
+    {"input":{"key":"F9","press":"tap","frames":2}},
+    {"label":"F9 released the soldier and restored aircraft input","wait":{"path":"mods.leo.vcs.convoy.released","eq":true},"timeout":6},
+    {"label":"APC continued driving and the selected carrier exposed the same squad in its manifest","wait":{"path":"mods.leo.vcs.convoy.map_selected","eq":true},"timeout":8},
+    {"input":{"key":"F8","press":"tap","frames":2}},
+    {"label":"F8 rejoined the same squad and leader from the carrier icon","wait":{"path":"mods.leo.vcs.convoy.rejoined","eq":true},"timeout":6},
+    {"label":"Original LZ displayed after rejoining","wait":{"path":"mods.leo.vcs.convoy.tracking_again","eq":true},"timeout":5},
+    {"record":{"path":"mods.leo.vcs.convoy.distance_without_control_m"}},
+    {"record":{"path":"mods.leo.vcs.convoy.status"}},
+    {"screenshot":{"hide_chat":true,"name":"Rejoined"}},
+    {"label":"Original destination triggered deployment without an E input","wait":{"path":"mods.leo.vcs.convoy.deployed","eq":true},"timeout":50},
+    {"record":{"path":"mods.leo.vcs.convoy.exit_distance_m"}},
+    {"record":{"path":"mods.leo.vcs.convoy.moved_m"}},
+    {"check":{"path":"mods.leo.vcs.convoy.subsequent_commands","eq":0}},
+    {"label":"Same soldier resumed ground controls after disembarking","wait":{"path":"mods.leo.vcs.convoy.returned","eq":true},"timeout":45},
+    {"check":{"path":"mods.leo.vcs.convoy.same_soldier","eq":true}},
+    {"check":{"path":"mods.leo.vcs.convoy.errors","eq":0}}
+  ]
+}

@@ -1,0 +1,336 @@
+{
+  "mission": "JumpPeers.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "JumpProbe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "JumpProbe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 236,
+  "steps": [
+    {
+      "label": "Both private players connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / ready = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.ready",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "on": "client",
+      "label": "client / ready = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.ready",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / aboard = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.aboard",
+        "eq": true
+      },
+      "timeout": 20
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.teamId"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.carrier"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / aboard = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.aboard",
+        "eq": true
+      },
+      "timeout": 20
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.teamId"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.carrier"
+      }
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "JumpPeers-01-Seated",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / accepted = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.accepted",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "label": "client / orders = 1",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.orders",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / route = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.route",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "on": "host",
+      "label": "host / descending = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.descending",
+        "eq": true
+      },
+      "timeout": 110
+    },
+    {
+      "on": "client",
+      "label": "client / descending = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.descending",
+        "eq": true
+      },
+      "timeout": 110
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "JumpPeers-02-Chute",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / done = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.done",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "on": "host",
+      "label": "host / jumpMode = 0",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.jumpMode",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / chutes = 10",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.chutes",
+        "eq": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / retained = True",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / alive = 10",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.alive",
+        "eq": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / landed = True",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.landed",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host / errors = 0",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.trace"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.canopyLoss"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / done = True",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.done",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "on": "client",
+      "label": "client / jumpMode = 0",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.jumpMode",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / chutes = 10",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.chutes",
+        "eq": 10
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / retained = True",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / alive = 10",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.alive",
+        "eq": 10
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / landed = True",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.landed",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / errors = 0",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.trace"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.canopyLoss"
+      }
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "JumpPeers-03-Ground",
+        "hide_chat": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 290,
+  "steps": [
+    {"label":"Two players joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"host parked with catalog and airbases available","wait":{"path":"mods.leo.vcs.deploy.ready","eq":true},"timeout":50},
+    {"on":"client","label":"client parked with catalog and airbases available","wait":{"path":"mods.leo.vcs.deploy.ready","eq":true},"timeout":50},
+    {"on":"client","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":10}},
+    {"on":"host","label":"host records refused enemy airbase deployment","wait":{"path":"mods.leo.vcs.deploy.rejected","eq":true},"timeout":12},
+    {"on":"client","label":"client records refused enemy airbase deployment","wait":{"path":"mods.leo.vcs.deploy.rejected","eq":true},"timeout":12},
+    {"sleep":1.3},
+    {"on":"client","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":11}},
+    {"on":"host","label":"host accepted remote formation","wait":{"path":"mods.leo.vcs.deploy.valid","eq":true},"timeout":15},
+    {"on":"client","label":"client accepted remote formation","wait":{"path":"mods.leo.vcs.deploy.valid","eq":true},"timeout":15},
+    {"on":"host","label":"host sees both squads with original team sizes","wait":{"path":"mods.leo.vcs.deploy.live","eq":true},"timeout":22},
+    {"on":"client","label":"client sees both squads with original team sizes","wait":{"path":"mods.leo.vcs.deploy.live","eq":true},"timeout":22},
+    {"on":"host","label":"host native command owners match buyer","wait":{"path":"mods.leo.vcs.deploy.owner","eq":true},"timeout":12},
+    {"on":"client","label":"client native command owners match buyer","wait":{"path":"mods.leo.vcs.deploy.owner","eq":true},"timeout":12},
+    {"on":"host","label":"host sees riding squad in assigned MRAP","wait":{"path":"mods.leo.vcs.deploy.loaded","eq":true},"timeout":12},
+    {"on":"client","label":"client sees riding squad in assigned MRAP","wait":{"path":"mods.leo.vcs.deploy.loaded","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.deploy.authorized","eq":true}},
+    {"on":"client","check":{"path":"mods.leo.vcs.deploy.authorized","eq":true}},
+    {"on":"host","check":{"path":"mods.leo.vcs.deploy.vehicleOwner","eq":true}},
+    {"on":"client","check":{"path":"mods.leo.vcs.deploy.charged","eq":true}},
+    {"on":"host","record":{"path":"mods.leo.vcs.deploy.dp"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.deploy.dp"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.deploy.identity"}},
+    {"on":"client","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":12}},
+    {"on":"client","label":"client took the deployed passenger","wait":{"path":"mods.leo.vcs.deploy.controlled","eq":true},"timeout":12},
+    {"on":"host","label":"host sees the client controlling Alpha","wait":{"path":"mods.leo.vcs.deploy.active","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.deploy.controlled","eq":false}},
+    {"on":"host","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":13}},
+    {"on":"host","label":"host cannot replace passenger","wait":{"path":"mods.leo.vcs.deploy.denied","eq":true},"timeout":12},
+    {"on":"client","check":{"path":"mods.leo.vcs.deploy.controlled","eq":true}},
+    {"on":"client","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":14}},
+    {"on":"host","label":"host sees passenger released and team still riding","wait":{"path":"mods.leo.vcs.deploy.left","eq":true},"timeout":12},
+    {"on":"client","label":"client sees passenger released and team still riding","wait":{"path":"mods.leo.vcs.deploy.left","eq":true},"timeout":12},
+    {"on":"host","config":{"guid":"leo.vcs.deploy","section":"Probe","key":"Step","value":15}},
+    {"on":"host","label":"host cannot claim the released team, other squad or carrier","wait":{"path":"mods.leo.vcs.deploy.reserved","eq":true},"timeout":12},
+    {"on":"host","check":{"path":"mods.leo.vcs.deploy.ownerChanged","eq":false}},
+    {"on":"host","check":{"path":"mods.leo.vcs.deploy.errors","eq":0}},
+    {"on":"client","check":{"path":"mods.leo.vcs.deploy.ownerChanged","eq":false}},
+    {"on":"client","check":{"path":"mods.leo.vcs.deploy.errors","eq":0}}
+  ]
+}

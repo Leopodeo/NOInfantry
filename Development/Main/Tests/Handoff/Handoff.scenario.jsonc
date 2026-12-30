@@ -1,0 +1,24 @@
+{
+  "mission":"../../Training/VCS Field School.mission.json",
+  "mods":"clean",
+  "plugins":["Blueprinter","../../Build/Expansion","Probe"],
+  "timeout":215,
+  "steps":[
+    {"label":"Parked beside six friendlies","wait":{"path":"mods.leo.vcs.handoff.stage","eq":1},"timeout":35},
+    {"config":{"guid":"leo.vcs.handoff","section":"Probe","key":"Step","value":1}},
+    {"label":"Leader occupied with an active squad waypoint","wait":{"path":"mods.leo.vcs.handoff.stage","eq":4},"timeout":12},
+    {"input":{"key":"F9","press":"tap","frames":2}},
+    {"label":"Released AI leader advances toward the unchanged waypoint","wait":{"path":"mods.leo.vcs.handoff.stage","eq":6},"timeout":18},
+    {"label":"Progress along existing order in metres","record":{"path":"mods.leo.vcs.handoff.progress"}},
+    {"config":{"guid":"leo.vcs.handoff","section":"Probe","key":"Step","value":2}},
+    {"label":"Retook the same leader and ordered boarding","wait":{"path":"mods.leo.vcs.handoff.stage","eq":9},"timeout":15},
+    {"input":{"key":"F9","press":"tap","frames":2}},
+    {"label":"F9 during boarding returns cockpit with no assignment","wait":{"path":"mods.leo.vcs.handoff.stage","eq":10},"timeout":6},
+    {"label":"AI finishes boarding all six with no player controller","wait":{"path":"mods.leo.vcs.handoff.stage","eq":11},"timeout":60},
+    {"config":{"guid":"leo.vcs.handoff","section":"Probe","key":"Step","value":3}},
+    {"label":"Existing NOInfantry manifest accepts cockpit unload","wait":{"path":"mods.leo.vcs.handoff.stage","eq":12},"timeout":10},
+    {"label":"All six on foot with hitboxes restored and manifest empty","wait":{"path":"mods.leo.vcs.handoff.stage","eq":13},"timeout":65},
+    {"label":"Same squad identity, owner, leader and strength","check":{"path":"mods.leo.vcs.handoff.changed","eq":false}},
+    {"label":"Probe reported no errors","check":{"path":"mods.leo.vcs.handoff.errors","eq":0}}
+  ]
+}

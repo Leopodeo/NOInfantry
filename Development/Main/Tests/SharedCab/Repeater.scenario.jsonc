@@ -1,0 +1,82 @@
+{
+  "mission": "SharedCab.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 270,
+  "steps": [
+    {"label":"Both private peers joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"host parked at the shared MBT","wait":{"path":"mods.leo.vcs.sharedcab.ready","eq":true},"timeout":85},
+    {"on":"client","label":"client parked at the shared MBT","wait":{"path":"mods.leo.vcs.sharedcab.ready","eq":true},"timeout":85},
+    {"on":"host","label":"Commander peer has a graphics device","check":{"path":"mods.leo.vcs.sharedcab.rendered","eq":true}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Commander sees local cannon and ammunition","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":1},"timeout":18},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"LocalCannon","hide_chat":true}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":8}},
+    {"on":"host","label":"Commander fixed mark confirmed without firing","wait":{"path":"mods.leo.vcs.sharedcab.marked","eq":true},"timeout":18},
+    {"on":"client","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":2}},
+    {"on":"client","label":"Gunner owns main cannon and has supply","wait":{"path":"mods.leo.vcs.sharedcab.gunnerSlot","eq":1},"timeout":18},
+    {"on":"host","label":"Gunner controls cannon and commander sees GUNNER in place of supply","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":2},"timeout":18},
+    {"on":"host","label":"Dedicated gunner preempted the commander's designation and rejected a store change","check":{"path":"mods.leo.vcs.sharedcab.blocked","eq":true}},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"SharedCannon","hide_chat":true}},
+    {"on":"client","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":3}},
+    {"on":"client","label":"Gunner moves to second store and receives its supply","wait":{"path":"mods.leo.vcs.sharedcab.gunnerSlot","eq":2},"timeout":18},
+    {"on":"host","label":"Commander sees second slot and missile with private supply hidden","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":3},"timeout":18},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"SharedMissile","hide_chat":true}},
+    {"on":"client","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":4}},
+    {"on":"client","label":"Gunner moves to third store and receives its supply","wait":{"path":"mods.leo.vcs.sharedcab.gunnerSlot","eq":3},"timeout":18},
+    {"on":"host","label":"Commander sees third slot and coaxial gun with private supply hidden","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":4},"timeout":18},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"SharedCoax","hide_chat":true}},
+    {"on":"client","label":"Gunner still owns dedicated seat","check":{"path":"mods.leo.vcs.sharedcab.seat","eq":"Gunner"}},
+    {"on":"host","label":"Commander retained seat during both changes","check":{"path":"mods.leo.vcs.sharedcab.seat","eq":"Commander"}},
+    {"on":"client","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":5}},
+    {"on":"client","label":"Gunner back in parked aircraft","wait":{"path":"mods.leo.vcs.sharedcab.released","eq":true},"timeout":18},
+    {"on":"host","label":"Original commander seat and local cannon supply restored","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":5},"timeout":18},
+    {"on":"host","label":"Manual handback holds the bore without the previous lock","check":{"path":"mods.leo.vcs.sharedcab.returned","eq":true}},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"CannonReturned","hide_chat":true}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":6}},
+    {"on":"host","label":"Commander can select the missile and read its own confirmed supply","wait":{"path":"mods.leo.vcs.sharedcab.progress","eq":6},"timeout":18},
+    {"on":"host","label":"Live upper monitor","record":{"path":"mods.leo.vcs.sharedcab.status"}},
+    {"on":"host","screenshot":{"name":"LocalMissile","hide_chat":true}},
+    {"on":"host","label":"Pending supply placeholder observed","record":{"path":"mods.leo.vcs.sharedcab.waitingSeen"}},
+    {"on":"host","config":{"guid":"leo.vcs.sharedcab","section":"Probe","key":"Step","value":7}},
+    {"on":"host","label":"Commander back in parked aircraft and monitor closed","wait":{"path":"mods.leo.vcs.sharedcab.released","eq":true},"timeout":18},
+    {"label":"Peers remain connected after handback","require":{"path":"net.players","eq":2},"for":2},
+    {"on":"host","label":"host pilot and native hull ownership unchanged","check":{"path":"mods.leo.vcs.sharedcab.unchanged","eq":true}},
+    {"on":"host","label":"host aircraft parked","check":{"path":"mods.leo.vcs.sharedcab.parked","eq":true}},
+    {"on":"host","label":"host no probe errors","check":{"path":"mods.leo.vcs.sharedcab.errors","eq":0}},
+    {"on":"host","label":"host no engine faults","check":{"path":"mods.leo.vcs.sharedcab.faults","eq":0}},
+    {"on":"client","label":"client pilot and native hull ownership unchanged","check":{"path":"mods.leo.vcs.sharedcab.unchanged","eq":true}},
+    {"on":"client","label":"client aircraft parked","check":{"path":"mods.leo.vcs.sharedcab.parked","eq":true}},
+    {"on":"client","label":"client no probe errors","check":{"path":"mods.leo.vcs.sharedcab.errors","eq":0}},
+    {"on":"client","label":"client no engine faults","check":{"path":"mods.leo.vcs.sharedcab.faults","eq":0}},
+    {"label":"No network disconnects","check":{"path":"net.error_kicks","eq":0}}
+  ]
+}

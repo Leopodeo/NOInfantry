@@ -1,0 +1,349 @@
+{
+  "mission": "RifleCarry.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 249,
+  "steps": [
+    {
+      "label": "Native hangar and formation choices available",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "label": "Both rifle variants and four existing emplacement choices valid",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.slots",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Server purchased both elements with separate native squads",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.field",
+        "eq": true
+      },
+      "timeout": 24
+    },
+    {
+      "label": "Correct deployment point debit",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.paid",
+        "eq": true
+      }
+    },
+    {
+      "label": "Player joins portable gunner on board AFV6",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.seated",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "label": "No tripod in the vehicle",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.active",
+        "eq": false
+      }
+    },
+    {
+      "label": "Packed arms hidden in seat",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.packed",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "RifleCarrySeat",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Direct door ready",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.exit",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "input": {
+        "key": "E",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Same gunner on foot",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.unloaded",
+        "eq": true
+      },
+      "timeout": 28
+    },
+    {
+      "sleep": 0.65
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "down"
+      }
+    },
+    {
+      "label": "Walking with packed VR-96 instead of HMG",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.walked",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "screenshot": {
+        "name": "RifleCarryWalk",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "W",
+        "press": "up"
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Tripod takes over",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.active",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Packed model hidden when deployed",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.packed",
+        "eq": false
+      }
+    },
+    {
+      "label": "No ammo change",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.stock",
+        "eq": 8
+      },
+      "timeout": 14
+    },
+    {
+      "label": "No second tube on operator in position",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.observer",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "RifleCarryStation",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Same vehicle still in range",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.near",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "sleep": 0.6
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "label": "Complete native walk-in boarding",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.returned",
+        "eq": true
+      },
+      "timeout": 78
+    },
+    {
+      "sleep": 0.85
+    },
+    {
+      "label": "Continuous possession",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.lost",
+        "eq": false
+      }
+    },
+    {
+      "label": "No gun through cabin",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.active",
+        "eq": false
+      }
+    },
+    {
+      "label": "Carried arms remain hidden",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.packed",
+        "eq": false
+      }
+    },
+    {
+      "label": "No folded tube through rear hatch",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.observer",
+        "eq": false
+      }
+    },
+    {
+      "screenshot": {
+        "name": "RifleCarryReboard",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "label": "Release player in cabin",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.free",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Directly occupy spawned gunner seat",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.gunner",
+        "eq": true
+      },
+      "timeout": 21
+    },
+    {
+      "label": "Both crew in place",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.crew",
+        "eq": 2
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Full static VR-96 inventory",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.stock",
+        "eq": 16
+      },
+      "timeout": 14
+    },
+    {
+      "screenshot": {
+        "name": "RifleCarryField",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.riflecarry",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Release emplacement back to crew",
+      "wait": {
+        "path": "mods.leo.vcs.riflecarry.free",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Probe clean",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Parked Ibis still available",
+      "check": {
+        "path": "mods.leo.vcs.riflecarry.parked",
+        "eq": true
+      }
+    }
+  ]
+}

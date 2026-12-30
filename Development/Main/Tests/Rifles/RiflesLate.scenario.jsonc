@@ -1,0 +1,80 @@
+{
+  "mission": "RiflesLate.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 245,
+  "steps": [
+    {"label":"Two independent players","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"Host established a VR-96 and a field gun","wait":{"path":"mods.leo.vcs.rifles.ready","eq":true},"timeout":22},
+    {"on":"host","label":"Portable VR-96 held with a partially open vent","wait":{"path":"mods.leo.vcs.rifles.heldStroke","eq":true},"timeout":22},
+    {"on":"host","label":"Mission prepares a live late join","check":{"path":"mods.leo.vcs.rifles.late","eq":true}},
+    {"on":"host","label":"No second player or infantry peer existed at field spawn","check":{"path":"mods.leo.vcs.rifles.earlyMount","eq":true}},
+    {"on":"host","label":"First shot and partial reload before joining peer","check":{"path":"mods.leo.vcs.rifles.earlyStroke","eq":true}},
+    {"on":"host","label":"Spent stock before handover","check":{"path":"mods.leo.vcs.rifles.ammo","eq":7}},
+    {"on":"host","label":"One native HEAT round spent","check":{"path":"mods.leo.vcs.rifles.rounds","eq":1}},
+    {"on":"host","record":{"path":"mods.leo.vcs.rifles.newId"}},
+    {"on":"host","record":{"path":"mods.leo.vcs.rifles.lease"}},
+    {"on":"client","label":"Late client found original squad and uncrewed gun","wait":{"path":"mods.leo.vcs.rifles.ready","eq":true},"timeout":22},
+    {"on":"client","label":"Both peers running late-join variant","check":{"path":"mods.leo.vcs.rifles.late","eq":true}},
+    {"on":"client","label":"Additional field gun present on late client","wait":{"path":"mods.leo.vcs.rifles.field","eq":true},"timeout":22},
+    {"on":"client","label":"Late observer received open breech and exact stroke","wait":{"path":"mods.leo.vcs.rifles.heldStroke","eq":true},"timeout":22},
+    {"on":"client","label":"Late client has no inherited lease","check":{"path":"mods.leo.vcs.rifles.free","eq":true}},
+    {"on":"client","label":"Late observer sees the original shot count","check":{"path":"mods.leo.vcs.rifles.remoteShots","eq":1}},
+    {"on":"client","record":{"path":"mods.leo.vcs.rifles.newId"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.rifles.lease"}},
+    {"on":"client","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":41}},
+    {"on":"client","label":"Conflicting client takeover refused by owner check","wait":{"path":"mods.leo.vcs.rifles.refused","eq":true},"timeout":22},
+    {"on":"host","label":"Original gunner still at controls and in service","check":{"path":"mods.leo.vcs.rifles.heldStroke","eq":true}},
+    {"on":"host","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":42}},
+    {"on":"client","label":"Every stroke advances on peer replica","wait":{"path":"mods.leo.vcs.rifles.partial","eq":15},"timeout":22},
+    {"on":"client","label":"Late client sees all four stages including closure","wait":{"path":"mods.leo.vcs.rifles.mask","eq":15},"timeout":22},
+    {"on":"host","label":"Host weapon serviced normally","wait":{"path":"mods.leo.vcs.rifles.loaded","eq":true},"timeout":22},
+    {"on":"host","label":"Service did not restore spent stock","check":{"path":"mods.leo.vcs.rifles.ammo","eq":7}},
+    {"on":"host","label":"No replayed round","check":{"path":"mods.leo.vcs.rifles.rounds","eq":1}},
+    {"on":"host","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":5}},
+    {"on":"host","label":"Host leaves its lease","wait":{"path":"mods.leo.vcs.rifles.free","eq":true},"timeout":22},
+    {"on":"client","label":"Old pose expired on client","wait":{"path":"mods.leo.vcs.rifles.teamDriver","eq":false},"timeout":22},
+    {"on":"client","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":1}},
+    {"on":"client","label":"New client lease granted and ready","wait":{"path":"mods.leo.vcs.rifles.loaded","eq":true},"timeout":22},
+    {"on":"client","label":"New operator receives spent ammunition state","check":{"path":"mods.leo.vcs.rifles.ammo","eq":7}},
+    {"on":"client","label":"New operator has a fresh trigger count","check":{"path":"mods.leo.vcs.rifles.shots","eq":0}},
+    {"on":"client","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":2}},
+    {"on":"client","label":"New client fires once","wait":{"path":"mods.leo.vcs.rifles.shots","eq":1},"timeout":22},
+    {"on":"host","label":"Exactly two host emissions across both operators","wait":{"path":"mods.leo.vcs.rifles.rounds","eq":2},"timeout":22},
+    {"on":"client","label":"Native ammunition debited exactly once after handover","wait":{"path":"mods.leo.vcs.rifles.ammo","eq":6},"timeout":22},
+    {"on":"client","label":"Client sees service interlock on new shot","wait":{"path":"mods.leo.vcs.rifles.open","eq":true},"timeout":22},
+    {"on":"host","label":"Both live rounds detonated","wait":{"path":"mods.leo.vcs.rifles.hits","eq":2},"timeout":22},
+    {"on":"client","config":{"guid":"leo.vcs.rifles","section":"Probe","key":"Step","value":5}},
+    {"on":"client","label":"Late client releases control","wait":{"path":"mods.leo.vcs.rifles.free","eq":true},"timeout":22},
+    {"on":"host","label":"Host receives release","wait":{"path":"mods.leo.vcs.rifles.teamDriver","eq":false},"timeout":22},
+    {"on":"host","label":"Uncrewed field piece remains inactive","check":{"path":"mods.leo.vcs.rifles.spareFieldIdle","eq":true}},
+    {"on":"client","label":"No unexpected assignment to field gun on client","check":{"path":"mods.leo.vcs.rifles.spareFieldIdle","eq":true}},
+    {"on":"host","label":"No failures on host","check":{"path":"mods.leo.vcs.rifles.errors","eq":0}},
+    {"on":"host","label":"Parked helicopter unchanged on host","check":{"path":"mods.leo.vcs.rifles.parked","eq":true}},
+    {"on":"client","label":"No failures on client","check":{"path":"mods.leo.vcs.rifles.errors","eq":0}},
+    {"on":"client","label":"Parked helicopter unchanged on client","check":{"path":"mods.leo.vcs.rifles.parked","eq":true}}
+  ]
+}

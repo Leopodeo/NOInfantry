@@ -1,0 +1,232 @@
+{
+  "mission": "HeavyLift.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Transport/Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 320,
+  "steps": [
+    {
+      "label": "Authored six-person team and parked local aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.transport.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transport",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "Player leases the squad leader",
+      "wait": {
+        "path": "mods.leo.vcs.transport.claimed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transport",
+        "section": "Probe",
+        "key": "Step",
+        "value": 116
+      }
+    },
+    {
+      "label": "Spawned aircraft has reported its native controls and seats",
+      "wait": { "path": "mods.leo.vcs.transport.sampled", "eq": true },
+      "timeout": 8
+    },
+    {
+      "record": { "path": "mods.leo.vcs.transport.airframe" }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.relief"
+      }
+    },
+    {
+      "label": "Spawned empty AI Tarantula is registered and eligible for pickup",
+      "wait": {
+        "path": "mods.leo.vcs.transport.reliefReady",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transport",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "Host-supplied transport catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.transport.menu",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.groundChoice"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.airChoice"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.groundSale"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.airSale"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.count"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "01-Transport-selector",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Eligible nearby air transport",
+      "check": {
+        "path": "mods.leo.vcs.transport.airChoice",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.transport",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "label": "Real AI assignment accepted",
+      "wait": {
+        "path": "mods.leo.vcs.transport.transit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 1.1
+    },
+    {
+      "screenshot": {
+        "name": "02-Transport-tracking",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.origin"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.type"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.capacity"
+      }
+    },
+    {
+      "label": "Vehicle reaches pickup and boards the original squad",
+      "wait": {
+        "path": "mods.leo.vcs.transport.onStop",
+        "eq": true
+      },
+      "timeout": 150
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.arrival"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.seconds"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.offset"
+      }
+    },
+    {
+      "check": {
+        "eq": true,
+        "path": "mods.leo.vcs.transport.straight"
+      },
+      "label": "VL-49 stays within 30 m of the direct track"
+    },
+    {
+      "label": "Tarantula descends before 280 m and touches down within 11 seconds of entering the last 10 m",
+      "check": {
+        "path": "mods.leo.vcs.transport.coordinated",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.travel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.closest"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.transport.id"
+      }
+    },
+    {
+      "label": "Six survivors, no duplicate, one driver at most",
+      "check": {
+        "path": "mods.leo.vcs.transport.valid",
+        "eq": true
+      }
+    },
+    {
+      "label": "One passenger squad, no additional team created for this carrier",
+      "check": {
+        "path": "mods.leo.vcs.transport.peak",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.transport.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "mission": "../../Training/VCS Inbound.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 475,
+  "steps": [
+    {"label": "Airborne Ibis selected, original manifest and LZ intact","wait": {"path": "mods.leo.vcs.inbound.opened","eq": true},"timeout": 40},
+    {"screenshot": {"name": "Manifest","hide_chat": true}},
+    {"input": {"key": "F8","press": "tap","frames": 2}},
+    {"label": "Same six passengers seated in the Ibis cabin","wait": {"path": "mods.leo.vcs.inbound.joined","eq": true},"timeout": 55},
+    {"screenshot": {"name": "Boarded","hide_chat": true}},
+    {"label": "The original pilot plan continues without issuing an order","wait": {"path": "mods.leo.vcs.inbound.passive","eq": true},"timeout": 10},
+    {"sleep": 4.0},
+    {"label": "First-person seat controls available","wait": {"path": "mods.leo.vcs.inbound.buttons","eq": true},"timeout": 10},
+    {"screenshot": {"name": "CabinActions","hide_chat": true}},
+    {"input": {"key": "E","press": "tap","frames": 2}},
+    {"label": "Crew acknowledged the stop","wait": {"path": "mods.leo.vcs.inbound.direct","eq": true},"timeout": 8},
+    {"record": {"path": "mods.leo.vcs.inbound.doorState"}},
+    {"screenshot": {"name": "Preparing","hide_chat": true}},
+    {"input": {"key": "E","press": "tap","frames": 2}},
+    {"sleep": 0.7},
+    {"label": "Early key did not dismount the squad","check": {"path": "mods.leo.vcs.inbound.mode","eq": "Carried"}},
+    {"input": {"key": "Backspace","press": "tap","frames": 2}},
+    {"label": "Original flight restored","wait": {"path": "mods.leo.vcs.inbound.current","eq": false},"timeout": 8},
+    {"label": "Destination retained","wait": {"path": "mods.leo.vcs.inbound.lz","eq": -19100},"timeout": 10},
+    {"screenshot": {"name": "Resumed","hide_chat": true}},
+    {"label": "Normal deployment follows cancellation","wait": {"path": "mods.leo.vcs.inbound.delivered","eq": true},"timeout": 265},
+    {"label": "Original squad fully disembarks","wait": {"path": "mods.leo.vcs.inbound.stage","eq": 6},"timeout": 66},
+    {"label": "Rifle control restored automatically","wait": {"path": "mods.leo.vcs.inbound.foot","eq": true},"timeout": 10},
+    {"screenshot": {"name": "OnFoot","hide_chat": true}},
+    {"label": "Unchanged squad, leader, owner and pilot identity","check": {"path": "mods.leo.vcs.inbound.same","eq": true}},
+    {"label": "No reserve passengers left","check": {"path": "mods.leo.vcs.inbound.seats","eq": 0}},
+    {"input": {"key": "F9","press": "tap","frames": 2}},
+    {"label": "Return to cockpit with no input or view overrides","wait": {"path": "mods.leo.vcs.inbound.return","eq": true},"timeout": 10},
+    {"label": "Original AI leader advances toward new squad waypoint","wait": {"path": "mods.leo.vcs.inbound.ai","eq": true},"timeout": 35},
+    {"label": "AI leader progress in metres","record": {"path": "mods.leo.vcs.inbound.progress"}},
+    {"label": "No probe exceptions","check": {"path": "mods.leo.vcs.inbound.errors","eq": 0}}
+  ]
+}

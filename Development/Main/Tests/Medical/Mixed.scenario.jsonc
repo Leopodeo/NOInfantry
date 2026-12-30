@@ -1,0 +1,471 @@
+{
+  "mission": "../Tactical/EvacSupply.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "MixedProbe"
+  ],
+  "timeout": 600,
+  "steps": [
+    {
+      "label": "Possess the field team and record every healthy soldier, weapon, grenade and supply station",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.equipproof",
+        "section": "Probe",
+        "key": "Pictures",
+        "value": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.evacproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Reject duplicate dispatch while retaining the same assigned aircraft and pickup",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.blocked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.orders",
+        "eq": 2
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.awards",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.heals",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "label": "Only one seriously injured supplier leaves the original field team",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.boarded",
+        "eq": true
+      },
+      "timeout": 175
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.boards",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.stock",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.conserved",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "label": "Actual onboard manifest starts its return leg",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.returning",
+        "eq": true
+      },
+      "timeout": 115
+    },
+    {
+      "label": "A healthy private squad shares the medical carrier",
+      "wait": {
+        "path": "mods.leo.vcs.mixedproof.mixed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.handoffs",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.awards",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.heals",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Native AI reaches the receiving airbase and unloads the patient",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.landed",
+        "eq": true
+      },
+      "timeout": 222
+    },
+    {
+      "label": "Ignore duplicate board, duplicate delivery and stale copied reservation",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.replayed",
+        "eq": true
+      },
+      "timeout": 28
+    },
+    {
+      "label": "No second reward, no duplicate care and no change to any healthy teammate after 2.5 seconds",
+      "wait": {
+        "path": "mods.leo.vcs.evacproof.confirmed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.boards",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.handoffs",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.heals",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.awards",
+        "eq": 1
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.evacproof.credited"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.early",
+        "eq": false
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.foreign",
+        "eq": false
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.stock",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.conserved",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "label": "The AI medical manifest was protected during boarding, carriage and deployment",
+      "check": {
+        "path": "mods.leo.vcs.evacproof.protectedStages",
+        "eq": 7
+      }
+    },
+    {
+      "label": "An attempted takeover left the requesting infantry player on the original team",
+      "check": {
+        "path": "mods.leo.vcs.evacproof.claimDenied",
+        "eq": true
+      }
+    },
+    {
+      "label": "The recovered patient was available to command on the ground",
+      "check": {
+        "path": "mods.leo.vcs.evacproof.claimReopened",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.evacproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Patient deploys while the same-type control squad keeps its original seats through AI release retries",
+      "wait": {
+        "path": "mods.leo.vcs.mixedproof.finished",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.mixedproof.releasing",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.mixedproof.ground",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.mixedproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.mixedproof.others"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.mixedproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.first"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.reason"
+      }
+    },
+    {
+      "label": "The equipment observer ran without exceptions",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Sample the wounded supplier, boarding, actual Ibis flight, native unloading and recovery",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.stages",
+        "eq": 31
+      }
+    },
+    {
+      "label": "Keep all five unused lift slots and the original evacuated field slot empty throughout the transfer",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.emptyStages",
+        "eq": 30
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.emptySlots",
+        "eq": 5
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.flightFrames",
+        "gt": 1
+      }
+    },
+    {
+      "label": "An empty infantry slot must never draw any mesh or equipment",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.emptyDraws",
+        "eq": 0
+      }
+    },
+    {
+      "label": "The stock pack disappears when the live spine attachment takes over",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.duplicates",
+        "eq": 0
+      }
+    },
+    {
+      "label": "The same patient has an active native body through each phase",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.actorStages",
+        "eq": 31
+      }
+    },
+    {
+      "label": "A visible pack follows that body with its stock fallback hidden in every phase",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.packStages",
+        "eq": 31
+      }
+    },
+    {
+      "label": "Measure posed uniform vertices against the moving skeleton",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.baked",
+        "eq": 31
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.stockPacks",
+        "gt": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.fitted",
+        "gt": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.bodies",
+        "gt": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.rifles",
+        "gt": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.retainers",
+        "gt": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.launchers",
+        "gt": 0
+      }
+    },
+    {
+      "label": "All six healthy passengers sharing the cabin still show individually fitted packs",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.mixed",
+        "eq": 6
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxPack"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxStockShoulder"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxRetainer"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.carriedTubes"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.aimedTubes"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.pendingTubes"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.hiddenTubes"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxTubeShoulder"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxTube"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.maxTrim"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.equipproof.dragSamples"
+      }
+    },
+    {
+      "label": "Inspect pack and launcher mount positions, rifle stock, and fitted uniform geometry against the body",
+      "check": {
+        "path": "mods.leo.vcs.equipproof.floating",
+        "eq": 0
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.equipproof.clear",
+        "eq": true
+      }
+    }
+  ]
+}

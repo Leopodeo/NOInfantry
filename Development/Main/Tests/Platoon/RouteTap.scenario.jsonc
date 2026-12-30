@@ -1,0 +1,814 @@
+{
+  "mission": "../Tube/Tube.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "config": {
+    "leo.vcs.infantry": {
+      "General": {
+        "BattleSpaceEnabled": true
+      }
+    },
+    "leo.vcs.platoonprobe": {
+      "Probe": {
+        "Keyboard": true
+      }
+    }
+  },
+  "timeout": 275,
+  "steps": [
+    {
+      "label": "Host has a parked pilot and a friendly airbase",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "sleep": 5
+    },
+    {
+      "label": "Purchase from a fully parked aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.parked",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Host approved the four purchased tanks",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.granted",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Buyer holds the lead commander seat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.available",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Buyer sees the automatic escort",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Host assigned all three AI drivers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 15
+    },
+    {
+      "label": "All three native destinations match the buyer's orders",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.confirmed",
+        "eq": 3
+      },
+      "timeout": 22
+    },
+    {
+      "label": "Buyer sees MOVE or SET for all three followers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.reported",
+        "eq": 3
+      },
+      "timeout": 20
+    },
+    {
+      "label": "All three orders persisted through a retry and heartbeat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.sustained",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "label": "An AI follower moved at least three metres",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.travel",
+        "gt": 3
+      },
+      "timeout": 30
+    },
+    {
+      "label": "The only buyer action was deployment",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.step",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No manual formation request preceded the escort",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.serial",
+        "eq": 0
+      }
+    },
+    {
+      "label": "All followers remain assigned",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      }
+    },
+    {
+      "label": "The buyer still controls the lead vehicle",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.lead",
+        "eq": true
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "00-Crew",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "01-Orders"
+      }
+    },
+    {
+      "input": {
+        "pointer": "128,762"
+      }
+    },
+    {
+      "sleep": 0.4
+    },
+    {
+      "screenshot": {
+        "name": "01-Q-commands",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Q opens a crew menu",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.commandOpen",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "148,792"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "02-Field-platoon",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "The platoon tab is clickable",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.sheet",
+        "eq": "Platoon"
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "135,697"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "03-Platoon-bravo",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Select Bravo in a single click",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.category",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "135,601"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Select formation",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.category",
+        "eq": 5
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "358,578"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Choose second formation without closing",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.shape",
+        "eq": 1
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "04-Formation",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "pointer": "121,569"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "358,546"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Apply 42 m separation to the live group",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.spacing",
+        "eq": 42
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "05-Spacing",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Display and keys",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.sheet",
+        "eq": "Display"
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "06-Options",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Minimal layout via keyboard",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.visual",
+        "eq": 1
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "07-Minimal-platoon",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Section layout via keyboard",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.visual",
+        "eq": 2
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "08-Section-platoon",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Back to Field",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.visual",
+        "eq": 0
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Tab",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "DownArrow",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "key": "Return",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Platoon move opens the map",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.marking",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "screenshot": {
+        "name": "09-Pick",
+        "hide_chat": true
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Q cancels placement",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.marking",
+        "eq": false
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Commands close without taking any seat",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.lead",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Followers still assigned after changing spacing and cancelling",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 3
+      },
+      "timeout": 5
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "label": "Q opens a crew menu",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.commandOpen",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "124,762"
+      }
+    },
+    {
+      "sleep": 0.21
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "input": {
+        "pointer": "335,763"
+      }
+    },
+    {
+      "sleep": 0.22
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "label": "Click driver destination opens the tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.marking",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "pointer": "773,349"
+      }
+    },
+    {
+      "sleep": 0.22
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.platoonprobe.notice"
+      }
+    },
+    {
+      "label": "Selection returns to the cabin",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.marking",
+        "eq": false
+      },
+      "timeout": 12
+    },
+    {
+      "label": "Native driver has a buyer-issued waypoint without an automatic drive dialog",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.routed",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Column lead rolling to the selected point",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.leadMotion",
+        "gt": 24
+      },
+      "timeout": 45
+    },
+    {
+      "label": "Player still commands the lead vehicle",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.lead",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "All three followers received new marks without an additional order",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.newOrders",
+        "gt": 2
+      },
+      "timeout": 22
+    },
+    {
+      "label": "Slowest wing moved fifteen metres",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.wingTravel",
+        "gt": 15
+      },
+      "timeout": 50
+    },
+    {
+      "label": "Tanks are following the moving lead in column",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.following",
+        "gt": 6
+      },
+      "timeout": 22
+    },
+    {
+      "input": {
+        "key": "Q",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "label": "Q opens a crew menu",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.commandOpen",
+        "eq": true
+      },
+      "timeout": 5
+    },
+    {
+      "input": {
+        "pointer": "132,605"
+      }
+    },
+    {
+      "sleep": 0.22
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "sleep": 0.3
+    },
+    {
+      "label": "Return to AI is accessible without a function key",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.active",
+        "eq": false
+      },
+      "timeout": 12
+    },
+    {
+      "input": {
+        "pointer": "468,427"
+      }
+    },
+    {
+      "input": {
+        "pointer": "off"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.platoonprobe",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "label": "Releasing control returns the buyer to the parked aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.left",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "label": "The local escort link ended",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.linked",
+        "eq": false
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Host released all three followers",
+      "wait": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "timeout": 15
+    },
+    {
+      "label": "Released followers stay independent",
+      "require": {
+        "path": "mods.leo.vcs.platoonprobe.assignments",
+        "eq": 0
+      },
+      "for": 2
+    },
+    {
+      "label": "No host observer failures",
+      "check": {
+        "path": "mods.leo.vcs.platoonprobe.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,485 @@
+{
+  "mission": "Charges.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 330,
+  "steps": [
+    {
+      "label": "Parked with five friendly squads and APC",
+      "wait": {
+        "path": "mods.leo.vcs.charges.ready",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      }
+    },
+    {
+      "label": "Local demolition specialist",
+      "wait": {
+        "path": "mods.leo.vcs.charges.demo",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.75
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Physical approach to pillbox",
+      "wait": {
+        "path": "mods.leo.vcs.charges.wallReady",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "label": "HUD finds valid building contact",
+      "wait": {
+        "path": "mods.leo.vcs.charges.equipped",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Building tagged",
+      "wait": {
+        "path": "mods.leo.vcs.charges.surface",
+        "eq": "BUILDING"
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Remote mode",
+      "wait": {
+        "path": "mods.leo.vcs.charges.timed",
+        "eq": false
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallRange"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallBefore"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.82
+    },
+    {
+      "screenshot": {
+        "name": "RemotePlacement",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Case visibly attached to native building",
+      "wait": {
+        "path": "mods.leo.vcs.charges.wallAttachment",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "label": "Exactly one owned charge",
+      "check": {
+        "path": "mods.leo.vcs.charges.mine",
+        "eq": 1
+      }
+    },
+    {
+      "label": "No automatic fuse",
+      "check": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 0
+      }
+    },
+    {
+      "sleep": 1
+    },
+    {
+      "screenshot": {
+        "name": "RemoteCase",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 31
+      }
+    },
+    {
+      "label": "Radio from safe position",
+      "wait": {
+        "path": "mods.leo.vcs.charges.radio",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Remote action ready",
+      "wait": {
+        "path": "mods.leo.vcs.charges.validTrigger",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "input": {
+        "key": "R",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Native remote demolition",
+      "wait": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 1
+      },
+      "timeout": 24
+    },
+    {
+      "label": "Building damaged by native blast",
+      "wait": {
+        "path": "mods.leo.vcs.charges.wallHit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallNow"
+      }
+    },
+    {
+      "label": "No remote case left",
+      "check": {
+        "path": "mods.leo.vcs.charges.mine",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Only one missile per placement",
+      "check": {
+        "path": "mods.leo.vcs.charges.rounds",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Only one detonation per placement",
+      "check": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Probe clean",
+      "check": {
+        "path": "mods.leo.vcs.charges.errors",
+        "eq": 0
+      }
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 32
+      }
+    },
+    {
+      "label": "Local demolition specialist",
+      "wait": {
+        "path": "mods.leo.vcs.charges.demo",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.75
+    },
+    {
+      "input": {
+        "key": "2",
+        "press": "tap",
+        "frames": 2
+      }
+    },
+    {
+      "label": "Physical approach to pillbox",
+      "wait": {
+        "path": "mods.leo.vcs.charges.wallReady",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.45
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "down"
+      }
+    },
+    {
+      "label": "HUD finds valid building contact",
+      "wait": {
+        "path": "mods.leo.vcs.charges.equipped",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Building tagged",
+      "wait": {
+        "path": "mods.leo.vcs.charges.surface",
+        "eq": "BUILDING"
+      },
+      "timeout": 14
+    },
+    {
+      "label": "Legacy timed mode",
+      "wait": {
+        "path": "mods.leo.vcs.charges.timed",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallRange"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallBefore"
+      }
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 0.82
+    },
+    {
+      "screenshot": {
+        "name": "TimedPlacement",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "Existing timed projectile created",
+      "wait": {
+        "path": "mods.leo.vcs.charges.legacy",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "input": {
+        "button": "left",
+        "press": "up"
+      }
+    },
+    {
+      "input": {
+        "key": "LeftShift",
+        "press": "up"
+      }
+    },
+    {
+      "label": "No new remote charge",
+      "check": {
+        "path": "mods.leo.vcs.charges.mine",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Still on legacy delay",
+      "check": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 1
+      }
+    },
+    {
+      "sleep": 1
+    },
+    {
+      "screenshot": {
+        "name": "TimedCase",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 33
+      }
+    },
+    {
+      "label": "Radio from safe position",
+      "wait": {
+        "path": "mods.leo.vcs.charges.radio",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.expectedDelay"
+      }
+    },
+    {
+      "label": "Original wall charge detonates after native withdrawal delay",
+      "wait": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 2
+      },
+      "timeout": 230
+    },
+    {
+      "label": "Building damaged by native blast",
+      "wait": {
+        "path": "mods.leo.vcs.charges.timedHit",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.wallNow"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.charges.legacyDelay"
+      }
+    },
+    {
+      "label": "No remote case left",
+      "check": {
+        "path": "mods.leo.vcs.charges.mine",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Only one missile per placement",
+      "check": {
+        "path": "mods.leo.vcs.charges.rounds",
+        "eq": 2
+      }
+    },
+    {
+      "label": "Only one detonation per placement",
+      "check": {
+        "path": "mods.leo.vcs.charges.impacts",
+        "eq": 2
+      }
+    },
+    {
+      "label": "Probe clean",
+      "check": {
+        "path": "mods.leo.vcs.charges.errors",
+        "eq": 0
+      }
+    },
+    {
+      "sleep": 0.8
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.charges",
+        "section": "Probe",
+        "key": "Step",
+        "value": 25
+      }
+    },
+    {
+      "label": "Release control",
+      "wait": {
+        "path": "mods.leo.vcs.charges.free",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "sleep": 0.7
+    },
+    {
+      "label": "Parked aircraft still present",
+      "check": {
+        "path": "mods.leo.vcs.charges.parked",
+        "eq": true
+      }
+    },
+    {
+      "label": "No game errors",
+      "check": {
+        "path": "mods.leo.vcs.charges.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

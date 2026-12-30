@@ -1,0 +1,60 @@
+{
+  "mission": "AirStop.mission.json",
+  "peers": {
+    "host": {"role": "host","mods": "clean","plugins": ["Blueprinter","../../Build/Expansion","Probe"
+      ]},
+    "client": {"role": "client","mods": "clean","headless": true,"plugins": ["Blueprinter","../../Build/Expansion","Probe"
+      ]}
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 510,
+  "steps": [
+    {"label": "Two players joined","require": {"path": "net.players","eq": 2}},
+    {"on": "host","label": "host parked with AI helicopter in flight","wait": {"path": "mods.leo.vcs.airpeers.ready","eq": true},"timeout": 50},
+    {"on": "client","label": "client parked with AI helicopter in flight","wait": {"path": "mods.leo.vcs.airpeers.ready","eq": true},"timeout": 50},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 1}},
+    {"on": "host","label": "host six seats and one team after remote cargo activation","wait": {"path": "mods.leo.vcs.airpeers.match","eq": true},"timeout": 19},
+    {"on": "client","label": "client six seats and one team after remote cargo activation","wait": {"path": "mods.leo.vcs.airpeers.match","eq": true},"timeout": 19},
+    {"on": "host","label": "host inherited AI landing zone synchronized","wait": {"path": "mods.leo.vcs.airpeers.tracked","eq": true},"timeout": 12},
+    {"on": "client","label": "client inherited AI landing zone synchronized","wait": {"path": "mods.leo.vcs.airpeers.tracked","eq": true},"timeout": 12},
+    {"on": "host","label": "Host ID","record": {"path": "mods.leo.vcs.airpeers.id"}},
+    {"on": "client","label": "Client ID","record": {"path": "mods.leo.vcs.airpeers.id"}},
+    {"on": "host","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 1}},
+    {"on": "host","label": "Host cannot redirect or seize another passenger","wait": {"path": "mods.leo.vcs.airpeers.rejected","eq": true},"timeout": 12},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 2}},
+    {"on": "host","label": "host client-selected LZ acknowledged","wait": {"path": "mods.leo.vcs.airpeers.plan","eq": true},"timeout": 16},
+    {"on": "client","label": "client client-selected LZ acknowledged","wait": {"path": "mods.leo.vcs.airpeers.plan","eq": true},"timeout": 16},
+    {"on": "host","label": "No passenger HUD on host","check": {"path": "mods.leo.vcs.airpeers.valid","eq": false}},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 3}},
+    {"on": "host","label": "host switched to another passenger","wait": {"path": "mods.leo.vcs.airpeers.switched","eq": true},"timeout": 12},
+    {"on": "client","label": "client switched to another passenger","wait": {"path": "mods.leo.vcs.airpeers.switched","eq": true},"timeout": 12},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 5}},
+    {"on": "host","label": "host sees a direct stop with original team and pilot","wait": {"path": "mods.leo.vcs.airpeers.manual","eq": true},"timeout": 35},
+    {"on": "client","label": "client sees a direct stop with original team and pilot","wait": {"path": "mods.leo.vcs.airpeers.manual","eq": true},"timeout": 35},
+    {"on": "host","label": "host ready for the alternate passenger to confirm","wait": {"path": "mods.leo.vcs.airpeers.prepared","eq": true},"timeout": 206},
+    {"on": "client","label": "client ready for the alternate passenger to confirm","wait": {"path": "mods.leo.vcs.airpeers.prepared","eq": true},"timeout": 206},
+    {"sleep": 3.5},
+    {"on": "host","label": "Stays aboard awaiting a second press","check": {"path": "mods.leo.vcs.airpeers.prepared","eq": true}},
+    {"on": "client","label": "Stays aboard awaiting a second press","check": {"path": "mods.leo.vcs.airpeers.prepared","eq": true}},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 6}},
+    {"on": "host","label": "host exited near the stop and short of the original LZ","wait": {"path": "mods.leo.vcs.airpeers.manualExit","eq": true},"timeout": 35},
+    {"on": "client","label": "client exited near the stop and short of the original LZ","wait": {"path": "mods.leo.vcs.airpeers.manualExit","eq": true},"timeout": 35},
+    {"on": "host","record": {"path": "mods.leo.vcs.airpeers.stopRange"}},
+    {"on": "client","record": {"path": "mods.leo.vcs.airpeers.stopRange"}},
+    {"on": "host","label": "host same soldier on foot with cargo slot cleared","wait": {"path": "mods.leo.vcs.airpeers.done","eq": true},"timeout": 45},
+    {"on": "client","label": "client same soldier on foot with cargo slot cleared","wait": {"path": "mods.leo.vcs.airpeers.done","eq": true},"timeout": 45},
+    {"on": "client","config": {"guid": "leo.vcs.airpeers","section": "Probe","key": "Step","value": 4}},
+    {"on": "host","label": "host control assignment cleared","wait": {"path": "mods.leo.vcs.airpeers.active","eq": 0},"timeout": 12},
+    {"on": "client","label": "client control assignment cleared","wait": {"path": "mods.leo.vcs.airpeers.active","eq": 0},"timeout": 12},
+    {"on": "host","label": "No remaining server driver","wait": {"path": "mods.leo.vcs.airpeers.drivers","eq": 0},"timeout": 12},
+    {"on": "host","label": "host alive, same unit, no duplicated control","wait": {"path": "mods.leo.vcs.airpeers.unchanged","eq": true},"timeout": 12},
+    {"on": "client","label": "client alive, same unit, no duplicated control","wait": {"path": "mods.leo.vcs.airpeers.unchanged","eq": true},"timeout": 12},
+    {"on": "host","label": "Host errors","check": {"path": "mods.leo.vcs.airpeers.errors","eq": 0}},
+    {"on": "client","label": "Client errors","check": {"path": "mods.leo.vcs.airpeers.errors","eq": 0}},
+    {"on": "host","label": "No false blocked status during the descent on host","check": {"path": "mods.leo.vcs.airpeers.prematureBlock","eq": false}},
+    {"on": "client","label": "No false blocked status during the descent on client","check": {"path": "mods.leo.vcs.airpeers.prematureBlock","eq": false}}
+  ]
+}
