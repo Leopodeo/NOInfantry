@@ -205,7 +205,7 @@ namespace NOInfantry.Squads
             if(action==20)return TransportReadiness.Toggle(carrier);
             if(action>=30&&action<=33)return DoorRouting.Cycle(carrier,(DoorOperation)(action-30));
             if(action==21)return CSAR.Dropoff(carrier);
-            if(action==19){if(DoorRouting.RearRampOnly(carrier.definition))return "Manual side doors unavailable for this rear-ramp transport.";bool open=!IbisDoors.Manual(carrier);if(!open&&PhysicalRopes.Deployed(carrier))return "Release the occupied insertion operation before closing side doors.";IbisDoors.SetManual(carrier,open);return "Side doors "+(open?"held open.":"manual hold released.");}
+            if(action==19){if(HelicopterTransport.Super(carrier.definition)&&(CargoBayOccupancy.Doors(carrier)&6)==0)return "Clear the Super Ibis missile bay to open side doors.";if(DoorRouting.RearRampOnly(carrier.definition))return "Manual side doors unavailable for this rear-ramp transport.";bool open=!IbisDoors.Manual(carrier);if(!open&&PhysicalRopes.Deployed(carrier))return "Release the occupied insertion operation before closing side doors.";IbisDoors.SetManual(carrier,open);return "Side doors "+(open?"held open.":"manual hold released.");}
             if(action==18)return PhysicalRopes.Release(carrier);
             if(action==17){bool hot=!HotDrop(carrier);hotDrops[carrier.persistentID.Id]=hot;return hot?"Hot drop enabled for the next unload.":"Hot drop disabled.";}
             if(action==12||action==13||action==16)return InfantryManifest.Release(carrier,Insertion.Rope);

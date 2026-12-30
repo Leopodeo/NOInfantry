@@ -130,7 +130,7 @@ namespace NOInfantry.Squads
                 standing=arranged==null&&physical>=layout.Seats;
                 if(Motorbikes.Is(spec)){
                     if(layout.DoubleBenches&&arranged==null)p.x=(slot%2==0?-1f:1f)*((slot/8)%2==0?.7f:2.05f);
-                    p+=Vector3.forward;yaw=180f;
+                    p+=Motorbikes.Offset(a);yaw=180f;
                 }
             }
         }

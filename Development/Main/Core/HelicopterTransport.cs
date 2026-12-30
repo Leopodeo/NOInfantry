@@ -12,7 +12,7 @@ namespace NOInfantry.Squads
         internal static bool Behemoth(AircraftDefinition d) => d != null && d.jsonKey == "Behemoth_BigVepr";
         internal static bool Super(AircraftDefinition d) => d != null && d.jsonKey == "SolFaith_TankHelo1";
         internal static bool RampOnly(AircraftDefinition d) =>
-            Behemoth(d) || Super(d) || (d != null && d.jsonKey == "HeavyLiftTandem1");
+            Behemoth(d) || (d != null && d.jsonKey == "HeavyLiftTandem1");
 
         // Match the native passenger banks. The Imp retains the Ibis cabin and
         // the two 62s retain the Tarantula's split hold and side hatches.
@@ -83,6 +83,6 @@ namespace NOInfantry.Squads
         }
 
         internal static bool Allows(AircraftDefinition d, TeamSpec spec) =>
-            Seats(d) == 0 || (!Motorbikes.Is(spec) && spec.Members.Length <= Seats(d));
+            Seats(d) == 0 || (Motorbikes.Is(spec) ? Super(d) && Motorbikes.Spaces(spec) <= Seats(d) : spec.Members.Length <= Seats(d));
     }
 }

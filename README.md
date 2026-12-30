@@ -1,12 +1,24 @@
 # NOInfantry: BattleSpace
 
+## AH-90 Super Ibis hotfix 1
+
+Install the **Complete ZIP** with the separate SolFaith Super Ibis 1.0.0 aircraft. The aircraft is optional and is not bundled. This Windows build includes BattleSpace 0.11.0 and requires BepInEx 5 and Blueprinter. It was tested with Nuclear Option 0.35.4 and Blueprinter 2.2.2.
+
+- Clear stock troops from the Infantry Bay and use **INF CARGO** for up to eight soldiers.
+- Leave the missile bay empty for side-door pickup, dismounts and dual fast ropes. With a launcher fitted, use the rear ramp for ground operations and fast roping.
+- Select **Motorbike Patrol (2)** for two riders. They use all eight spaces and require the rear ramp on the ground.
+
+**Multiplayer** — The DLL still reports 0.9.32. Match this exact hotfix on every peer because the squad catalogue changed. Multiplayer has not been tested with this hotfix.
+
+**Verification** — Five scripted offline scenarios passed, including both rope paths, pickup and redeployment, and mounted movement. One run logged a radar lookup exception in the game’s FireControl.SearchForRadar and FactionHQ.TryGetRadar. The same trace appeared during a 0.9.30 test. The triggering unit remains unknown. This hotfix leaves radar behavior unchanged.
+
 **Nuclear Option 0.35.4 · Early Access · 0.9.32**
 
 Fly troops into a contested airfield, take control of a soldier and bring the survivors home. The optional **BattleSpace 0.11.0** expansion is included. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
 
-**[Download 0.9.32 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download 0.9.32 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32-hotfix.1/NOInfantry-0.9.32-hotfix.1-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
-Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.2. You can also install through [NOMM](https://github.com/KopterBuzz/NOMNOM/pull/686).
+Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). This build was tested with Blueprinter 2.2.2. Download this hotfix manually.
 
 > **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
 
@@ -67,12 +79,12 @@ These six helicopters carry infantry on foot. The seat counts below assume defau
 | Helicopter | Seats | How to load and unload |
 | --- | ---: | --- |
 | CAH-621 Behemoth | 32 | Clear **Cargo Bay** and **Troop Seats**. Use the rear ramp. |
-| AH-90 Super Ibis | 8 | Load the rear cabin through **Infantry Bay**. The forward missile launcher can stay fitted. Use the rear ramp. |
+| AH-90 Super Ibis | 8 | Load the rear cabin through **Infantry Bay**. Use both sides with an empty missile bay or the rear ramp with a launcher. Both configurations support fast ropes. |
 | AH-90 Imp | 20 | The front and rear selectors share cabin space. Remove the full-width launcher. Use the ramp or side doors. |
 | VL-85 Goliath | 40 | Clear the single hold and use the rear ramp. |
 | AL-62 and VL-62 Goliath | 50 each | The split hold supports the rear ramp and side doors. Occupied bays can restrict exits. |
 
-The Behemoth, Super Ibis and VL-85 support rear-ramp boarding and dismounts only. Fast roping is unavailable on those three aircraft.
+The Behemoth and VL-85 support rear-ramp boarding and dismounts only. Fast roping is unavailable on those two aircraft.
 
 ![Mercator paratrooper exit](images/mercator-airborne.jpg)
 
@@ -316,14 +328,14 @@ Use matching game and mod versions across the session. The host sets passenger l
 
 ## Source code
 
-[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32-hotfix.1/NOInfantry-0.9.32-hotfix.1-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.2 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.32 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32/NOInfantry-0.9.32-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.32 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.32-hotfix.1/NOInfantry-0.9.32-hotfix.1-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.

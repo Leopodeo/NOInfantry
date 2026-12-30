@@ -21,7 +21,7 @@ static Vector3 PassengerMassPoint(Aircraft a,UnitPart part,TeamSpec spec,int slo
   if(center!=null)return center.position;
   return originals.TryGetValue(part.rb,out var stock) ? part.rb.transform.TransformPoint(stock) : part.rb.worldCenterOfMass;
  }
- return a.transform.TransformPoint(local+(Motorbikes.Is(spec)?Vector3.forward:Vector3.zero)+Vector3.up*lift);
+ return a.transform.TransformPoint(local+(Motorbikes.Is(spec)?Motorbikes.Offset(a):Vector3.zero)+Vector3.up*lift);
 }
 internal static void Apply(Aircraft a,MountedUnit[] fresh,bool hasPassengers)
 {

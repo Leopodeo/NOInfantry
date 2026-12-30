@@ -6,10 +6,12 @@ namespace NOInfantry.Squads
 {
     internal static class Motorbikes
     {
-        internal static bool Is(TeamSpec spec)=>spec!=null&&(spec.Key=="MOTORBIKE"||spec.Key=="MOTORBIKE_4");
+        internal static bool Is(TeamSpec spec)=>spec!=null&&(spec.Key=="MOTORBIKE"||spec.Key=="MOTORBIKE_4"||spec.Key=="MOTORBIKE_2");
         internal static int Stride(TeamSpec spec)=>Is(spec)?4:1;
         internal static int Spaces(TeamSpec spec)=>spec.Members.Length*Stride(spec);
         internal static int Slot(TeamSpec spec,int first,int rank)=>Is(spec)?((first+1)/2)*2+(rank/2)*8+rank%2:first+rank;
+        // Center the pair between the Super Ibis ramp and the missile bay divider.
+        internal static Vector3 Offset(Aircraft a)=>Vector3.forward*(HelicopterTransport.Super(a.definition)?.85f:1f);
         internal static Vector3 Seat(Aircraft a,TeamSpec spec,int slot)
         {
             var p=Cabin.Seat(a,slot);
@@ -18,7 +20,7 @@ namespace NOInfantry.Squads
             // only two rows, so alternate the pairs between inner and outer tracks.
             if(Cabin.For(a).DoubleBenches&&FieldCabin.Passengers(a)==null)
                 p.x=(slot%2==0?-1f:1f)*((slot/8)%2==0?.7f:2.05f);
-            return p+Vector3.forward;
+            return p+Offset(a);
         }
         internal static float SeatYaw(Aircraft a,TeamSpec spec,int slot)=>Is(spec)?180f:Cabin.SeatYaw(a,slot);
         internal static bool Fits(Aircraft a,int first,int count)

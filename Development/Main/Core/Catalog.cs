@@ -54,7 +54,8 @@ namespace NOInfantry.Squads
             new TeamSpec("SOLO_LIGHTMACHINEGUN","Solo Automatic Rifle","One automatic rifleman.",Role.LightMachineGun),
             new TeamSpec("SOLO_GRENADIER","Solo Grenadier","One grenadier.",Role.Grenadier),
             new TeamSpec("SOLO_DEMOLITION","Solo Demolition","One demolition specialist.",Role.Demolition),
-            new TeamSpec(GroundDroneLauncher.TeamKey,"Recon Drone Team","Six scouts carry one drone and a folding rail. Stop on open ground to investigate lost contacts within 15 km. Hold fire prevents launch.",Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon)
+            new TeamSpec(GroundDroneLauncher.TeamKey,"Recon Drone Team","Six scouts carry one drone and a folding rail. Stop on open ground to investigate lost contacts within 15 km. Hold fire prevents launch.",Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon),
+            new TeamSpec("MOTORBIKE_2","Motorbike Patrol (2)","Two riders with rifles and an RPG. Uses all eight Super Ibis spaces. Select the rear ramp for ground pickup and unloading.",Role.Rifle,Role.AntiTank)
         };
         internal static readonly List<VehicleDefinition> Definitions = new List<VehicleDefinition>();
         internal static readonly List<WeaponMount> CargoMounts = new List<WeaponMount>();

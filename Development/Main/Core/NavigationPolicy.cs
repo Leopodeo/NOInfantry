@@ -20,7 +20,7 @@ namespace NOInfantry.Squads
             if(faction!=null&&policies.TryGetValue(faction,out var explicitPolicy))return explicitPolicy;
             return Plugin.AutonomousObjectives.Value&&(squad.Spec.Key switch
             {
-                "RIFLE_SQUAD" or "STANDARD_SQUAD" or "ASSAULT_SQUAD" or "PARATROOPER" or "MOTORBIKE" or "MOTORBIKE_4" or GroundTransportEditor.MechanizedSquad or GroundTransportEditor.MechanizedTeam=>true,
+                "RIFLE_SQUAD" or "STANDARD_SQUAD" or "ASSAULT_SQUAD" or "PARATROOPER" or "MOTORBIKE" or "MOTORBIKE_4" or "MOTORBIKE_2" or GroundTransportEditor.MechanizedSquad or GroundTransportEditor.MechanizedTeam=>true,
                 _=>false
             });
         }
