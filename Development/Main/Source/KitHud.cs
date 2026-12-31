@@ -304,9 +304,9 @@ namespace NOInfantry.Squads
                 if(b.Open||!b.Matches(VcsKit.Slot))return VcsPad.Last?"X   Work the breech":"R   Work the breech";
                 if(b.Spent)return "Breech cycling";
                 if(b.Recovery>0)return $"Loaded    /    Next shot in {b.Recovery:0.0} s";
-                if(VcsPad.Last)return VcsKit.Slot==1?"LT   Track    RT   Launch":"LT   Sight    RT   Fire";
+                if(VcsPad.Last)return VcsKit.Slot==1?"LT   Track    RT   Launch":"LT   Sight    RT   Fire    Y   Plot";
                 return VcsKit.Slot==1?"RMB   Track      LMB   Launch      3   Cannon":
-                    "LMB   Fire      Shift + LMB   Spotted mark      2   ATGM";
+                    "3   Indirect fire     RMB   Sight     2   ATGM";
             }
             if(VcsKit.Slot==1&&m.Secondary is DemolitionWeapon)
             {

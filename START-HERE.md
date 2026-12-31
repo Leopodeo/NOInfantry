@@ -1,4 +1,12 @@
-# NOInfantry 0.9.37 with BattleSpace 0.14.0
+# NOInfantry 0.9.37 with BattleSpace 0.14.1
+
+## BattleSpace 0.14.1
+
+- **HALO / HAHO** — Look at clear ground and click the middle mouse button (controller D-pad Up) to redirect your squad in free fall or under canopy. The center dot marks your aim. Four green ticks show the assigned landing zone when it is in view. Release steering to let the canopy turn automatically. Altitude and glide distance still limit where each jumper can land. The LZ prompt stays on during guided jumps even with the controls strip disabled.
+- **120 mm field gun** — Keep using the original scope for direct fire. With the cannon selected, press **3** to open its fire control display. Click ground or a reported contact, then press **Enter** or **Fire one** to order a single shot at that position. The gun uses the normal breech and ammunition. Press **3** to stow, **R** to reload, or **X** to cancel a pending mission. The display shot needs no field spotter. It uses 20% wider dispersion than the heavy mortar, up to 3.6 m per km before normal game ballistics. The guided 155 mm has no configured dispersion to scale.
+- **Controls** — Q → Display & keys → Interface → Available controls. Enabled by default for infantry and vehicle crew. The bottom strip follows the current equipment, seat and view. Turn it off for the earlier contextual hints. Dedicated action screens retain their own instructions.
+
+Local build for NOInfantry 0.9.37. Use matching versions on all peers. No live gameplay or multiplayer tests for this update.
 
 ## Air support and logistics
 

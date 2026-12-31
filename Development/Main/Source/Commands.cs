@@ -176,7 +176,7 @@ namespace NOInfantry.Squads
             {
                 Mark.Drop=>VcsJourney.PlannedDrop==VcsJourney.Guided?"GUIDED DROP":VcsJourney.PlannedDrop==VcsJourney.Straight?
                     "STRAIGHT DROP":VcsJourney.OtherPilot?"REQUEST   1 / 2":"DESTINATION   1 / 2",
-                Mark.Move=>"MOVE SQUAD",Mark.Route=>"DRIVER DESTINATION",
+                Mark.Move=>GlideOrders.Active?"REDIRECT SQUAD LZ":"MOVE SQUAD",Mark.Route=>"DRIVER DESTINATION",
                 Mark.Formation=>id==0?"MOVE PLATOON":"MOVE ELEMENT",_=>id==0?"EXTEND PLATOON ROUTE":"EXTEND ROUTE"
             };
             if(!DynamicMap.mapMaximized)DynamicMap.i.Maximize();
@@ -209,6 +209,7 @@ namespace NOInfantry.Squads
                 if(mark==Mark.Route)VcsVehicle.SendRoute(ground);
                 else if(mark==Mark.Move)
                 {
+                    if(GlideOrders.Active){GlideOrders.Send(ground);EndMark(true);return;}
                     if(!team||team.Mode!=SquadMode.Ground){EndMark(false);return;}
                     VcsOrders.Send(MapOrderReceipt.Route(MapOrderReceipt.NextId(),new[]{team},ground,false),"Move squad");
                 }

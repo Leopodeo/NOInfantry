@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
         }
     }
 
-    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.14.0")]
+    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.14.1")]
     [BepInProcess("NuclearOption.exe")]
     [BepInDependency("leo.no.infantry","0.9.22")]
     public sealed class Vcs : BaseUnityPlugin
@@ -128,7 +128,7 @@ namespace NOInfantry.Squads
                 ready=true;
                 if(!Application.isBatchMode && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
                     VcsAtlasPixels.Warm();
-                Logger.LogInfo("NOInfantry: BattleSpace 0.14.0 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
+                Logger.LogInfo("NOInfantry: BattleSpace 0.14.1 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
             }
             catch(Exception e)
             {
@@ -265,6 +265,8 @@ namespace NOInfantry.Squads
                     if(Down(j==9?KeyCode.Alpha0:KeyCode.Alpha1+j))Choose(s,j);
                 return;
             }
+            if(GlideOrders.Active&&(Input.GetMouseButtonDown(2)||VcsPad.PointDown))
+            {GlideOrders.Look();return;}
             if(VcsTransit.OnFoot(s,member))
             {
                 if(VcsMotorcycle.Commands(s)){safe=true;return;}
@@ -422,7 +424,7 @@ namespace NOInfantry.Squads
         {
             if(VcsDeath.Draw())return;
             if(!wasRunning||Application.isBatchMode||Event.current.type!=EventType.Repaint)return;
-            if(!VcsCommand.Open&&!VcsDeployment.Open&&!VcsTransport.Menu){VcsHud.Draw(DynamicMap.mapMaximized?selected:null);VcsVehicle.Draw();}
+            if(!VcsCommand.Open&&!VcsDeployment.Open&&!VcsTransport.Menu){VcsHud.Draw(DynamicMap.mapMaximized?selected:null);VcsVehicle.Draw();VcsControlStrip.Draw();}
             VcsDeployment.Draw();
             if(!VcsCommand.Open)VcsTransport.Draw();
             VcsCommand.Draw();

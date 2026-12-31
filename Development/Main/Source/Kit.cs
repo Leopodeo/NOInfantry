@@ -58,6 +58,7 @@ namespace NOInfantry.Squads
         internal static int PrismPower=>prismPower;
         static bool lastDetached,wasCarried;
         internal static bool Indirect(Member m)=>m!=null&&(m.Role==Role.Mortar||FieldOperators.For(m)?.Field?.Kind==3);
+        internal static bool PanelCapable(Member m)=>FireScreen(m)||VcsCannon.Station(m,2);
         internal static bool FireScreen(Member m)=>Indirect(m)&&!CannonRules.IsGun(m.Weapon);
         internal static bool Crew(Member m)=>m!=null&&(Emplacements.CrewServed(m.Owner,m)||FieldOperators.Detached(m));
         internal static byte Default(Member m)=>(byte)(Crew(m)?2:0);
@@ -186,7 +187,7 @@ namespace NOInfantry.Squads
             if(VcsDirectLoad.Commands(member))return true;
             ReadSightKey();
             VcsSettings.MapKeys();
-            if(Input.GetKeyDown(KeyCode.Alpha3)&&FireScreen(member))
+            if(Input.GetKeyDown(KeyCode.Alpha3)&&(FireScreen(member)||Slot==2&&VcsCannon.Station(member,2)))
             {
                 if(Slot!=2)Equip(2);
                 if(Slot==2)VcsTube.Open(s,member);

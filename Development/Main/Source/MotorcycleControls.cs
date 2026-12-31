@@ -168,11 +168,11 @@ namespace NOInfantry.Squads
                     (!on?"R   Turn key        E   Dismount":Mathf.Abs(r.Speed)<1.1f?
                     "W S   Drive    R   Off    E   Dismount    MMB   Orders":
                     "A D   Steer     SPACE   Brake     MMB   Orders     RMB   Center");
-                Prompt(hint,x,h-41,span);
+                Prompt(hint,x,h-(VcsInterface.LiveControls?85:41),span);
                 if(starting)
                 {
-                    Box(x-42,h-32,84,2,Line);
-                    Box(x-42,h-32,84*r.Turn,2,Mint);
+                    Box(x-42,h-(VcsInterface.LiveControls?76:32),84,2,Line);
+                    Box(x-42,h-(VcsInterface.LiveControls?76:32),84*r.Turn,2,Mint);
                 }
             }
         }
@@ -187,7 +187,7 @@ namespace NOInfantry.Squads
             var feet=VcsLink.Feet;
             string hint=near?hotkey+"   Mount motorcycle":"Bike     "+Mathf.RoundToInt(range)+" m   "+
                 TacticalRules.Bearing(Mathf.Atan2(spot.x-feet.x,spot.z-feet.z)*Mathf.Rad2Deg).ToString("000")+"°";
-            if(w>820&&(near||VcsInterface.Section))Prompt(hint,w*.5f,h-24);
+            if(w>820&&(near||VcsInterface.Section))Prompt(hint,w*.5f,h-(VcsInterface.LiveControls?118:24));
         }
     }
 }

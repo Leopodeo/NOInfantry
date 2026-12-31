@@ -215,7 +215,7 @@ namespace NOInfantry.Squads
             }
             if(NextDown&&!VcsKit.Optical)
             {
-                if(VcsKit.FireScreen(m)&&VcsKit.Slot==2){VcsTube.Open(s,m);return true;}
+                if(VcsKit.PanelCapable(m)&&VcsKit.Slot==2){VcsTube.Open(s,m);return true;}
                 return VcsKit.Equip(VcsKit.Slot==VcsKit.Default(m)&&VcsKit.Available(m,1)?(byte)1:VcsKit.Default(m));
             }
             return false;

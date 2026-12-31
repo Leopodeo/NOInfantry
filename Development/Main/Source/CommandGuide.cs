@@ -29,6 +29,7 @@ namespace NOInfantry.Squads
                     Add("Minimal","", "Only essentials and brief changes. You can enable the map separately.",()=>UI.Select(1),UI.Index==1,true);
                     Add("Section","", "Keep squad condition, formation and equipment in view.",()=>UI.Select(2),UI.Index==2,true);
                     Add("Color",UI.P.Name,"Cycle Flight, Slate and Amber without changing the layout.",UI.CycleTone,false,true);
+                    Add("Available controls",UI.LiveControls?"On":"Off","Keep current equipment, squad and crew controls along the bottom edge.",UI.ToggleControls,false,true);
                     Add("Brief hints",UI.Tips?"On":"Off","Show a brief control reminder on entering a new role.",UI.ToggleTips,false,true);
                     if(UI.Quiet)Add("Map in Minimal",UI.KeepPlot?"On":"Off","Show the map if enabled in Map settings.",UI.TogglePlot,false,true);
                     Add("Rifle sights",VcsSettings.SightLabel,"Cycle 4–8× with top dot, holographic, and iron. Precision rifles retain their scopes.",VcsSettings.CycleSight,false,true);
@@ -69,6 +70,7 @@ namespace NOInfantry.Squads
                     Key("Alt + drag","Pan the vehicle map");Key("Alt + click","Pick a track or destination on the active page");break;
                 case 5:
                     Key("U","Request or check a transport");Key(UI.KeyText,"Destination / Pin on map / Select insertion");
+                    Key("MMB","Redirect squad during HAHO / HALO","Aim at land or right-click the tactical map during descent.");
                     Key("Right click","Cancel point placement");Key("P","Open an available parachute plan");
                     Key("E","Ask for a stop, then dismount when ready");Key("F","Sit down or stand up");Key("W A S D","Walk through the cabin");
                     Key(VcsSettings.SeatLabel,"Switch to the next free crew station");Key("Hold Alt","Reach for the passenger handset");

@@ -255,7 +255,7 @@ namespace NOInfantry.Squads
             string controls=VcsPad.Last?"B  Bench     Y  Seat     D-pad up  LZ":
                 "E  Bench     "+VcsSettings.SeatLabel+"  Seat     "+VcsInterface.KeyText+"  Commands";
             float label=LegendWidth(controls,12)+10;
-            if(label<width-2*(Mathf.Max(left,right)+edge+42))
+            if(!VcsInterface.LiveControls&&label<width-2*(Mathf.Max(left,right)+edge+42))
             {
                 UnderText((width-label)*.5f,y-11,label,22,.48f);
                 FrameText((width-label)*.5f,y,label,controls,VcsInterface.P.Dim,12,TextAnchor.MiddleCenter);

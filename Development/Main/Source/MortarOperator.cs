@@ -20,11 +20,11 @@ namespace NOInfantry.Squads
         static Member settingUp;
         static uint setupToken;
         static byte setupSlot;
-        static bool acknowledged,openReload,padReload;
+        static bool acknowledged,openReload,padReload,plotAfterSetup;
         static float setupDeadline;
         internal static bool Preparing=>settingUp!=null;
         internal static bool NeedsHold(Squad s)=>s.HasDestination||VcsFollow.Active(s)||s.WalkingSpeed>.02f||!s.DugIn;
-        static void CancelSetup(){settingUp=null;acknowledged=openReload=padReload=false;}
+        static void CancelSetup(){settingUp=null;plotAfterSetup=false;acknowledged=openReload=padReload=false;}
         internal static void PrepareReceipt(bool accepted)
         {
             if(!Preparing)return;
@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
             if(Time.unscaledTime>=setupDeadline)
             {CancelSetup();Vcs.Notify("Weapon setup interrupted");return;}
             if(!acknowledged||NeedsHold(s))return;
-            bool reload=openReload,pad=padReload;
+            bool reload=openReload,pad=padReload,plot=plotAfterSetup;
             if(Portable(m))
             {
                 if(!Ready(s))return;
@@ -65,7 +65,8 @@ namespace NOInfantry.Squads
             {
                 if(!VcsCannonLoad.Station||VcsCannon.For(m)?.Deployed!=true)return;
                 CancelSetup();
-                if(reload)VcsCannonLoad.ResumeReload(m,pad);
+                if(plot)VcsFirePanel.Show(s,m);
+                else if(reload)VcsCannonLoad.ResumeReload(m,pad);
             }
             else
             {
@@ -85,6 +86,8 @@ namespace NOInfantry.Squads
         {
             var s=VcsLink.Local;int i=VcsLink.Index;
             UpdateSetup(s,i);
+            if(VcsFirePanel.Open&&s&&(uint)i<s.Members.Length&&VcsCannon.Station(s.Members[i],2))
+                VcsFirePanel.Follow(s);
             VcsHowitzer.Tick(s&&(uint)i<s.Members.Length?s.Members[i]:null);
             if(!s||i<0||i>=s.Members.Length||s.Mode!=SquadMode.Ground||VcsKit.Slot!=2||!VcsKit.FireScreen(s.Members[i]))
             {if(active)Clear();return;}
@@ -106,6 +109,13 @@ namespace NOInfantry.Squads
         internal static void Open(Squad s,Member m)
         {
             if(Preparing)return;
+            if(VcsCannon.Station(m,2))
+            {
+                if(VcsCannon.For(m)?.QueuedPoint==true){Vcs.Notify("X   Cancel the assigned mission first");return;}
+                if(NeedsHold(s)||!VcsCannonLoad.Station||VcsCannon.For(m)?.Deployed!=true)
+                {Prepare(m,false);plotAfterSetup=settingUp==m;return;}
+                VcsFirePanel.Show(s,m);return;
+            }
             if(waiting||VcsIndirect.Loaded(m)){Vcs.Notify("X    Cancel the current load first");return;}
             if(!Portable(m)||Ready(s)&&!NeedsHold(s)){VcsFirePanel.Show(s,m);return;}
             Prepare(m,false);

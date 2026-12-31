@@ -16,6 +16,8 @@ namespace NOInfantry.Squads
             internal ushort Serial=1;
             internal float Motion, LastWork, ShotAt=-100, Deadline, IdleSince=-100;
             internal Vector3 Axis;
+            internal bool Plot;
+            internal GlobalPosition PlotPoint;
             internal bool Matches(byte slot)=>Kind==0||Kind==slot;
             internal bool Open=>Spent&&Stage<6;
             // A closed breech has no stroke. In this phase the same byte
@@ -52,7 +54,7 @@ namespace NOInfantry.Squads
         {
             var b=For(m);
             if(b==null)return;
-            b.Direct=b.Pressed=b.Deployed=b.QueuedPoint=false;b.IdleSince=Time.time;b.Next();
+            b.Plot=b.Direct=b.Pressed=b.Deployed=b.QueuedPoint=false;b.IdleSince=Time.time;b.Next();
             VcsCannonCrew.Release(m);
             VcsCannonLoad.Release(m);
         }
@@ -60,7 +62,7 @@ namespace NOInfantry.Squads
         {
             if(!Is(m)||!m.Owner.Server)return;
             var b=Get(m);
-            b.Next();b.Direct=b.QueuedPoint=false;
+            b.Next();b.Plot=b.Direct=b.QueuedPoint=false;
             b.Stage=0;b.Spent=true;b.Kind=0;b.LastKind=(byte)(missile?1:2);b.ShotAt=Time.time;
             // Keep the stock barrel cooldown across pack, seat changes and AI handback.
             m.BreechReadyAt=Mathf.Max(m.BreechReadyAt,Time.time+9f/Plugin.MortarRateMultiplier.Value);

@@ -128,7 +128,7 @@ namespace NOInfantry.Squads
             {
                 hintView=view;hintUntil=Time.unscaledTime+5;
             }
-            if(overlayPointer)return;
+            if(overlayPointer||VcsInterface.LiveControls)return;
             if(TargetActive)
             {
                 float middle=w*.5f;

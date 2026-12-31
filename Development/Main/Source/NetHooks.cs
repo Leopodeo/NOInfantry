@@ -91,6 +91,7 @@ namespace NOInfantry.Squads
             if(r.Id==0)return true;
             if(action==VcsJourney.Destination||VcsJourney.IsExit(action))
                 __result=VcsJourney.Apply(__0,context.Peer,__1,r);
+            else if(action==GlideOrders.Action)__result=GlideOrders.Apply(__0,context.Peer,__1,r);
             else if(action==VcsTransport.Action)__result=VcsTransport.Apply(__0,context.Peer,__1,r);
             else if(action==VcsMotorcycle.Action)__result=VcsMotorcycle.Apply(__0,context.Peer,__1,r);
             else if(action==VcsScout.Action)__result=VcsScout.Apply(__0,context.Peer,__1,r);

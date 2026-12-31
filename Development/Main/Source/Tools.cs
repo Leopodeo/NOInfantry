@@ -51,6 +51,7 @@ namespace NOInfantry.Squads
             {Vcs.Notify(pinned?"Use binoculars to mark first":"Aim at terrain or use Shift + LMB on your mark");return;}
             Order(s,point,rounds);
         }
+        internal static void CannonPlot(Squad s,GlobalPosition point)=>Send(s,Kind.Point,0,point);
         internal static void Order(Squad s,GlobalPosition point,int rounds)
         {
             if(rounds>=1&&rounds<=byte.MaxValue)Send(s,Kind.Point,(uint)rounds,point);
@@ -216,7 +217,20 @@ namespace NOInfantry.Squads
                 {
                     if(kind!=Kind.Point)return r;
                     if(!VcsCannon.PointReady(m)){r.Text="Check breech and ammunition";return r;}
-                    r.Text=IndirectFire.Apply(p,IndirectFire.EncodeUnits(new Unit[]{s.Vehicle},point,0),out accepted);
+                    if(arg==0)
+                    {
+                        if(!SquadCommandUI.TryMapGround(point,out var here)||!CombatSafety.FriendlyImpactClear(s,here))
+                        {r.Text="Choose clear ground away from friendly units";return r;}
+                        // The guided 155 has no configured gun spread. Use the heavy
+                        // mortar's ballistic baseline and widen it by 20 percent.
+                        float distance=ParaFlight.Horizontal(here-s.Vehicle.GlobalPosition()).magnitude;
+                        Vector2 miss=UnityEngine.Random.insideUnitCircle*(.003f*1.2f*distance);
+                        point=here+new Vector3(miss.x,0,miss.y);
+                    }
+                    var cycle=VcsCannon.For(m);
+                    cycle.Plot=arg==0;cycle.PlotPoint=point;
+                    try{r.Text=IndirectFire.Apply(p,IndirectFire.EncodeUnits(new Unit[]{s.Vehicle},point,0),out accepted);}
+                    finally{cycle.Plot=false;}
                     if(accepted==1)
                     {
                         var id=s.Vehicle.persistentID.Id;
@@ -224,7 +238,7 @@ namespace NOInfantry.Squads
                         if(mission==null||mission.Crews.Count!=1){r.Text="Fire mission unavailable";return r;}
                         mission.Remaining=1;
                         IndirectFire.Publish();
-                        VcsCannon.Point(m,true);
+                        cycle.Plot=arg==0;cycle.PlotPoint=point;VcsCannon.Point(m,true);
                         r.Text="120 MM    /    1 round on selected point";
                     }
                 }

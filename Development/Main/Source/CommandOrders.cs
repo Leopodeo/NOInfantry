@@ -161,7 +161,8 @@ namespace NOInfantry.Squads
                     advice="Select a friendly map icon to see its available actions.";
                     return;
                 }
-                if(VcsJourney.Aboard)Landing();
+                if(GlideOrders.Active)Add("Redirect squad LZ","Map","Choose a new landing point for all airborne members.",()=>Begin(Mark.Move));
+                else if(VcsJourney.Aboard)Landing();
                 if(vehicle)VcsVehicle.MapOption();
                 else if(team&&team.Mode==SquadMode.Ground)Movement();
                 if(!vehicle&&!team)Add("Manage platoon","","Choose a unit or the entire group.",()=>Change(Sheet.Platoon),false,true);
@@ -181,6 +182,14 @@ namespace NOInfantry.Squads
                 return;
             }
             title=team.Spec.Name.Replace("Infantry ","");subtitle=VcsHud.RoleName(team.Members[member]);
+            if(GlideOrders.Active)
+            {
+                Group("Landing zone","","Redirect everyone still in the air.");
+                Add("Land where I’m looking","MMB","Mark visible terrain for the squad.",GlideOrders.Look);
+                Add("Choose on map","Map","Pick a new squad landing zone.",()=>Begin(Mark.Move));
+                advice="Release steering to follow the new landing zone. Reach depends on height.";
+                return;
+            }
             if(VcsJourney.Aboard)
             {
                 Group("Destination","","Choose a landing area or airdrop.");
@@ -266,7 +275,7 @@ namespace NOInfantry.Squads
                 for(byte i=0;i<VcsKit.Count;i++)
                 {
                     byte n=i;if(!VcsKit.Available(m,n))continue;
-                    if(n==2&&VcsKit.FireScreen(m))
+                    if(n==2&&VcsKit.PanelCapable(m))
                     {
                         Add("Fire control   /   "+VcsKit.Name(m,n),"3","Use the emplacement screen to choose a target.",()=>
                         {

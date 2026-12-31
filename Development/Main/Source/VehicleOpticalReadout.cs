@@ -317,7 +317,7 @@ namespace NOInfantry.Squads
                 {
                     string text=null;
                     if(now<Vcs.Until&&!string.IsNullOrEmpty(Vcs.Notice))text=Vcs.Notice;
-                    else if(VcsInterface.Tips&&now<hintUntil)
+                    else if(!VcsInterface.LiveControls&&VcsInterface.Tips&&now<hintUntil)
                     {
                         if(!ManualStation||!FireDesk(mine))text=VcsPad.Last?"LS IR   B EXIT":"N IR   WHEEL ZOOM   RMB EXIT";
                         else if(mine.Input.AutoGun)text=VcsPad.Last?"LB LOCK   LS IR   B EXIT":"E LOCK   G MANUAL   N IR";

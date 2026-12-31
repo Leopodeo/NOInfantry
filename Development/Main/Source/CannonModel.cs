@@ -85,6 +85,8 @@ namespace NOInfantry.Squads
             try
             {
                 station=Part(Root,"Gunner station and sight",Station);
+                Display=Part(station,"Fire control terminal",PlotTerminal,terminalBase);
+                Display.localRotation=terminalAngle;
                 Part(station,"Carriage and split trails",Carriage);
                 Part(station,"Wheels and brake drums",WheelSet);
                 Part(station,"Formed armour and sight cutout",Shields);

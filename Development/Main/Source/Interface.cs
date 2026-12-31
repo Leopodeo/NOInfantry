@@ -28,7 +28,9 @@ namespace NOInfantry.Squads
         };
         static ConfigEntry<InstrumentStyle> selected;
         static ConfigEntry<FieldLayout> layout;
-        static ConfigEntry<bool> keepPlot,tips;
+        static ConfigEntry<bool> keepPlot,tips,liveControls;
+        internal static bool LiveControls=>liveControls?.Value!=false;
+        internal static void ToggleControls()=>liveControls.Value=!LiveControls;
         static ConfigEntry<KeyCode> menu,left,right,sight;
         static KeyCode prior;
         static string keyText;
@@ -84,6 +86,7 @@ namespace NOInfantry.Squads
         {
             layout=cfg.Bind("View","HUD layout",FieldLayout.Field,"Field, Minimal or Section. Change at any time under Controls in the command menu.");
             keepPlot=cfg.Bind("View","Map in minimal layout",false,"Keep the map in the Minimal layout, subject to your normal map settings.");
+            liveControls=cfg.Bind("View","Show available controls",true,"Show a compact control reference for the current infantry or crew role. Turn off to keep only contextual prompts.");
             tips=cfg.Bind("View","Context hints",true,"Brief onboarding tips. Alerts and direct interaction prompts remain available.");
             selected=cfg.Bind("View","Interface style",InstrumentStyle.Flight,
                 "Flight uses the aircraft palette, Slate uses a neutral graphite display, Amber uses a low-light instrument. Independent of HUD layout.");

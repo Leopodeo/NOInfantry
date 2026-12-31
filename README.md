@@ -1,48 +1,19 @@
 # NOInfantry: BattleSpace
 
-**Nuclear Option 0.35.4 · Early Access · 0.9.37**
-
-Fly troops into a contested airfield, take control of a soldier and bring the survivors home. The optional **BattleSpace 0.14.0** expansion is included. NOInfantry adds AI-controlled squads, mechanized assaults, airdrops, field engineering and resupply to Nuclear Option. Three missions are included.
-
-**[Download 0.9.37 Complete](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.37/NOInfantry-0.9.37-Complete.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
-
-Requires [BepInEx 5 for Windows x64](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest). Use Blueprinter 2.2.2 with Nuclear Option 0.35.4. For this release use the Complete download above.
-
-> **Multiplayer:** The host and all clients should use the same version. The Complete ZIP includes AMMDD 0.6.12. Install only one copy.
-
-## NOInfantry 0.9.37 • BattleSpace 0.14.0
-**Supply flights**
-- Added **Q → Support → Supplies**. Choose a cargo aircraft, review its available loads and confirm the total flight cost.
-- Request **Grasshopper** guided ammunition drops, cargo vehicles and other compatible supplies from friendly airbases.
-- Added support for the Mercator and compatible modded aircraft. Available cargo depends on the aircraft, faction and airbase.
-
-**Infantry deployment**
-- Choose helicopters or fixed-wing transports in Ground Forces. Squads can share a flight when seats are available.
-- Squads assemble outside and board as the ramp opens during startup. Blocked staging areas use direct boarding.
-- Choose your destination and insertion after boarding. Available options include ground landing, fast rope, HAHO, HALO and straight parachute drops.
-- Added infantry platoon formation, spacing, movement and follow orders.
-
-**Air support**
-- Aim binoculars at terrain and press **N** to send the nearest available aircraft to search for threats around that point.
-- Use **E** to select up to 12 reported surface contacts. Press **N** to restrict support to those targets. **X** clears the selection.
-
-**New teams and fixes**
-- Added three-person FPV teams with four drones, AI launches, thermal video, enemy contact markers and a 10-minute flight limit.
-- Added Green Light and Davy Crockett teams. Both use the game's strategic escalation rules.
-- Restored engineer placement previews and added an alternate high arc for obstructed artillery shots.
-- Hold **Q** while aiming on foot to lean left. Lower your sights to open commands.
-
-**Update**
-- Install the same Complete ZIP on host and clients, then restart. BattleSpace remains optional.
-- Compiled and packaged without gameplay or multiplayer tests.
-
-## BattleSpace
+Fly an infantry squad into a contested airfield, take the lead on foot, then call for a pickup when the fighting ends. **NOInfantry** adds squads, transports and ground operations to Nuclear Option. **BattleSpace** lets you join those same units as a soldier or vehicle crew member. When you step away, the AI takes over.
 
 ![Vehicle commander displays, an IFV through a rifle sight, and a field gun reload in BattleSpace](images/BattleSpace-Gameplay.jpg)
 
-BattleSpace is included and starts off on a fresh install. Choose **Activate** in the startup gallery and restart Nuclear Option once. Choose **Not now** for standard NOInfantry or **Don’t ask again** to hide the gallery. You can always reopen it above **Singleplayer**. Existing players keep their saved preference. On the tactical map press **E** on a friendly squad or **J** on a vehicle. Press **Q** for commands, platoons and the controls for your role. **F9** returns control to AI. The infantry simulation also works with BattleSpace turned off.
+## Getting started
 
-[First steps](START-HERE.md) · [Controls](CONTROLS.md) · [Patch notes](PATCH-NOTES.md) · [Test coverage](TESTED.md)
+Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
+
+| Action | Control |
+| --- | --- |
+| Join a friendly squad or vehicle on the tactical map | **E** for a squad, **J** for a vehicle |
+| Give orders or find controls for your role | **Q** with sights lowered |
+| Change the controls strip | **Q → Display & keys → Interface** |
+| Return control to the AI | **F9** |
 
 | Infantry and optics | Artillery station |
 | --- | --- |
@@ -50,7 +21,11 @@ BattleSpace is included and starts off on a fresh install. Choose **Activate** i
 | **First-person command** | **Platoon orders** |
 | ![Infantry view](images/Infantry-01-Field.png) | ![Vehicle spacing](images/Orders-05-Spacing.png) |
 
-Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Multiplayer crews should match both plugins and activation. Keyboard and mouse recommended while controller coverage is partial.
+Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Keyboard and mouse recommended while controller coverage is partial.
+
+## Download and guides
+
+**[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Controls](CONTROLS.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 ## Aircraft, cargo and movement
 
@@ -58,7 +33,6 @@ Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha*
 - Use Custom Cargo for vehicles and Infantry Cargo for squads in either order. The Ibis and Tarantula keep the back of a mixed hold for vehicles, leaving side access for soldiers. The Mercator places vehicles forward and uses the rear ramp for infantry. Capacity, access and clearance still apply.
 - Changing vehicles keeps compatible squads and parachute kits. Empty Custom Cargo stays editable without taking a cockpit selector slot. A recovered squad can appear in the cockpit without displacing a selected usable weapon.
 - Infantry move through narrow passages with revised door traffic and step handling.
-- Match NOInfantry 0.9.37 and BattleSpace 0.14.0 across the lobby. Replace earlier 0.9.32 builds, including Hotfix 1. The Super Ibis aircraft itself is an optional separate download.
 
 ## GREEN SMOKE | NOInfantry cinematic trailer
 
@@ -343,7 +317,7 @@ Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 4
 
 ### Multiplayer
 
-Use matching game and mod versions across the session. The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
+The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
 
 - Boarding squads reserve seats as they approach. Check the manifest before sending another squad to the same aircraft.
 - Players joining mid-mission receive the current cargo, door positions, ready-up state, hot-drop setting and airdrop pattern. Remote soldiers also show firing and reload animations.

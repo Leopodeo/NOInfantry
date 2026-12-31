@@ -42,7 +42,7 @@ namespace NOInfantry.Squads
         internal static Vector2 ToMap(Vector2 pixels)=>Center+Vector2.Scale(pixels-Map.center,new Vector2(1,-1))*Span/Map.width;
         internal static void Show(Squad s,Member m)
         {
-            if(!VcsKit.FireScreen(m)||!s||!VcsView.Active)return;
+            if(!VcsKit.PanelCapable(m)||!s||!VcsView.Active)return;
             var a=FieldOperators.For(m);
             if(a!=null&&(a.Slot!=0||a.Returning||!a.Ready)){Vcs.Notify("Wait for the gunner position");return;}
             if(m!=operatorAt||!VcsIndirect.Active(m))
@@ -71,7 +71,7 @@ namespace NOInfantry.Squads
             if(!Open)return;
             var s=VcsLink.Local;
             if(!s||s.Mode!=SquadMode.Ground||VcsKit.Slot!=2||VcsLink.Index<0||VcsLink.Index>=s.Members.Length||
-               s.Members[VcsLink.Index]!=operatorAt||VcsView.Blocked||!VcsKit.FireScreen(operatorAt)||
+               s.Members[VcsLink.Index]!=operatorAt||VcsView.Blocked||!VcsKit.PanelCapable(operatorAt)||
                Vcs.Roster||!VcsView.Active)Close();
         }
         static Unit selected;
@@ -132,6 +132,13 @@ namespace NOInfantry.Squads
             Follow(s);
             if(!TargetSet||awaiting){if(!awaiting)Vcs.Notify("Select a contact or ground first");return;}
             if((Target-Gun(operatorAt)).magnitude>Range(operatorAt)){Vcs.Notify("Target outside range");return;}
+            if(VcsCannon.Station(operatorAt,2))
+            {
+                if(!VcsCannonLoad.Ready){Vcs.Notify("Stow display and check the breech   /   R to load");return;}
+                awaiting=true;deadline=Time.unscaledTime+3f;
+                VcsTools.CannonPlot(s,new GlobalPosition(Target.x,0,Target.y));
+                return;
+            }
             if(Salvo>VcsIndirect.Available(operatorAt)){Vcs.Notify("Reduce salvo to available rounds");return;}
             if(!FieldOperators.Detached(operatorAt)&&(!VcsTube.Ready(s)||VcsTube.NeedsHold(s)))
             {Close();VcsTube.Prepare(operatorAt,false);return;}
@@ -161,8 +168,8 @@ namespace NOInfantry.Squads
             if(Press(KeyCode.X)||Hit(6)){VcsTools.Cancel(s);TargetSet=false;selected=null;Detail=false;return;}
             if(Press(KeyCode.Return)||Hit(2)||VcsPad.NextDown){Confirm(s);return;}
             bool end=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
-            if(Press(KeyCode.LeftBracket)||Hit(0)||VcsPad.Left)Salvo=end?1:Mathf.Max(1,Salvo-1);
-            if(Press(KeyCode.RightBracket)||Hit(1)||VcsPad.Right)
+            if(!VcsCannon.Station(operatorAt,2)&&(Press(KeyCode.LeftBracket)||Hit(0)||VcsPad.Left))Salvo=end?1:Mathf.Max(1,Salvo-1);
+            if(!VcsCannon.Station(operatorAt,2)&&(Press(KeyCode.RightBracket)||Hit(1)||VcsPad.Right))
             {
                 int stock=Mathf.Clamp(VcsIndirect.Available(operatorAt),1,byte.MaxValue);
                 Salvo=end?stock:Mathf.Min(stock,Salvo+1);
@@ -346,7 +353,7 @@ namespace NOInfantry.Squads
             Box(area.x,area.yMax-26,area.width,26,Ink);
             Text(area.x+10,area.yMax-13,310,left??(pad?"A   Select      Y   Confirm":"Click   Select      Shift + click   Ground"),
                 left==null?Bright:Amber,13,TextAnchor.MiddleLeft,left!=null);
-            Text(area.xMax-312,area.yMax-13,302,pad?"D-pad   Zoom and salvo       RS   Inspect":
+            Text(area.xMax-312,area.yMax-13,302,pad?VcsCannon.Station(m,2)?"D-pad   Zoom       RS   Inspect":"D-pad   Zoom and salvo       RS   Inspect":
                 "Drag   Pan       Wheel   Zoom",Soft,13,TextAnchor.MiddleRight);
         }
         // Each button paints the same rect that handles its click. The
@@ -377,10 +384,11 @@ namespace NOInfantry.Squads
             float x=area.xMax+17,y=area.y;
             var mouse=VcsFirePanel.Pointer;
             bool pad=VcsPad.Last,selected=VcsFirePanel.TargetSet,over=area.Contains(mouse);
-            bool loaded=VcsIndirect.Loaded(m),active=VcsIndirect.Active(m);
+            bool cannon=VcsCannon.Station(m,2);
+            bool loaded=cannon?VcsCannonLoad.Ready:VcsIndirect.Loaded(m),active=VcsIndirect.Active(m);
             bool deploying=FieldOperators.For(m)==null&&(!s.DugIn||s.HasDestination);
             float max=VcsFirePanel.Range(m);
-            int stock=VcsIndirect.Available(m),airborne=VcsIndirect.InFlight(m);
+            int stock=cannon?VcsLink.Ammo+VcsLink.Reserve:VcsIndirect.Available(m),airborne=VcsIndirect.InFlight(m);
             var sheet=new Rect(area.x-11,y-42,913,561);
             UI.Surface(sheet,.985f);
             Box(sheet.x,sheet.y,sheet.width,32,new Color(1,1,1,.055f));
@@ -391,8 +399,8 @@ namespace NOInfantry.Squads
             Text(x+138,y-26,104,stock+(stock==1?" round":" rounds"),stock>0?Bright:Amber,14,TextAnchor.MiddleRight,true);
             GunMap(s,m,area,false);
             Box(x-9,y,1,area.height,UI.P.Rule);
-            string state=deploying?"Deploying":stock<=0?"Empty":loaded?"Loaded":"";
-            Text(x,y+9,112,"Target",Soft,13);
+            string state=deploying?"Deploying":loaded?"Loaded":stock<=0?"Empty":cannon?"Load round":"";
+            Text(x,y+9,112,cannon?"Aim point":"Target",Soft,13);
             Text(x+113,y+9,129,state,deploying||stock<=0?Amber:Mint,13,TextAnchor.MiddleRight,true);
             // A custom unit name can fit the character limit but still
             // push the ID past the edge of a proportional display.
@@ -411,17 +419,25 @@ namespace NOInfantry.Squads
             Text(x+145,y+90,97,over||selected?$"{azimuth:000}°":"—",Bright,19,TextAnchor.MiddleRight,true);
             var gun=FieldOperators.For(m)?.Field?.Gun??m.Weapon as Gun;
             bool guided=gun&&F.Get<MissileDefinition>(gun,"guidedProjectile")&&(Crockett.Is(m.Owner)||!VcsTube.Portable(m)||Plugin.GuidedMortarShells?.Value==true);
-            string cycle=airborne>0?$"{VcsIndirect.Remaining(m)} left     /     {airborne} in flight":
+            string cycle=cannon?"120 MM    /    Fixed point":airborne>0?$"{VcsIndirect.Remaining(m)} left     /     {airborne} in flight":
                 active?$"{VcsIndirect.Remaining(m)} remaining":guided?"Guided   /   Auto lead":"Ballistic   /   Auto lead";
             Text(x,y+121,242,cycle,active||airborne>0?Mint:Soft,13);
             Box(x,y+142,242,1,UI.P.Rule);
+            if(cannon)
+            {
+                Text(x,y+166,242,"Single round    /    Manual breech",Bright,15,TextAnchor.MiddleLeft,true);
+                Text(x,y+204,242,loaded?(pad?"Y orders one shot":"Enter orders one shot"):(pad?"Stow and load with X":"Stow and load with R"),loaded?Soft:Amber,14);
+            }
+            else
+            {
             Text(x,y+164,86,"Salvo size",Bright,14,TextAnchor.MiddleLeft,true);
             Text(x+86,y+164,156,pad?"D-pad   ←   →":"Shift + [  ]   Min / max",Soft,12,TextAnchor.MiddleRight);
             FireKey(0,"−");FireKey(1,"+");
             int salvo=VcsFirePanel.Salvo;
             Text(x+50,y+205,142,salvo.ToString("00"),salvo>stock?Amber:Bright,21,TextAnchor.MiddleCenter,true);
-            bool valid=selected&&salvo<=stock&&(VcsFirePanel.Target-origin).sqrMagnitude<=max*max;
-            FireKey(2,"Confirm",pad?"Y":"Enter",selected,selected&&!valid);
+            }
+            bool valid=selected&&(cannon?loaded:VcsFirePanel.Salvo<=stock)&&(VcsFirePanel.Target-origin).sqrMagnitude<=max*max;
+            FireKey(2,cannon?"Fire one":"Confirm",pad?"Y":"Enter",selected,selected&&!valid);
             FireKey(8,VcsTools.Marked?"Use optical mark":VcsFirePanel.Detail?"Return to plot":
                 selected?"Inspect target":"No optical mark",VcsTools.Marked||!selected&&!VcsFirePanel.Detail?null:pad?"RS":"End",
                 VcsTools.Marked||VcsFirePanel.Detail);
@@ -444,15 +460,17 @@ namespace NOInfantry.Squads
         static void SmallScreen(Squad s,Member m)
         {
             bool howitzer=VcsHowitzer.Station;
-            if(VcsIndirect.Loading(m)&&!VcsTube.Portable(m)&&!howitzer){LoadingBar(m);return;}
-            if(VcsTube.Portable(m)||howitzer)
+            bool cannon=VcsCannon.Station(m,2);
+            if(cannon&&(!VcsCannonLoad.Station||Vcs.Aim>.1f))return;
+            if(!cannon&&VcsIndirect.Loading(m)&&!VcsTube.Portable(m)&&!howitzer){LoadingBar(m);return;}
+            if(VcsTube.Portable(m)||howitzer||cannon)
             {
                 if(VcsTube.Focus>.05f)return;
-                var screen=howitzer?VcsHowitzer.Body.Display:VcsVisualMotion.Screen(m);
+                var screen=cannon?VcsCannonLoad.Body.Display:howitzer?VcsHowitzer.Body.Display:VcsVisualMotion.Screen(m);
                 if(!screen||!VcsView.Camera)return;
                 var cam=VcsView.Camera;
                 var a=cam.WorldToScreenPoint(screen.position);
-                if(a.z<=.19f||Vector3.Dot(howitzer?-screen.forward:screen.forward,cam.transform.position-screen.position)<=0)return;
+                if(a.z<=.19f||Vector3.Dot(howitzer||cannon?-screen.forward:screen.forward,cam.transform.position-screen.position)<=0)return;
                 float scale=VcsDismount.Scale;
                 Vector2 Project(Vector3 point)
                 {
@@ -462,8 +480,8 @@ namespace NOInfantry.Squads
                 // Follow the physical LCD axes, including head roll. Keep the
                 // map within the bezel instead of floating above the ground.
                 var mid=Project(screen.position);
-                var hor=screen.right*(howitzer?.175f:-.109f);
-                var ver=screen.up*(howitzer?.112f:.058f);
+                var hor=screen.right*(cannon?.113f:howitzer?.175f:-.109f);
+                var ver=screen.up*(cannon?.066f:howitzer?.112f:.058f);
                 var dx=(Project(screen.position+hor)-Project(screen.position-hor))*.5f;
                 var dy=(Project(screen.position-ver)-Project(screen.position+ver))*.5f;
                 if(dx.magnitude<23||dx.magnitude>300||dy.magnitude<10||
@@ -480,10 +498,10 @@ namespace NOInfantry.Squads
                     Box(0,103,240,25,Ink);
                     bool loading=VcsIndirect.Loading(m);
                     int flying=VcsIndirect.InFlight(m);
-                    string info=loading?"LOADING":VcsIndirect.Loaded(m)?"STAGED":VcsIndirect.Active(m)?
+                    string info=cannon?(VcsCannonLoad.Ready?"3   INDIRECT":"R   BREECH"):loading?"LOADING":VcsIndirect.Loaded(m)?"STAGED":VcsIndirect.Active(m)?
                         VcsIndirect.Remaining(m)+" LEFT":flying==0?"3   FIRE CONTROL":"";
                     if(flying>0)info=info==""?flying+" IN FLIGHT":info+"  /  "+flying+" AIR";
-                    int stock=VcsIndirect.Available(m);
+                    int stock=cannon?VcsLink.Ammo+VcsLink.Reserve:VcsIndirect.Available(m);
                     Text(8,115,155,info,Mint,13,TextAnchor.MiddleLeft,true);
                     Text(164,115,68,stock+"  RDS",stock>0?Bright:Amber,13,TextAnchor.MiddleRight,true);
                     if(loading)Box(0,101,240*Mathf.Clamp01(VcsIndirect.Progress(m)),3,Mint);

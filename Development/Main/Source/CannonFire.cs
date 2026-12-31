@@ -50,6 +50,20 @@ namespace NOInfantry.Squads
             gun.Fire(s.Vehicle,null,Vector3.zero,d.Station,(d.Muzzle.position+axis*1000f).ToGlobalPosition());
         }
 
+        // The plot supplies coordinates only for the current operator's single
+        // point shot. Tracked, observer and autonomous missions keep their rules.
+        [HarmonyPatch(typeof(CannonRules),nameof(CannonRules.Observed))]
+        static class PlotLocation
+        {
+            static void Postfix(Squad __0,Unit __1,GlobalPosition __2,ref bool __result)
+            {
+                if(__result||__1||!__0||!__0.Server)return;
+                var m=CannonRules.Crew(__0);
+                var b=For(m);
+                if(b?.Plot==true&&VcsMotor.Driver(m)?.Slot==2&&
+                   ParaFlight.Horizontal(b.PlotPoint-__2).sqrMagnitude<.25f)__result=true;
+            }
+        }
         static bool Manual(Member m,Cycle b)
         {
             var d=VcsMotor.Driver(m);
@@ -67,7 +81,7 @@ namespace NOInfantry.Squads
             var b=For(m);
             if(b==null)return;
             b.QueuedPoint=active;
-            if(!active){b.Direct=false;CombatSafety.ReleaseTrigger(m.Weapon);}
+            if(!active){b.Plot=b.Direct=false;CombatSafety.ReleaseTrigger(m.Weapon);}
         }
         internal static bool Missile(Member m)
         {
@@ -87,7 +101,7 @@ namespace NOInfantry.Squads
                 if(d==null||FieldOperators.Detached(m))return true;
                 var b=For(m);
                 if(b==null||!b.QueuedPoint)return false;
-                if(!MortarOrders.HasMission(__0)&&!IndirectFire.Owns(__0)){b.QueuedPoint=false;return false;}
+                if(!MortarOrders.HasMission(__0)&&!IndirectFire.Owns(__0)){b.Plot=b.QueuedPoint=false;return false;}
                 return d.Slot==2&&CanEmit(m,d,b)&&!b.Direct;
             }
         }

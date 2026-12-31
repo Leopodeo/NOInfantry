@@ -290,7 +290,7 @@ namespace NOInfantry.Squads
         }
         static void SeatActions()
         {
-            if(!VcsDismount.InSeat||VcsDismount.Pointer||VcsCommand.Open)return;
+            if(!VcsDismount.InSeat||VcsDismount.Pointer||VcsCommand.Open||VcsInterface.LiveControls)return;
             var a=new VcsDismount.Legend(VcsPad.Last);
             bool useful=Time.unscaledTime-seatReminder<5f&&VcsInterface.Tips;
             string keys="";
@@ -415,7 +415,7 @@ namespace NOInfantry.Squads
             {
                 seatVehicle=0;
                 var operatorAt=s.Members[VcsLink.Index];
-                if(VcsKit.Slot==2&&VcsKit.FireScreen(operatorAt))SmallScreen(s,operatorAt);
+                if(VcsKit.Slot==2&&VcsKit.PanelCapable(operatorAt))SmallScreen(s,operatorAt);
                 KitPanel(s);
             }
             if(!foot)
@@ -429,7 +429,7 @@ namespace NOInfantry.Squads
             {
                 bool interact=VcsKit.Nearby||VcsOrders.Nearby||specialist||VcsLink.Ammo==0||VcsGrenades.Charging;
                 bool sustained=!foot||interact||VcsInterface.Section&&VcsKit.Slot!=0;
-                Prompt(hint,cx,h-49,Mathf.Min(460,w-554),sustained?1:BriefOpacity);
+                Prompt(hint,cx,h-(VcsInterface.LiveControls?90:49),Mathf.Min(460,w-554),sustained?1:BriefOpacity);
             }
         }
         internal static void Draw(Squad selected)

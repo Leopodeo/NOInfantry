@@ -1,5 +1,9 @@
 # BattleSpace release checks
 
+## BattleSpace 0.14.1 with NOInfantry 0.9.37
+
+Compiled the expansion and checked its plugin metadata, core reference and archive contents. Gameplay and multiplayer remain unverified.
+
 ## BattleSpace 0.14.0 with NOInfantry 0.9.37
 
 Compiled both assemblies and checked archive integrity, packaged DLLs and staged source. No single-player or multiplayer gameplay runs were performed for this version. The runs below apply to earlier versions only.
