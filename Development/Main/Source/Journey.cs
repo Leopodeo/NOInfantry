@@ -42,10 +42,10 @@ namespace NOInfantry.Squads
                 s.Vehicle&&unit.HQ.Value==s.Vehicle.HQ.Value;
         }
         internal static bool Aboard=>Vehicle(VcsLink.Local,out _);
-        // Keep the 37-byte ground order unchanged. A chute order carries an
+        // Keep the 37-byte ground order unchanged. An airborne order carries an
         // explicit trailing mode. Older hosts reject its length rather than
         // silently substituting a landing. The host resolves the actual kit.
-        internal const byte Guided=1,Straight=2;
+        internal const byte Ground=0,Guided=1,Straight=2,Halo=3,Fast=4;
         static byte planned;
         static uint planningToken,planningAircraft;
         internal static bool JumpOption
@@ -60,11 +60,11 @@ namespace NOInfantry.Squads
         internal static bool GuidedOption=>JumpOption&&ParachutePlan.Capable(VcsLink.Local.Spec);
         internal static byte PlannedDrop=>planned!=0&&DynamicMap.mapMaximized&&VcsLink.Local&&
             VcsLink.Local.CarrierId==planningAircraft&&VcsLink.Assignment(VcsLink.Local)==planningToken?planned:(byte)0;
-        internal static string ZoneHint=>VcsInterface.KeyText+"   Orders    /    Destination      Click to place";
+        internal static string ZoneHint=>VcsInterface.KeyText+"   Orders    /    Destination      Pin, then select insertion";
         internal static void StopPlanning(){planned=0;planningToken=planningAircraft=0;}
         internal static void OpenDropMap(byte kind)
         {
-            if(!DynamicMap.i||!Aboard)return;
+            if(!DynamicMap.i||!Aboard||VcsCommand.Marking)return;
             if(kind!=0&&(!JumpOption||kind==Guided&&!GuidedOption))
             { Vcs.Notify("No compatible parachute kit for this insertion.");return; }
             planned=kind;planningToken=VcsLink.Assignment(VcsLink.Local);planningAircraft=VcsLink.Local.CarrierId;
@@ -74,23 +74,47 @@ namespace NOInfantry.Squads
             if(!VcsCommand.Marking)StopPlanning();
         }
         internal static void OrderJump(Vector3 localSite,bool straight)=>
-            SendJump(localSite.ToGlobalPosition(),straight?Straight:Guided);
-        static void SendJump(GlobalPosition mark,byte kind)
+            SendInsertion(localSite.ToGlobalPosition(),straight?Straight:Guided);
+        internal static string InsertionBlock(byte kind)
         {
             var s=VcsLink.Local;
-            if(!Vehicle(s,out var u)||!(u is Aircraft a)||!Finite(mark))
-            {Vcs.Notify("Choose a landing area from an aircraft.");return;}
-            if(Direct){Vcs.Notify("Cancel your direct stop before planning a drop.");return;}
-            if(a.Player){Vcs.Notify("The pilot controls airborne release.");return;}
-            if(!JumpOption||kind==Guided&&!GuidedOption)
-            {Vcs.Notify("No compatible parachute kit. Choose a landing or rope exit.");return;}
-            if(Time.unscaledTime<requestAfter)return;
+            if(!Vehicle(s,out var u))return "No longer aboard";
+            if(Direct)return "Cancel the current stop first";
+            if(!(u is Aircraft a))return kind==Ground?null:"Aircraft only";
+            if(Reserved(s,a))return "Medical flight";
+            if(kind==Ground)return AIAircraftPolicy.FixedWing(a)&&!a.Player?"Requires a landing aircraft":
+                DoorRouting.Mask(a,DoorOperation.Ground)==0?"No ground exit":null;
+            if(a.Player)return "Pilot controls airborne release";
+            if(kind==Fast)
+            {
+                if(AIAircraftPolicy.FixedWing(a)||KarTransport.Is(a.definition))return "Helicopter only";
+                if(!TransportPolicy.FastRopeEnabled)return "Fast rope disabled";
+                if(Motorbikes.Is(s.Spec))return "Motorbikes need a ramp";
+                return DoorRouting.Mask(a,DoorOperation.Rope)==0?"No rope exit":null;
+            }
+            if(kind!=Guided&&kind!=Halo&&kind!=Straight)return "Unknown insertion";
+            if(!Plugin.IndividualAirdrop.Value)return "Airdrops disabled";
+            if(!ParachuteKit.Available(s))return "Squad has no parachutes";
+            if(kind!=Straight&&!ParachutePlan.Capable(s.Spec))return "Requires steerable parachutes";
+            return DoorRouting.Mask(a,DoorOperation.Air)==0?"No airborne exit":null;
+        }
+        internal static bool SendInsertion(GlobalPosition mark,byte kind)
+        {
+            string problem=InsertionBlock(kind);
+            if(problem!=null){Vcs.Notify(problem);return false;}
+            var s=VcsLink.Local;
+            if(!Vehicle(s,out var u)||!Finite(mark))return false;
+            if(Time.unscaledTime<requestAfter){Vcs.Notify("Wait a moment before sending another order.");return false;}
             requestAfter=Time.unscaledTime+.55f;
             var data=Packet(s,u,mark);
-            Array.Resize(ref data,38);
-            data[37]=kind;
+            if(kind!=Ground)
+            {
+                Array.Resize(ref data,38);
+                data[37]=kind;
+            }
             planned=0;
-            VcsOrders.Send(data,kind==Straight?"Straight drop":"Guided drop");
+            VcsOrders.Send(data,kind switch {Fast=>"Fast rope",Halo=>"HALO",Guided=>"HAHO",Straight=>"Airdrop",_=>"Ground drop-off"});
+            return true;
         }
         internal static bool Transit=>Tracking&&Phase=="EXISTING ROUTE";
         internal static bool Alert=>Tracking&&(Phase.Contains("BLOCKED")||Phase.Contains("STALLED")||
@@ -215,7 +239,7 @@ namespace NOInfantry.Squads
             // A helicopter can still be high over its landing spot for a
             // while. Wait for the final descent before sounding the intercom.
             if(!wasReady&&Ready){VcsAudio.Cue(5);warned=true;}
-            if(!warned&&!Direct&&!Transit&&!Alert&&Phase!="PARADROP"&&Phase!="GUIDED DROP"&&Phase!="STRAIGHT DROP"&&Phase!="FAST ROPE"&&
+            if(!warned&&!Direct&&!Transit&&!Alert&&Phase!="PARADROP"&&Phase!="HAHO"&&Phase!="HALO"&&Phase!="STRAIGHT DROP"&&Phase!="FAST ROPE"&&
                 VcsFerry.Range(carrier,mark)<(carrier is Aircraft?45:30)&&
                 (!(carrier is Aircraft helo)||helo.radarAlt<22f))
             {warned=true;VcsAudio.Cue(5);}
@@ -228,7 +252,7 @@ namespace NOInfantry.Squads
                 !DynamicMap.i.TryGetCursorCoordinates(out var mark))
             {Vcs.Notify("Point at clear ground on the map.");return;}
             if(requested==0)Order(mark);
-            else SendJump(mark,requested);
+            else SendInsertion(mark,requested);
         }
         internal static void Order(GlobalPosition mark)
         {
@@ -237,7 +261,7 @@ namespace NOInfantry.Squads
             {Vcs.Notify("Wait until your squad is aboard.");return;}
             if(Direct){Vcs.Notify("Cancel the direct stop in your seat before choosing a new LZ.");return;}
             byte choice=PlannedDrop;
-            if(choice!=0){SendJump(mark,choice);return;}
+            if(choice!=0){SendInsertion(mark,choice);return;}
             VcsOrders.Send(Packet(s,carrier,mark),"Landing zone");
         }
         internal static void Door(bool rope=false,bool cancel=false)
@@ -275,7 +299,7 @@ namespace NOInfantry.Squads
         {
             r.Requested=1;
             r.Text="Transport unavailable. Select your passenger again.";
-            bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight);
+            bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast);
             if(b==null||b.Length<5||!drop&&b.Length!=(IsExit(b[4])?25:37)||p?.HQ==null||
                 !new PersistentID{Id=BitConverter.ToUInt32(b,9)}.TryGetUnit(out var unit)||!unit||
                 unit.NetId!=BitConverter.ToUInt32(b,13)||!unit.TryGetComponent<Squad>(out var s)||
@@ -314,7 +338,8 @@ namespace NOInfantry.Squads
             if(drop)
             {
                 if(!(carrier is Aircraft aircraft))return r;
-                r.Text=VcsAirMission.AssignJump(p,s,aircraft,mark,b[37]==Straight,out accepted);
+                r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true):
+                    VcsAirMission.AssignJump(p,s,aircraft,mark,b[37]==Straight?(byte)0:b[37]==Halo?(byte)1:(byte)2,out accepted);
             }
             else if(carrier is Aircraft crewed&&crewed.Player!=null&&crewed.Player!=p||
                carrier is GroundVehicle driven&&VcsVehicle.TransportCrew(driven))

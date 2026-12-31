@@ -49,6 +49,11 @@ namespace NOInfantry.Squads
         internal static string Problem(Unit unit,GlobalPosition point,Unit target=null)
         {
             var squad=unit.GetComponent<Squad>();
+            if(Crockett.Is(squad))
+            {
+                if(!Crockett.Allowed)return Crockett.Locked;
+                if(SquadSupply.GunAmmo((Gun)squad.Members[0].Weapon)==0)return "Launcher spent";
+            }
             if(squad!=null)return target==null?PointProblem(squad,point):MortarOrders.RangeProblem(squad,target);
             var field=unit.GetComponent<FieldWeapon>();
             if(field==null||field.Gun==null)return "no artillery weapon";
@@ -166,16 +171,16 @@ namespace NOInfantry.Squads
                 foreach(var s in accepted)
                 {
                     foreach(var previous in missions.Where(m=>m.Crews.Contains(s.persistentID.Id)).ToArray())Detach(s,previous);
-                    var pointMission=new Mission{Id=++sequence,HQ=player.HQ,Point=p,Remaining=3};pointMission.Crews.Add(s.persistentID.Id);missions.Add(pointMission);
+                    var pointMission=new Mission{Id=++sequence,HQ=player.HQ,Point=p,Remaining=Crockett.Is(s.GetComponent<Squad>())?1:3};pointMission.Crews.Add(s.persistentID.Id);missions.Add(pointMission);
                     Ordered(s,player);
                 }
                 missions.RemoveAll(m=>m.Crews.Count==0);dirty=true;Publish();IndirectMapMarkers.Refresh(DynamicMap.i);SquadCommandUI.InvalidateMap();
                 affected=accepted.Length;
-                return "Point mission set for "+accepted.Length+" crew(s), 3 shells each at "+p.x.ToString("F0")+", "+p.z.ToString("F0")+"."+PendingReason(accepted);
+                return "Point mission set for "+accepted.Length+" crew(s) at "+p.x.ToString("F0")+", "+p.z.ToString("F0")+"."+PendingReason(accepted);
             }
             foreach(var s in accepted)foreach(var previous in missions.Where(m=>m.TargetId==0&&m.Crews.Contains(s.persistentID.Id)).ToArray())Detach(s,previous);
             missions.RemoveAll(m=>m.Crews.Count==0);
-            if(old==null){if(missions.Count(m=>m.HQ==player.HQ)>=200)return "Fire queue full.";old=new Mission{Id=++sequence,HQ=player.HQ,TargetId=target,Point=p,Remaining=3};missions.Add(old);}
+            if(old==null){if(missions.Count(m=>m.HQ==player.HQ)>=200)return "Fire queue full.";old=new Mission{Id=++sequence,HQ=player.HQ,TargetId=target,Point=p,Remaining=accepted.All(u=>Crockett.Is(u.GetComponent<Squad>()))?Mathf.Min(3,accepted.Length):3};missions.Add(old);}
             foreach(var s in accepted){old.Crews.Add(s.persistentID.Id);Ordered(s,player);}
             dirty=true;Publish();IndirectMapMarkers.Refresh(DynamicMap.i);SquadCommandUI.InvalidateMap();affected=accepted.Length;return "Enemy target queued for "+accepted.Length+" crew(s): "+unit.unitName+"."+PendingReason(accepted);
         }

@@ -21,7 +21,7 @@ namespace NOInfantry.Squads
         internal const byte MarkLandingZone=3;
         private static Aircraft marking;
         private static float suppressUntil;
-        internal static bool Capable(TeamSpec s){return s!=null&&(s.Key=="PARATROOPER"||s.Key=="MORTAR"||s.Key=="PARA_AA"||s.Key=="PARA_AT"||s.Key=="PARA_SUPPLY"||s.Key=="PARA_CANNON120");}
+        internal static bool Capable(TeamSpec s){return s!=null&&(s.Key=="GREEN_LIGHT"||s.Key=="PARATROOPER"||s.Key=="MORTAR"||s.Key=="PARA_AA"||s.Key=="PARA_AT"||s.Key=="PARA_SUPPLY"||s.Key=="PARA_CANNON120");}
         internal static JumpPlan For(Aircraft a)
         {JumpPlan p;return a!=null&&plans.TryGetValue(a.persistentID.Id,out p)?p:new JumpPlan();}
         internal static string Name(byte mode){return mode==1?"HALO":mode==2?"HAHO":"STANDARD";}

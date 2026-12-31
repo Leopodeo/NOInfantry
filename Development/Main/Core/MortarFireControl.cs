@@ -37,6 +37,7 @@ namespace NOInfantry.Squads
             var member=squad.Members.FirstOrDefault(m=>m.Role==Role.Mortar&&m.Part.hitPoints>0&&!m.Model.Dead);
             var gun=member?.Weapon as Gun;if(gun==null)return "No living mortar operator";
             State state;states.TryGetValue(squad,out state);
+            if(Crockett.Is(squad))return SquadSupply.GunAmmo(gun)==0?"Davy Crockett | Spent":!Crockett.Allowed?Crockett.Locked:"Davy Crockett | 1 round | Manual";
             return (squad.MortarAutomatic?"Auto":"Manual")+" | "+SquadSupply.GunAmmo(gun)+" shells"+
                 (CannonRules.IsLauncher(member)?" | "+ShortAT.Remaining(member.Secondary)+" AT missiles | Direct AT / spotted artillery":"")+
                 (MortarOrders.PointRounds(squad)>0?" | point salvo: "+MortarOrders.PointRounds(squad)+" left":state?.Target!=null?" | "+state.Target.unitName:"")+" | "+MortarTrajectory.Problem(gun);
@@ -73,7 +74,7 @@ namespace NOInfantry.Squads
         {
             var designated=MortarOrders.Target(squad);
             if(Hostile(squad,designated)&&InRange(member,designated))return designated;
-            if(!squad.MortarAutomatic)return null;
+            if(Crockett.Is(squad)||!squad.MortarAutomatic)return null;
             if(!Plugin.MortarAutoAcquire.Value)return null;
             Unit best=null;float score=float.MaxValue;
             foreach(var unit in NativeContacts.For(squad.Vehicle.HQ.Value))
@@ -148,6 +149,7 @@ namespace NOInfantry.Squads
         private static void TickCore(Squad squad)
         {
             if(squad==null||!squad.Server||!squad.Initialized||squad.Vehicle.disabled||squad.Mode!=SquadMode.Ground)return;
+            if(Crockett.Is(squad)&&!Crockett.Allowed)return;
             if(CombatIdleBudget.Sleeping(squad))return;
             bool queued=IndirectFire.Prepare(squad);
             // Cache "no mortar" specs and don't perform role/ammo/aim work

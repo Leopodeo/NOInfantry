@@ -22,7 +22,7 @@ namespace NOInfantry.Squads
             if(l.Desk==OperatorDesk.Air)
                 return CanEngageAir(m,u)||u is GroundVehicle&&m.Weapon is Gun&&m.Weapon.info.effectiveness.antiSurface>.001f;
             if(l.Desk==OperatorDesk.Surface&&u is Aircraft)return m.Weapon is Gun&&CanEngageAir(m,u);
-            return u is GroundVehicle;
+            return l.Desk==OperatorDesk.Artillery||u is GroundVehicle;
         }
         static int CompatibleStore(Unit track)
         {

@@ -129,7 +129,7 @@ namespace NOInfantry.Squads
         }
 
         private static bool Pick(FactionHQ hq,GlobalPosition origin,bool allowScout,bool allowStrike,
-            out Contact chosen,uint skip=0)
+            out Contact chosen,uint skip=0,bool fpv=false)
         {
             chosen=default;
             float best=float.NegativeInfinity;
@@ -137,6 +137,7 @@ namespace NOInfantry.Squads
             if(allowStrike)
             {
                 strikes.Clear();
+                FpvSquad.CountInbound(hq,CountStrike);
                 foreach(var d in ReconDrones.For(hq))
                     if(d.StrikeTargetId!=0)CountStrike(d.StrikeTargetId);
                 foreach(var job in Active)
@@ -146,7 +147,7 @@ namespace NOInfantry.Squads
             {
                 if(c.Id==skip || !(c.Stale?allowScout:allowStrike))continue;
                 var dist=DistanceSquared(origin,c.Point);
-                if(!InRange(dist,c.Stale))continue;
+                if(!InRange(dist,c.Stale)||fpv&&(dist>FpvSquad.DispatchRange*FpvSquad.DispatchRange||dist<65f*65f))continue;
                 int inbound=0;
                 if(c.Stale)
                 {
@@ -179,6 +180,9 @@ namespace NOInfantry.Squads
         private static readonly Dictionary<uint,int> strikes=new Dictionary<uint,int>();
         private static readonly Dictionary<uint,bool> surfaces=new Dictionary<uint,bool>();
         private static void CountStrike(uint id)=>strikes[id]=strikes.TryGetValue(id,out var count)?count+1:1;
+
+        internal static Unit ForFpv(FactionHQ hq,GlobalPosition origin) =>
+            Pick(hq,origin,false,true,out var chosen,0,true)?chosen.Unit:null;
 
         internal static bool Demand(FactionHQ hq,GlobalPosition origin) => Pick(hq,origin,true,false,out _);
 
@@ -261,6 +265,7 @@ namespace NOInfantry.Squads
 
         internal static void Tick()
         {
+            FpvSquad.Tick();
             if(!MissionManager.IsRunning||!NetworkManagerNuclearOption.IsLoaded||
                 !NetworkManagerNuclearOption.i.Server.Active)
             {
@@ -275,6 +280,7 @@ namespace NOInfantry.Squads
             if(Time.time<next||Time.deltaTime<=0)return;
             next=Time.time+.75f;
             contacts.Clear();surfaces.Clear();
+            FpvSquad.Dispatch();
             if(Active.Count==0&&Ground.Count==0&&Stores.Count==0)return;
             for(int i=Active.Count-1;i>=0;i--)Maintain(Active[i]);
             // Process each vehicle once. A reservation is visible to the next vehicle immediately.

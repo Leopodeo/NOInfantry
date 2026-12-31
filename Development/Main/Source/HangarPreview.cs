@@ -68,6 +68,7 @@ namespace NOInfantry.Squads
                     if(!mgr||!mgr.mainCamera)return;
                     if(!stand&&!Start(mgr))return;
                     int key=item.Team<<12|item.Seat<<5|item.Carrier<<1|(item.Solo?1:0);
+                    if(item.Air&&item.Type)key^=item.Type.GetInstanceID();
                     if(key!=last)
                     {
                         Rebuild(item,p);
@@ -137,6 +138,24 @@ namespace NOInfantry.Squads
                 elevation=.46f;
                 span=item.Solo?3.68f:3.98f;
                 if(transport){span=4.83f;elevation=.852f;}
+                if(item.Air&&item.Type&&item.Type.unitPrefab)
+                {
+                    // Mesh-only preview, with the squad in the foreground and
+                    // the aircraft framed behind them. A modded skinned-only
+                    // model may not have any exterior meshes to copy.
+                    var holder=new GameObject("Airlift display").transform;
+                    holder.SetParent(stand,false);
+                    try
+                    {
+                        ShowHull(item.Type.unitPrefab,holder,out var dimensions);
+                        ride=holder;
+                        ride.localRotation=Quaternion.Euler(0,55-yaw,0);
+                        ride.localPosition=new Vector3(0,0,-Mathf.Max(6,dimensions.magnitude*.52f+2));
+                        span=Mathf.Clamp(Mathf.Max(dimensions.x,dimensions.z)*.62f,7,22);
+                        elevation=Mathf.Min(dimensions.y*.42f,span*.22f);
+                    }
+                    catch(InvalidOperationException){Object.Destroy(holder.gameObject);}
+                }
                 if(item.Position)
                 {
                     var field=FieldVariants.Get(item.GunType);

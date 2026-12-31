@@ -353,7 +353,8 @@ namespace NOInfantry.Squads
         static void PlatoonTick()
         {
             if(!MissionManager.IsRunning)return;
-            if(trackedToken!=0&&!StagedLead&&trackedToken!=VcsVehicle.PlatoonKey){trackedToken=0;trackedCount=0;}
+            PatrolTick();
+            if(trackedToken!=0&&!StagedLead&&(trackedToken!=LocalKey||trackedFoot!=FootMode)){trackedToken=0;trackedCount=0;}
             if(platoonOrder!=null&&(!PlatoonPending||Time.unscaledTime>platoonOrder.Deadline))
             {
                 if(PlatoonPending)Vcs.Notify("Platoon order unconfirmed");
@@ -365,7 +366,8 @@ namespace NOInfantry.Squads
         }
         static void PlatoonClear()
         {
-            trackedCount=0;trackedToken=deploymentKey=deploymentLead=0;sections.Clear();nextSection=0;platoonOrder=null;
+            trackedCount=0;trackedToken=deploymentKey=deploymentLead=0;sections.Clear();nextSection=0;
+            patrols.Clear();nextPatrol=0;trackedFoot=false;joiningInfantry=0;platoonOrder=null;
             shape=Shape.Wedge;interval=0;
         }
 
@@ -373,11 +375,12 @@ namespace NOInfantry.Squads
         // leader, network identity, permissions and reservations on every order.
         static uint trackedToken,deploymentKey,deploymentLead;
         static bool StagedLead=>deploymentLead!=0&&deploymentKey!=0&&trackedToken==deploymentKey;
-        static uint CommandKey=>StagedLead?deploymentKey:VcsVehicle.PlatoonKey;
+        static uint CommandKey=>StagedLead?deploymentKey:LocalKey;
         internal static GroundVehicle PlatoonLead
         {
             get
             {
+                if(FootMode)return VcsLink.Local.Vehicle;
                 if(!StagedLead)return VcsVehicle.Active?VcsVehicle.Local as GroundVehicle:null;
                 return GameManager.GetLocalPlayer<Player>(out var p)?ResolveId(deploymentLead,p) as GroundVehicle:null;
             }
@@ -390,7 +393,7 @@ namespace NOInfantry.Squads
         static int trackedCount;
         static readonly uint[] trackedIds=new uint[Limit];
         static readonly byte[] trackedState=new byte[Limit];
-        internal static bool Linked=>trackedToken!=0&&trackedToken==CommandKey&&trackedCount>0;
+        internal static bool Linked=>trackedToken!=0&&trackedToken==CommandKey&&trackedCount>0&&trackedFoot==FootMode;
         internal static int WingCount=>Linked?trackedCount:0;
         internal static int WingNumber(Unit v)=>v?WingIndex(v.persistentID.Id):0;
         static int WingIndex(uint id)
@@ -407,10 +410,10 @@ namespace NOInfantry.Squads
             internal uint Request,Token,Entry,Wing;
             internal PlatoonOp Op;
             internal float Deadline;
-            internal bool Accepted,Reported,Staged;
+            internal bool Accepted,Reported,Staged,Foot;
         }
         static PlatoonOrder platoonOrder;
-        internal static bool PlatoonPending=>platoonOrder!=null&&platoonOrder.Token==CommandKey&&platoonOrder.Staged==StagedLead;
+        internal static bool PlatoonPending=>platoonOrder!=null&&platoonOrder.Token==CommandKey&&platoonOrder.Staged==StagedLead&&platoonOrder.Foot==FootMode;
         static bool AwaitingPlatoon()
         {
             if(!PlatoonPending)return false;
@@ -460,12 +463,13 @@ namespace NOInfantry.Squads
         }
         internal static void SectionUpdate(byte[] b)
         {
-            if(b==null||b.Length<6||b[4]>4||b[5]>2)return;
-            bool staged=b.Length%5==0;
+            if(b==null||b.Length<6||(b[4]&~FootFlag)>4||b[5]>2)return;
+            bool staged=b.Length%5==0,foot=(b[4]&FootFlag)!=0;
+            if(staged?foot:foot!=FootMode)return;
             int end=staged?b.Length-4:b.Length;
             if(end<6||end>6+5*Limit||(end-6)%5!=0)return;
             uint key=BitConverter.ToUInt32(b,0);
-            if(key==0||key!=(staged?deploymentKey:VcsVehicle.PlatoonKey))return;
+            if(key==0||key!=(staged?deploymentKey:LocalKey))return;
             if(staged)
             {
                 uint lead=BitConverter.ToUInt32(b,end);
@@ -478,9 +482,9 @@ namespace NOInfantry.Squads
                 deploymentLead=lead;
             }
             else deploymentLead=deploymentKey=0;
-            trackedToken=key;
+            trackedToken=key;trackedFoot=foot;
             trackedCount=(end-6)/5;
-            shape=(Shape)b[4];interval=b[5];
+            shape=(Shape)(b[4]&~FootFlag);interval=b[5];
             for(int i=0;i<trackedCount;i++)
             {trackedIds[i]=BitConverter.ToUInt32(b,6+i*5);trackedState[i]=b[10+i*5];}
             if(PlatoonPending){platoonOrder.Reported=true;SettlePlatoon();}
@@ -495,7 +499,7 @@ namespace NOInfantry.Squads
             Vcs.Notify(ShapeName+"   /   "+Spacing+" m");
         }
         internal static void EscortRequest(bool enable)=>SendPlatoon(enable?PlatoonOp.Form:PlatoonOp.Halt);
-        static bool SendPlatoon(PlatoonOp op,GroundVehicle edit=null,uint entry=0,Shape? layout=null,byte? gap=null)
+        static bool SendPlatoon(PlatoonOp op,GroundVehicle edit=null,uint entry=0,Shape? layout=null,byte? gap=null,int subset=-1)
         {
             if(AwaitingPlatoon())return false;
             var leader=PlatoonLead;
@@ -506,11 +510,11 @@ namespace NOInfantry.Squads
             uint request=MapOrderReceipt.NextId(),token=CommandKey;
             writer.Write(request);writer.Write(PlatoonAction);
             writer.Write(token);writer.Write(leader.persistentID.Id);writer.Write(leader.NetId);
-            writer.Write((byte)((byte)op|(StagedLead?PurchaseFlag:0)));
+            writer.Write((byte)((byte)op|(StagedLead?PurchaseFlag:FootMode?FootFlag:0)));
             writer.Write((byte)(layout??shape));writer.Write(gap??interval);
             if(op==PlatoonOp.Attach||op==PlatoonOp.Detach||op==PlatoonOp.Form&&edit)
             {
-                if(!edit||edit==leader||op!=PlatoonOp.Form&&!Linked||edit.TryGetComponent<Squad>(out _))return false;
+                if(!edit||edit==leader||op!=PlatoonOp.Form&&!Linked||edit.TryGetComponent<Squad>(out _)!=FootMode)return false;
                 writer.Write(edit.persistentID.Id);writer.Write(edit.NetId);
             }
             else if(op==PlatoonOp.Form&&!Linked||op==PlatoonOp.Rally)
@@ -518,16 +522,16 @@ namespace NOInfantry.Squads
                 var sent=new HashSet<uint>();
                 for(int i=0;i<group.Count;i++)
                 {
-                    if(!(GroupUnit(i,p) is GroundVehicle v)||v==leader||v.TryGetComponent<Squad>(out _)||
+                    if((subset&(1<<i))==0||!(GroupUnit(i,p) is GroundVehicle v)||v==leader||v.TryGetComponent<Squad>(out _)!=FootMode||
                        op==PlatoonOp.Rally&&WingNumber(v)>0||!sent.Add(v.persistentID.Id))continue;
                     writer.Write(v.persistentID.Id);writer.Write(v.NetId);
                 }
                 if(stream.Length==20&&op!=PlatoonOp.Rally)
-                {Vcs.Notify("Add a friendly vehicle to the platoon");return false;}
+                {Vcs.Notify(FootMode?"Add another squad on foot":"Add a friendly vehicle to the platoon");return false;}
             }
             // A local host delivers both responses synchronously inside Send.
             platoonOrder=new PlatoonOrder{Request=request,Token=token,Op=op,Entry=entry,
-                Wing=edit?edit.persistentID.Id:0,Deadline=Time.unscaledTime+4,Staged=StagedLead};
+                Wing=edit?edit.persistentID.Id:0,Deadline=Time.unscaledTime+4,Staged=StagedLead,Foot=FootMode};
             VcsOrders.Send(stream.ToArray(),"Platoon   /   "+(op==PlatoonOp.Form||op==PlatoonOp.Rally?"Form up":op.ToString()));
             return true;
         }
@@ -538,13 +542,14 @@ namespace NOInfantry.Squads
                 b[18]>4||b[19]>2||
                 !NetworkManagerNuclearOption.i.Server.Active||!p||!p.HQ||!LevelInfo.i||
                 peer!=null&&(!SquadNet.peers.Contains(peer)||SquadNet.ResolvePlayer(peer)!=p))return r;
-            var op=(PlatoonOp)(b[17]&~PurchaseFlag);
+            var op=(PlatoonOp)(b[17]&~(PurchaseFlag|FootFlag));
             bool staged=(b[17]&PurchaseFlag)!=0;
             if(op>PlatoonOp.Rally||op==PlatoonOp.Halt&&b.Length!=20||
                 (op==PlatoonOp.Attach||op==PlatoonOp.Detach)&&b.Length!=28)return r;
             uint key=BitConverter.ToUInt32(b,5);
             if(key==0||!new PersistentID{Id=BitConverter.ToUInt32(b,9)}.TryGetUnit(out var unit)||
                 !(unit is GroundVehicle lead)||!lead||lead.NetId!=BitConverter.ToUInt32(b,13))return r;
+            if((b[17]&FootFlag)!=0)return staged?r:ApplyFoot(p,peer,lead,key,op,b,r);
             Section previous=null;
             foreach(var s in sections)if(s.Player==p&&s.Peer==peer){previous=s;break;}
             if(staged)

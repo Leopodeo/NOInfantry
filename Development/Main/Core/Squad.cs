@@ -47,6 +47,7 @@ namespace NOInfantry.Squads
         }
         public int SpecIndex;
         internal GroundDroneLauncher DroneTeam;
+        [NonSerialized] internal FpvSquad Fpv;
         [NonSerialized] internal byte[] LastReliableRecord;
         [NonSerialized] internal byte[] PublishedLayout;
         [NonSerialized] internal uint EmissionBits,LastEmission;
@@ -213,9 +214,10 @@ namespace NOInfantry.Squads
             EditorHold=EditorHold||(authored!=null&&authored.holdPosition&&Vehicle.GetHoldPosition());
             AutoRescue=!EditorHold&&(Spec.Key=="SAR_TEAM"?Plugin.SARAutoRescueDefault.Value:Spec.Key=="CSAR_SF"&&Plugin.SFAutoRescueDefault.Value);
             FieldRescueCredit=Spec.Key=="SAR_TEAM"&&Plugin.SARFieldRescueDefault.Value;
-            MortarAutomatic=!Plugin.MortarManualDefault.Value;
+            MortarAutomatic=!Crockett.Is(this)&&!Plugin.MortarManualDefault.Value;
             AutonomousObjectives=NavigationPolicy.InitiallyAutonomous(this,authored?.waypoints?.Count>0);
             originalRCS=Vehicle.RCS;
+            if(Spec.Key==FpvSquad.Key)Fpv=new FpvSquad(this);
             Live.Add(this);Motorbikes.Initialize(this);SupportTeams.Initialize(this);
             CombatSafety.ReleaseTriggers(this);
             // DugIn now means DIGGED-IN (not a manual hold order). Every grounded squad
@@ -330,7 +332,7 @@ namespace NOInfantry.Squads
             ignoredPairs.Clear();ignoredPairKeys.Clear();collisionProtectedCarrier=null;
         }
         internal void RestoreHold(){HasDestination=false;ManualDestination=false;StalledSeconds=0;SetDugIn(true);}
-        private void OnDestroy() { GroundReplicaPose.Forget(this);UrbanShelter.Release(this);FieldOperators.Cleanup(this); SFRescue.Cancel(this);RocketFireControl.Clear(this);CombatIdleBudget.Clear(this);CrashEjection.Clean(this);MemberNavigation.Clear(this);AssemblyAreas.Remove(this);if(LocalPath!=null)LocalPath.Cancelled=true;if(Flight!=null)Flight.Clean();if(Boarding!=null)Boarding.Clean();if(External!=null)External.Clean();RestoreCollisions();Live.Remove(this); }
+        private void OnDestroy() { Fpv?.Dispose();GroundReplicaPose.Forget(this);UrbanShelter.Release(this);FieldOperators.Cleanup(this); SFRescue.Cancel(this);RocketFireControl.Clear(this);CombatIdleBudget.Clear(this);CrashEjection.Clean(this);MemberNavigation.Clear(this);AssemblyAreas.Remove(this);if(LocalPath!=null)LocalPath.Cancelled=true;if(Flight!=null)Flight.Clean();if(Boarding!=null)Boarding.Clean();if(External!=null)External.Clean();RestoreCollisions();Live.Remove(this); }
         internal Member Find(UnitPart part)
         { if(Members!=null)foreach(var m in Members)if(m.Part==part)return m;return null; }
         internal bool CanFire(Weapon w)

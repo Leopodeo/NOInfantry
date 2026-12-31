@@ -100,6 +100,7 @@ namespace NOInfantry.Squads
         static bool Commit(PageView __instance, GlobalPosition __0, ref bool __result)
         {
             if(__instance.tool!=Passenger)return true;
+            if(VcsCommand.Busy){__result=false;return false;}
             __instance.tool=Tool.None;
             VcsJourney.Order(__0);
             __result=true;
@@ -109,6 +110,7 @@ namespace NOInfantry.Squads
         [HarmonyPrefix, HarmonyPatch(typeof(ParachutePlan),"MapInput")]
         static bool MapInput(DynamicMap __0,ref bool __result)
         {
+            if(VcsCommand.Busy){__result=false;return false;}
             if(!VcsJourney.Aboard || !__0 || !MissionManager.IsRunning || PageView.HasActiveTool ||
                 IndirectMapInput.ConsumedFrame==Time.frameCount || Time.unscaledTime<ParachutePlan.suppressUntil ||
                 Plugin.MarkLZShortcut==null || !Plugin.MarkLZShortcut.Value.IsDown() ||
@@ -133,14 +135,14 @@ namespace NOInfantry.Squads
         [HarmonyPostfix, HarmonyPatch(typeof(NativeLandingZoneMarkers),"Refresh")]
         static void RefreshPin(DynamicMap __0)
         {
-            var image=__0 && DynamicMap.mapMaximized && VcsJourney.Tracking ? F.Get<GameObject>(__0,"mapImage") : null;
+            var image=__0 && DynamicMap.mapMaximized && (VcsCommand.ChoosingInsertion||VcsJourney.Tracking) ? F.Get<GameObject>(__0,"mapImage") : null;
             if(!image)
             {
                 if(marker && marker.gameObject.activeSelf)marker.gameObject.SetActive(false);
                 return;
             }
             float factor=F.Get<float>(__0,"mapDisplayFactor"), scale=Mathf.Abs(image.transform.localScale.x);
-            var point=VcsJourney.Point;
+            var point=VcsCommand.ChoosingInsertion?VcsCommand.InsertionPoint:VcsJourney.Point;
             var pos=new Vector3(point.x*factor,point.z*factor,0f);
             if(!NativeLandingZoneMarkers.ValidMapProjection(factor,scale) ||
                 float.IsNaN(pos.sqrMagnitude) || float.IsInfinity(pos.sqrMagnitude))
@@ -175,7 +177,7 @@ namespace NOInfantry.Squads
             if(t.rotation!=Quaternion.identity)t.rotation=Quaternion.identity;
             const string prefix="\n<mark=#071A1ED6><b>[ + ]</b></mark>\n<mark=#071A1ED6><b> ";
             const string suffix=" </b></mark>";
-            string label=VcsJourney.Transit?prefix+"ROUTE"+suffix:prefix+"YOUR LZ"+suffix;
+            string label=VcsCommand.ChoosingInsertion?prefix+"PENDING"+suffix:VcsJourney.Transit?prefix+"ROUTE"+suffix:prefix+"YOUR LZ"+suffix;
             if(marker.text!=label)marker.text=label;
             if(!marker.gameObject.activeSelf)marker.gameObject.SetActive(true);
         }

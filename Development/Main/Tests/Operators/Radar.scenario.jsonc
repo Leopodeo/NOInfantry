@@ -1,0 +1,99 @@
+{
+  "mission": "Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 270,
+  "steps": [
+    {
+      "label": "Parked aircraft and native vehicles ready",
+      "wait": {
+        "path": "mods.leo.vcs.operators.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Step 1 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 1
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Console geometry settled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 5
+      },
+      "timeout": 7
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 99
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 99
+      },
+      "timeout": 7
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.tracked",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.reported",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.operators.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

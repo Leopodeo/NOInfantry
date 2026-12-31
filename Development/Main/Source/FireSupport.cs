@@ -71,7 +71,7 @@ namespace NOInfantry.Squads
             {
                 if(!team||!team.Server||!IndirectFire.Eligible(team)||!SquadOwnership.CanCommand(team,player)||
                    team.HasDestination||team.HoldFire||!team.DugIn||team.GroundPickupCarrier||team.F7PickupAircraft||
-                   VcsFollow.Active(team)||MortarOrders.HasMission(team)||team!=caller&&VcsMotor.Driven(team))continue;
+                   Crockett.Is(team)||VcsFollow.Active(team)||MortarOrders.HasMission(team)||team!=caller&&VcsMotor.Driven(team))continue;
                 foreach(var m in team.Members)
                     if(m.Role==Role.Mortar&&m.Weapon is Gun gun&&!CannonRules.IsGun(gun)&&
                        VcsMotor.Driver(m)==null&&!FieldOperators.Detached(m)&&Emplacements.Deployed(team,m,team.WalkingSpeed))

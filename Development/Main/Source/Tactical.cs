@@ -31,6 +31,35 @@ namespace NOInfantry.Squads
         static Unit hover;
         static GlobalPosition mark;
         static bool hasMark;
+        static readonly System.Collections.Generic.List<Unit> strikeTracks=new();
+        static uint selectionToken;
+        static Squad observer;
+        internal static int StrikeCount=>strikeTracks.Count;
+        internal static Unit StrikeTrack(int i)=>strikeTracks[i];
+        static void ValidateTracks(Squad s)
+        {
+            if(!s||s!=observer||!s.Vehicle||s.Mode!=SquadMode.Ground||VcsLink.Assignment(s)!=selectionToken)
+            {
+                strikeTracks.Clear();observer=s;selectionToken=s?VcsLink.Assignment(s):0;return;
+            }
+            for(int i=strikeTracks.Count-1;i>=0;i--)
+                if(!NativeContacts.KnownEnemy(s.Vehicle.NetworkHQ,strikeTracks[i]))strikeTracks.RemoveAt(i);
+        }
+        static bool SelectStrike(Squad s)
+        {
+            Pick(s);
+            if(!SurfaceTarget||!NativeContacts.KnownEnemy(s.Vehicle.NetworkHQ,hover))
+                return Feedback("Aim at a reported surface contact   /   X clears selection");
+            int i=strikeTracks.IndexOf(hover);
+            if(i>=0)strikeTracks.RemoveAt(i);
+            else
+            {
+                if(strikeTracks.Count>=TacticalRules.MaxStrikeTracks)return Feedback("Air support   /   Selection full");
+                strikeTracks.Add(hover);
+            }
+            Vcs.Notify((i<0?"Selected   /   ":"Removed   /   ")+hover.unitName+"   /   "+StrikeCount+" marked");
+            VcsAudio.Cue(2);return true;
+        }
         internal static bool Open=>command&&Time.unscaledTime-began>=TacticalRules.OpenAfter;
         internal static bool Blocked=>command||helping||discardUntilRelease&&frame==Time.frameCount;
         internal static int Selected=>selected;
@@ -90,7 +119,7 @@ namespace NOInfantry.Squads
                     if(direct&&NativeContacts.KnownEnemy(s.Vehicle.NetworkHQ,direct))
                     {hover=direct;mark=hit.point.ToGlobalPosition();hasMark=true;}
                     else if(direct&&!(direct is Scenery))return;
-                    else if(hit.normal.y>.50f&&hit.distance<=850)
+                    else if(hit.normal.y>.50f&&hit.distance<=(Optical?TacticalRules.LaserRange:850f))
                     {mark=hit.point.ToGlobalPosition();hasMark=true;}
                 }
                 // The HUD deliberately floats symbols above a unit. The
@@ -120,9 +149,15 @@ namespace NOInfantry.Squads
             if(kind==TacticalTask.Drag&&VcsMedical.Dragging(s.Members[VcsLink.Index]))kind=TacticalTask.Drop;
             if((kind==TacticalTask.Strike||kind==TacticalTask.Laser)&&!Optical)
                 return Feedback("Use binoculars or a spotting scope");
+            if(kind==TacticalTask.Strike)
+            {
+                ValidateTracks(s);
+                if(StrikeCount>0){hover=null;mark=default;}
+                else if(!hasMark)return Feedback("Aim at terrain or select a contact with E");
+            }
             if((kind==TacticalTask.Strike||kind==TacticalTask.Assault)&&hover&&!SurfaceTarget)
                 return Feedback("Select a surface target");
-            if((kind==TacticalTask.Designate||kind==TacticalTask.Strike||kind==TacticalTask.Laser)&&!hover)
+            if((kind==TacticalTask.Designate||kind==TacticalTask.Laser)&&!hover)
                 return Feedback("Aim at a reported enemy");
             if((kind==TacticalTask.Assault||kind==TacticalTask.Suppress)&&!hasMark)return Feedback("Aim at an enemy or clear ground");
             if(kind==TacticalTask.Defend&&(!hasMark||hover))
@@ -196,6 +231,9 @@ namespace NOInfantry.Squads
                 return true;
             }
             if(helping){helping=false;Send(s,TacticalTask.StopAid);return true;}
+            if(Optical&&Input.GetKeyDown(KeyCode.E)){ValidateTracks(s);return SelectStrike(s);}
+            if(Optical&&StrikeCount>0&&Input.GetKeyDown(KeyCode.X))
+            {strikeTracks.Clear();Vcs.Notify("Air support selection cleared");return true;}
             if(Input.GetKeyDown(KeyCode.K)||pad&&padDrag)return Do(s,TacticalTask.Drag);
             if(Input.GetKeyDown(KeyCode.L)||pad&&padLaser){Pick(s);return Do(s,TacticalTask.Laser);}
             if(Input.GetKeyDown(KeyCode.N)||pad&&padStrike){Pick(s);return Do(s,TacticalTask.Strike);}
@@ -211,6 +249,8 @@ namespace NOInfantry.Squads
             w.Write((byte)VcsLink.Index);w.Write((byte)kind);
             w.Write(hover?hover.persistentID.Id:0u);w.Write(hover?hover.NetId:0u);
             w.Write(mark.x);w.Write(mark.y);w.Write(mark.z);
+            if(kind==TacticalTask.Strike)
+                foreach(var u in strikeTracks){w.Write(u.persistentID.Id);w.Write(u.NetId);}
             MapOrderReceipt.Send(stream.ToArray());
         }
         [HarmonyPostfix,HarmonyPatch(typeof(MapOrderReceipt),"Deliver")]
@@ -254,7 +294,7 @@ namespace NOInfantry.Squads
                 var point=new GlobalPosition(BitConverter.ToSingle(data,27),BitConverter.ToSingle(data,31),BitConverter.ToSingle(data,35));
                 Unit target=null;
                 uint targetId=BitConverter.ToUInt32(data,19);
-                bool needsTarget=job==TacticalTask.Designate||job==TacticalTask.Laser||job==TacticalTask.Strike;
+                bool needsTarget=job==TacticalTask.Designate||job==TacticalTask.Laser||job==TacticalTask.Strike&&targetId!=0;
                 if(needsTarget||targetId!=0&&(job==TacticalTask.Suppress||job==TacticalTask.Assault||job==TacticalTask.Cover))
                 {
                     if(!new PersistentID{Id=targetId}.TryGetUnit(out target)||!target||
@@ -262,7 +302,9 @@ namespace NOInfantry.Squads
                        !VcsRecon.Sighted(m,d,target,out point))
                     {r.Text="Target lost or obscured";return r;}
                 }
-                if(job==TacticalTask.Laser||job==TacticalTask.Strike||job==TacticalTask.StopLaser)
+                if(job==TacticalTask.Strike)
+                    r.Text=VcsRecon.Support(m,d,target,point,peer,data,out ok);
+                else if(job==TacticalTask.Laser||job==TacticalTask.StopLaser)
                     r.Text=VcsRecon.Order(m,d,job,target,out ok);
                 else r.Text=VcsSquadTactics.Order(p,s,m,job,target,point,out ok);
             }
@@ -292,6 +334,7 @@ namespace NOInfantry.Squads
         {
             if(!NetworkManagerNuclearOption.IsLoaded||!MissionManager.IsRunning)return;
             if(frame!=Time.frameCount)ResetInput();
+            if(StrikeCount>0)ValidateTracks(VcsLink.Local);
             if(pending!=0&&Time.unscaledTime-sentAt>4){pending=0;Vcs.Notify("Squad order unconfirmed");}
             bool server=NetworkManagerNuclearOption.i.Server.Active;
             VcsMedical.Tick(server);
@@ -301,6 +344,7 @@ namespace NOInfantry.Squads
         }
         internal static void Clear()
         {
+            strikeTracks.Clear();observer=null;selectionToken=0;
             receipts=new();token=pending=0;frame=-1;padFrame=-2;discardUntilRelease=false;
             ResetInput();VcsHud.ClearTactical();VcsSquadTactics.Clear();VcsRecon.Clear();VcsMedicalEvac.Clear();VcsMedical.Clear();
         }

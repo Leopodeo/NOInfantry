@@ -82,6 +82,7 @@ namespace NOInfantry.Squads
                 "VR-96 recoilless rifle, eight unguided HEAT rounds. Gunner, rifleman and spotter. Stops to deploy. Direct fire only.",
                 Role.MachineGun,Role.Rifle,Role.Recon));
             // An earlier UI request may already have initialized the icon cache.
+            // Append only. Use the same startup transaction and restore both entries on failure.
             Array.Resize(ref ModelAssets.SquadIcons,TeamIndex+1);
             Array.Resize(ref ModelAssets.CargoIcons,TeamIndex+1);
             RegisterProject();
@@ -96,12 +97,20 @@ namespace NOInfantry.Squads
         [HarmonyPostfix,HarmonyPatch(typeof(Catalog),"BuildTeam")]
         static void Team(TeamSpec __4,VehicleDefinition __result)
         {
+            if(__4?.Key==VcsFpv.Key&&__result)
+            {
+                int index=Array.FindIndex(Catalog.Specs,spec=>spec.Key==VcsFpv.Key);
+                __result.unitPrefab.GetComponent<NetworkIdentity>().PrefabHash=1280399604;
+                DesignationIcons(index,true);
+                __result.mapIcon=__result.friendlyIcon=__result.hostileIcon=ModelAssets.SquadIcons[index];
+                return;
+            }
             if(__4?.Key!=TeamKey||!__result)return;
             var prefab=__result.unitPrefab;
             var s=prefab.GetComponent<Squad>();
             prefab.GetComponent<NetworkIdentity>().PrefabHash=TeamHash;
             __result.roleIdentity=new RoleIdentity{antiSurface=1};
-            DesignationIcons();
+            DesignationIcons(TeamIndex,false);
             __result.mapIcon=__result.friendlyIcon=__result.hostileIcon=ModelAssets.SquadIcons[TeamIndex];
             var gunner=s.Members[0];
             Fit((Gun)gunner.Weapon,gunner.Turret,s.Vehicle,false);
@@ -269,11 +278,16 @@ namespace NOInfantry.Squads
 
         // Match the native monochrome, tintable category symbols. Draw once
         // during catalog build, including the small badge on cargo cards.
-        static void DesignationIcons()
+        static void DesignationIcons(int index,bool quad)
         {
             bool Mark(float x,float y)
             {
                 if(ModelAssets.Ring(x,y,0,0,28,25.8f))return true;
+                if(quad)
+                {
+                    x=Mathf.Abs(x);y=Mathf.Abs(y);
+                    return ModelAssets.Ring(x,y,11,11,7.8f,4.7f)||ModelAssets.Line(x,y,0,0,11,11,3.8f)||x<4&&y<6;
+                }
                 return ModelAssets.Line(x,y,-14,2,19,10,3)||
                     ModelAssets.Line(x,y,-12,2,-18,-3,2)||
                     ModelAssets.Line(x,y,-12,3,-20,7,2)||
@@ -287,7 +301,7 @@ namespace NOInfantry.Squads
             {
                 int w=cargo?192:64,h=cargo?96:64;
                 var t=new Texture2D(w,h,TextureFormat.RGBA32,false)
-                    {name="VCS / VR-96"+(cargo?" cargo":" team"),filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+                    {name=(quad?"VCS / FPV":"VCS / VR-96")+(cargo?" cargo":" team"),filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
                 var data=new Color32[w*h];
                 for(int y=0;y<h;y++)for(int x=0;x<w;x++)
                 {
@@ -306,8 +320,8 @@ namespace NOInfantry.Squads
                 t.SetPixels32(data);t.Apply(false);
                 return Sprite.Create(t,new Rect(0,0,w,h),new Vector2(.5f,.5f),h);
             }
-            ModelAssets.SquadIcons[TeamIndex]=Glyph(false);
-            ModelAssets.CargoIcons[TeamIndex]=Glyph(true);
+            ModelAssets.SquadIcons[index]=Glyph(false);
+            ModelAssets.CargoIcons[index]=Glyph(true);
         }
     }
 }

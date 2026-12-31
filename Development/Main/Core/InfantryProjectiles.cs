@@ -7,11 +7,12 @@ namespace NOInfantry.Squads
 {
     internal static class InfantryProjectiles
     {
+        internal static MissileDefinition GreenPack;
         internal static MissileDefinition Rocket,LightRocket,Mortar,HeavyMortar,Charge,CannonShell,HowitzerShell;
-        internal static bool IndirectShell(UnitDefinition definition)=>definition!=null&&(definition==Mortar||definition==HeavyMortar||definition==CannonShell||definition==HowitzerShell);
+        internal static bool IndirectShell(UnitDefinition definition)=>definition!=null&&(definition==Crockett.Round||definition==Mortar||definition==HeavyMortar||definition==CannonShell||definition==HowitzerShell);
         internal static void Build(Encyclopedia e)
         {
-            if(Rocket!=null){foreach(var d in new[]{Rocket,LightRocket,Mortar,HeavyMortar,Charge,CannonShell,HowitzerShell})if(d!=null&&!e.missiles.Contains(d))e.missiles.Add(d);return;}
+            if(Rocket!=null){foreach(var d in new[]{Crockett.Round,GreenPack,Rocket,LightRocket,Mortar,HeavyMortar,Charge,CannonShell,HowitzerShell})if(d!=null&&!e.missiles.Contains(d))e.missiles.Add(d);return;}
             var rocket=e.missiles.FirstOrDefault(d=>d.jsonKey=="Rocket1");
             var shell=e.missiles.FirstOrDefault(d=>d.jsonKey=="Shell_155mm_guided");
             if(rocket==null||shell==null)throw new InvalidOperationException("Native rocket / guided artillery shell definition unavailable.");
@@ -37,6 +38,15 @@ namespace NOInfantry.Squads
             foreach(var renderer in planted.GetComponentsInChildren<Renderer>(true))renderer.enabled=false;
             ModelAssets.MeshObject("Charge case",planted.transform,Vector3.zero,
                 ModelAssets.Get("infantry charge case",SupportEquipmentModels.ChargeCase));
+            // Separate replicated game definition. The ordinary charge template keeps its compact effect.
+            GreenPack=Clone(e,Charge,"GREEN_LIGHT",1280198359,Charge.mass,1f);
+            GreenPack.unitName=GreenPack.bogeyName=GreenPack.code="Green Light SADM";
+            GreenPack.description="Single-use nuclear demolition pack. Requires strategic escalation.";
+            var pack=GreenPack.unitPrefab.GetComponent<Missile>();
+            var packInfo=pack.GetWeaponInfo();
+            packInfo.name=packInfo.weaponName=GreenPack.unitName;
+            packInfo.shortName="GL-PACK";
+            Crockett.Build(e,Clone(e,shell,"DAVY",1280198360,3.5f,1f),pack);
             MortarBombVisual.Attach(Mortar,false,.60f);MortarBombVisual.Attach(HeavyMortar,true,.82f);
             foreach(var d in new[]{Mortar,HeavyMortar})
             {var m=d.unitPrefab.GetComponent<Missile>();ObservedShell.Setup(m,2f);F.Set(m,"finArea",d==Mortar?.0035f:.014f);F.Set(m,"blastYield",(d==Mortar?3.5f:7f)*Plugin.MortarBlastMultiplier.Value);F.Set(m,"pierceDamage",(d==Mortar?400f:800f)*Plugin.MortarBlastMultiplier.Value);}

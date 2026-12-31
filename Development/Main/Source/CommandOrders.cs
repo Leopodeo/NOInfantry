@@ -62,13 +62,13 @@ namespace NOInfantry.Squads
                 }
             }
             if(!found){section=0;goal=0;scroll=highlight=0;}
-            Group("Formation",D.ShapeName,"Set a layout for the vehicles following your lead.",()=>goal=0);
-            Group("Spacing",D.Spacing+" m","Set distance between vehicles.",()=>goal=0);
+            Group("Formation",D.ShapeName,"Set a layout for the units following your lead.",()=>goal=0);
+            Group("Spacing",D.Spacing+" m","Set distance between elements.",()=>goal=0);
             Group("Organize","","Add or remove friendly elements through the tactical map.",()=>goal=0);
             int local=section-rosterCount;
             if(local==1)
             {
-                advice="Choose a layout. Following vehicles adjust as they move.";
+                advice="Choose a layout. Following units adjust as they move.";
                 for(int i=0;i<D.ShapeCount;i++)
                 {
                     int n=i;
@@ -79,11 +79,11 @@ namespace NOInfantry.Squads
             }
             if(local==2)
             {
-                advice="Distance between vehicles. Select an interval to apply it immediately.";
+                advice="Distance between elements. Select an interval to apply it immediately.";
                 for(int i=0;i<D.GapCount;i++)
                 {
                     int n=i;
-                    Add(D.GapLabel(n),n==D.GapIndex?"Active":"","Set vehicle separation in metres.",()=>D.SetGap(n),n==D.GapIndex,true);
+                    Add(D.GapLabel(n),n==D.GapIndex?"Active":"","Set element separation in metres.",()=>D.SetGap(n),n==D.GapIndex,true);
                 }
                 return;
             }
@@ -115,7 +115,7 @@ namespace NOInfantry.Squads
                 return;
             }
             advice=D.PlatoonPending?"Waiting for platoon confirmation.":goal==0?
-                "Select a vehicle on the left to take control or give it a separate order.":
+                "Select a unit on the left to take control or give it a separate order.":
                 "Only the selected element receives this order.";
             if(goal!=0)
             {
@@ -125,8 +125,8 @@ namespace NOInfantry.Squads
                     ()=>D.SelectElementOnMap(user,targetId));
             }
             FormationButton(D.PlatoonForm,goal!=0?"Join formation":D.Linked?"Re-form on me":"Follow my lead",
-                "Bring the available vehicles back into formation behind the lead vehicle.");
-            FormationButton(D.PlatoonMove,"Move to point","Click a destination on the tactical map. The driver takes over.");
+                "On foot, nearby squads follow you. In a vehicle, AI drivers follow your vehicle.");
+            FormationButton(D.PlatoonMove,"Move to point","Click a destination on the tactical map. Each unit takes its formation slot.");
             FormationButton(D.PlatoonMove,"Add waypoint","Append a point to the existing route.",true);
             FormationButton(D.PlatoonHold,"Hold position","Stop at the current position.");
             if(goal==0&&D.Linked)FormationButton(D.PlatoonStop,"Break formation","End the follow order for the formation.");
@@ -211,7 +211,7 @@ namespace NOInfantry.Squads
             if(!riding)
             {
                 Group("Engagement","","Orders use your current line of sight.");
-                Group("Support","","Request transport, casualty pickup or air support.");
+                Group("Support","","Request cargo, transport, casualty pickup or air support.");
                 Group("Equipment","","Change equipment or open a specialist station.");
             }
             else Group("Motorcycle","","Manage the engine and dismount.");
@@ -239,7 +239,9 @@ namespace NOInfantry.Squads
             }
             else if(section==2)
             {
-                advice="Aim at a reported target through binoculars to direct support.";
+                if(SupplyMenu())return;
+                advice="Aim binoculars at terrain for area support. E selects individual targets. X clears them.";
+                Add("Supplies","","Choose an aircraft and its cargo for delivery to your position.",OpenSupplies,keep:true);
                 Add(VcsTransport.CommandLabel(team) switch {"MY RIDE"=>"Transport status","TRACK RIDE"=>"Track transport",_=>"Request transport"},"U","Request a ride or check an active dispatch.",VcsTransport.Open);
                 Task(VcsMedicalEvac.CanCancel(team)?"Cancel MEDEVAC":"Request MEDEVAC",TacticalTask.Evacuate,"Request pickup for wounded squad members only.");
                 Task(VcsMedical.Dragging(team.Members[member])?"Release casualty":"Drag casualty",TacticalTask.Drag,"Move a nearby casualty to cover.","K");
@@ -247,7 +249,7 @@ namespace NOInfantry.Squads
                 if(VcsKit.Optical||VcsRecon.Lasing(team))
                 {
                     Task(VcsRecon.Lasing(team)?"End designation":"Laser designation",TacticalTask.Laser,"Share a visible hostile target with friendly aircraft.","L");
-                    if(VcsKit.Optical)Task("Request air support",TacticalTask.Strike,"Request a strike on a surface contact.","N");
+                    if(VcsKit.Optical)Task("Request air support",TacticalTask.Strike,"Aim at terrain or select specific targets with E. X clears your selection.","N");
                 }
                 if(VcsKit.Available(team.Members[member],3))
                 {
@@ -274,7 +276,7 @@ namespace NOInfantry.Squads
                     }
                     else Add(VcsKit.Name(m,n),(i+1).ToString(),"Switch to this item.",()=>VcsKit.Equip(n),n==VcsKit.Slot);
                 }
-                if(VcsScout.Enabled(team))Add("Recon drone","9","Open the team’s drone receiver.",()=>VcsScout.OpenReceiver(team));
+                if(VcsScout.Enabled(team))Add(VcsFpv.Team(team)?"FPV goggles   /   "+VcsFpv.Stock(team)+" left":"Recon drone","9","Open the team’s drone receiver.",()=>VcsScout.OpenReceiver(team));
                 if(VcsMotorcycle.Near(team))Add("Mount motorcycle","E","Take the motorcycle beside you.",()=>VcsMotorcycle.Request(VcsMotorcycle.Key.Mount));
             }
         }
@@ -292,14 +294,12 @@ namespace NOInfantry.Squads
         }
         internal static void Landing()
         {
-            advice="Choose the insertion, then click a destination. The pilot retains control.";
+            advice="Pin a destination, then select an insertion. The pilot retains control.";
             if(!VcsJourney.Direct)
             {
-                Add(VcsJourney.OtherPilot?"Request drop-off":VcsJourney.AircraftSeat?"Landing zone":"Drop-off point","Map",
-                    "Choose a destination. A player pilot receives a request.",()=>VcsJourney.OpenDropMap(0));
-                if(VcsJourney.GuidedOption)Add("Guided parachute","Map","Steer after release.",()=>VcsJourney.OpenDropMap(VcsJourney.Guided));
-                if(VcsJourney.JumpOption)Add("Straight parachute","Map","Select the impact area for a straight drop.",()=>VcsJourney.OpenDropMap(VcsJourney.Straight));
-                if(CommandLandingZones.Active!=null)Add("Use saved landing zone","","Use your saved map marker.",()=>VcsJourney.Order(CommandLandingZones.Active.Point));
+                Add(VcsJourney.OtherPilot?"Request drop-off":"Set destination","Map",
+                    "Pin the destination, then choose how to deploy.",()=>VcsJourney.OpenDropMap(0));
+                if(CommandLandingZones.Active!=null)Add("Use saved landing zone","","Choose how to deploy at your saved marker.",UseSavedZone);
             }
             else Add("Cancel current stop","Backspace","Cancel before setting another destination.",()=>VcsJourney.Door(cancel:true));
             if(!DynamicMap.mapMaximized&&!vehicle)Add("Transport status","U","Contact the crew or review the trip.",VcsTransport.Open);

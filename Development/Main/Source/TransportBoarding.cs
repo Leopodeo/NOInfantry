@@ -1,11 +1,46 @@
 using System;
+using System.IO;
 using System.Reflection;
 using NuclearOption.Networking;
+using UnityEngine;
+using Result=NOInfantry.Squads.MapOrderReceipt.Result;
 
 namespace NOInfantry.Squads
 {
     internal static partial class VcsTransport
     {
+        // Use the ordinary consent ticket, but address the vehicle the soldier
+        // is actually standing beside. No catalogue lookup or dispatch order.
+        internal static bool Booking(Squad s)=>CurrentRide(s)&&card.Kind==Task.Pickup;
+        internal static void AskAtDoor(Squad s,Unit carrier)
+        {
+            if(!s||s!=VcsLink.Local||!s.Vehicle||!carrier||Menu)return;
+            if(CurrentRide(s)){RequestMenu(s);return;}
+            if(pending!=0){Feedback("Waiting for transport response");return;}
+            uint id=MapOrderReceipt.NextId();
+            using var stream=new MemoryStream(26);
+            using var w=new BinaryWriter(stream);
+            w.Write(id);w.Write(Action);w.Write((byte)Op.BoardHere);
+            w.Write(VcsLink.Assignment(s));w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
+            w.Write(carrier.persistentID.Id);w.Write(carrier.NetId);
+            StartRequest(id,Op.BoardHere,stream.ToArray());
+        }
+
+        static Result BoardHere(Player caller,Squad s,byte[] packet,Result r)
+        {
+            int member=VcsLink.ControlledMember(s);
+            // A few metres of slack for movement between scan and delivery.
+            if(!Resolve(Id(packet,18),Id(packet,22),out var carrier)||!VcsRules.Eligible(s,member)||
+               (VcsLink.MemberFeet(s,member)-carrier.transform.position).sqrMagnitude>30f*30f)
+                return Reject(r,"Move closer to the transport");
+            if(!Available(carrier,s,caller,out var crew,out _,true)||!crew)
+                return Reject(r,"Crew unavailable or no room for this squad");
+            Register(new Job{Vehicle=carrier,Team=s,Customer=caller,Crew=crew,Kind=Task.Pickup,
+                Count=s.AliveCount,Point=carrier.transform.position.ToGlobalPosition(),
+                Deadline=Time.time+30f,State=Phase.Offered,Status="BOARDING REQUEST"});
+            return OK(r,"Boarding requested   /   Waiting for crew");
+        }
+
         // Optional entry points keep the expansion usable on older cores and
         // leave the native pilot-only rules intact when BattleSpace is off.
         internal static void BindPassengerOrders()

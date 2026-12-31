@@ -410,7 +410,7 @@ namespace NOInfantry.Squads
             Text(x,y+90,145,over||selected?$"{distance:0} m":"—",(over||selected)&&distance>max?Amber:Bright,19,TextAnchor.MiddleLeft,true);
             Text(x+145,y+90,97,over||selected?$"{azimuth:000}°":"—",Bright,19,TextAnchor.MiddleRight,true);
             var gun=FieldOperators.For(m)?.Field?.Gun??m.Weapon as Gun;
-            bool guided=gun&&F.Get<MissileDefinition>(gun,"guidedProjectile")&&(!VcsTube.Portable(m)||Plugin.GuidedMortarShells?.Value==true);
+            bool guided=gun&&F.Get<MissileDefinition>(gun,"guidedProjectile")&&(Crockett.Is(m.Owner)||!VcsTube.Portable(m)||Plugin.GuidedMortarShells?.Value==true);
             string cycle=airborne>0?$"{VcsIndirect.Remaining(m)} left     /     {airborne} in flight":
                 active?$"{VcsIndirect.Remaining(m)} remaining":guided?"Guided   /   Auto lead":"Ballistic   /   Auto lead";
             Text(x,y+121,242,cycle,active||airborne>0?Mint:Soft,13);

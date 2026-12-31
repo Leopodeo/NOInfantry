@@ -67,12 +67,18 @@ namespace NOInfantry.Squads
         {
             p=default;
             var hq=l.Unit.NetworkHQ;
-            if(!hq||!u||u.disabled||!u.definition&&!(u is Missile)||u==l.Unit||!NativeContacts.KnownEnemy(hq,u)||
+            if(!hq||!u||u.disabled||!u.definition&&!(u is Missile)&&!(l.Desk==OperatorDesk.Artillery&&u is Building)||u==l.Unit||!NativeContacts.KnownEnemy(hq,u)||
                 !CompatibleTrack(l,store??(l.Input.Weapon<l.Mounts.Length?l.Mounts[l.Input.Weapon]:null),u)||
-                u.TryGetComponent<Squad>(out var s)&&s.Mode==SquadMode.Carried||
-                !hq.TryGetKnownPosition(u,out var point))return false;
+                u.TryGetComponent<Squad>(out var s)&&s.Mode==SquadMode.Carried)return false;
+            if(l.Desk==OperatorDesk.Artillery&&u is Building building)
+            {
+                if(F.Get<bool>(building,"hideOnMap"))return false;
+                p=building.transform.position;
+                return true;
+            }
+            if(!hq.TryGetKnownPosition(u,out var point))return false;
             p=point.ToLocalPosition();
-            return !VcsGrenades.Blocked(l.Unit.transform.position+Vector3.up*2,p);
+            return l.Desk==OperatorDesk.Artillery||!VcsGrenades.Blocked(l.Unit.transform.position+Vector3.up*2,p);
         }
         static Radar LinkedRadar(Station l,Mount m)
         {
@@ -167,7 +173,7 @@ namespace NOInfantry.Squads
                     if(template!=null)
                     {
                         F.Set(op.Solver,"artillery",F.Get<bool>(template,"artillery"));
-                        F.Set(op.Solver,"allowHighTrajectory",F.Get<bool>(template,"allowHighTrajectory"));
+                        F.Set(op.Solver,"allowHighTrajectory",l.Desk!=OperatorDesk.Artillery&&F.Get<bool>(template,"allowHighTrajectory"));
                         F.Set(op.Solver,"artilleryDragCoef",F.Get<float>(template,"artilleryDragCoef"));
                         F.Set(op.Solver,"simulationInterval",F.Get<float>(template,"simulationInterval"));
                     }
@@ -272,7 +278,7 @@ namespace NOInfantry.Squads
             float range=(point-from).magnitude;
             if(Time.time>=op.Refresh)
             {
-                op.Refresh=Time.time+(target?.035f:l.Desk!=OperatorDesk.Artillery&&
+                op.Refresh=Time.time+(l.Desk==OperatorDesk.Artillery?.19f:target?.035f:l.Desk!=OperatorDesk.Artillery&&
                     l.Unit.rb&&l.Unit.rb.linearVelocity.sqrMagnitude>.25f?.055f:.18f);
                 if(target&&(m.Beam!=null||l.Desk==OperatorDesk.Surface&&m.Missile))
                 {
@@ -285,6 +291,8 @@ namespace NOInfantry.Squads
                 }
                 else op.HasVector=PointVector(l,op,m,out op.Axis);
                 op.HasVector=op.HasVector&&op.Axis.sqrMagnitude>1&&op.Axis.sqrMagnitude<1e11f;
+                if(l.Desk==OperatorDesk.Artillery&&range<=limits.maxRange&&range>=limits.minRange)
+                    ResolveArtilleryArc(l,m,op,from,point);
                 op.Spread=m.Weapon is Gun g?Mathf.Abs(F.Get<float>(g,"bulletSpread"))*1.2f*range/Mathf.Max(1,info.muzzleVelocity):0;
             }
             if(!op.HasVector)
@@ -315,7 +323,7 @@ namespace NOInfantry.Squads
             // impact as an intervening hill. Keep the actual ballistic mark
             // on the surface, and keep both the muzzle and LOS interlocks.
             var clearance=target?point:point+Vector3.up*.25f;
-            if((limits.lineOfSight||l.Desk==OperatorDesk.Air||l.Desk==OperatorDesk.Surface)&&
+            if((l.Desk!=OperatorDesk.Artillery||m.Missile&&!CanLoft(m)&&limits.lineOfSight)&&
                 (!ShotPath.Segment(from,clearance,l.Unit,target)||!target&&VcsGrenades.Blocked(from,clearance))||
                 !ShotPath.Segment(from,from+(m.Missile?port.forward:l.Axis)*10,l.Unit,target))return VehicleSignal.Blocked;
             var alignment=Alignment(m,l.Axis,m.Missile?.975f:l.Desk==OperatorDesk.Air?.9996f:l.Desk==OperatorDesk.Surface?.999984f:.999996f);

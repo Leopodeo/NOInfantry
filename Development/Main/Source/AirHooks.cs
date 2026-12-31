@@ -273,8 +273,9 @@ namespace NOInfantry.Squads
                 {
                     var site=request.Plan.Site.ToLocalPosition();
                     __result=request.Plan.Method==Insertion.Parachute?RestoreJump(__0,request.Plan,__1):
-                        AircraftLandingZones.Compatible(__0,Insertion.Ground,__1)&&
-                        SiteSafe(__0,site)&&VcsTransport.RestoreFootprint(__0,request.Plan,site);
+                        AircraftLandingZones.Compatible(__0,request.Plan.Method,__1)&&SiteSafe(__0,site)&&
+                        (request.Plan.Method==Insertion.Rope?AIAircraftPolicy.GroundFootprint(__0,site,true):
+                            VcsTransport.RestoreFootprint(__0,request.Plan,site));
                     __2=__result?request.Plan:null;
                     if(!__result)SortieEnded(__0,false,false);
                     return false;

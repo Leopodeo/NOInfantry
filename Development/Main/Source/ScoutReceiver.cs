@@ -36,7 +36,7 @@ namespace NOInfantry.Squads
         static int oldHeight,oldSpeed,turning;
         static bool initial,railWatch;
         internal static float Clearance{get;private set;}
-        internal static bool Empty=>Open&&!Video&&observer.DroneTeam.Gone(0)&&Time.unscaledTime-signalAt>4;
+        internal static bool Empty=>Open&&Team(observer)&&!Video&&observer.DroneTeam.Gone(0)&&Time.unscaledTime-signalAt>4;
         static void WatchCrew()
         {
             if(!railWatch||!observer.DroneTeam.SettingUp)return;
@@ -53,7 +53,8 @@ namespace NOInfantry.Squads
         static DroneFlight feed;
         internal static bool Open=>observer&&lease!=0;
         internal static bool Video=>Open&&feed!=null;
-        internal static bool Infrared=>Video&&thermal&&VcsThermal.Available;
+        internal static bool Infrared=>(Video||Open&&VcsFpv.Live(observer))&&thermal&&VcsThermal.Available;
+        internal static bool ThermalChannel=>thermal;
         static bool thermal;
         internal static int Power{get;private set;}=1;
         internal static Unit Mark{get;private set;}
@@ -64,7 +65,7 @@ namespace NOInfantry.Squads
         internal static bool Pending=>pending!=0||outbox.Count!=0;
         internal static bool Waiting(Squad s)=>Status(s)==2||s==observer&&pending!=0&&sent.Op==Order.Prepare;
         internal static bool Failed(Squad s)=>Status(s)==1;
-        internal static bool Enabled(Squad s)=>Ready(s)&&!VcsVehicle.Active&&!VcsDeath.Blocked;
+        internal static bool Enabled(Squad s)=>(Ready(s)||VcsFpv.Ready(s))&&!VcsVehicle.Active&&!VcsDeath.Blocked;
         static Vector3 At(DroneFlight d)
         {
             // Centre of the dual optical gimbal in DronePresentation. Put the
@@ -159,6 +160,7 @@ namespace NOInfantry.Squads
         }
         static void Close(bool announce)
         {
+            if(Open&&VcsFpv.Team(observer))VcsFpv.Leave(observer);
             if(announce&&turning!=0&&Video)Send(Order.Ahead);
             // Respect a final patrol order followed immediately by leaving
             // the feed. A transfer of the lease cancels it in Drain().
@@ -174,6 +176,7 @@ namespace NOInfantry.Squads
                 !VcsRules.Eligible(observer,VcsLink.Index)||FieldOperators.Detached(observer.Members[VcsLink.Index])||
                 VcsMedical.Assisting(observer.Members[VcsLink.Index]))
             {Close(false);return;}
+            if(VcsFpv.Team(observer))return;
             var link=Flight(observer);
             if(link==null)
             {
@@ -238,7 +241,7 @@ namespace NOInfantry.Squads
         {
             // The assignment may switch in a network callback before this
             // frame's receiver tick. Never apply old input to the new team.
-            if(Open&&(observer!=s||!Ready(s)||lease!=VcsLink.Assignment(s)))
+            if(Open&&(observer!=s||!Enabled(s)||lease!=VcsLink.Assignment(s)))
             {Close(false);return false;}
             bool keyboard=Input.GetKeyDown(KeyCode.Alpha9)||Input.GetKeyDown(KeyCode.Keypad9);
             bool pressed=keyboard||VcsPad.CabDown;
@@ -256,6 +259,16 @@ namespace NOInfantry.Squads
             {
                 if(VcsTactical.PadAidHeld)closingStick=lease;
                 Close(true);return true;
+            }
+            if(VcsFpv.Team(s))
+            {
+                if(Input.GetKeyDown(KeyCode.N)||VcsPad.NextDown)
+                {
+                    thermal=!thermal&&VcsThermal.Available;
+                    if(!VcsThermal.Available)Vcs.Notify("Thermal unavailable");
+                }
+                VcsFpv.Pilot(s);
+                return true;
             }
             if(!Video)
             {
@@ -330,6 +343,7 @@ namespace NOInfantry.Squads
         }
         internal static bool Camera(CameraStateManager manager)
         {
+            if(Open&&observer==VcsLink.Local&&VcsFpv.Live(observer))return VcsFpv.Camera(observer,manager);
             if(!Video||observer!=VcsLink.Local)return false;
             var at=At(feed);
             if(Mark)

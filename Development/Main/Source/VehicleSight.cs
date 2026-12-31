@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
                 nextCandidate=Time.unscaledTime+.095f;
                 // The scoped AD "E" prompt must describe exactly what E
                 // can pick, including sensor compatibility and video aspect.
-                candidate=OpticActive&&AirDesk&&mine.Weapons?SightChoice(VcsView.Camera):
+                candidate=OpticActive&&(AirDesk||ArtilleryDesk)&&mine.Weapons?SightChoice(VcsView.Camera):
                     PickReported(new Vector2(Screen.width,Screen.height)*(.5f/VcsDismount.Scale),AirDesk?137:90,false);
             }
             return candidate;
@@ -185,7 +185,7 @@ namespace NOInfantry.Squads
             }
             if(!explicitMark)
             {
-                if(!AirDesk||!OpticActive||!Report(mine,u,out _))return;
+                if(!AirDesk&&!ArtilleryDesk||!OpticActive||!Report(mine,u,out _))return;
                 float r=h*SightGate;
                 if((pixel-new Vector2(w*.5f,h*.5f)).sqrMagnitude>r*r)return;
             }

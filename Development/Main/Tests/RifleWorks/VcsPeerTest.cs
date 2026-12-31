@@ -191,7 +191,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 seen=step.Value;
                 switch(seen)
                 {
-                    case 1:VcsLink.Take(team,0);break;
+                    case 8:case 1:VcsLink.Take(team,0);break;
                     case 2:VcsLink.Release();break;
                     case 3:Assert(!host&&Mine&&VcsKit.Available(team.Members[0],5),"Kit not issued");break;
                     case 4:RequestProject(18);break;
@@ -221,7 +221,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 {
                     if(!accepted)
                     {
-                        Assert(cancelled&&(work.site-abandoned).sqrMagnitude>10f*10f,"Built at the abandoned site");
+                        if(seen==8)Assert(!travelling&&Mine,"Expected direct placement by the local engineer");else Assert(cancelled&&(work.site-abandoned).sqrMagnitude>10f*10f,"Built at the abandoned site");
                         deadline=work.completes;
                         Assert(deadline-Time.time>16.5f&&deadline-Time.time<18.1f,"Wrong hold duration");
                         accepted=true;

@@ -55,7 +55,10 @@ namespace NOInfantry.Squads
             new TeamSpec("SOLO_GRENADIER","Solo Grenadier","One grenadier.",Role.Grenadier),
             new TeamSpec("SOLO_DEMOLITION","Solo Demolition","One demolition specialist.",Role.Demolition),
             new TeamSpec(GroundDroneLauncher.TeamKey,"Recon Drone Team","Six scouts carry one drone and a folding rail. Stop on open ground to investigate lost contacts within 15 km. Hold fire prevents launch.",Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon),
-            new TeamSpec("MOTORBIKE_2","Motorbike Patrol (2)","Two riders with rifles and an RPG. Uses all eight Super Ibis spaces. Select the rear ramp for ground pickup and unloading.",Role.Rifle,Role.AntiTank)
+            new TeamSpec("MOTORBIKE_2","Motorbike Patrol (2)","Two riders with rifles and an RPG. Uses all eight Super Ibis spaces. Select the rear ramp for ground pickup and unloading.",Role.Rifle,Role.AntiTank),
+            new TeamSpec("DAVY_CROCKETT","Davy Crockett Launcher Team","Three-person special fire support team. One nuclear round. Requires escalation and an explicit fire mission.",Role.Mortar,Role.Recon,Role.Rifle),
+            new TeamSpec("FPV_TEAM","FPV Drone Team","Three operators share four drones. AI can dispatch within 7 km. Hold fire prevents dispatch. BattleSpace adds manual piloting.",Role.Recon,Role.Rifle,Role.Recon),
+            new TeamSpec("GREEN_LIGHT","Green Light Team","Four HAHO / HALO specialists with one nuclear demolition pack (SADM). Requires strategic escalation. Use Demolish on hostile structures.",Role.Demolition,Role.Recon,Role.Recon,Role.Rifle)
         };
         internal static readonly List<VehicleDefinition> Definitions = new List<VehicleDefinition>();
         internal static readonly List<WeaponMount> CargoMounts = new List<WeaponMount>();
@@ -176,7 +179,7 @@ namespace NOInfantry.Squads
             var prefab = Object.Instantiate(chassis.unitPrefab, Templates.transform, false);
             prefab.name = d.name; prefab.SetActive(true); d.unitPrefab = prefab;
             var v = prefab.GetComponent<GroundVehicle>(); v.definition = d; v.MapUniqueName = ""; v.MapHQ = null; v.MapAirbase = null;
-            prefab.GetComponent<NetworkIdentity>().PrefabHash = 1280198240 + index;
+            prefab.GetComponent<NetworkIdentity>().PrefabHash = spec.Key=="FPV_TEAM"?1280399604:1280198240 + index;
             foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
             foreach (var lod in prefab.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
             foreach (var collider in prefab.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
@@ -266,6 +269,7 @@ namespace NOInfantry.Squads
             }
             if(spec.Key!=GroundDroneLauncher.TeamKey)ShortAT.Add(squad,rifle,at,aa);
             CombatBalance.Apply(squad);SupportTeams.Apply(squad);
+            if(spec.Key==Crockett.Key)Crockett.Fit(squad);
             foreach(var member in squad.Members)
             {
                 member.Weapon.info.visibilityWhenFired=InfantryVisibility.Firing(spec);

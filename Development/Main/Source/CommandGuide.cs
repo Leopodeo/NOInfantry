@@ -42,7 +42,7 @@ namespace NOInfantry.Squads
                 case 2:
                     Key("W A S D","Move");Key("Shift","Hold to sprint, tap to toggle");
                     Key("C  /  Y or Z","Lower or raise stance");
-                    Key("←  /  →","Lean left or right","Mouse 4 and 5 also work. Mouse 4 switches the dual optic while aiming.");
+                    Key("←  /  →","Lean left or right","Hold Q while aiming to lean left. Lower your sights to open commands.");
                     Key("E","Use, board or get out");Key("F","Operate a station or sit / stand");
                     Key("Tab","Squad roster");Key("Wheel","Select a soldier in the roster");Key("Click / Enter","Take the highlighted soldier","Middle click also works. Number keys select slots directly.");
                     Key("Hold J","Treat a nearby casualty");Key("K","Drag or release a casualty");
@@ -68,7 +68,7 @@ namespace NOInfantry.Squads
                     Key("W A S D","Drive manually");Key("Home","Center view");
                     Key("Alt + drag","Pan the vehicle map");Key("Alt + click","Pick a track or destination on the active page");break;
                 case 5:
-                    Key("U","Request or check a transport");Key(UI.KeyText,"Choose Destination, then click the map");
+                    Key("U","Request or check a transport");Key(UI.KeyText,"Destination / Pin on map / Select insertion");
                     Key("Right click","Cancel point placement");Key("P","Open an available parachute plan");
                     Key("E","Ask for a stop, then dismount when ready");Key("F","Sit down or stand up");Key("W A S D","Walk through the cabin");
                     Key(VcsSettings.SeatLabel,"Switch to the next free crew station");Key("Hold Alt","Reach for the passenger handset");
@@ -102,7 +102,7 @@ namespace NOInfantry.Squads
                     Key("Space","Add element","You can also click Add element. Join Alpha puts you with the first unit.");
                     Key("×","Remove element","Click the cross on the chosen row. Delete removes the last element.");
                     Key("Enter","Deploy at the shown cost");
-                    Key(UI.KeyText,"Platoon tab for orders","After deployment the platoon follows its lead vehicle.");
+                    Key(UI.KeyText,"Platoon tab for orders","After joining, squads follow your soldier and vehicles follow your lead vehicle.");
                     break;
                 default:
                     Key("LB","Squad orders  /  Lock from a vehicle");

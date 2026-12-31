@@ -166,6 +166,14 @@ namespace NOInfantry.Squads
             else if(slot==5)
             {
                 int i=building?projectIndex:VcsKit.Recipe;
+                if(!building&&VcsTools.PreviewVisible)
+                {
+                    float top=h*.62f;
+                    string hint=VcsTools.PreviewProblem??(VcsPad.Last?"RT   Build":"LMB   Build");
+                    ShadeUnder(w*.5f-194,top-16,388,52);
+                    Caption(w*.5f-182,top,364,hint,VcsTools.PreviewProblem==null?Mint:Danger,14,TextAnchor.MiddleCenter);
+                    Caption(w*.5f-182,top+19,364,EngineerRecipes.Names[i]+(VcsPad.Last?"":"    /    Wheel   Change"),Bright,13,TextAnchor.MiddleCenter);
+                }
                 int materials=SupportTeams.Materials(s);
                 label=EngineerRecipes.Names[i].ToUpperInvariant();count=materials.ToString();
                 detail=building?"SUPPLIES":"/ "+EngineerRecipes.Costs[i]+"   REQUIRED";
@@ -177,7 +185,7 @@ namespace NOInfantry.Squads
             {
                 bool valid=VcsKit.CanPlant&&VcsLink.Ammo>0;
                 warn=!valid&&VcsCharges.Count==0;
-                label=VcsKit.Timed?"TIMED CHARGE":"REMOTE CHARGE";
+                label=((DemolitionWeapon)m.Secondary).Special?(VcsKit.Timed?"SADM  TIMED":"SADM  REMOTE"):VcsKit.Timed?"TIMED CHARGE":"REMOTE CHARGE";
                 detail=VcsCharges.Count+"   DEPLOYED";
                 state=VcsKit.DrawTime>0?"EQUIPPING":VcsKit.Planting>=1?"RELEASE":
                     VcsKit.Planting>0?"PLACING":VcsLink.Ammo<=0?"EMPTY":VcsKit.Surface??"AIM";
@@ -315,7 +323,7 @@ namespace NOInfantry.Squads
                 if(VcsKit.Slot==2&&VcsKit.FireScreen(m))return VcsIndirect.Active(m)?
                     "X   Load round      Y   Fire control":"Y   Fire control";
                 if(VcsKit.Slot>=6)return "Hold RT   Throw      LT   Short toss";
-                if(VcsKit.Nearby||VcsOrders.Nearby)return VcsKit.Nearby?"Hold X   Crew emplacement":"Hold X   Board";
+                if(VcsKit.Nearby||VcsOrders.Nearby)return VcsKit.Nearby?"Hold X   Crew emplacement":"Hold X   "+VcsOrders.BoardHint;
                 return VcsSettings.Compact?"":"LB   Commands      RB   Kit      VIEW   Squad";
             }
             if(a!=null)
@@ -333,9 +341,9 @@ namespace NOInfantry.Squads
                 VcsIndirect.Active(m)?$"R   Load and fire     {VcsIndirect.Remaining(m)} remaining     X   Cancel":
                 "3   Fire control     LMB   Open display":"LMB   Fire mission     X   Cancel";
             if(VcsKit.Slot>=6)return "Hold LMB   Throw     RMB   Short toss     X   Cancel";
-            if(VcsKit.Slot==5)return "Wheel   Select plan     LMB   Build";
+            if(VcsKit.Slot==5)return "";
             if(VcsKit.Nearby)return "F   Crew emplacement";
-            if(VcsOrders.Nearby)return "E   Board  /  "+VcsOrders.Nearby.definition.unitName;
+            if(VcsOrders.Nearby)return "E   "+VcsOrders.BoardHint+"  /  "+VcsOrders.Nearby.definition.unitName;
             if(VcsKit.Secondary)return "";
             if(VcsLink.Ammo==0&&!VcsLink.Reloading)return "No rounds loaded";
             return "";

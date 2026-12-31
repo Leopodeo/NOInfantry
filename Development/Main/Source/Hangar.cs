@@ -255,10 +255,10 @@ namespace NOInfantry.Squads
                 wasVisible=preview!=null&&preview.Visible;
                 int k=wasVisible?17:37;
                 void Mix(int n){unchecked{k=k*31+n;}}
-                Mix(selected);Mix(tab);Mix(first);Mix(carrier);Mix(seat);Mix(points);Mix(p.PlayerRank);
+                Mix(selected);Mix(tab);Mix(first);Mix(carrier);Mix(airChoice?airChoice.GetInstanceID():0);Mix(seat);Mix(points);Mix(p.PlayerRank);
                 Mix(join?1:0);Mix(single?1:0);Mix(status?.GetHashCode()??0);Mix((int)pending);
                 Mix(cart.Count);Mix(site.GetHashCode());Mix(VcsPad.Last?1:0);Mix(tone);
-                foreach(var e in cart){Mix(e.Team);Mix(e.Seat);Mix(e.Carrier);Mix(e.Solo?1:0);}
+                foreach(var e in cart){Mix(e.Team);Mix(e.Seat);Mix(e.Carrier);Mix(e.Type?e.Type.GetInstanceID():0);Mix(e.Solo?1:0);}
                 if(k==revision)return;
                 revision=k;Rebuild(p);
             }
@@ -394,8 +394,8 @@ namespace NOInfantry.Squads
                     var entry=cart[i];
                     Label(entry.Solo?Catalog.Specs[entry.Index].Name:entry.Name,980,y+19,244,25,Heading,14,true);
                     string role=entry.Armor?entry.Group.Station:entry.Solo?"Solo":entry.Seat==0?"Lead":(entry.Seat+1).ToString("00");
-                    Label((entry.Armor?entry.Group.Code:carriers[entry.Carrier])+"   /   "+role+"   /   "+entry.Cost(rank)+" DP",980,y+43,278,22,Faint,12);
-                    ActionKey("Remove "+n,"X",1228,y+13,33,35,()=>{cart.RemoveAt(n);status=null;});
+                    Label(RideLabel(entry)+"   /   "+role+"   /   "+entry.Cost(rank)+" DP",980,y+43,278,22,Faint,12);
+                    ActionKey("Remove "+n,"X",1228,y+13,33,35,()=>{RemoveAt(n);});
                 }
                 ActionKey("Join player","JOIN ALPHA",971,387,146,34,()=>join=true,join);
                 ActionKey("AI only","AI ONLY",1121,387,146,34,()=>join=false,!join);
@@ -428,12 +428,13 @@ namespace NOInfantry.Squads
                         Row("Soldier "+n,183+available*(i%columns),534+37*(i/columns),available-4,32,seatPrefix+title,
                             seat==i?Sea:Heading,title.Length>10?11:12,seat==i,Align.Middle,seat==i?Lit:Tile,()=>{seat=n;status=null;if(!Choice.Valid())carrier=0;});
                     }
-                    string description=choice.Position?"Three trained crew. The gunner and assistants move to the emplacement on deployment. Use the arrows to choose the mount.":
+                    string description=choice.Air?"Squads board at startup. Select the same aircraft for shared seats. Aboard, use Q to choose a destination and insertion method.":choice.Position?"Three trained crew. The gunner and assistants move to the emplacement on deployment. Use the arrows to choose the mount.":
                         single?"One soldier with the selected personal kit.":
+                        spec.Key==VcsFpv.Key?"Four FPVs shared by three soldiers. 9 goggles, Enter launch, N thermal. Fly into a surface to expend the drone.":
                         spec.Key=="DRONE_TEAM"?"Press 9 to open the drone console. Enter deploys the rail. Guide the flight, steer the gimbal and share the native recon picture.":
                         Motorbikes.Is(spec)?"E mounts or dismounts a stopped bike. Turn the key with R or click the ignition, then ride with WASD. Space brakes.":spec.Description;
                     Row("Description",185,607,766,54,description,Heading,14);
-                    Label(choice.Position?"EMPLACEMENT":"TRANSPORT",969,530,294,25,Faint,13,true,Align.Middle);
+                    Label(choice.Air?"AIR   /   "+choice.Seats+" SEATS   /   "+(choice.Fare==0?"SHARE "+labels[choice.Flight]:"+"+LiftPrice+" DP"):choice.Position?"EMPLACEMENT":"TRANSPORT   /   GROUND + AIR",969,530,294,25,Faint,13,true,Align.Middle);
                     ActionKey("Previous ride","<",966,555,35,34,()=>Transport(-1));
                     Label(CarrierName(p),1005,555,224,34,Heading,16,true,Align.Middle);
                     ActionKey("Next ride",">",1237,555,35,34,()=>Transport(1));

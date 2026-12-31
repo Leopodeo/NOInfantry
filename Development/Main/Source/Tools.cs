@@ -82,6 +82,10 @@ namespace NOInfantry.Squads
         internal static void Build(Squad s,int recipe)
         {
             if(!Sight(500,out var point,out _)){Vcs.Notify("Aim at a building site within 500 m");return;}
+            // The input edge precedes the next camera tick. Use the site shown
+            // on the most recent frame, with a fresh host check on receipt.
+            if(owner==s&&selected==recipe&&shownFrame>=Time.frameCount-1&&resample>0&&
+                (point-requested).sqrMagnitude<1f)point=requested;
             Send(s,Kind.Works,(uint)recipe,point);
         }
         internal static void Station(Squad s,Member member,FieldWeapon nearby)
@@ -178,12 +182,13 @@ namespace NOInfantry.Squads
                 return VcsCharges.Apply(p,peer,s,remote,kind==Kind.RemoteFire,arg,eye,axis,r);
             if(kind==Kind.Charge&&d.Slot==1&&m.Secondary is DemolitionWeapon demo)
             {
+                if(demo.Special&&!Crockett.Allowed){r.Text=Crockett.Locked;return r;}
                 r.Text="Aim at a hostile building within 3 m";
                 if(demo.ammo<=0){r.Text="No charges remaining";return r;}
                 if(VcsCharges.Contact(s,eye,axis,out var hit,out var targetWall,out _)&&
                     targetWall is Building wall&&wall.HQ.Value!=p.HQ&&
                     Place(demo,s,wall,hit))
-                {r.Text="Charge armed   /   Withdraw the squad";r.Accepted=1;}
+                {r.Text=demo.Special?"Green Light armed   /   Withdraw "+Mathf.CeilToInt(demo.Withdrawal)+" m":"Charge armed   /   Withdraw the squad";r.Accepted=1;}
             }
             int trackedCount=(int)kind-(int)Kind.TrackOne+1;
             bool tracked=trackedCount>=1&&trackedCount<=6;

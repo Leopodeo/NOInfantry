@@ -55,7 +55,7 @@ namespace NOInfantry.Squads
         }
     }
 
-    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.11.1")]
+    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.14.0")]
     [BepInProcess("NuclearOption.exe")]
     [BepInDependency("leo.no.infantry","0.9.22")]
     public sealed class Vcs : BaseUnityPlugin
@@ -128,7 +128,7 @@ namespace NOInfantry.Squads
                 ready=true;
                 if(!Application.isBatchMode && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
                     VcsAtlasPixels.Warm();
-                Logger.LogInfo("NOInfantry: BattleSpace 0.11.1 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
+                Logger.LogInfo("NOInfantry: BattleSpace 0.14.0 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
             }
             catch(Exception e)
             {
@@ -406,6 +406,7 @@ namespace NOInfantry.Squads
                 VcsHandling.Tick(s.Members[member],fired);
                 VcsHands.Tick(s.Members[member],VcsView.Camera,(VcsTransit.OnFoot(s,member)||VcsVehicle.Door)&&!VcsView.Blocked&&!VcsCannonLoad.Station&&!VcsDirectLoad.Station);
                 VcsKit.Tick(s,member);
+                VcsTools.Preview(s);
                 if(VcsTransit.OnFoot(s,member))
                     VcsShotFX.Tick(s,member,!VcsView.Blocked?fired:0,VcsView.Camera);
                 else VcsShotFX.Clear();
@@ -431,7 +432,7 @@ namespace NOInfantry.Squads
             VcsCommand.Clear();VcsInterface.Clear();VcsDeath.Clear();VcsMotorcycle.Clear();
             VcsDeployment.Clear();VcsVehicle.Clear();VcsTactical.Clear();VcsPad.Reset();VcsTube.Clear();VcsLanyard.Clear();VcsCannonLoad.Clear();VcsDirectLoad.Clear();VcsLean.Clear();VcsFeedback.Clear();
             VcsFirePanel.Close();VcsIndirect.Clear();VcsGrenades.Clear();ResetSprint();VcsDismount.Close();VcsScout.Clear();VcsFollow.Clear();VcsLink.Clear();VcsJourney.Clear();VcsManifest.ClearSelection();VcsManifest.Cancel();
-            VcsKit.Clear();VcsDatalink.Clear();VcsShotFX.Clear();
+            VcsTools.ClearPreview();VcsKit.Clear();VcsDatalink.Clear();VcsShotFX.Clear();
             VcsHands.Clear();VcsView.Clear();VcsOrders.Clear();
             wasRunning=Roster=false;member=-1;selected=previous=null;Notice=null;
         }

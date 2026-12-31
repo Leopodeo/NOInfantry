@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
 
     internal static class TacticalRules
     {
-        internal const int OrderSize=39;
+        internal const int OrderSize=39,MaxStrikeTracks=12;
         internal const float OpenAfter=.20f;
         internal const float SuppressSeconds=16f, SectorRadius=32f;
         internal static bool InSector(float x,float y,float z)=>
@@ -36,7 +36,8 @@ namespace NOInfantry.Squads
         internal static bool Finite(float x)=>Math.Abs(x)<10000000f;
         internal static bool ValidOrder(byte[] b)
         {
-            return b!=null&&b.Length==OrderSize&&b[4]==100&&b[18]<=(byte)TacticalTask.CancelEvac&&
+            return b!=null&&b.Length>=OrderSize&&b.Length<=OrderSize+8*MaxStrikeTracks&&
+                (b.Length==OrderSize||b[18]==(byte)TacticalTask.Strike&&(b.Length-OrderSize)%8==0)&&b[4]==100&&b[18]<=(byte)TacticalTask.CancelEvac&&
                 BitConverter.ToUInt32(b,0)!=0&&BitConverter.ToUInt32(b,5)!=0&&
                 Finite(BitConverter.ToSingle(b,27))&&Finite(BitConverter.ToSingle(b,31))&&
                 Finite(BitConverter.ToSingle(b,35));

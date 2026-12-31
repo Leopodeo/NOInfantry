@@ -313,6 +313,36 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             case 3:Key(13);selector=((VehicleIntent)Get(Lease,"Input")).AutoGun;break;
             case 4:Key(13);gunner=!((VehicleIntent)Get(Lease,"Input")).AutoGun;Key(6);break;
             case 5:Enter(mlrs,VehicleSeat.Gunner);break;
+            case 99:
+            {
+                var obj=new GameObject("Test sight");
+                var eye=obj.AddComponent<Camera>();eye.enabled=false;
+                eye.fieldOfView=12;eye.aspect=1.77f;
+                eye.transform.position=mlrs.transform.position+Vector3.up*3;
+                try
+                {
+                    var choices=FindObjectsOfType<Building>().Where(u=>u&&!u.disabled&&u.NetworkHQ==hostile&&u.persistentID.IsValid)
+                        .OrderByDescending(u=>u.radar?1:0).ThenByDescending(u=>(u.transform.position-eye.transform.position).sqrMagnitude);
+                    foreach(var u in choices)
+                    {
+                        if(!NativeContacts.KnownEnemy(own,u))
+                        {
+                            var r=new TrackingInfo(u);
+                            r.UpdateInfo(u.transform.position.ToGlobalPosition());
+                            own.trackingDatabase[u.persistentID]=r;NativeContacts.Reset();
+                        }
+                        eye.transform.LookAt(u.transform.position);
+                        if((Unit)Call("SightChoice",eye)!=u)continue;
+                        Call("SelectMark",u,Vector2.zero);
+                        reported=NativeContacts.KnownEnemy(own,u);
+                        hitTrack=Card!=null&&Get(Card,"Track") as Unit==u;
+                        Logger.LogInfo("MLRS sight "+u.name+" radar="+(bool)u.radar+" clear="+ShotPath.Segment(eye.transform.position,u.transform.position,mlrs,u)+" distance="+Vector3.Distance(u.transform.position,eye.transform.position)+" selected="+hitTrack);
+                        break;
+                    }
+                }
+                finally{UnityEngine.Object.Destroy(obj);}
+                break;
+            }
             case 6:Key(6);Map(Field<Rect>("chart").center+Vector2.right*65);noFalsePick=Card==null&&VcsVehicle.ShotCount==0;break;
             case 7:Enter(air,VehicleSeat.Commander);break;
             case 8:Key(6);break;
@@ -406,7 +436,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         }
         unchanged&=arty.Networkowner==owners[0]&&air.Networkowner==owners[1]&&mlrs.Networkowner==owners[2];
         if(prev>=11&&prev<15||prev==33||prev==34)UpdateTrack();
-        if(prev>=40)SurfaceRecord();
+        if(prev>=40&&prev<99)SurfaceRecord();
         if(watching&&emitted>0&&(!shell||shell.disabled))
         {
             if(endedAt==0){endedAt=Time.unscaledTime;seeker=null;shell=null;}
@@ -450,7 +480,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             if(Lease!=null&&Get(Lease,"Selected")!=null)
             {
                 var m=Get(Lease,"Selected");var w=(Weapon)Get(m,"Weapon");var limits=w.info.targetRequirements;
-                state+=" "+w.info.weaponName+" range="+limits.minRange+".."+limits.maxRange+" los="+limits.lineOfSight;
+                state+=" at="+Time.timeSinceLevelLoad+" interval="+Get(w,"fireInterval")+" last="+Get(w,"lastFired")+" "+w.info.weaponName+" range="+limits.minRange+".."+limits.maxRange+" los="+limits.lineOfSight;
                 if(Card!=null)state+=" aim="+Get(Card,"Axis")+" bore="+((Transform)Get(m,"Muzzle")).forward;
             }
             Logger.LogInfo(state);

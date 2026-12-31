@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
     {
         internal const CursorFlags Flag=(CursorFlags)(1<<30);
         internal enum Sheet { Actions, Platoon, Display }
-        internal enum Mark { None, Drop, Move, Route, Formation, Append }
+        internal enum Mark { None, Drop, Move, Route, Formation, Append, Insertion }
         internal static bool Open {get;private set;}
         internal static bool Marking=>mark!=Mark.None;
         internal static bool Busy=>Open||Marking||swallow>=Time.frameCount;
@@ -99,7 +99,7 @@ namespace NOInfantry.Squads
         }
         static void Change(Sheet next)
         {
-            sheet=next;section=highlight=scroll=0;goal=0;leftFocus=true;
+            supplyPage=0;sheet=next;section=highlight=scroll=0;goal=0;leftFocus=true;
             hovering=inspecting=-1;expanded=ignoreHover=returnFocus=false;
             Refresh();
         }
@@ -110,7 +110,7 @@ namespace NOInfantry.Squads
             nextRefresh=Time.unscaledTime+.33f;
             if(sheet==Sheet.Platoon)GroupPage();
             else if(sheet==Sheet.Display)Settings();
-            else MainPage();
+            else {if(section!=2)supplyPage=0;MainPage();}
             if(section>=groups.Count&&groups.Count>0)
             {section=scroll=highlight=0;Refresh();return;}
             highlight=Mathf.Clamp(highlight,0,Math.Max(0,items.Count-1));
@@ -161,13 +161,13 @@ namespace NOInfantry.Squads
         {
             if(Open||rosterPointer)CursorManager.SetFlag(Flag,false);
             if(shield){shield.SetActive(false);UnityEngine.Object.Destroy(shield);}
-            if(mark==Mark.Drop)VcsJourney.StopPlanning();
+            if(mark==Mark.Drop||ChoosingInsertion)VcsJourney.StopPlanning();
             Open=rosterPointer=awaitUp=false;mark=Mark.None;swallow=-1;
             user=null;team=null;vehicle=null;groups.Clear();items.Clear();goal=pointId=0;
         }
         internal static void Begin(Mark kind,uint id=0,bool? returnAfter=null)
         {
-            if(kind==Mark.None||!DynamicMap.i||!Ready(out var p)||NativeInfantryPage.HasActiveTool)
+            if(Marking||kind==Mark.None||kind==Mark.Insertion||!DynamicMap.i||!Ready(out var p)||NativeInfantryPage.HasActiveTool)
             {Vcs.Notify("Close the current map tool before placing a mark.");return;}
             Capture(p);
             Vcs.Roster=false;
@@ -175,7 +175,7 @@ namespace NOInfantry.Squads
             place=kind switch
             {
                 Mark.Drop=>VcsJourney.PlannedDrop==VcsJourney.Guided?"GUIDED DROP":VcsJourney.PlannedDrop==VcsJourney.Straight?
-                    "STRAIGHT DROP":VcsJourney.OtherPilot?"REQUEST DROP-OFF":"SET DROP-OFF",
+                    "STRAIGHT DROP":VcsJourney.OtherPilot?"REQUEST   1 / 2":"DESTINATION   1 / 2",
                 Mark.Move=>"MOVE SQUAD",Mark.Route=>"DRIVER DESTINATION",
                 Mark.Formation=>id==0?"MOVE PLATOON":"MOVE ELEMENT",_=>id==0?"EXTEND PLATOON ROUTE":"EXTEND ROUTE"
             };
@@ -186,7 +186,7 @@ namespace NOInfantry.Squads
         static void EndMark(bool done)
         {
             if(!Marking)return;
-            if(mark==Mark.Drop)VcsJourney.StopPlanning();
+            if(mark==Mark.Drop||ChoosingInsertion)VcsJourney.StopPlanning();
             mark=Mark.None;Guard();
             if(DynamicMap.mapMaximized&&resume&&DynamicMap.i)DynamicMap.i.Minimize();
             if(!done)Vcs.Notify("Point selection cancelled");
@@ -199,6 +199,7 @@ namespace NOInfantry.Squads
             if(mark==Mark.Drop)
             {
                 if(!VcsJourney.Aboard){EndMark(false);return;}
+                if(VcsJourney.PlannedDrop==0){ChooseInsertion(at);return;}
                 VcsJourney.Order(at);
             }
             else
@@ -216,7 +217,7 @@ namespace NOInfantry.Squads
             EndMark(true);
         }
         // Capture only click edges while placing a point. Wheel/pan stay with the native map.
-        static bool UsingMap=>Open||awaitUp||swallow==Time.frameCount||Marking&&
+        static bool UsingMap=>Open||ChoosingInsertion||awaitUp||swallow==Time.frameCount||Marking&&
             (Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)||Input.GetMouseButtonDown(2));
         [HarmonyPrefix,HarmonyPriority(Priority.First+200),HarmonyPatch(typeof(DynamicMap),"MapControls")]
         static bool MapInput()=>!UsingMap;
@@ -232,12 +233,13 @@ namespace NOInfantry.Squads
             if(!awaitUp)return;
             swallow=Time.frameCount;
             if(Input.GetMouseButton(0)||Input.GetMouseButton(1)||VcsPad.ConfirmHeld)return;
-            awaitUp=false;if(!Open&&!rosterPointer)BlockWorld(false);
+            awaitUp=false;if(!Open&&!ChoosingInsertion&&!rosterPointer)BlockWorld(false);
         }
         static bool Press(KeyCode k)=>Input.GetKeyDown(k);
         internal static bool Handle()
         {
             bool toggle=Press(VcsInterface.Key);
+            if(toggle&&!Open&&!Marking&&VcsInterface.Key==KeyCode.Q&&VcsLean.AdsQ)return false;
             if(!Open&&!Marking&&!toggle)return Busy;
             if(!Ready(out var p)||((Open||Marking)&&(p!=user||!Current())))
             {if(Open||Marking){Clear();Guard();return true;}return false;}
@@ -245,6 +247,7 @@ namespace NOInfantry.Squads
             if(Marking)
             {
                 if(!DynamicMap.mapMaximized||NativeInfantryPage.HasActiveTool||cancel||toggle){EndMark(false);return true;}
+                if(ChoosingInsertion){InsertionInput();return true;}
                 if(!awaitUp&&Time.frameCount>=readyFrame&&(Input.GetMouseButtonDown(0)||VcsPad.Confirm||VcsPad.PointDown))CommitPoint();
                 return true;
             }

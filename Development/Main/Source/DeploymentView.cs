@@ -38,9 +38,9 @@ namespace NOInfantry.Squads
                 string key=Catalog.Specs[i].Key;
                 if(key.StartsWith("SOLO_",StringComparison.Ordinal))continue;
                 int section=key switch{
-                    "MORTAR" or "GROUND_MORTAR" or "AT_SQUAD" or "MG_TEAM" or "MANPADS" or "PARA_AA" or "PARA_AT" or "PARA_CANNON120" or "CANNON120" or VcsRecoilless.TeamKey=>2,
+                    "MORTAR" or "GROUND_MORTAR" or "AT_SQUAD" or "MG_TEAM" or "MANPADS" or "PARA_AA" or "PARA_AT" or "PARA_CANNON120" or "CANNON120" or Crockett.Key or VcsRecoilless.TeamKey=>2,
                     "PARA_SUPPLY" or "SUPPLY_TEAM" or "ENGINEER" or "CREWMEN" or "SAR_TEAM"=>3,
-                    "RECON" or "CSAR_SF" or "FIELD_SPOTTER" or "SNIPER_TEAM" or "DRONE_TEAM"=>4,_=>1};
+                    "RECON" or "CSAR_SF" or "FIELD_SPOTTER" or "SNIPER_TEAM" or "DRONE_TEAM" or "GREEN_LIGHT" or VcsFpv.Key=>4,_=>1};
                 if(tab==0||section==tab)types.Add(new Item{Team=(byte)i});
             }
             if(tab==0||tab==2)
@@ -74,6 +74,8 @@ namespace NOInfantry.Squads
                 return slot==0?"Gunner":slot>=FieldWeapon.CrewRequirement(FieldKindFor(carrier))?"Security":
                     slot==1?"Loader":"Assistant";
             }
+            if(spec.Key==Crockett.Key&&!single)return i==0?"Launcher":i==1?"Observer":"Security";
+            if(spec.Key==VcsFpv.Key&&!single)return i==0?"Pilot":i==1?"Security":"Observer";
             if(spec.Key==VcsRecoilless.TeamKey&&i==0&&!single)return "VR-96";
             var role=spec.Members[i];
             if(role==Role.Sniper)return spec.Key=="SNIPER_TEAM"||single?"20 mm AMR":"Marksman";
@@ -85,7 +87,8 @@ namespace NOInfantry.Squads
             if(bases.Count==0)return;
             site=bases[(bases.IndexOf(site)+step+bases.Count)%bases.Count];status=null;
         }
-        static Item Choice=>new Item{Team=types[selected].Team,Seat=(byte)seat,Carrier=(byte)carrier,Solo=single};
+        static Item Choice=>AssignLift(new Item{Team=types[selected].Team,Seat=(byte)seat,Carrier=(byte)carrier,Solo=single,
+            Type=carrier==AirLift?airChoice:null,Seats=carrier==AirLift?availableSeats:0},cart,cart.Count);
         internal static void Show(Player p)
         {
             if(!CanBuy(p)){Vcs.Notify("Park the aircraft or enter spectator view");return;}
@@ -143,7 +146,7 @@ namespace NOInfantry.Squads
             if(cart.Count==Limit){status="Four elements maximum. Remove one to edit";return;}
             cart.Add(Choice);status=null;VcsAudio.Cue(2);
         }
-        static void RemoveLast(){if(cart.Count>0)cart.RemoveAt(cart.Count-1);}
+        static void RemoveLast(){if(cart.Count>0)RemoveAt(cart.Count-1);}
         static void Transport(int delta)
         {
             if(Choice.Armor){CycleChassis(delta);return;}
@@ -158,14 +161,7 @@ namespace NOInfantry.Squads
                 }
                 return;
             }
-            for(int i=0;i<PositionFirst;i++)
-            {
-                carrier=(carrier+delta+PositionFirst)%PositionFirst;
-                if(!Choice.Valid())continue;
-                if(Choice.Fly&&(!GameManager.GetLocalPlayer<Player>(out var p)||!LiftFor(p,site,Choice)))continue;
-                status=null;return;
-            }
-            carrier=0;
+            CycleRide(delta);
         }
         internal static bool Commands()
         {
@@ -330,9 +326,9 @@ namespace NOInfantry.Squads
                 // The sixth rider occupies the original hint position.
                 if(!single&&spec.Members.Length==6&&Motorbikes.Is(spec))
                     T(597,441,156,"E    Mount     R    Ignition",Sea,12,true);
-                else if(!single&&(spec.Key=="DRONE_TEAM"||Motorbikes.Is(spec)))
+                else if(!single&&(spec.Key==VcsFpv.Key||spec.Key=="DRONE_TEAM"||Motorbikes.Is(spec)))
                     T(429,441,324,Motorbikes.Is(spec)?"E    Mount        R    Ignition":"9    Drone console        Enter    Launch",Sea,12,true);
-                T(429,478,324,pick.Position?"EMPLACEMENT    /    R":"TRANSPORT    /    R",Faint,12,true);
+                T(429,478,324,pick.Air?"AIR   /   "+pick.Seats+" SEATS   /   "+(pick.Fare==0?"SHARE "+labels[pick.Flight]:"+"+LiftPrice+" DP"):pick.Position?"EMPLACEMENT    /    R":"TRANSPORT    /    GROUND + AIR    /    R",Faint,12,true);
                 if(B(428,509,44,33,"<")){Transport(-1);return;}
                 T(487,512,203,CarrierName(player),Heading,14,true);
                 if(B(709,509,44,33,">")){Transport(1);return;}
@@ -359,13 +355,13 @@ namespace NOInfantry.Squads
                 if(!filled){T(813,r+30,245,"Available",Faint);continue;}
                 var entry=cart[i];
                 T(813,r+24,235,entry.Solo?Catalog.Specs[entry.Index].Name:entry.Name,Heading,14,true);
-                T(813,r+44,242,(entry.Armor?entry.Group.Code:carriers[entry.Carrier])+"    /    "+entry.Cost(player.PlayerRank)+" DP",Faint,12);
-                if(B(1054,r+12,26,40,"×")){cart.RemoveAt(i);status=null;return;}
+                T(813,r+44,242,RideLabel(entry)+"    /    "+entry.Cost(player.PlayerRank)+" DP",Faint,12);
+                if(B(1054,r+12,26,40,"×")){RemoveAt(i);return;}
             }
             if(B(800,490,141,36,"JOIN ALPHA",join))join=true;
             if(B(949,490,141,36,"AI ONLY",!join))join=false;
             T(801,540,274,"TOTAL    /    "+cost+" DP",cost<=points?Sea:Mark,16,true);
-            T(801,567,282,"Rank unlocks reduce unit costs",Faint,13);
+            T(801,567,282,cart.Any(x=>x.Air)?"Aboard    /    Q to choose destination":"Rank unlocks reduce unit costs",Faint,13);
             string feedback=DeployHint(player,cost);
             T(27,621,730,feedback??(VcsPad.Last?VcsPad.Aim?"Left / Right    Seat       Y    Solo       A    Join or delegate":"D-pad    Browse     A    Add     Y    Transport     RT    Deploy     LT    More":
                 "Tab   Category        Wheel   Unit        Left / Right   "+(pick.Armor?"Chassis":"Seat")+"        I   Close"),feedback==null?Faint:Mark,14);

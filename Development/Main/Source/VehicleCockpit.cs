@@ -246,6 +246,7 @@ namespace NOInfantry.Squads
 
         static bool Contact(Unit u,out Vector3 point)
         {
+            if(ArtilleryDesk&&u&&u.NetworkHQ!=mine.Unit.NetworkHQ)return Report(mine,u,out point);
             point=default;
             var hq=mine.Unit.NetworkHQ;
             if(!hq||!u||u.disabled||u==mine.Unit||!u.definition||
@@ -269,7 +270,7 @@ namespace NOInfantry.Squads
             foreach(var report in PlotReports())
             {
                 var u=report.Unit;
-                if(report.Friendly||!(u is GroundVehicle||u is Aircraft))continue;
+                if(report.Friendly||!ArtilleryDesk&&!(u is GroundVehicle||u is Aircraft))continue;
                 var p=report.Point;
                 float cost=(ToChart(p)-pixel).sqrMagnitude;
                 if(cost>=best)continue;

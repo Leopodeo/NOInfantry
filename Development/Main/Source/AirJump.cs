@@ -53,9 +53,11 @@ namespace NOInfantry.Squads
                 lag,out var solution,false,span)&&solution.Valid;
         }
 
-        internal static string DispatchJump(Squad s,Aircraft a,Vector3 site,bool straight,out bool accepted)
+        internal static string DispatchJump(Squad s,Aircraft a,Vector3 site,byte mode,out bool accepted)
         {
             accepted=false;
+            if(mode>2)return "Unknown parachute mode.";
+            bool straight=mode==0;
             var rider=VcsLink.Controller(s);
             if(!rider||!rider.HQ||!s||!s.Server||!s.Initialized||!s.Vehicle||s.Vehicle.disabled||s.AliveCount==0||
                 !a||!a.IsServer||!a.LocalSim||a.disabled||!a.isActiveAndEnabled||!a.persistentID.IsValid||
@@ -84,7 +86,6 @@ namespace NOInfantry.Squads
             var fresh=Transport.Fresh(a);
             if(!seated.Contains(s)||!ParachuteKit.Available(s))return ParachuteKit.Missing;
             if(!straight&&!ParachutePlan.Capable(s.Spec))return "This squad can only use a straight parachute drop.";
-            byte mode=straight?(byte)0:(byte)2;
             var issue=JumpManifest(a,fresh,seated,mode);
             if(issue!=null)return issue;
             if(!ParachutePlan.LandingZone(site.ToGlobalPosition(),out var mark))
@@ -102,10 +103,11 @@ namespace NOInfantry.Squads
             bool departing=plane?current is AIPilotTakeoffState:current is AIHeloTakeoffState;
             bool landed=a.IsLanded();
             if(!departing&&!(current is InfantryTransportPilotState||
-                (plane?current is AIPilotCombatModes:current is AIHeloCombatState||landed&&current is PilotParkedState)))
+                (plane?current is AIPilotCombatModes:current is AIHeloCombatState)||landed&&current is PilotParkedState))
                 return "Wait until the pilot finishes the current maneuver.";
-            var takeoff=landed&&!plane?F.Get<AIHeloTakeoffState>(pilot,"AIHeloTakeoffState"):null;
-            if(!departing&&landed&&(plane||takeoff==null||!Transport.GroundSafe(a)))
+            PilotBaseState takeoff=!landed?null:plane?(PilotBaseState)F.Get<AIPilotTaxiState>(pilot,"AITaxiState"):
+                F.Get<AIHeloTakeoffState>(pilot,"AIHeloTakeoffState");
+            if(!departing&&landed&&(takeoff==null||!Transport.GroundSafe(a)))
                 return "Wait until the pilot can take off.";
             if(!JumpPass(a,mark,mode,fresh,seated))return "No safe release pass reaches that landing zone.";
 
@@ -133,14 +135,14 @@ namespace NOInfantry.Squads
                 }
             }
             AircraftLandingZones.AttachSpawnOrder(a,new AircraftLandingZones.Order{
-                Point=mark,Mode=straight?EditorInsertion.Parachute:EditorInsertion.Haho});
+                Point=mark,Mode=straight?EditorInsertion.Parachute:mode==1?EditorInsertion.Halo:EditorInsertion.Haho});
             Register(a,plan);
             Remember(a,plan);
             // The core sets the aircraft plan on entering the pass. A saved
             // team override would otherwise steer this rider to the old LZ.
             TeamLandingZones.Assign(s,null);
             accepted=true;
-            return straight?"Pilot confirmed straight parachute drop.":"Pilot confirmed guided parachute drop.";
+            return straight?"Pilot confirmed straight parachute drop.":mode==1?"Pilot confirmed HALO.":"Pilot confirmed HAHO.";
         }
     }
 }

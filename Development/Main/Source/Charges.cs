@@ -27,6 +27,7 @@ namespace NOInfantry.Squads
         sealed class Case
         {
             internal uint Id,UnitId,Net;
+            internal MissileDefinition Payload;
             internal int Part=-1;
             internal Player Owner;
             internal INetworkPlayer Peer;
@@ -123,16 +124,17 @@ namespace NOInfantry.Squads
             if(radio.Last!=0&&unchecked((int)(result.Id-radio.Last))<=0)
             {result.Text="Duplicate charge command";return result;}
             radio.Last=result.Id;
-            var definition=InfantryProjectiles.Charge;
+            var definition=demo.Projectile;
             if(!canTrigger||!definition||!definition.unitPrefab||!definition.unitPrefab.GetComponent<DemolitionFuse>()||!Spawner.i)
             {result.Text="Demolition fuse unavailable";return result;}
             if(trigger)return Detonate(player,peer,s,result);
+            if(demo.Special&&!Crockett.Allowed){result.Text=Crockett.Locked;return result;}
             if(demo.ammo<=0){result.Text="No charges remaining";return result;}
             if(Time.time<radio.Next){result.Text="Preparing charge";return result;}
             if(!Contact(s,eye,axis,out var hit,out var unit,out var part)||(unit?unit.persistentID.Id:0)!=intended||
                 peer!=null&&unit&&!SquadNet.VisibleTo(peer,unit))
             {result.Text="Aim at a clear surface within 3 m";return result;}
-            var c=new Case{Owner=player,Peer=peer,Side=player.HQ,Mine=peer==null,Unit=unit};
+            var c=new Case{Payload=definition,Owner=player,Peer=peer,Side=player.HQ,Mine=peer==null,Unit=unit};
             if(++sequence==0)++sequence;
             c.Id=sequence;
             var facing=Quaternion.LookRotation(hit.normal,Mathf.Abs(hit.normal.y)>.9f?Vector3.forward:Vector3.up);
@@ -158,7 +160,7 @@ namespace NOInfantry.Squads
             Present(c);
             if(SquadNet.HasRemotePeers)SquadNet.ForConnected(Share);
             result.Accepted=1;
-            result.Text="Remote armed   /   "+Owned(player,peer)+" deployed";
+            result.Text=(demo.Special?"Green Light armed   /   ":"Remote armed   /   ")+Owned(player,peer)+" deployed";
             return result;
         }
 
@@ -170,16 +172,17 @@ namespace NOInfantry.Squads
         }
         static Result Detonate(Player player,INetworkPlayer peer,Squad s,Result result)
         {
-            int fired=0,failed=0;
+            int fired=0,failed=0,locked=0;
             for(int i=placed.Count-1;i>=0;--i)
             {
                 var c=placed[i];
                 if(!c.HeldBy(player,peer))continue;
                 if(!c.Valid){Remove(i);continue;}
+                if(c.Payload==InfantryProjectiles.GreenPack&&!Crockett.Allowed){locked++;continue;}
                 var position=c.Point;var facing=c.Facing;
                 // This is the same NOInfantry munition as a timed wall charge.
                 // Mirage spawns it and replicates the detonation and damage.
-                var round=Spawner.i.SpawnMissile(InfantryProjectiles.Charge,position,facing,Vector3.zero,c.Unit,s.Vehicle);
+                var round=Spawner.i.SpawnMissile(c.Payload,position,facing,Vector3.zero,c.Unit,s.Vehicle);
                 if(!round){++failed;continue;}
                 Remove(i);
                 VcsCredit.Charge(player,s.Vehicle.persistentID,round);
@@ -190,7 +193,7 @@ namespace NOInfantry.Squads
                 ++fired;
             }
             result.Accepted=fired>0?1:0;
-            result.Text=failed>0?fired+" triggered   /   "+failed+" still armed":
+            result.Text=locked>0?fired+" triggered / SADM held / "+Crockett.Locked:failed>0?fired+" triggered   /   "+failed+" still armed":
                 fired==0?"No remote charges deployed":fired==1?"Charge triggered":fired+" charges triggered";
             return result;
         }

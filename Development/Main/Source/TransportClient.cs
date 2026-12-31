@@ -101,6 +101,7 @@ namespace NOInfantry.Squads
                 using var stream=new MemoryStream(bytes);
                 using var reader=new BinaryReader(stream);
                 var kind=(Wire)reader.ReadByte();
+                if(kind==Wire.Supplies){ReadSupply(reader);return;}
                 if(kind==Wire.Options)
                 {
                     uint id=reader.ReadUInt32(),tag=reader.ReadUInt32(),token=reader.ReadUInt32();
@@ -188,6 +189,7 @@ namespace NOInfantry.Squads
         {
             if(pending==0||r.Id!=pending)return false;
             pending=0;info=r.Text;
+            if(operation==Op.SupplyList||operation==Op.SupplyLoad){if(r.Accepted==0)SupplyFailure(r.Text);return true;}
             if(r.Accepted==0)
             {
                 if(operation==Op.Claim)VcsManifest.Handoff(r.Id,0,0);
@@ -253,9 +255,11 @@ namespace NOInfantry.Squads
 
         static void InterfaceStep()
         {
+            if(supplyQuery!=0&&Time.unscaledTime>supplyWait)SupplyFailure("No reply. Refresh to try again.");
             if(pending!=0&&Time.unscaledTime>expiration)
             {
                 if(operation==Op.Claim)VcsManifest.Handoff(pending,0,0);
+                if(operation==Op.SupplyList||operation==Op.SupplyLoad)SupplyFailure("No reply. Refresh to try again.");
                 pending=query=0;
                 info="No host confirmation   /   Refresh before trying again";
                 if(!Menu)Feedback(info);

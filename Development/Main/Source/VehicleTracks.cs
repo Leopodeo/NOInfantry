@@ -215,6 +215,21 @@ namespace NOInfantry.Squads
             float best=SightGate*SightGate;
             // Compare against the actual channel, including FOV and video aspect.
             // No search through unreported units and no map range clipping.
+            // The overlay deliberately culls clutter. Artillery may still designate
+            // any live HQ report, including mapped fixed installations behind hills.
+            if(mine.Desk==OperatorDesk.Artillery)
+            {
+                foreach(var unit in NativeContacts.For(mine.Unit.NetworkHQ))
+                {
+                    if(!Report(mine,unit,out var known))continue;
+                    var screen=eye.WorldToViewportPoint(known);
+                    if(screen.z<=0)continue;
+                    float x=(screen.x-.5f)*eye.aspect,y=screen.y-.5f;
+                    float cost=x*x+y*y;
+                    if(cost<best){best=cost;choice=unit;}
+                }
+                return choice;
+            }
             foreach(var item in VcsDatalink.MonitorContacts(mine.Unit,eye.transform.position))
             {
                 if(item.Friendly||!item.Unit)continue;
@@ -260,7 +275,7 @@ namespace NOInfantry.Squads
             if(!choice||HasPrimary(choice))
             {
                 if(mine.Order!=null){DropLock(mine,false);return;}
-                Vcs.Notify("No compatible track under sight");CabCue(denied:true);return;
+                Vcs.Notify(mine.Desk==OperatorDesk.Artillery?"No hostile datalink report under sight":"No compatible track under sight");CabCue(denied:true);return;
             }
             if(volleyActive)HaltVolley("NEW TRACK");
             // E is single-target. Explicit multi-selection is the map's job.

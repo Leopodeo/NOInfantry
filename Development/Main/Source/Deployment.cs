@@ -33,10 +33,13 @@ namespace NOInfantry.Squads
         {
             internal byte Team,Seat,Carrier;
             internal bool Solo;
+            internal AircraftDefinition Type;
+            internal int Seats,Flight,Fare;
+            internal bool Air=>!Armor&&Carrier==AirLift;
             internal bool Armor=>Team==255;
             internal bool Fly=>Carrier==PersonalLift;
             internal bool Position=>!Armor&&Carrier>=PositionFirst&&Carrier<=PositionLast;
-            internal bool Mounted=>Carrier>0&&!Fly&&!Position;
+            internal bool Mounted=>Carrier>0&&!Fly&&!Position&&!Air;
             internal int GunType=>FieldKindFor(Carrier);
             // Team 255 has no infantry seat. Its slot selects one host-approved
             // vehicle, including the two original tank entries.
@@ -69,18 +72,20 @@ namespace NOInfantry.Squads
                 if(Armor)return rank>=Group.Price*3?0:Group.Price;
                 if(Position)return rank>=9?0:3;
                 int primary=Solo?1:Catalog.Specs[Team].Members.Length<=4?2:3;
-                return (rank>=primary*3?0:primary)+(Mounted?1:0);
+                return (rank>=primary*3?0:primary)+(Mounted?1:0)+(Air?Fare:0);
             }
             internal bool Valid()
             {
                 if(Armor)return !Solo&&Seat<pool.Length&&Carrier==0&&Chassis(Hull);
-                if(Team>=Catalog.Specs.Length||Team>=Catalog.Definitions.Count||Carrier>=carriers.Length)return false;
+                if(Team>=Catalog.Specs.Length||Team>=Catalog.Definitions.Count||Carrier>AirLift)return false;
                 var spec=Catalog.Specs[Team];
                 if(Seat>=spec.Members.Length||spec.Key.StartsWith("SOLO_",StringComparison.Ordinal)||Index<0||Index>=Catalog.Definitions.Count)return false;
                 if(Position)return !Solo&&FieldEmplacements.Crew(spec)&&FieldVariants.Get(GunType)&&
                     FieldWeapon.CrewRequirement(GunType)<=spec.Members.Length;
                 if(Carrier==0)return true;
                 if(Fly)return !Motorbikes.Is(spec);
+                if(Air)return Type&&!string.IsNullOrEmpty(Type.jsonKey)&&System.Text.Encoding.UTF8.GetByteCount(Type.jsonKey)<=120&&
+                    Seats>=Catalog.Specs[Index].Members.Length*Motorbikes.Stride(Catalog.Specs[Index]);
                 var def=Chassis(Carrier);
                 return def&&GroundTransport.Capacity(def)>=Catalog.Specs[Index].Members.Length&&!Motorbikes.Is(spec);
             }
@@ -105,6 +110,7 @@ namespace NOInfantry.Squads
         static string CarrierName(Player p)
         {
             if(carrier>=PositionFirst&&carrier<=PositionLast)return PositionName(carrier);
+            if(carrier==AirLift)return airChoice?airChoice.unitName:"Unavailable";
             if(carrier==PersonalLift)return p&&p.Aircraft&&p.Aircraft.definition?"My "+p.Aircraft.definition.unitName:"My aircraft";
             return carrier==0?carriers[0]:Chassis((byte)carrier).unitName;
         }
@@ -163,6 +169,7 @@ namespace NOInfantry.Squads
             using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
             w.Write(request);w.Write(Action);w.Write(siteIndex);w.Write(joinNow);w.Write((byte)items.Count);
             foreach(var item in items){w.Write(item.Team);w.Write(item.Seat);w.Write(item.Carrier);w.Write(item.Solo);}
+            WriteLifts(w,items);
             return stream.ToArray();
         }
         static void Send()
@@ -170,6 +177,7 @@ namespace NOInfantry.Squads
             if(pending!=0||site==null||cart.Count==0)return;
             int index=SiteIndex(site);
             if(index<0||index>=65535)return;
+            if(cart.Any(item=>!item.Valid())){status="Check squad and transport availability";return;}
             deployFrom=VcsLink.Assignment(VcsLink.Local);
             pending=MapOrderReceipt.NextId();expiration=Time.unscaledTime+8;status="Waiting for command";
             MapOrderReceipt.Send(Packet(pending,(ushort)index,join,cart));
@@ -235,7 +243,7 @@ namespace NOInfantry.Squads
         {
             r.Requested=1;r.Text="Deployment unavailable";
             if(!NetworkManagerNuclearOption.i.Server.Active||!Catalog.Ready||!LevelInfo.i||!Spawner.i||MissionManager.CurrentMission?.airbases==null||
-               !CanBuy(p)||b==null||b.Length<13||b[7]>1||b[8]<1||b[8]>Limit||b.Length!=9+4*b[8]||
+               !CanBuy(p)||b==null||b.Length<13||b[7]>1||b[8]<1||b[8]>Limit||b.Length<9+4*b[8]||b.Length>509||
                (peer!=null&&SquadNet.ResolvePlayer(peer)!=p))return r;
             var wallet=Wallet(p);
             // NextId is a per-player, wrapping sequence. A delayed repeat of
@@ -249,12 +257,16 @@ namespace NOInfantry.Squads
             var baseSite=MissionManager.CurrentMission.airbases.ElementAtOrDefault(index);
             if(!Available(baseSite,p)){r.Text="Airbase lost or unavailable";return r;}
             var items=new List<Item>();int price=0;
-            for(int i=9;i<b.Length;i+=4)
+            int trailer=9+4*b[8],cursor=trailer;
+            for(int i=9;i<trailer;i+=4)
             {
                 var item=new Item{Team=b[i],Seat=b[i+1],Carrier=b[i+2],Solo=b[i+3]==1};
+                if(item.Air&&!ReadLift(p,baseSite,b,ref cursor,ref item))
+                {r.Text="Aircraft unavailable at this base. Check hangars and seats";return r;}
                 if(b[i+3]>1||!item.Valid()){r.Text="Check team or vehicle capacity";return r;}
-                price+=item.Cost(p.PlayerRank);items.Add(item);
+                item=AssignLift(item,items,items.Count);price+=item.Cost(p.PlayerRank);items.Add(item);
             }
+            if(cursor!=b.Length)return r;
             if(price>wallet.Points()){r.Text="Insufficient deployment points";return r;}
             Aircraft airframe=null;
             foreach(var order in items)
@@ -270,6 +282,8 @@ namespace NOInfantry.Squads
             var vehicles=new List<GroundVehicle>(items.Count);
             var ids=new List<uint>();
             Squad waiting=null;
+            string flightError=null;
+            var flights=new FlightBatch[items.Count];
             try
             {
                 for(int i=0;i<items.Count;i++)
@@ -293,6 +307,11 @@ namespace NOInfantry.Squads
                     SquadOwnership.RecordDeployment(team,p);
                     deployed[team]=p;
                     if(item.Fly)waiting=team;
+                    if(item.Air)
+                    {
+                        if(flights[item.Flight]==null)flights[item.Flight]=new FlightBatch{Type=item.Type};
+                        flights[item.Flight].Teams.Add(team);
+                    }
                     if(item.Position)
                     {
                         NavigationPolicy.Hold(team,false);
@@ -303,10 +322,17 @@ namespace NOInfantry.Squads
                         if(field.AssignedCrew!=field.RequiredCrew||field.Crew!=team||field.OperatorIndex!=2)
                             throw new InvalidOperationException("Crew could not reach the gun");
                     }
-                    else if(b[7]==0&&!hull&&!item.Fly)NavigationPolicy.SetSquad(team,true);
+                    else if(b[7]==0&&!hull&&!item.Fly&&!item.Air)NavigationPolicy.SetSquad(team,true);
                     else NavigationPolicy.Hold(team,false);
                     if(hull&&!GroundTransport.Load(hull,team,true))throw new InvalidOperationException("Transport loading failed");
                     ids.Add(infantry.persistentID.Id);
+                }
+                foreach(var batch in flights)
+                {
+                    if(batch==null)continue;
+                    if(!VcsTransport.LaunchLift(p,peer,baseSite,batch.Type,batch.Teams,out batch.Aircraft,out flightError))
+                        throw new InvalidOperationException(flightError??"Transport could not launch");
+                    flightError=null;
                 }
                 // Reserve the live airframe last. Reuse the ordinary NOInfantry
                 // boarding order, crew, seat reservations and walk-in animation.
@@ -319,6 +345,12 @@ namespace NOInfantry.Squads
             }
             catch(Exception e)
             {
+                foreach(var batch in flights)
+                {
+                    if(batch==null||!batch.Aircraft)continue;
+                    try{VcsTransport.RollbackLift(p,batch.Aircraft,batch.Teams);}
+                    catch(Exception cleanup){Plugin.Log.LogWarning("Airlift rollback failed: "+cleanup.Message);}
+                }
                 for(int j=created.Count-1;j>=0;j--)if(created[j])
                 {
                     if(created[j].TryGetComponent<FieldWeapon>(out var field))field.ReleaseCrew();
@@ -326,7 +358,7 @@ namespace NOInfantry.Squads
                     Spawner.i.ServerObjectManager.Destroy(created[j].gameObject);
                 }
                 Plugin.Log.LogWarning("NOInfantry: BattleSpace deployment rolled back: "+e.Message);
-                r.Text=waiting?"Aircraft pickup unavailable. No points spent":"Could not stage formation. No points spent";return r;
+                r.Text=!string.IsNullOrEmpty(flightError)?flightError+" · No points spent":waiting?"Aircraft pickup unavailable. No points spent":"Could not stage formation. No points spent";return r;
             }
             wallet.Balance-=price;wallet.Next=Time.time+12;
             using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
@@ -349,6 +381,15 @@ namespace NOInfantry.Squads
             group.Clear();focus=0;
             for(int i=8;i<b.Length;i+=4)group.Add(BitConverter.ToUInt32(b,i));
             enterId=b[6]==1?group[0]:0;enterSeat=b[7];
+            joiningInfantry=group.Count>1?enterId:0;
+            joiningLift=joiningInfantry!=0&&cart.Count>0&&cart[0].Air;
+            joinedFlight=false;airSlotMask=0;airRosterUntil=0;
+            if(joiningLift)
+            {
+                for(int i=1;i<cart.Count;i++)
+                    if(cart[i].Air&&cart[i].Flight==0)airSlotMask|=1<<i;
+                if(airSlotMask==0)joiningInfantry=0;
+            }
             pending=0;expiration=Time.unscaledTime+12;readyAt=Time.unscaledTime+.26f;status=null;
             hangar?.ResetDraft();
             Close();

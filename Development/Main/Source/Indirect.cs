@@ -207,6 +207,7 @@ namespace NOInfantry.Squads
             accepted=0;
             var b=Observe(m);
             if(b==null||!Deployed(b))return "Weapon not ready";
+            if(Crockett.Is(m.Owner)&&!Crockett.Allowed)return Crockett.Locked;
             if(rounds<1||rounds>byte.MaxValue)return "Invalid round count";
             if(rounds>Available(m))return "Insufficient shells for this salvo";
             if(b.Loading||b.Ready)return "Cancel the loaded round before changing the mission";

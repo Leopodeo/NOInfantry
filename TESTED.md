@@ -1,5 +1,9 @@
 # BattleSpace release checks
 
+## BattleSpace 0.14.0 with NOInfantry 0.9.37
+
+Compiled both assemblies and checked archive integrity, packaged DLLs and staged source. No single-player or multiplayer gameplay runs were performed for this version. The runs below apply to earlier versions only.
+
 ## BattleSpace 0.11.1 with NOInfantry 0.9.33
 
 Both DLLs reproduced from the source archive. The packaged build passed the private host/client ManualCrew scenario (84 steps) and the separate Focus scenario (9 steps). Simulated W and S produced forward and reverse throttle, A and D produced left and right steering with the cabin display focused. The reported public lobby version warning was not reproduced in these tests.

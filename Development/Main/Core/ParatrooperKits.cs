@@ -6,9 +6,9 @@ namespace NOInfantry.Squads
     {
         internal static void ConfigurePrimary(TeamSpec spec,Role role,Gun gun)
         {
-            if(spec.Key=="PARA_AT"||spec.Key=="PARATROOPER"&&role==Role.Rifle)
+            if(spec.Key=="PARA_AT"||spec.Key=="PARATROOPER"&&role==Role.Rifle||spec.Key=="GREEN_LIGHT"&&role==Role.Recon)
             {ConfigureDMR(gun);return;}
-            if(spec.Key!="PARATROOPER" &&
+            if(spec.Key!="PARATROOPER" && spec.Key!="GREEN_LIGHT" &&
                 !(ParachutePlan.Capable(spec) && (role==Role.Rifle||role==Role.Recon||role==Role.Manpads)))return;
 
             bool lmg=role==Role.LightMachineGun;

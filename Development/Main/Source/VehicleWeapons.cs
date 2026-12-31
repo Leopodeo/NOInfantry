@@ -366,7 +366,7 @@ namespace NOInfantry.Squads
                 if(!port)return;
                 var origin=FiringOrigin(l.Operated,port);
                 if(!ShotPath.Segment(origin,origin+port.forward*10,source,l.Target))return;
-                if((op==null||l.Desk==OperatorDesk.Air||l.Desk==OperatorDesk.Surface||launcher.info.targetRequirements.lineOfSight)&&
+                if((op==null||l.Desk!=OperatorDesk.Artillery||!CanLoft(l.Operated)&&launcher.info.targetRequirements.lineOfSight)&&
                     !ShotPath.Segment(origin,point,source,l.Target))return;
                 int before=launcher.GetAmmoTotal();
                 launcher.Fire(source,l.Target,source.rb.linearVelocity,rack,point.ToGlobalPosition());

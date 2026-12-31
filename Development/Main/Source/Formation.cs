@@ -59,6 +59,7 @@ namespace NOInfantry.Squads
         internal static void RemoveElement(Player p,uint id)
         {
             if(AwaitingPlatoon()||!p||group.IndexOf(id)<0)return;
+            joiningInfantry=0;
             var u=ResolveId(id,p);var wing=u?MapUnit(u) as GroundVehicle:null;
             if(wing&&WingNumber(wing)>0)
             {
@@ -71,6 +72,7 @@ namespace NOInfantry.Squads
         internal static void Toggle(Squad selected,Player p)
         {
             if(AwaitingPlatoon())return;
+            joiningInfantry=0;
             Unit unit=selected?selected.Vehicle:VcsVehicle.Selected();
             if(!unit||selected&&!SquadOwnership.CanCommand(selected,p))
             {Vcs.Notify("Select one available friendly squad or vehicle");return;}
@@ -91,7 +93,7 @@ namespace NOInfantry.Squads
                 group.RemoveAt(index);focus=-1;
                 Vcs.Notify("Removed from formation");return;
             }
-            bool attach=Linked&&wing&&wing!=PlatoonLead&&!wing.TryGetComponent<Squad>(out _)&&WingNumber(wing)==0;
+            bool attach=Linked&&wing&&wing!=PlatoonLead&&wing.TryGetComponent<Squad>(out _)==FootMode&&WingNumber(wing)==0;
             if(!AddElement(id,p,!attach))
             {Vcs.Notify("Four elements assigned. Use Platoon / Organize to free a slot.");return;}
             if(attach)SendPlatoon(PlatoonOp.Attach,wing,id);

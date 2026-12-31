@@ -8,6 +8,10 @@ namespace NOInfantry.Squads
     {
         internal const byte AirEntry=31,AirExit=32;
         internal static Unit Nearby;
+        internal static bool AskCrew=>Nearby&&(Nearby is GroundVehicle v?VcsVehicle.CrewedTransport(v):
+            Nearby is Aircraft a&&a.Player&&(!GameManager.GetLocalPlayer<Player>(out var p)||a.Player!=p||p.Aircraft!=a));
+        internal static string BoardHint=>VcsTransport.Booking(VcsLink.Local)?"Pickup status":
+            AskCrew?"Request boarding":"Board";
         static uint pending;
         static string label;
         static float scan,deadline;
@@ -103,7 +107,6 @@ namespace NOInfantry.Squads
                         !Transport.GroundSafe(a)||FieldCabin.BlocksTroopRamp(a)||
                         !CompactAirTransport.Usable(a,s.Spec)||
                         (Motorbikes.Is(s.Spec)&&!Motorbikes.RampAvailable(a))||
-                        (a.Player!=null&&(a.Player!=p||p.Aircraft!=a)&&!VcsTransport.ApprovedRide(a,s))||
                         !AircraftBoardingOrder.HasSeats(s,a)||Transport.ReturnSeat(a,s)<0)continue;
                 }
                 // A motorcycle squad can use a cargo ramp but can never
@@ -126,9 +129,8 @@ namespace NOInfantry.Squads
             if(!Nearby){Vcs.Notify("Approach a friendly transport with space for your squad.");return;}
             if(s.Mode!=SquadMode.Ground&&s.Mode!=SquadMode.Carried)return;
             bool enter=s.Mode==SquadMode.Ground;
-            if(enter&&Nearby is GroundVehicle driver&&VcsVehicle.CrewedTransport(driver)&&
-                !VcsTransport.ApprovedRide(driver,s))
-            {VcsTransport.RequestMenu(s);return;}
+            if(enter&&VcsTransport.Booking(s)){VcsTransport.RequestMenu(s);return;}
+            if(enter&&AskCrew){VcsTransport.AskAtDoor(s,Nearby);return;}
             uint carrier=Nearby.persistentID.Id,id=MapOrderReceipt.NextId();
             uint[] team={s.Vehicle.persistentID.Id};
             byte[] data;

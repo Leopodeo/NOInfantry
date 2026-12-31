@@ -127,7 +127,7 @@ namespace NOInfantry.Squads
                 {
                     0=>VcsTactical.HasMark&&!s.HoldFire,
                     1=>VcsTactical.HasMark&&(!VcsTactical.AimingTarget||VcsTactical.SurfaceTarget),
-                    5=>evac||VcsMedical.NeedsEvac(s),6=>optical&&VcsTactical.SurfaceTarget,
+                    5=>evac||VcsMedical.NeedsEvac(s),6=>optical&&(VcsTactical.StrikeCount>0||VcsTactical.HasMark&&(!VcsTactical.AimingTarget||VcsTactical.SurfaceTarget)),
                     7=>laser||optical&&VcsTactical.AimingTarget,_=>true
                 };
                 var color=WheelSector(TacticalRules.WheelSize,i,r,on,can,out var pos);
@@ -142,7 +142,7 @@ namespace NOInfantry.Squads
                 detail=i==8&&s.HoldFire?"Resume fire":i==9&&label!=wheelTitle[9]?"Manage pickup":
                     i==7&&laser?"Stop marking":i==5&&evac?"End pickup":i==3&&label=="Auto"?"Adapt to terrain":
                     i==0&&can?(VcsTactical.AimingTarget?"Contact   /   16 s":"Watch area   /   16 s"):
-                    can?wheelDetail[i]:i>=6&&!optical?"Equip optics":i==5?"No casualty":i==0&&s.HoldFire?"Holding fire":
+                    i==6&&can?(VcsTactical.StrikeCount>0?"Selected only":VcsTactical.SurfaceTarget?"Call on target":"Search area"):can?wheelDetail[i]:i>=6&&!optical?"Equip optics":i==5?"No casualty":i==0&&s.HoldFire?"Holding fire":
                     (i==1||i==6)&&VcsTactical.AimingTarget?"Surface only":i==1||i==0?"Aim at ground":"Aim at target";
             }
             WheelHub(r,title,detail,accent,VcsTactical.Cursor,OrderKeys(VcsPad.Last));
@@ -168,7 +168,7 @@ namespace NOInfantry.Squads
                 Caption(x-46,y+22,92,$"{Mathf.CeilToInt(delta.magnitude)} m   {wound.Seconds} s",color,12,TextAnchor.MiddleCenter);
             }
         }
-        static void Designator(Squad s,Unit target,Camera camera,bool laser)
+        static void Designator(Squad s,Unit target,Camera camera,bool laser,int strike=0)
         {
             if(!target||target.disabled||!s.Vehicle.NetworkHQ||
                !s.Vehicle.NetworkHQ.TryGetKnownPosition(target,out var point)||VcsGrenades.Blocked(camera.transform.position,point.ToLocalPosition()))return;
@@ -181,7 +181,7 @@ namespace NOInfantry.Squads
                 Box(x+a*20-(a>0?7:0),y+b*20,7,1.8f,c);
                 Box(x+a*20,y+b*20-(b>0?7:0),1.8f,7,c);
             }
-            Box(x-25,y-41,50,16,Ink);Center(x,y-33,laser?"LASER":"FOCUS",c,11);
+            Box(x-25,y-41,50,16,Ink);Center(x,y-33,strike>0?"CAS "+strike:laser?"LASER":"FOCUS",c,11);
         }
         static void SquadLine(ref float y,string line,Color c)
         {
@@ -235,11 +235,16 @@ namespace NOInfantry.Squads
             if(!aiding&&t!=null&&t.Active&&t.Target!=marked)Designator(s,t.Target,camera,false);
             if(!aiding&&marked)Designator(s,marked,camera,true);
             bool dragging=VcsMedical.Dragging(me);
+            if(!aiding&&VcsKit.Optical&&VcsTactical.StrikeCount>0)
+            {
+                for(int i=0;i<VcsTactical.StrikeCount;i++)Designator(s,VcsTactical.StrikeTrack(i),camera,false,i+1);
+                SquadLine(ref y,VcsTactical.StrikeCount+" SELECTED ONLY    X   CLEAR",Amber);
+            }
             if(!aiding&&VcsKit.Optical&&!VcsSettings.Compact)
             {
                 string beam=marked?"LASER OFF":"LASER";
                 SquadLine(ref y,VcsPad.Last?"D-RIGHT   "+beam+"     Y   AIR SUPPORT":
-                    "L   "+beam+"      N   AIR SUPPORT",Soft);
+                    "L   "+beam+"   E   SELECT   N   AIR SUPPORT",Soft);
             }
             if(VcsMedical.Count(s)==0)return;
             bool close=VcsMedical.Nearby(s,VcsLink.Index,out var nearest);

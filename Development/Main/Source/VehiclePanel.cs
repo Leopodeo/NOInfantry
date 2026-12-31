@@ -205,7 +205,7 @@ namespace NOInfantry.Squads
             if(database!=null&&(AirDesk?!missilePicture:filterTracks||!FreePick))
                 foreach(var report in database.Values)
                 {
-                    if(report==null||!report.Observed()||!report.TryGetUnit(out var u)||u is Missile||
+                    if(report==null||!report.TryGetUnit(out var u)||!report.Observed()&&!(ArtilleryDesk&&u is Building)||u is Missile&&!ArtilleryDesk||
                         !Report(mine,u,out var p)||AirDesk&&!ShownOnScope(u)||SurfaceDesk&&!SurfaceShown(u))continue;
                     float cost=(ToChart(p)-pixel).sqrMagnitude;
                     if(cost>=best)continue;

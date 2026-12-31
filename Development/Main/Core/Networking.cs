@@ -560,6 +560,7 @@ namespace NOInfantry.Squads
             }
             if(packet.Kind==SupplyGlideDelivery.StateKind){SupplyGlideDelivery.Receive(packet.Data);return;}
             if(packet.Kind==DroneNetwork.RackKind){StoreInventory.Receive(packet.Data,false);return;}
+            if(packet.Kind==FpvSquad.StateKind){FpvSquad.Receive(packet.Data);return;}
             if(packet.Kind==GroundDroneLauncher.StateKind){GroundDroneLauncher.Receive(packet.Data);return;}
             if(packet.Kind==DroneNetwork.StateKind){DroneNetwork.Receive(packet.Data);return;}
             if(packet.Kind==FieldLoadout.ConsumedKind){FieldLoadout.ConfirmConsumed(packet.Data);return;}

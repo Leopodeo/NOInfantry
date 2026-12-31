@@ -54,6 +54,7 @@ namespace NOInfantry.Squads
         }
         static void ScoutHud(Squad s)
         {
+            if(VcsFpv.Team(s)){FpvHud(s);return;}
             if(!VcsScout.Team(s))return;
             if(!VcsScout.Video){ScoutLaunch(s);return;}
             var d=VcsScout.Channel;

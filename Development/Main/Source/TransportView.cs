@@ -89,7 +89,7 @@ namespace NOInfantry.Squads
         static void Caption(float x,float y,float width,string label,Color color,int size=13,bool bold=false,
             TextAnchor align=TextAnchor.MiddleLeft)=>Text(Cell(x,y-11,width,22),label,color,size,bold,align);
         static string Range(float metres)=>metres<1000f?$"{metres:0} m":$"{metres/1000f:0.0} km";
-        static string CostLabel(float price)=>price>=1?$"$ {price:0.###} M":$"$ {price*1000f:0.#} K";
+        internal static string CostLabel(float price)=>price>=1?$"$ {price:0.###} M":$"$ {price*1000f:0.#} K";
         static void Pointer()
         {
             Vector2 mouse=Cursor;

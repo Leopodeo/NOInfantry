@@ -295,7 +295,7 @@ namespace NOInfantry.Squads
         static byte Status(Squad s)=>s.Server?teams.TryGetValue(s,out var rail)?rail.Status:(byte)0:mirror==VcsLink.Assignment(s)?remoteStatus:(byte)0;
         internal static void Tick()
         {
-            CheckReceiver();Drain();
+            CheckReceiver();Drain();VcsFpv.Tick();
             if(teams.Count==0||Time.unscaledTime<nextPulse||!NetworkManagerNuclearOption.i.Server.Active)return;
             nextPulse=Time.unscaledTime+.14f;
             foreach(var pair in teams)
@@ -321,7 +321,7 @@ namespace NOInfantry.Squads
         internal static void Clear()
         {
             foreach(var a in manual.Keys)a.Release();
-            manual.Clear();teams.Clear();remove.Clear();mirror=remote=closingStick=0;remoteStatus=0;nextPulse=0;ResetUplink();
+            VcsFpv.Clear();manual.Clear();teams.Clear();remove.Clear();mirror=remote=closingStick=0;remoteStatus=0;nextPulse=0;ResetUplink();
             Close(false);
         }
     }

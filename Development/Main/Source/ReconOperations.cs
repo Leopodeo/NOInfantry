@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using HarmonyLib;
+using Mirage;
 using NuclearOption.Networking;
 using UnityEngine;
 
@@ -31,6 +32,12 @@ namespace NOInfantry.Squads
             internal Squad Caller;
             internal float Expires;
             internal float MinSeparation;
+            internal List<Unit> Selections;
+            internal bool Searching;
+            internal GlobalPosition Area;
+            internal float NextScan;
+            internal INetworkPlayer Peer;
+            internal uint Lease;
         }
         static readonly Dictionary<Squad,Beam> beams=new();
         static readonly Dictionary<Aircraft,Request> sorties=new();
@@ -103,7 +110,6 @@ namespace NOInfantry.Squads
             var s=m.Owner;var side=s.Vehicle.NetworkHQ;
             if(kind==TacticalTask.StopLaser){End(s);ok=true;return "Laser off";}
             if(!side||!target||d.Slot!=3&&d.Slot!=4||Time.time<d.ReadyAt)return "Raise binoculars or a spotting scope";
-            if(kind==TacticalTask.Strike)return Strike(s,target,out ok);
             if(kind!=TacticalTask.Laser)return "No optical command";
             End(s);
             var beam=new Beam{Team=s,Side=side,Observer=m,Token=VcsLink.Assignment(s),Target=target,NextReport=Time.time+1};
@@ -164,7 +170,7 @@ namespace NOInfantry.Squads
         }
         static bool OtherTask(Aircraft a)
         {
-            if(VcsFerry.Assigned(a)||VcsMedicalEvac.Assigned(a)||VcsAirPolicy.Pending(a)!=null||
+            if(VcsTransport.Assigned(a)||VcsFerry.Assigned(a)||VcsMedicalEvac.Assigned(a)||VcsAirPolicy.Pending(a)!=null||
                VcsAirPolicy.Trip(a,out _,out _,out _)||AIAircraftPolicy.NativeLogisticsNeeded(a,a.loadout))return true;
             if(!Transport.Supported(a.definition))return false;
             // A returned squad occupies cabin seats without a remaining
@@ -175,12 +181,12 @@ namespace NOInfantry.Squads
                    team.Mode==SquadMode.Deploying||team.Mode==SquadMode.Paradropping)))return true;
             return false;
         }
-        static bool Eligible(Aircraft a,Unit target,out Pilot pilot,out float separation)
+        static bool Eligible(Aircraft a,Unit target,out Pilot pilot,out float separation,bool assigned=false)
         {
             pilot=null;separation=70f;
             if(!a||!a.IsServer||a.Player!=null||a.disabled||a.HasEjected()||a.IsLanded()||
                a.pilots==null||a.pilots.Length==0||a.GetFuelLevel()<.18f||!a.weaponManager||a.weaponStations==null||
-               Assigned(a)||OtherTask(a))return false;
+               (!assigned&&Assigned(a))||OtherTask(a))return false;
             foreach(var p in a.pilots)
             {
                 if(p==null)continue;
@@ -188,15 +194,16 @@ namespace NOInfantry.Squads
                 if(p.currentState is AIPilotCombatModes||p.currentState is AIHeloCombatState)pilot=p;
             }
             if(pilot==null)return false;
-            var track=a.NetworkHQ.GetTrackingData(target.persistentID);
-            if(track==null)return false;
+            var track=target?a.NetworkHQ.GetTrackingData(target.persistentID):null;
+            if(target&&track==null)return false;
             bool payload=false;
-            float range=Vector3.Distance(a.transform.position,target.transform.position);
+            float range=target?Vector3.Distance(a.transform.position,target.transform.position):0;
             foreach(var station in a.weaponStations)
             {
                 if(station?.WeaponInfo==null||station.Ammo<=0)continue;
                 if(station.Cargo||station.SalvoInProgress||station.WeaponInfo.nuclear||station.WeaponInfo.strategic)return false;
                 if(!Conventional(station))continue;
+                if(!target){if(station.WeaponInfo.effectiveness.antiSurface>0)payload=true;continue;}
                 var assessment=CombatAI.AnalyzeTarget(station,a,track,out bool waiting,0,range,100f);
                 if(waiting||assessment.opportunity<=0)continue;
                 var info=station.WeaponInfo;
@@ -211,12 +218,166 @@ namespace NOInfantry.Squads
             if(pilot?.currentState is AIPilotCombatModes fixedState)fixedWing(fixedState);
             else if(pilot?.currentState is AIHeloCombatState heloState)rotaryWing(heloState);
         }
-        static string Strike(Squad s,Unit target,out bool ok)
+        // Tracks are references to contacts the requesting faction already knows.
+        // A terrain request nominates a search area, never a blind bomb impact.
+        static bool Surface(FactionHQ h,Unit u)=>
+            u&&u.definition&&!(u is Aircraft||u is Missile||u is Scenery)&&
+            NativeContacts.KnownEnemy(h,u)&&(!u.TryGetComponent<Squad>(out var team)||team.Mode==SquadMode.Ground);
+        static List<Unit> Threats(Squad s,Vector3 centre,Vector3 caller,INetworkPlayer peer)
+        {
+            var h=s.Vehicle.NetworkHQ;
+            var scores=new List<(float score,Unit unit)>();
+            foreach(var u in NativeContacts.For(h))
+            {
+                if(!Surface(h,u)||!h.TryGetKnownPosition(u,out var point))continue;
+                var pos=point.ToLocalPosition();
+                float dist=Vector3.Distance(centre,pos);
+                if(dist>1500||peer!=null&&!SquadNet.VisibleTo(peer,u))continue;
+                var role=u.definition.roleIdentity;
+                float threat=.2f+Mathf.Max(0,role.antiSurface)*3f+Mathf.Max(0,role.antiAir)*.35f;
+                float score=threat/((1+Vector3.Distance(caller,pos)/600f)*(1+dist/900f));
+                scores.Add((score,u));
+            }
+            scores.Sort((a,b)=>b.score.CompareTo(a.score));
+            var choices=new List<Unit>();
+            for(int i=0;i<Math.Min(scores.Count,TacticalRules.MaxStrikeTracks);i++)choices.Add(scores[i].unit);
+            return choices;
+        }
+        internal static string Support(Member m,VcsMotor.Drive d,Unit hovered,GlobalPosition mark,INetworkPlayer peer,byte[] data,out bool ok)
         {
             ok=false;
-            if(target is Aircraft||target is Missile)return "Select a surface target";
+            var s=m.Owner;var side=s.Vehicle.NetworkHQ;
+            if(!side||d.Slot!=3&&d.Slot!=4||Time.time<d.ReadyAt)return "Raise binoculars or a spotting scope";
             if(cooldowns.TryGetValue(s,out float until)&&Time.time<until)
                 return "Air support busy   /   "+Mathf.CeilToInt(until-Time.time)+" s";
+            foreach(var entry in sorties.Values)
+                if(entry.Caller==s)return "Air support already on task";
+            var eye=m.Part.transform.position+Vector3.up*(1.62f-.48f*d.Low);
+            eye+=VcsLean.Offset(eye,d.Input.Yaw,d.Input.Lean);
+            bool area=!hovered&&data.Length==TacticalRules.OrderSize;
+            var candidates=new List<Unit>();
+            if(area)
+            {
+                var point=mark.ToLocalPosition();
+                var delta=point-eye;
+                var axis=Quaternion.Euler(d.Input.Pitch,d.Input.Yaw,0)*Vector3.forward;
+                if(delta.magnitude>TacticalRules.LaserRange+3||Vector3.Angle(axis,delta)>5f||
+                    !Physics.Raycast(point+Vector3.up*2,Vector3.down,out var surface,4f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore)||
+                    surface.normal.y<.5f||VcsGrenades.Blocked(eye,point)||
+                    !ShotPath.Segment(eye,point+Vector3.up*.45f,s.Vehicle,null))
+                    return "Aim at visible ground within 5 km";
+                candidates=Threats(s,point,eye,peer);
+            }
+            else if(hovered)
+            {
+                if(!Surface(side,hovered))return "Select a surface target";
+                candidates.Add(hovered);
+            }
+            else
+            {
+                for(int offset=TacticalRules.OrderSize;offset<data.Length;offset+=8)
+                {
+                    if(!new PersistentID{Id=BitConverter.ToUInt32(data,offset)}.TryGetUnit(out var unit)||
+                       !Surface(side,unit)||unit.NetId!=BitConverter.ToUInt32(data,offset+4)||
+                       peer!=null&&!SquadNet.VisibleTo(peer,unit)||!side.TryGetKnownPosition(unit,out var known)||
+                       (known.ToLocalPosition()-eye).magnitude>TacticalRules.LaserRange+25||
+                       candidates.Contains(unit))return "Selection changed or beyond 5 km   /   Review marks";
+                    candidates.Add(unit);
+                }
+            }
+            string message=Dispatch(s,candidates,area,out ok);
+            if(!ok&&area)message=Search(s,mark,peer,out ok);
+            if(ok)cooldowns[s]=Time.time+45;
+            return message;
+        }
+        static string Search(Squad s,GlobalPosition mark,INetworkPlayer peer,out bool ok)
+        {
+            ok=false;
+            Request task=null;
+            var center=mark.ToLocalPosition();
+            var side=s.Vehicle.NetworkHQ;
+            float closest=30000f*30000f;
+            foreach(var id in side.factionUnits)
+            {
+                if(!id.TryGetUnit(out var unit)||!(unit is Aircraft a)||!a||a.NetworkHQ!=side)continue;
+                float distance=(a.transform.position-center).sqrMagnitude;
+                if(distance>=closest||!Eligible(a,null,out var pilot,out _))continue;
+                closest=distance;
+                task=new Request{Aircraft=a,Pilot=pilot,Caller=s,Side=side,Searching=true,Area=mark,
+                    Peer=peer,NextScan=Time.time+1,Expires=Time.time+120};
+            }
+            if(task==null)return "No available AI aircraft with surface weapons";
+            sorties.Add(task.Aircraft,task);
+            Reassess(task.Pilot);
+            ok=true;
+            return task.Aircraft.definition.unitName+"   /   Searching 1.5 km around mark";
+        }
+        // Keep the native flight, obstacle, fuel and defensive logic. Substitute
+        // the search waypoint only while the pilot has no actionable target.
+        [HarmonyPostfix,HarmonyPatch(typeof(AIPilotCombatModes),"NoTarget")]
+        static void SearchPlane(Aircraft ___aircraft,ref GlobalPosition ___destination,ref float ___timeWithoutTarget)=>
+            SearchWaypoint(___aircraft,ref ___destination,ref ___timeWithoutTarget,false);
+        [HarmonyPostfix,HarmonyPatch(typeof(AIHeloCombatState),"NoTarget")]
+        static void SearchHelo(Aircraft ___aircraft,ref GlobalPosition ___destination,ref float ___timeWithoutTarget)=>
+            SearchWaypoint(___aircraft,ref ___destination,ref ___timeWithoutTarget,true);
+        static void SearchWaypoint(Aircraft a,ref GlobalPosition dest,ref float idle,bool helo)
+        {
+            if(sorties.Count==0||!a||!sorties.TryGetValue(a,out var r)||!r.Searching||a.disabled||
+               a.Player!=null||a.NetworkHQ!=r.Side||Time.time>=r.Expires)return;
+            var p=r.Area.ToLocalPosition();
+            p.y+=helo?110f:850f;
+            float phase=Time.time*(helo?.08f:.12f);
+            float radius=helo?320:1150;
+            if((a.transform.position-p).sqrMagnitude<radius*radius*9)
+                p+=new Vector3(Mathf.Cos(phase),0,Mathf.Sin(phase))*radius;
+            dest=p.ToGlobalPosition();idle=0;
+        }
+        static Request assessing;
+        static void Scan(Request task)
+        {
+            if(Time.time<task.NextScan)return;
+            task.NextScan=Time.time+1.5f;
+            var a=task.Aircraft;
+            foreach(var u in Threats(task.Caller,task.Area.ToLocalPosition(),task.Caller.transform.position,task.Peer))
+            {
+                bool duplicate=false;
+                foreach(var active in sorties.Values)
+                    if(active.Side==task.Side&&active.Target==u){duplicate=true;break;}
+                if(duplicate)continue;
+                float separation;
+                assessing=task;
+                try
+                {
+                    if(!Eligible(a,u,out _,out separation,true)||!Clear(task.Side,u.transform.position,separation))continue;
+                }
+                finally{assessing=null;}
+                task.Searching=false;task.Target=u;task.MinSeparation=separation;
+                task.Expires=Time.time+85;
+                task.Side.RpcUpdateTrackingInfo(u.persistentID);
+                Reassess(task.Pilot);
+                VcsSquadTactics.Report(task.Caller,a.definition.unitName+"   /   Engaging "+u.unitName);
+                break;
+            }
+        }
+        static string Dispatch(Squad s,List<Unit> choices,bool area,out bool ok)
+        {
+            ok=false;
+            string message="No valid contacts remain";
+            for(int i=0;i<choices.Count;i++)
+            {
+                var target=choices[i];
+                if(!Surface(s.Vehicle.NetworkHQ,target))continue;
+                message=Strike(s,target,area?null:choices,out ok);
+                if(!ok)continue;
+                if(!area)choices.RemoveAt(i);
+                return message+"   /   "+target.unitName+(area?"   AREA":choices.Count==0?"":"   +"+choices.Count);
+            }
+            return message;
+        }
+        static string Strike(Squad s,Unit target,List<Unit> choices,out bool ok)
+        {
+            ok=false;
+
             foreach(var entry in sorties.Values)
                 if(entry.Target==target&&entry.Side==s.Vehicle.NetworkHQ)return "An aircraft is already assigned";
             var side=s.Vehicle.NetworkHQ;
@@ -230,32 +391,35 @@ namespace NOInfantry.Squads
                 float distance=(aim-a.transform.position).sqrMagnitude;
                 if(distance>=closest||!Eligible(a,target,out var pilot,out var separation))continue;
                 if(separation>70&&!Clear(side,aim,separation))continue;
-                request=new Request{Aircraft=a,Pilot=pilot,Side=side,Caller=s,Target=target,
-                    MinSeparation=separation,Expires=Time.time+85};
+                request=new Request{Aircraft=a,Pilot=pilot,Side=side,Caller=s,Lease=VcsLink.Assignment(s),Target=target,
+                    Selections=choices,MinSeparation=separation,Expires=Time.time+85};
                 closest=distance;
             }
             if(request==null)return "No available AI aircraft with a suitable loadout";
             sorties.Add(request.Aircraft,request);
             side.RpcUpdateTrackingInfo(target.persistentID);
             Reassess(request.Pilot);
-            cooldowns[s]=Time.time+45;
             ok=true;
             return "Air support requested   /   "+request.Aircraft.definition.unitName;
         }
         internal static void Prioritize(Aircraft a,WeaponStation station,TrackingInfo track,ref OpportunityThreat result)
         {
-            if(sorties.Count==0||!sorties.TryGetValue(a,out var r)||!r.Target||r.Target.disabled||
-               a.Player!=null||a.NetworkHQ!=r.Side||!Conventional(station)||
-               !track.TryGetUnit(out var target)||target!=r.Target||target.NetworkHQ==a.NetworkHQ)return;
-            result=new OpportunityThreat(result.opportunity*48f,result.threat);
+            if(sorties.Count==0||!sorties.TryGetValue(a,out var r)||r==assessing||a.Player!=null||a.NetworkHQ!=r.Side)return;
+            bool chosen=r.Target&&!r.Target.disabled&&track.TryGetUnit(out var target)&&target==r.Target&&
+                target.NetworkHQ!=a.NetworkHQ&&Conventional(station);
+            // The native combat state still chooses stores, flies and authorizes release.
+            // Retain threat for defensive manoeuvres without nominating unrelated targets.
+            result=new OpportunityThreat(chosen?result.opportunity*48f:0f,result.threat);
         }
         static string EndReason(Aircraft a,Request r)
         {
-            if(!r.Caller||!r.Caller.Vehicle||r.Caller.Vehicle.NetworkHQ!=r.Side||
+            if(!r.Caller||!r.Caller.Vehicle||r.Caller.Vehicle.disabled||r.Caller.Vehicle.NetworkHQ!=r.Side||
+               r.Lease!=VcsLink.Assignment(r.Caller)||
                !a||a.disabled||a.Player!=null||!r.Side||a.NetworkHQ!=r.Side||a.HasEjected()||
                a.IsLanded()||a.GetFuelLevel()<.12f||r.Pilot==null||
                !(r.Pilot.currentState is AIPilotCombatModes||r.Pilot.currentState is AIHeloCombatState)||OtherTask(a))
                 return "Air support   /   Aircraft diverted";
+            if(r.Searching)return Time.time>=r.Expires?"Air support   /   Search complete":null;
             if(!r.Target||r.Target.disabled)return "Air support   /   Target gone";
             if(!NativeContacts.KnownEnemy(r.Side,r.Target))return "Air support   /   Contact lost";
             if(!Clear(r.Side,r.Target.transform.position,r.MinSeparation))return "Air support   /   Friendlies close";
@@ -292,12 +456,20 @@ namespace NOInfantry.Squads
             {
                 var a=pair.Key;var r=pair.Value;
                 string reason=EndReason(a,r);
-                if(reason==null)continue;
+                if(reason==null){if(r.Searching)Scan(r);continue;}
                 completed.Add(a);
-                if(r.Caller&&r.Caller.Vehicle&&r.Caller.Vehicle.NetworkHQ==r.Side)
-                    VcsSquadTactics.Report(r.Caller,reason);
+
             }
-            foreach(var a in completed)sorties.Remove(a);
+            foreach(var a in completed)
+            {
+                var task=sorties[a];sorties.Remove(a);
+                if(!task.Caller||!task.Caller.Vehicle||task.Caller.Vehicle.NetworkHQ!=task.Side||task.Lease!=VcsLink.Assignment(task.Caller))continue;
+                string reason=EndReason(a,task);
+                if(task.Selections!=null&&task.Selections.Count>0&&task.Side&&!task.Caller.Vehicle.disabled&&
+                   task.Caller.AliveCount>0&&task.Lease==VcsLink.Assignment(task.Caller))
+                    reason=Dispatch(task.Caller,task.Selections,false,out _);
+                VcsSquadTactics.Report(task.Caller,reason);
+            }
             lost.Clear();
             foreach(var pair in cooldowns)if(!pair.Key||Time.time>=pair.Value)lost.Add(pair.Key);
             foreach(var s in lost)cooldowns.Remove(s);

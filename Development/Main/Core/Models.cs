@@ -100,6 +100,12 @@ namespace NOInfantry.Squads
         // A single bead at six o'clock distinguishes an operator from a team.
         private static int RoleMark(int kind)
         {
+            switch(Catalog.Specs[kind].Key)
+            {
+                case Crockett.Key:return 101;
+                case "GREEN_LIGHT":return 102;
+                case FpvSquad.Key:return 103;
+            }
             var members=Catalog.Specs[kind].Members;
             return members.Length==1?~(int)members[0]:kind;
         }
@@ -138,6 +144,13 @@ namespace NOInfantry.Squads
             if(Ring(x,y,0,0,28,25.8f))return true;
             switch(kind)
             {
+                case 101:
+                    return Line(x,y,-14,-9,5,7,3)||Disk(x,y,11,12,6)||Line(x,y,-14,-16,0,1,2)||Line(x,y,0,1,12,-16,2);
+                case 102:
+                    return (y>7&&Ring(x,y,0,4,17,13))||Line(x,y,-16,7,16,7,1.8f)||
+                           Line(x,y,14,7,3,-8,1.6f)||Line(x,y,-14,7,-3,-8,1.6f)||(Mathf.Abs(x)<6&&y< -7&&y> -18);
+                case 103:
+                    return Ring(Mathf.Abs(x),Mathf.Abs(y),11,11,7,4)||Line(x,y,-9,-9,9,9,2)||Line(x,y,-9,9,9,-9,2);
                 case 0: // rifle: two crossed carbines + three infantry heads
                     return Line(x,y,-15,-16,15,13,2.1f)||Line(x,y,15,-16,-15,13,2.1f)||
                            Disk(x,y,-10,18,2.9f)||Disk(x,y,0,18,2.9f)||Disk(x,y,10,18,2.9f);

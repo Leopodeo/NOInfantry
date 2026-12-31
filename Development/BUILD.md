@@ -37,3 +37,12 @@ pwsh -NoProfile -File ./Test-Command.ps1 -Case TrackPeers/ManualCrew -Resolution
 ```
 
 A matching game version and the same selected mods on both peers matter for multiplayer. The verification report identifies the subset exercised for this revision. Earlier scenarios in the source tree document earlier behavior and may require a different test setup or inputs.
+
+## BattleSpace 0.12.0 FPV checks
+
+Use the same preparation commands above. Run these cases in order, waiting for the game to close between runs. The first captures day and thermal frames. The private pair uses a graphical host and a headless client, with simulated control input on the client. The private probe injects a clipped bullet trace for the third drone. It does not go in the installed mod directory.
+
+```powershell
+pwsh -NoProfile -File ./Test-Command.ps1 -Case Fpv/Fpv -Resolution 1600x900 -Rebuild
+pwsh -NoProfile -File ./Test-Command.ps1 -Case Fpv/FpvPeers -Resolution 1280x720 -Rebuild
+```

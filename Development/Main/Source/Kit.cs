@@ -82,10 +82,11 @@ namespace NOInfantry.Squads
             if(m==null)return "";
             switch(slot)
             {
-                case 1:return m.Secondary is DemolitionWeapon?"CHARGES":VcsLauncher.Name(m);
+                case 1:return m.Secondary is DemolitionWeapon charge?charge.Special?"SADM":"CHARGES":VcsLauncher.Name(m);
                 case 2:
                     var f=FieldOperators.For(m)?.Field;
                     if(f)return f.Kind switch {0=>"23 MM AA",1=>"20 MM PIVADS",2=>"AT-145",3=>"155 MM",VcsRecoilless.FieldKind=>"VR-96  HEAT",_=>"GUN STATION"};
+                    if(m.Role==Role.Mortar&&Crockett.Is(m.Owner))return "DAVY CROCKETT";
                     if(m.Role==Role.Mortar)return CannonRules.IsGun(m.Weapon)?"120 MM AT":"MORTAR";
                     if(VcsRecoilless.Gunner(m))return "VR-96  HEAT";
                     return AirDefense.HasCannon(m.Owner.Spec,m.Role)?"23 MM AA":"TRIPOD MG";
@@ -97,8 +98,8 @@ namespace NOInfantry.Squads
                 default:return m.Role switch
                 {
                     Role.MachineGun=>"MACHINE GUN",Role.LightMachineGun=>"LIGHT MG",
-                    Role.Sniper=>(m.Owner.Spec.Key=="SNIPER_TEAM"||m.Owner.Spec.Key=="SOLO_SNIPER")?"20 MM AMR":"PRECISION RIFLE",Role.Recon=>"RECON RIFLE",
-                    _=>m.Owner.Spec.Key=="PARATROOPER"&&m.Role==Role.Rifle?"DMR":"RIFLE"
+                    Role.Sniper=>(m.Owner.Spec.Key=="SNIPER_TEAM"||m.Owner.Spec.Key=="SOLO_SNIPER")?"20 MM AMR":"PRECISION RIFLE",Role.Recon=>m.Owner.Spec.Key=="GREEN_LIGHT"?"7.62 DMR":"RECON RIFLE",
+                    _=>m.Owner.Spec.Key=="GREEN_LIGHT"?"CARBINE":m.Owner.Spec.Key=="PARATROOPER"&&m.Role==Role.Rifle?"DMR":"RIFLE"
                 };
             }
         }
@@ -139,6 +140,8 @@ namespace NOInfantry.Squads
         {
             if(Planting<=0)Timed=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)||VcsPad.Aim;
             CanPlant=VcsCharges.Preview(s,Timed,out uint id,out Surface);
+            bool locked=s.Spec.Key=="GREEN_LIGHT"&&!Crockett.Allowed;
+            if(locked){CanPlant=false;Surface=Crockett.Available?"ESCALATION LOCK":"NUCLEAR PAYLOAD OFFLINE";Planting=0;}
             bool held=Input.GetMouseButton(0)||VcsPad.Fire;
             bool start=Input.GetMouseButtonDown(0)||VcsPad.FireDown;
             if(Time.time<ready||Input.GetKeyDown(KeyCode.X)||!Application.isFocused||Time.timeScale<=0)
@@ -149,6 +152,7 @@ namespace NOInfantry.Squads
                 {Vcs.Notify("Release placement before triggering");return;}
                 VcsTools.Trigger(s);return;
             }
+            if(locked){if(start)Vcs.Notify(Crockett.Locked);return;}
             if(!held){Planting=0;return;}
             if(start)
             {

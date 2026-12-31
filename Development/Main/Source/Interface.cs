@@ -94,6 +94,7 @@ namespace NOInfantry.Squads
         }
         internal static Font Family=>Face(Tone);
         internal static Font ListFace=>Face(1);
+        internal static Font OsdFace=>Face(2);
         static Font Face(int i)
         {
                 if(!lookedUp[i])

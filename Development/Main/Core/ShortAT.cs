@@ -33,7 +33,7 @@ namespace NOInfantry.Squads
         internal static void Add(Squad squad,Turret rifle,Turret at,Turret aa)
         {
             if(FieldEmplacements.Crew(squad.Spec)||squad.Spec.Key==FieldSpotter.Key)return;
-            bool specialist=squad.Members.Any(m=>m.Role==Role.AntiTank||m.Role==Role.GuidedAntiTank||m.Role==Role.Manpads);
+            bool specialist=squad.Spec.Key=="GREEN_LIGHT"||squad.Members.Any(m=>m.Role==Role.AntiTank||m.Role==Role.GuidedAntiTank||m.Role==Role.Manpads);
             for(int i=0;i<squad.Members.Length;i++)
             {
                 var member=squad.Members[i];
@@ -62,7 +62,22 @@ namespace NOInfantry.Squads
             var elevation=F.Get<Transform>(turret,"elevationTransform")??turret.transform;
             if(elevation!=turret.transform){elevation.position=turret.transform.position;elevation.localRotation=Quaternion.identity;elevation.localScale=Vector3.one;}
             var weapon=go.GetComponentsInChildren<Weapon>(true).First(w=>w is Gun||w is MissileLauncher);weapon.attachedUnit=squad.Vehicle;
-            if(member.Role==Role.Demolition)weapon=ParatrooperKits.ConfigureCharges((Gun)weapon,squad.Vehicle,turret);
+            if(member.Role==Role.Demolition)
+            {
+                var charges=ParatrooperKits.ConfigureCharges((Gun)weapon,squad.Vehicle,turret);
+                if(squad.Spec.Key=="GREEN_LIGHT")
+                {
+                    charges.info.name=charges.info.weaponName="Green Light SADM";
+                    charges.info.nuclear=true;charges.info.strategic=true;
+                    var special=InfantryProjectiles.GreenPack.unitPrefab.GetComponent<Missile>();
+                    charges.info.blastDamage=special.GetYield();
+                    charges.info.pierceDamage=special.GetPierce();
+                    charges.info.shortName="GL-PACK";
+                    charges.SetCapacity(1);
+                    charges.Rearmable=false;
+                }
+                weapon=charges;
+            }
             var gun=weapon as Gun;
             if(gun!=null&&member.Role==Role.Grenadier)ParatrooperKits.ConfigureGrenade(gun,elevation);
             else if(gun!=null)

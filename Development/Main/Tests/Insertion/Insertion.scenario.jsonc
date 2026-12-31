@@ -1,0 +1,83 @@
+{
+  "mission": "JumpGuided.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 300,
+  "steps": [
+    {
+      "label": "One airborne AI Ibis carrying ten paratroopers is flying its original ground-delivery route",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "One live ten-person squad replaces the mount and its leader has the active passenger view",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.aboard",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.teamId"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.choosing",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "screenshot": {
+        "name": "Insertion",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.done",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

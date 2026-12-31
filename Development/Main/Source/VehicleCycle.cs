@@ -16,7 +16,11 @@ namespace NOInfantry.Squads
             float last=F.Get<float>(weapon,"lastFired");
             float interval=F.Get<float>(weapon,"fireInterval");
             float now=Time.timeSinceLevelLoad;
-            if(interval>=.25f&&last>0&&now>=last&&now-last<interval&&seat.Loaded+seat.Reserve>0)
+            // The first artillery round can still be waiting for Gun.FixedUpdate
+            // to queue it. A zero lastFired is a valid mission-start timestamp.
+            bool starting=last==0&&seat.Desk==OperatorDesk.Artillery&&weapon is Gun&&
+                F.Get<float>(weapon,"queuedBullets")<1f;
+            if(interval>=.25f&&(last>0||starting)&&now>=last&&now-last<interval&&seat.Loaded+seat.Reserve>0)
             {
                 seat.CycleLength=interval;
                 seat.CycleLeft=interval-(now-last);

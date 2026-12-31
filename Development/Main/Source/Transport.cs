@@ -14,8 +14,8 @@ namespace NOInfantry.Squads
     internal static partial class VcsTransport
     {
         internal const byte Action=130,Report=131;
-        enum Op:byte { Query, Request, Purchase, Cancel, Accept, Decline, Claim, Join, Refund }
-        enum Wire:byte { Options, Mission, Closed, Joined, Notice }
+        enum Op:byte { Query, Request, Purchase, Cancel, Accept, Decline, Claim, Join, Refund, BoardHere, SupplyList, SupplyLoad, SupplyBuy }
+        enum Wire:byte { Options, Mission, Closed, Joined, Notice, Supplies }
         enum Task:byte { Pickup, Medical, Handoff, Landing, Rope, Destination }
         enum Phase:byte { Offered, Accepted, Starting, Inbound, Waiting, Boarding, Returning, Opening, Ready, Blocked, Reserved }
 
@@ -59,8 +59,8 @@ namespace NOInfantry.Squads
         static float nextServer,nextSweep;
         static uint Serial(){if(++serial==0)++serial;return serial;}
         static bool Server=>MissionManager.IsRunning&&NetworkManagerNuclearOption.IsLoaded&&NetworkManagerNuclearOption.i.Server.Active;
-        internal static bool Assigned(Unit u)=>u&&jobs.ContainsKey(u);
-        internal static bool Assigned(Squad s)=>s&&bookings.ContainsKey(s);
+        internal static bool Assigned(Unit u)=>u&&(jobs.ContainsKey(u)||u is Aircraft a&&(StartingLift(a)||supplyJobs.ContainsKey(a)));
+        internal static bool Assigned(Squad s)=>s&&(bookings.ContainsKey(s)||WaitingForRamp(s));
 
         static bool Local(Player p)=>p&&GameManager.GetLocalPlayer<Player>(out var me)&&p==me;
         static bool Reachable(Player p)=>p&&p.HQ&&(Local(p)||p.Owner!=null&&SquadNet.peers.Contains(p.Owner)&&SquadNet.ResolvePlayer(p.Owner)==p);
@@ -325,10 +325,12 @@ namespace NOInfantry.Squads
                 }
                 return OK(r,"Request accepted");
             }
-            if(b.Length!=(op==Op.Query?18:23)||!Resolve(Id(b,10),Id(b,14),out var unit)||
+            if(b.Length!=(op==Op.Query||op==Op.SupplyList?18:op==Op.BoardHere?26:23)||!Resolve(Id(b,10),Id(b,14),out var unit)||
                 !unit.TryGetComponent<Squad>(out var s)||!VcsLink.Controls(p,s)||
                 VcsLink.Assignment(s)!=Id(b,6)||!Visible(p,unit))return r;
             if(!ReadyTeam(s,p,out string reason))return Reject(r,reason);
+            if(op==Op.SupplyList||op==Op.SupplyLoad||op==Op.SupplyBuy)return SupplyOrder(p,s,b,op,r);
+            if(op==Op.BoardHere)return BoardHere(p,s,b,r);
             if(op==Op.Query)return Catalogue(p,s,r);
             if(op!=Op.Request&&op!=Op.Purchase)return r;
             if(!quotes.TryGetValue(p,out var q)||q.Team!=s||q.Token!=Id(b,6)||q.Id!=Id(b,18)||
@@ -402,6 +404,8 @@ namespace NOInfantry.Squads
         {
             if(Time.unscaledTime<nextServer)return;
             nextServer=Time.unscaledTime+.2f;
+            AdvanceLifts();
+            AdvanceSupplies();
             if(jobs.Count>0||preparing.Count>0)
             {
                 work.Clear();work.AddRange(jobs.Values);work.AddRange(preparing.Values);
@@ -435,7 +439,8 @@ namespace NOInfantry.Squads
         }
         internal static void Clear()
         {
-            ResetInterface();
+            ClearSupplies();
+            ResetInterface();startingLifts.Clear();
             jobs.Clear();preparing.Clear();bookings.Clear();work.Clear();quotes.Clear();expired.Clear();ClearHandoffs();waitingFlights.Clear();
             nextServer=nextSweep=0;
         }

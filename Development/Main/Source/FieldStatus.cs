@@ -159,12 +159,12 @@ namespace NOInfantry.Squads
                 else Caption(px+16,mid,37,"UAS",ink,11,TextAnchor.MiddleCenter);
                 if(expanded)
                 {
-                    string label=uas?"RECON DRONE":VcsKit.Name(m,(byte)i);
+                    string label=uas?(VcsFpv.Team(squad)?"FPV DRONES":"RECON DRONE"):VcsKit.Name(m,(byte)i);
                     Caption(px+65,mid,124,label,ink,label.Length>15?11:12);
                 }
                 if(count>=0)Caption(px+(expanded?169:36),mid,expanded?21:22,expanded?count.ToString():"×"+count,
                     ink,expanded?12:11,expanded?TextAnchor.MiddleRight:TextAnchor.MiddleLeft);
-                else if(uas&&expanded)Caption(px+152,mid,41,VcsScout.Flight(squad)!=null?"LINK":squad.DroneTeam.Gone(0)?"OUT":"01",
+                else if(uas&&expanded)Caption(px+152,mid,41,VcsFpv.Team(squad)?VcsFpv.Stock(squad).ToString("00"):VcsScout.Flight(squad)!=null?"LINK":squad.DroneTeam.Gone(0)?"OUT":"01",
                     Mint,11,TextAnchor.MiddleRight);
                 if(selected)Box(px+1,mid+9,expanded?12:gap-5,1.6f,ink);
             }

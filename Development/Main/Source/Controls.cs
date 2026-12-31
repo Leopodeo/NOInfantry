@@ -90,12 +90,14 @@ namespace NOInfantry.Squads
 
     internal static class VcsLean
     {
+        internal static bool AdsQ=>!VcsVehicle.Active&&!Vcs.Roster&&!DynamicMap.mapMaximized&&!VcsScout.Open&&
+            VcsLink.Local&&VcsTransit.OnFoot(VcsLink.Local,VcsLink.Index)&&VcsKit.Slot<6&&(Input.GetMouseButton(1)||VcsPad.Aim);
         internal static float Amount{get;private set;}
         internal static void Clear()=>Amount=0;
         internal static float Tick(Member m,VcsInput i,bool map)
         {
             bool allowed=!map&&!i.Sprint&&!i.Prone&&!VcsKit.Crew(m)&&!VcsPad.Wheel&&!VcsTactical.Blocked;
-            float target=VcsInterface.LeanLeft||Input.GetKey(KeyCode.LeftArrow)?-1:VcsInterface.LeanRight||Input.GetKey(KeyCode.RightArrow)?1:VcsPad.Lean;
+            float target=(i.Aim&&Input.GetKey(KeyCode.Q))||VcsInterface.LeanLeft||Input.GetKey(KeyCode.LeftArrow)?-1:VcsInterface.LeanRight||Input.GetKey(KeyCode.RightArrow)?1:VcsPad.Lean;
             if(Mathf.Abs(Amount)<.01f&&allowed&&Mathf.Abs(target)>.5f)VcsSoundPack.Play("Lean",Recording.Cloth,.19f,target*.27f);
             Amount=Mathf.MoveTowards(Amount,allowed?target:0,Time.deltaTime*6);
             return Amount;
@@ -128,6 +130,7 @@ namespace NOInfantry.Squads
         internal static bool Wheel{get;private set;}
         internal static Vector2 Move,Look,Stick;
         internal static bool Last=>Time.unscaledTime-lastPad<5;
+        internal static float FpvPower=>pad==null?0:pad.rightTrigger.ReadValue()-pad.leftTrigger.ReadValue();
         internal static bool Fire=>pad!=null&&pad.rightTrigger.isPressed;
         internal static bool FireDown=>pad!=null&&pad.rightTrigger.wasPressedThisFrame;
         internal static bool FireUp=>pad!=null&&pad.rightTrigger.wasReleasedThisFrame;

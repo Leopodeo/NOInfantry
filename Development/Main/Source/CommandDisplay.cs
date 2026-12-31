@@ -160,7 +160,7 @@ namespace NOInfantry.Squads
                 float s=Scale;
                 var origin=Open?new Vector3(Mathf.Round(X*s),Mathf.Round(Y*s),0):Vector3.zero;
                 GUI.matrix=Matrix4x4.TRS(origin,Quaternion.identity,new Vector3(s,s,1));
-                if(Open)Display();else PointBanner(Screen.width/s,Screen.height/s);
+                if(Open)Display();else if(ChoosingInsertion)DrawInsertion();else PointBanner(Screen.width/s,Screen.height/s);
             }
             finally{GUI.matrix=old;GUI.color=tint;GUI.depth=depth;}
         }

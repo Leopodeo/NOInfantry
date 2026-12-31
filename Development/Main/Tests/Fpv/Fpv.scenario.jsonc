@@ -1,0 +1,584 @@
+{
+  "mission": "Fpv.mission.json",
+  "timeout": 220,
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "0 ready eq True",
+      "timeout": 60
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 1
+      },
+      "label": "2 step eq 1",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.foot",
+        "eq": true
+      },
+      "label": "3 foot eq True",
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 2
+      },
+      "label": "5 step eq 2",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.desk",
+        "eq": true
+      },
+      "label": "6 desk eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 4
+      },
+      "label": "7 stock eq 4"
+    },
+    {
+      "screenshot": {
+        "name": "Receiver",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 3
+      },
+      "label": "10 step eq 3",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      },
+      "label": "11 alive eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alt",
+        "gt": 22
+      },
+      "label": "12 alt gt 22",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 3
+      },
+      "label": "13 stock eq 3"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.cam",
+        "eq": true
+      },
+      "label": "14 cam eq True",
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "Day",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 4
+      },
+      "label": "17 step eq 4",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.dist",
+        "gt": 115
+      },
+      "label": "18 dist gt 115",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.bank",
+        "eq": true
+      },
+      "label": "19 bank eq True",
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "Flight",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 5
+      },
+      "label": "22 step eq 5",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.coast",
+        "eq": true
+      },
+      "label": "23 coast eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.pointed",
+        "eq": true
+      },
+      "label": "24 pointed eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.power",
+        "eq": true
+      },
+      "label": "25 power eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.thermal",
+        "eq": true
+      },
+      "label": "26 thermal eq True",
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "Thermal",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 6
+      },
+      "label": "29 step eq 6",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.desk",
+        "eq": false
+      },
+      "label": "30 desk eq False",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      },
+      "label": "31 alive eq True",
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 7
+      },
+      "label": "33 step eq 7",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.desk",
+        "eq": true
+      },
+      "label": "34 desk eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.id",
+        "eq": 1
+      },
+      "label": "35 id eq 1"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 8
+      },
+      "label": "37 step eq 8",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.impact",
+        "eq": true
+      },
+      "label": "38 impact eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.reverse",
+        "eq": true
+      },
+      "label": "39 reverse eq True",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.blasts",
+        "eq": 1
+      },
+      "label": "40 blasts eq 1",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.safe",
+        "eq": true
+      },
+      "label": "41 safe eq True"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 9
+      },
+      "label": "43 step eq 9",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      },
+      "label": "44 alive eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 2
+      },
+      "label": "45 stock eq 2"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 10
+      },
+      "label": "47 step eq 10",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": false
+      },
+      "label": "48 alive eq False",
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 11
+      },
+      "label": "50 step eq 11",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      },
+      "label": "51 alive eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 1
+      },
+      "label": "52 stock eq 1"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 12
+      },
+      "label": "54 step eq 12",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": false
+      },
+      "label": "55 alive eq False",
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 13
+      },
+      "label": "57 step eq 13",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      },
+      "label": "58 alive eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 0
+      },
+      "label": "59 stock eq 0"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 14
+      },
+      "label": "61 step eq 14",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": false
+      },
+      "label": "62 alive eq False",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.downed",
+        "eq": true
+      },
+      "label": "63 downed eq True"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.fall",
+        "eq": true
+      },
+      "label": "64 fall eq True"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 15
+      },
+      "label": "66 step eq 15",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.done",
+        "eq": true
+      },
+      "label": "67 done eq True",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 0
+      },
+      "label": "68 stock eq 0"
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.blasts",
+        "eq": 1
+      },
+      "label": "69 blasts eq 1"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 16
+      },
+      "label": "71 step eq 16",
+      "timeout": 16
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.active",
+        "eq": false
+      },
+      "label": "72 active eq False",
+      "timeout": 16
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      },
+      "label": "73 errors eq 0"
+    }
+  ]
+}

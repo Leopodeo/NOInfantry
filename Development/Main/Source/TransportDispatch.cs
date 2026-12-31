@@ -60,12 +60,13 @@ namespace NOInfantry.Squads
             return VcsFollow.TaskAvailable(s)&&FieldOperators.Count(s)==0;
         }
 
-        static bool AirAvailable(Aircraft a,Squad s,Player pilot,out int seats)
+        static bool AirAvailable(Aircraft a,Squad s,Player pilot,out int seats,bool atDoor=false)
         {
             seats=0;
             if(!a.rb||!a.isActiveAndEnabled||!a.weaponManager||a.weaponStations==null||
-               a.weaponStations.Count>=250||a.HasEjected()||a.pilots==null||a.GetFuelLevel()<(pilot ? .15f : .24f)||
-               !Transport.Supported(a.definition)||FixedWing(a)||PrimroseCompatibility.Is(a.definition)||
+               a.weaponStations.Count>=250||a.HasEjected()||a.pilots==null||
+               (atDoor?(!pilot||!Transport.GroundSafe(a)):(a.GetFuelLevel()<(pilot ? .15f : .24f)||FixedWing(a)))||
+               !Transport.Supported(a.definition)||PrimroseCompatibility.Is(a.definition)||
                KarTransport.Is(a.definition)||!CompactAirTransport.Usable(a,s.Spec)||
                FieldCabin.BlocksTroopRamp(a)||DoorRouting.Mask(a,DoorOperation.Pickup)==0||
                DoorRouting.Mask(a,DoorOperation.Ground)==0||Motorbikes.Is(s.Spec)&&!Motorbikes.RampAvailable(a)||
@@ -119,14 +120,14 @@ namespace NOInfantry.Squads
             return true;
         }
 
-        static bool Available(Unit u,Squad s,Player p,out Player crew,out int seats)
+        static bool Available(Unit u,Squad s,Player p,out Player crew,out int seats,bool atDoor=false)
         {
             crew=null;seats=0;
             if(!u||!u.IsServer||u.disabled||!u.definition||!u.persistentID.IsValid||u.NetId==0||
                u.HQ.Value!=p.HQ||u.NetworkHQ!=p.HQ||Assigned(u)||!Visible(p,u))return false;
             crew=Operator(u);
             if(crew&&(crew==p||crew.HQ!=p.HQ||!Reachable(crew)||Occupied(crew)||!Visible(crew,u)))return false;
-            return u is Aircraft a?AirAvailable(a,s,crew,out seats):
+            return u is Aircraft a?AirAvailable(a,s,crew,out seats,atDoor):
                 u is GroundVehicle v&&GroundAvailable(v,s,p,crew,out seats);
         }
         static Result Catalogue(Player p,Squad s,Result r)
@@ -570,6 +571,7 @@ namespace NOInfantry.Squads
         static bool Reserved(Unit u,Squad s)
         {
             if(!u||!u.IsServer||!s)return false;
+            if(u is Aircraft supply&&supplyJobs.ContainsKey(supply)||LiftReserved(u,s))return true;
             if(bookings.TryGetValue(s,out var other)&&other.Kind==Task.Pickup&&other.Vehicle!=u)return true;
             return jobs.TryGetValue(u,out var j)&&j.Kind==Task.Pickup&&
                 (j.Team!=s||j.State==Phase.Offered||j.State==Phase.Starting);
@@ -730,6 +732,15 @@ namespace NOInfantry.Squads
                 if(Time.time<flight.After)continue;
                 flight.After=Time.time+15f;
                 if(!Transport.GroundSafe(a)||!CanApproach(a)||!CabinReleased(a,out bool loaded))continue;
+                if(FixedWing(a))
+                {
+                    if(loaded){Transport.Execute(a,1);continue;}
+                    var taxi=F.Get<AIPilotTaxiState>(pilot,"AITaxiState");
+                    if(taxi==null)continue;
+                    SortieEnded(a,true,false);
+                    pilot.SwitchState(taxi);
+                    waitingFlights.RemoveAt(i);continue;
+                }
                 if(loaded)
                 {
                     if(!IdleCabin(a))continue;

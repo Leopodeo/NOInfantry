@@ -63,9 +63,16 @@ namespace NOInfantry.Squads
                 }
                 return target is GroundVehicle hull?VcsVehicle.PlatoonEntryBlock(hull,p):"Select a ground unit";
             }
-            if(op==PlatoonDetach)return WingNumber(target)>0?null:"Select a following vehicle";
+            if(op==PlatoonDetach)return WingNumber(target)>0?null:"Select a following unit";
             if(op==PlatoonForm)
             {
+                if(FootMode)
+                {
+                    if(!foot)return "Select a squad on foot";
+                    if(team==VcsLink.Local)return "This is the lead squad";
+                    if(WingNumber(target)>0)return single?"Already following":null;
+                    return ElementBlock(p,entry,PlatoonHold,single);
+                }
                 if(foot||!(target is GroundVehicle driver))return "Select an AI ground vehicle";
                 if(driver==PlatoonLead)return "This is the lead vehicle";
                 if(WingNumber(driver)>0)return single?"Already following":null;
@@ -97,8 +104,8 @@ namespace NOInfantry.Squads
             {
                 var leader=PlatoonLead;
                 if(op==PlatoonStop&&!Linked)return "No active escort";
-                if(!leader||CommandKey==0)return StagedLead?"Waiting for lead vehicle":"Take control of a lead vehicle";
-                if(!StagedLead&&!VcsVehicle.CanLeadPlatoon)return "Lead commander or senior crew required";
+                if(!leader||CommandKey==0)return StagedLead?"Waiting for lead vehicle":"Take control of a squad or vehicle";
+                if(!StagedLead&&!FootMode&&!VcsVehicle.CanLeadPlatoon)return "Lead commander or senior crew required";
                 if(op==PlatoonStop)return null;
             }
             if(id!=0)return ElementBlock(p,RosterUnit(p,id),op,true);
@@ -108,7 +115,7 @@ namespace NOInfantry.Squads
                 if(ElementBlock(p,ResolveAt(i,p),op,false)==null)return null;
             for(int i=0;i<WingCount;i++)
                 if(ElementBlock(p,ResolveId(trackedIds[i],p),op,false)==null)return null;
-            return op==PlatoonForm?"Add an available AI driver":"No available units";
+            return op==PlatoonForm?"Add an available AI unit":"No available units";
         }
 
         internal static bool PlatoonCommand(Player p,uint id,byte op,GlobalPosition mark=default,bool append=false)

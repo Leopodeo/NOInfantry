@@ -8,6 +8,9 @@ namespace NOInfantry.Squads
     public sealed class DemolitionWeapon : Weapon
     {
         [SerializeField] private int capacity;
+        internal bool Special=>info!=null&&info.shortName=="GL-PACK";
+        internal MissileDefinition Projectile=>Special?InfantryProjectiles.GreenPack:InfantryProjectiles.Charge;
+        internal float Withdrawal=>Special?Demolition.WithdrawalDistance*1.65f:Demolition.WithdrawalDistance;
         internal void SetCapacity(int count) { capacity=count; ammo=count; }
         public override int GetAmmoLoaded()=>ammo;
         public override int GetAmmoTotal()=>ammo;
@@ -15,6 +18,7 @@ namespace NOInfantry.Squads
         public override float GetMass()=>ammo*info.massPerRound;
         public override void Rearm(int quantity,WeaponStation station)
         {
+            if(Special)return;
             ammo=Mathf.Clamp(ammo+quantity,0,capacity);
             station.AccountAmmo();station.Updated();SquadNet.Dirty=true;
         }
@@ -25,14 +29,15 @@ namespace NOInfantry.Squads
 
         internal bool Plant(Squad squad,Building target,Vector3 point,Vector3 surfaceNormal=default)
         {
-            if(!squad.Server||ammo<=0||InfantryProjectiles.Charge==null||!BuildingDamage.CanDamage(this,target))return false;
-            var planted=Spawner.i.SpawnMissile(InfantryProjectiles.Charge,point,Quaternion.identity,Vector3.zero,target,squad.Vehicle);
+            if(Special&&!Crockett.Allowed)return false;
+            if(!squad.Server||ammo<=0||Projectile==null||!BuildingDamage.CanDamage(this,target))return false;
+            var planted=Spawner.i.SpawnMissile(Projectile,point,Quaternion.identity,Vector3.zero,target,squad.Vehicle);
             if(planted==null)return false;
             var fuse=planted.GetComponent<DemolitionFuse>();fuse.StartFuse();
             fuse.SetSurfaceNormal(surfaceNormal);
-            float seconds=Mathf.Max(DemolitionFuse.Delay,Demolition.WithdrawalDistance/Mathf.Max(1f,Plugin.MoveSpeed.Value)*1.5f+8f);
+            float seconds=Mathf.Max(DemolitionFuse.Delay,Withdrawal/Mathf.Max(1f,Plugin.MoveSpeed.Value)*1.5f+8f);
             fuse.Extend(seconds);
-            InfantryDiagnostics.Event("charge_fuse",squad,"native Auger power; fuse_s="+seconds.ToString("F0")+" withdrawal_m="+Demolition.WithdrawalDistance.ToString("F0"));
+            InfantryDiagnostics.Event("charge_fuse",squad,(Special?"Green Light; fuse_s=":"native Auger power; fuse_s=")+seconds.ToString("F0")+" withdrawal_m="+Withdrawal.ToString("F0"));
             ammo--;
             var station=F.Get<WeaponStation>(this,"weaponStation");
             station?.AccountAmmo();station?.Updated();SquadNet.Dirty=true;
@@ -118,7 +123,7 @@ namespace NOInfantry.Squads
     {
         private static void Prefix(Missile __instance,out GlobalPosition? __state)
         {
-            __state=InfantryProjectiles.Charge!=null&&__instance.definition==InfantryProjectiles.Charge&&!__instance.IsServer
+            __state=__instance.definition!=null&&(__instance.definition==InfantryProjectiles.Charge||__instance.definition==InfantryProjectiles.GreenPack)&&!__instance.IsServer
                 ?__instance.transform.position.ToGlobalPosition():(GlobalPosition?)null;
         }
         private static void Postfix(Missile __instance,GlobalPosition? __state)
@@ -130,7 +135,7 @@ namespace NOInfantry.Squads
     [HarmonyPatch(typeof(Missile),"ServerFixedUpdate")]
     internal static class PlantedChargePhysics
     {
-        private static bool Prefix(Missile __instance)=>__instance.definition!=InfantryProjectiles.Charge;
+        private static bool Prefix(Missile __instance)=>__instance.definition!=InfantryProjectiles.Charge&&__instance.definition!=InfantryProjectiles.GreenPack;
     }
 
     internal sealed class Demolition
@@ -187,6 +192,7 @@ namespace NOInfantry.Squads
             var member=Planter(squad);
             if(squad.Mode!=SquadMode.Ground||member==null)
                 return "Select a deployed squad with a living demolition specialist and charges.";
+            if(member.Secondary is DemolitionWeapon special&&special.Special&&!Crockett.Allowed)return Crockett.Locked;
             if(!(target is Building building)||!NativeContacts.KnownEnemy(squad.Vehicle.HQ.Value,target))
                 return "Choose a reported hostile building.";
 
@@ -198,7 +204,8 @@ namespace NOInfantry.Squads
             if(!WalkSurface.GroundNear(approach,squad.Vehicle,null,Plugin.GroundHeight.Value,3f,5f,out var support)||
                 !WalkSurface.Free(support,squad.Vehicle,null))
                 return "No walkable staging point near the building.";
-            var fallback=support+away*WithdrawalDistance;
+            var pack=(DemolitionWeapon)member.Secondary;
+            var fallback=support+away*pack.Withdrawal;
             // Withdrawal is best effort, not a precondition for planting on
             // hillsides. Retain the last supported staging point as fallback.
             if(!WalkSurface.GroundNear(fallback,squad.Vehicle,null,Plugin.GroundHeight.Value,8f,12f,out var safeRetreat)||!WalkSurface.Free(safeRetreat,squad.Vehicle,null))safeRetreat=support;
@@ -208,7 +215,7 @@ namespace NOInfantry.Squads
                 return "The squad could not start its demolition approach.";
             squad.ChargeOrder=new Demolition(building,member){retreat=safeRetreat.ToGlobalPosition()};
             CombatIdleBudget.WakeNow(squad);
-            return "Demolition ordered at "+target.unitName+". Auger-power charge: longer fuse and "+WithdrawalDistance.ToString("F0")+"m best-effort withdrawal after planting.";
+            return "Demolition ordered at "+target.unitName+(pack.Special?". Green Light SADM, ":". Auger-power charge: longer fuse and ")+pack.Withdrawal.ToString("F0")+"m best-effort withdrawal after planting.";
         }
 
         internal static bool PlanterGoal(Squad squad,Member member,out Vector3 position)

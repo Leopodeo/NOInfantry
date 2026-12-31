@@ -40,6 +40,11 @@ namespace NOInfantry.Squads
         {
             __state=context;
             context=new Context{Peer=__0};
+            if(__1.Kind==VcsFpv.Control)
+            {
+                if(__0!=null&&SquadNet.peers.Contains(__0))VcsFpv.Handle(__0,__1.Data);
+                return false;
+            }
             if(__1.Kind==VcsEquipmentSync.Request)
             {
                 if(__0!=null&&__1.Data!=null&&SquadNet.peers.Contains(__0))
@@ -65,6 +70,7 @@ namespace NOInfantry.Squads
             if(__1.Kind==VcsSupply.Report){VcsSupply.Receive(__1.Data);return false;}
             if(__1.Kind==VcsCharges.Report){VcsCharges.Receive(__1.Data);return false;}
             if(__1.Kind==VcsGrenades.Report){VcsGrenades.Receive(__1.Data);return false;}
+            if(__1.Kind==VcsFpv.Report){VcsFpv.Receive(__1.Data);return false;}
             if(__1.Kind==VcsScout.Report){VcsScout.Receive(__1.Data);return false;}
             if(__1.Kind==VcsDeployment.PlatoonReport){VcsDeployment.SectionUpdate(__1.Data);return false;}
             if(__1.Kind==VcsFollow.Report){VcsFollow.Receive(__1.Data);return false;}

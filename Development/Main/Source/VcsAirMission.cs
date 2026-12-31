@@ -27,7 +27,7 @@ namespace NOInfantry.Squads
                 status=unloading?"DEPLOYING":paused?"FLIGHT PAUSED":
                     plan.Method==Insertion.Rope?"FAST ROPE":
                     plan.Method==Insertion.Parachute?
-                        (plan.Authored?(plan.AuthoredJumpMode==0?"STRAIGHT DROP":"GUIDED DROP"):"PARADROP"):
+                        (plan.Authored?(plan.AuthoredJumpMode==0?"STRAIGHT DROP":plan.AuthoredJumpMode==1?"HALO":"HAHO"):"PARADROP"):
                     a.IsLanded()?(range<28f?"TOUCHDOWN":"TAKEOFF"):
                     range<45f?"LANDING":range<250f?"APPROACH":"IN TRANSIT";
                 return true;
@@ -39,7 +39,7 @@ namespace NOInfantry.Squads
             return true;
         }
 
-        internal static string AssignJump(Player p,Squad s,Aircraft a,GlobalPosition mark,bool straight,out bool accepted)
+        internal static string AssignJump(Player p,Squad s,Aircraft a,GlobalPosition mark,byte mode,out bool accepted)
         {
             accepted=false;
             if(p?.HQ==null||!s||!s.Server||!s.Initialized||s.AliveCount==0||
@@ -51,15 +51,15 @@ namespace NOInfantry.Squads
             if(VcsJourney.Reserved(s,a))return VcsJourney.MedicalNotice(s);
             if(ExitState(a)!=null||VcsTransport.ParkedDoor(a))return "Finish or cancel the pending exit first.";
             if(!Plugin.IndividualAirdrop.Value||!ParachuteKit.Available(s))return ParachuteKit.Missing;
-            if(!straight&&!ParachutePlan.Capable(s.Spec))return "This team has straight chutes only.";
+            if(mode!=0&&!ParachutePlan.Capable(s.Spec))return "This team has straight chutes only.";
             if(!VcsTransport.SharesCabin(a,s,p))return "Another player shares the cabin. The pilot controls release.";
             if(a.GetFuelLevel()<.2f)return "Insufficient fuel for a new trip.";
             if(!AircraftLandingZones.Surface(mark,out var surface)||
                 ParaFlight.Horizontal(surface.ToLocalPosition()-a.transform.position).sqrMagnitude>60000f*60000f)
                 return "Mark open ground inside the transport service area.";
-            return VcsAirPolicy.DispatchJump(s,a,surface.ToLocalPosition(),straight,out accepted);
+            return VcsAirPolicy.DispatchJump(s,a,surface.ToLocalPosition(),mode,out accepted);
         }
-        internal static string Assign(Player player,Squad s,Aircraft a,GlobalPosition mark,out bool accepted)
+        internal static string Assign(Player player,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false)
         {
             accepted=false;
             if(player?.HQ==null||!s||!s.Server||!s.Initialized||s.AliveCount==0||
@@ -69,11 +69,14 @@ namespace NOInfantry.Squads
                 return "Take control of a friendly passenger first.";
             if(VcsJourney.Reserved(s,a))return VcsJourney.MedicalNotice(s);
             if(a.Player!=null||player.Aircraft==a)return "The pilot controls this flight.";
+            if(VcsTransport.StartingLift(a))return "Wait for all assigned squads to board.";
             if(ExitState(a)!=null||VcsTransport.ParkedDoor(a))return "Wait for the requested exit or cancel it first.";
             if(!Transport.Supported(a.definition)||KarTransport.Is(a.definition)||
                 AIAircraftPolicy.FixedWing(a)||!AIAircraftPolicy.AllowsRelease(a)||
-                DoorRouting.Mask(a,DoorOperation.Ground)==0)
-                return "AI ground delivery is unavailable for this aircraft.";
+                DoorRouting.Mask(a,rope?DoorOperation.Rope:DoorOperation.Ground)==0)
+                return rope?"This pilot cannot fast rope.":"AI ground delivery is unavailable for this aircraft.";
+            if(rope&&(!TransportPolicy.FastRopeEnabled||Motorbikes.Is(s.Spec)||Stabo.Attached(a)!=null))
+                return "Fast rope unavailable for this team or aircraft.";
             if(!a.isActiveAndEnabled||a.HasEjected()||a.autopilot==null||a.rb==null||a.GetControlsFilter()==null||a.pilots==null||
                 a.pilots.Any(p=>p!=null&&F.Get<PilotBaseState>(p,"currentState") is PilotPlayerState))
                 return "No available AI pilot.";
@@ -82,22 +85,29 @@ namespace NOInfantry.Squads
             if(FieldCabin.BlocksTroopRamp(a))return FieldCabin.BlockedTroopRampMessage;
             if(CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a))==0)
                 return "Cargo is blocking the troop compartment.";
-            var conflict=InfantryManifest.Conflict(a,Insertion.Ground);
+            var conflict=InfantryManifest.Conflict(a,rope?Insertion.Rope:Insertion.Ground);
             if(conflict!=null)return conflict;
             if(Squad.Live.Any(t=>t&&t!=s&&(t.F7PickupAircraft==a||t.AfterShelterPickup==a||
                 t.CarrierId==s.CarrierId&&(t.Mode==SquadMode.Deploying||t.Mode==SquadMode.Boarding))))
                 return "Wait for boarding or dismounting to finish.";
             if(!VcsTransport.SharesCabin(a,s,player))return "Another squad shares this flight. Exit once parked.";
+            if(rope&&!AircraftLandingZones.Compatible(a,Insertion.Rope,Transport.Fresh(a)))
+                return "The current manifest cannot fast rope.";
             foreach(var team in Transport.Carried(a))
-                if(Motorbikes.Is(team.Spec)&&!Motorbikes.RampAvailable(a))
+                if(Motorbikes.Is(team.Spec)&&(rope||!Motorbikes.RampAvailable(a)))
                     return "Motorbike squad needs a clear rear ramp.";
-            if(!AircraftLandingZones.Surface(mark,out var surface)||
-                !AIAircraftPolicy.TryLandSurface(surface.ToLocalPosition(),a,out var site)||
+            if(!AircraftLandingZones.Surface(mark,out var surface))return "Choose a point on land.";
+            var site=surface.ToLocalPosition();
+            if(rope)
+            {
+                if(!AIAircraftPolicy.GroundFootprint(a,site,true))return "Choose clear ground below the hover point.";
+            }
+            else if(!AIAircraftPolicy.TryLandSurface(surface.ToLocalPosition(),a,out site)||
                 !AIAircraftPolicy.GroundFootprint(a,site))
                 return "Choose open, level ground for the landing zone.";
             var distance=ParaFlight.Horizontal(site-a.transform.position).magnitude;
             if(distance>60000f)return "Landing zone is beyond the transport's service area.";
-            return VcsAirPolicy.DispatchPassenger(a,site,out accepted);
+            return VcsAirPolicy.DispatchPassenger(a,site,out accepted,rope);
         }
     }
 
@@ -124,7 +134,7 @@ namespace NOInfantry.Squads
             return false;
         }
 
-        internal static string DispatchPassenger(Aircraft a,Vector3 site,out bool accepted)
+        internal static string DispatchPassenger(Aircraft a,Vector3 site,out bool accepted,bool rope=false)
         {
             accepted=false;
             if(!CanApproach(a))return "Wait for the pilot to clear the missile warning.";
@@ -148,24 +158,24 @@ namespace NOInfantry.Squads
             if(state is PilotParkedState&&!grounded)return "No airborne pilot available.";
 
             var point=site.ToGlobalPosition();
-            var plan=new InfantrySortiePlan{Goal=point,Site=point,Method=Insertion.Ground,
+            var plan=new InfantrySortiePlan{Goal=point,Site=point,Method=rope?Insertion.Rope:Insertion.Ground,
                 Purpose=InfantrySortiePlan.Intent.Reinforce,Authored=true};
             // Flight state is committed only after all permission, seat, pilot
             // and surface checks. A takeoff already in progress keeps its RPM
             // and attitude until the normal combat handoff picks up this order.
             AircraftLandingZones.AttachSpawnOrder(a,new AircraftLandingZones.Order{
-                Point=point,Mode=EditorInsertion.Ground});
+                Point=point,Mode=rope?EditorInsertion.FastRope:EditorInsertion.Ground});
             Register(a,plan);
             Remember(a,plan);
             assignments.GetOrCreateValue(a).ReturnAfterTakeoff=false;
-            bool arrived=grounded&&ParaFlight.Horizontal(site-a.transform.position).sqrMagnitude<28f*28f;
+            bool arrived=!rope&&grounded&&ParaFlight.Horizontal(site-a.transform.position).sqrMagnitude<28f*28f;
             if(!arrived&&(grounded||state is AIHeloTakeoffState))
             {
                 if(!(state is AIHeloTakeoffState))pilot.SwitchState(takeoff);
             }
             else pilot.SwitchState(new InfantryTransportPilotState(plan));
             accepted=true;
-            return "Pilot confirmed landing zone.";
+            return rope?"Pilot confirmed fast rope.":"Pilot confirmed landing zone.";
         }
     }
 }

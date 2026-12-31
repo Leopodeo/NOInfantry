@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
             var info=weapon.info;float pierce=info.pierceDamage,blast=info.blastDamage;
             var missile=weapon is MissileLauncher launcher?launcher.missile:
                 weapon is Gun gun?F.Get<MissileDefinition>(gun,"guidedProjectile"):
-                weapon is DemolitionWeapon?InfantryProjectiles.Charge:null;
+                weapon is DemolitionWeapon demolition?demolition.Projectile:null;
             if(missile?.unitPrefab!=null)
             {
                 var projectile=missile.unitPrefab.GetComponent<Missile>();

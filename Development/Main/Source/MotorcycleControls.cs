@@ -33,7 +33,7 @@ namespace NOInfantry.Squads
             bool use=Input.GetKeyDown(KeyCode.E)||VcsPad.InteractDown;
             if(!s.BikeRiding)
             {
-                if(!use||!Near(s)||VcsGrenades.Charging||Vcs.Current.Aim||Vcs.Aim>.1f||
+                if(!use||VcsKit.Optical||!Near(s)||VcsGrenades.Charging||Vcs.Current.Aim||Vcs.Aim>.1f||
                     (VcsOrders.Nearby||VcsKit.Nearby)&&!Input.GetKey(KeyCode.LeftAlt)&&
                     !(VcsPad.InteractDown&&VcsPad.ConfirmHeld))return false;
                 Request(Key.Mount);

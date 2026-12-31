@@ -34,6 +34,7 @@ namespace NOInfantry.Squads
         internal static string RangeProblem(Squad squad,Unit target)
         {
             if(squad==null||squad.Vehicle==null||squad.Vehicle.disabled)return "mortar squad unavailable";
+            if(Crockett.Is(squad)&&!Crockett.Allowed)return Crockett.Locked;
             if(target==null||target.disabled)return "target unavailable";
             if(target is Aircraft||target is Missile)return "target must be a ground unit";
             if(squad.Members==null)return "mortar crew not ready";
@@ -77,6 +78,7 @@ namespace NOInfantry.Squads
         {
             if(squad==null||!squad.Server||squad.Mode!=SquadMode.Ground||squad.Vehicle.disabled)return "Mortar: select a deployed friendly mortar team.";
             var member=squad.Members.FirstOrDefault(m=>m.Role==Role.Mortar&&m.Part.hitPoints>0&&!m.Model.Dead);
+            if(Crockett.Is(squad)&&!Crockett.Allowed)return Crockett.Locked;
             if(member==null||!(member.Weapon is Gun))return "Mortar: no living mortar operator.";
             if(squad.HasDestination&&squad.ManualDestination)return "Mortar: select HOLD or finish the movement order first.";
             GlobalPosition supported;if(!SquadCommandUI.TryMapGround(point,out supported))return "Mortar: choose a supported land surface.";
@@ -91,7 +93,7 @@ namespace NOInfantry.Squads
             squad.RememberHold();squad.SetDugIn(true);squad.MortarAutomatic=false;squad.AutonomousObjectives=false;
             targets.Remove(squad);points[squad]=new PointMission{Point=supported,Remaining=rounds};
             MortarFireControl.OnDesignated(squad);CombatIdleBudget.WakeNow(squad);SquadNet.Dirty=true;
-            InfantryDiagnostics.Event("mortar_point_accepted",squad,"three shells at global="+supported);
+            InfantryDiagnostics.Event("mortar_point_accepted",squad,rounds+" shells at global="+supported);
             return squad.Spec.Name+": "+rounds+"-shell point mission accepted.";
         }
     }

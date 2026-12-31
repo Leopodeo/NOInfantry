@@ -85,7 +85,7 @@ namespace NOInfantry.Squads
         static void Plot(in VcsDatalink.Contact report,in ChartProjection projection)
         {
             var u=report.Unit;
-            if(report.Missile||!(u is Aircraft||u is GroundVehicle||u is Ship))return;
+            if(report.Missile||!(u is Aircraft||u is GroundVehicle||u is Ship||ArtilleryDesk&&u is Building))return;
             bool friendly=report.Friendly;
             var point=report.Point;
             if(operatorPage&&SurfaceDesk&&!friendly&&!SurfaceShown(u))return;

@@ -229,7 +229,7 @@ namespace NOInfantry.Squads
             DrawCore(camera,s.Vehicle,s,designated,false,true);
         }
 
-        internal static void DrawVehicle(Unit own,Unit locked=null,bool optic=false,bool compass=false,bool airPriority=false)
+        internal static void DrawVehicle(Unit own,Unit locked=null,bool optic=false,bool compass=false,bool airPriority=false,bool fpv=false)
         {
             var cam=VcsView.Camera;
             if(!own||!own.NetworkHQ||!cam||!VcsView.Active||VcsView.InMenu||Vcs.Roster||
@@ -238,7 +238,7 @@ namespace NOInfantry.Squads
             try
             {
                 GUI.matrix=Matrix4x4.identity;
-                DrawCore(cam,own,null,locked,optic,compass,airPriority);
+                DrawCore(cam,own,null,locked,optic,compass,airPriority,fpv);
             }
             finally{GUI.matrix=matrix;}
         }
@@ -254,7 +254,7 @@ namespace NOInfantry.Squads
         {
             count=0;focus=hover=default;Reports.Clear();symbols.Clear();
         }
-        static void DrawCore(Camera camera,Unit own,Squad s,Unit locked,bool optic,bool compass,bool airPriority=false)
+        static void DrawCore(Camera camera,Unit own,Squad s,Unit locked,bool optic,bool compass,bool airPriority=false,bool fpv=false)
         {
             ResetFrame();
             if(owner!=own||observer!=s||faction!=own.NetworkHQ)
@@ -291,6 +291,7 @@ namespace NOInfantry.Squads
             foreach(var contact in MonitorContacts(own,eye))
             {
                 var track=contact.Source;
+                if(fpv&&track.Friendly)continue;
                 var u=contact.Unit;
                 var point=contact.Point;
                 float d=contact.Metres;
@@ -319,7 +320,13 @@ namespace NOInfantry.Squads
                 if(!track.Friendly&&age<4f)fade*=Mathf.SmoothStep(0f,1f,age-3f);
                 bool minimal=!air&&fade>.72f;
                 float size=MarkSize(contact,sizeScale,minimal,fade,apparent,focusFactor,selected);
-                if(optic&&!doorScope)
+                if(fpv)
+                {
+                    // Preserve the telemetry bands and keep the crosshair clear.
+                    size*=.82f;
+                    if(pixel.y<heightPx*.12f+size*.5f||pixel.y>heightPx*.84f-size*.5f)continue;
+                }
+                else if(optic&&!doorScope)
                 {
                     if(Mathf.Abs(offset.x)+size*.5f>apertureX||Mathf.Abs(offset.y)+size*.5f>apertureY)continue;
                 }

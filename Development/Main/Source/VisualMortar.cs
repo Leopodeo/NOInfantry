@@ -136,6 +136,11 @@ namespace NOInfantry.Squads
             {
                 if(!tube||__instance.transform!=tube||!Mortar(operatorAtTube))return true;
                 Anchor();
+                if(Crockett.Is(operatorAtTube.Owner)&&operatorAtTube.Weapon is Gun gun)
+                {
+                    var round=tube.Find("DC loaded round");
+                    if(round&&round.gameObject.activeSelf!=(gun.GetAmmoTotal()>0))round.gameObject.SetActive(gun.GetAmmoTotal()>0);
+                }
                 if(Time.time-latestAim>.2f&&MortarOrders.HasMission(operatorAtTube.Owner))return true;
                 AlignTube();return false;
             }
