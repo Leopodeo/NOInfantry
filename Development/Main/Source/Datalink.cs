@@ -16,7 +16,7 @@ namespace NOInfantry.Squads
         {
             internal Unit Unit;
             internal Squad Infantry;
-            internal bool Friendly;
+            internal bool Friendly,LastKnown;
             internal float FirstSeen;
         }
         struct Symbol
@@ -38,17 +38,7 @@ namespace NOInfantry.Squads
         }
         static readonly PriorityOrder order=new PriorityOrder();
         static readonly List<Symbol> symbols=new List<Symbol>(64);
-        internal readonly struct Report
-        {
-            internal readonly Vector2 Delta;
-            internal readonly bool Ally,Air,Missile,Threat;
-            internal Report(Vector3 delta,in Contact track)
-            {
-                Delta=new Vector2(delta.x,-delta.z);Ally=track.Friendly;Air=track.Air;
-                Missile=track.Missile;Threat=track.Urgent;
-            }
-        }
-        internal static readonly List<Report> Reports=new(64);
+        internal static int ReportCount{get;private set;}
         static readonly Rect[] taken=new Rect[Capacity];
         // Dense formations use the same priority order and exact rectangle test.
         // Cell size exceeds the largest icon, so only adjacent cells can overlap.
@@ -131,7 +121,7 @@ namespace NOInfantry.Squads
 
         static void ResetObserver()
         {
-            symbols.Clear();Reports.Clear();
+            symbols.Clear();ReportCount=0;
             focus=hover=default;
             faction=null;
             observer=null;owner=null;labelled=null;label=null;labelledId=0;
@@ -144,9 +134,10 @@ namespace NOInfantry.Squads
         {
             ResetObserver();
             ClearPicture();
+            FieldInset.Clear();
             VcsBearing.Clear();
             VcsVehicle.ClearPlotIcons();
-            AircraftMarks.Clear();
+            AircraftMarks.Clear();MapSymbols.Clear();
             for(int k=0;k<contactMarks.Length;k++)
             {
                 if(contactMarks[k])UnityEngine.Object.Destroy(contactMarks[k]);
@@ -189,15 +180,16 @@ namespace NOInfantry.Squads
                 foreach(var c in MonitorContacts(own,camera.transform.position))
                 {
                     if(c.Friendly||!DronePixel(camera,c.Point,near,image.width,image.height,out var p))continue;
-                    bool locked=selected&&c.Unit==selected;
+                    bool locked=!c.LastKnown&&selected&&c.Unit==selected;
                     int slot=Mathf.Clamp((int)(p.x/8),0,43)+44*Mathf.Clamp((int)(p.y/9),0,29);
                     if(!locked&&chartCells[slot])continue;
                     chartCells[slot]=true;
                     float radius=locked?6:4;
                     float x=image.x+Mathf.Clamp(p.x,radius,image.width-radius);
                     float y=image.y+Mathf.Clamp(p.y,radius,image.height-radius);
-                    GUI.color=locked?new Color(1,.9f,.32f):new Color(1,.31f,.18f,.95f);
-                    GUI.DrawTexture(new Rect(x-radius,y-radius,radius*2,radius*2),ContactMark(c.Air,false,c.Missile));
+                    GUI.color=locked?new Color(1,.9f,.32f):new Color(1,.31f,.18f,c.LastKnown?.5f:.95f);
+                    if(!MapSymbols.Draw(c.Unit,false,c.LastKnown,new Vector2(x,y),image,radius*2.6f,0,GUI.color,true))
+                        GUI.DrawTexture(new Rect(x-radius,y-radius,radius*2,radius*2),ContactMark(c.Air,false,c.Missile));
                 }
             }
             finally{GUI.color=was;}
@@ -229,8 +221,7 @@ namespace NOInfantry.Squads
             return true;
         }
 
-        // Only label the target identified by the native sight. Two aircraft
-        // of the same type still have distinct stable track numbers.
+        // Cache the sight label by native identity, even when two names match.
         static uint labelledId;
         static Unit labelled;
         static string label;
@@ -254,7 +245,7 @@ namespace NOInfantry.Squads
             if(string.IsNullOrWhiteSpace(name))name=u is Aircraft?"Aircraft":u is Missile?"Missile":u is Ship?"Ship":"Ground";
             name=name.Trim().ToUpperInvariant();
             if(name.Length>23)name=name.Substring(0,22)+".";
-            return label=name+"  #"+id.ToString("000");
+            return label=name;
         }
 
         internal static void Draw(Squad s)
@@ -288,7 +279,7 @@ namespace NOInfantry.Squads
 
         static void ResetFrame()
         {
-            count=0;focus=hover=default;Reports.Clear();symbols.Clear();
+            count=0;focus=hover=default;ReportCount=0;symbols.Clear();
         }
         static void DrawCore(Camera camera,Unit own,Squad s,Unit locked,bool optic,bool compass,bool airPriority=false,bool fpv=false)
         {
@@ -301,7 +292,6 @@ namespace NOInfantry.Squads
             }
             shownFrame=Time.frameCount;
             var eye=camera.transform.position;
-            var origin=s?VcsLink.Feet:own.transform.position;
             float scale=Scale;
             int widthPx=Screen.width,heightPx=Screen.height;
             float sizeScale=Mathf.Max(.60f,heightPx/1080f)*PhysicalHUDScaling.UnitIconFactor;
@@ -316,15 +306,17 @@ namespace NOInfantry.Squads
             float closest=FocusRadius*FocusRadius;
             bool scope=s?VcsKit.Zoomed:doorScope;
             float aspect=Mathf.Min(Screen.width,Screen.height*1.6f);
-            float apertureX=s?.364f*aspect:.37f*Screen.width;
-            float apertureY=Screen.height*(s?.31f:.38f);
+            float apertureX=s?.364f*aspect:.47f*Screen.width;
+            float apertureY=Screen.height*(s?.31f:.45f);
             // Greater magnification reveals the more detailed symbol layer.
             // Neither the weapon envelope nor the plot width limits the HUD.
             bool optical=VcsRifleGlass.Active&&s;
             float lens=optical?Mathf.Min(8,VcsKit.Magnification):Mathf.Clamp(60f/Mathf.Max(1f,camera.fieldOfView),1,8);
             float magnification=Mathf.Sqrt(lens);
             VcsBearing.Begin(camera,s,scale);
-            foreach(var contact in MonitorContacts(own,eye))
+            var contacts=MonitorContacts(own,eye);
+            if(infantry)ReportCount=contacts.Count;
+            foreach(var contact in contacts)
             {
                 var track=contact.Source;
                 if(fpv&&track.Friendly)continue;
@@ -332,18 +324,18 @@ namespace NOInfantry.Squads
                 var point=contact.Point;
                 float d=contact.Metres;
                 bool air=contact.Air;
-                bool primary=hasLock&&u==locked;
+                bool primary=!contact.LastKnown&&hasLock&&u==locked;
                 if(!track.Friendly)VcsBearing.Hostile(point-eye,primary&&vehicle&&optic,contact.Urgent);
-                if(infantry)Reports.Add(new Report(point-origin,contact));
                 Vector2 pixel;
                 bool onscreen=fpv?DronePixel(camera,point,near,widthPx,heightPx,out pixel):
                     Project(point,camera,near,widthPx,heightPx,out pixel);
                 // Only an existing fresh report in front of us may continue
                 // outside the rectangle while leading a moving target.
-                if(infantry&&!track.Friendly&&(onscreen||VcsBearing.Following(u)&&pixel!=default))
+                if(infantry&&!track.Friendly&&!contact.LastKnown&&(onscreen||VcsBearing.Following(u)&&pixel!=default)&&
+                    (!VcsGrenades.HasSmoke||!VcsGrenades.Blocked(eye,point)))
                     VcsBearing.Consider(u,contact.Known,d,pixel-center);
                 if(!onscreen)continue;
-                bool selected=primary||vehicle&&!infantry&&!track.Friendly&&VcsVehicle.AdditionalMarker(own,u);
+                bool selected=primary||!contact.LastKnown&&vehicle&&!infantry&&!track.Friendly&&VcsVehicle.AdditionalMarker(own,u);
                 var offset=pixel-center;
                 float radius=offset.sqrMagnitude/squareScale;
                 float radial=Mathf.Sqrt(radius);
@@ -379,7 +371,7 @@ namespace NOInfantry.Squads
                 }
                 if(!fpv&&(pixel.x<size*.5f||pixel.x>widthPx-size*.5f||
                    pixel.y<size*.5f||pixel.y>heightPx-size*.5f))continue;
-                if(infantry&&radius<closest){closest=radius;focus=track;}
+                if(infantry&&!contact.LastKnown&&radius<closest){closest=radius;focus=track;}
                 // Screen coordinates always stay on the report. Dimming the
                 // symbol over the aim point must never displace its hit area.
                 float centerFade=Mathf.SmoothStep(0f,1f,radial/25f);
@@ -395,9 +387,11 @@ namespace NOInfantry.Squads
                     alpha*=Mathf.Lerp(.48f,1f,Mathf.SmoothStep(0f,1f,radial/76f));
                 // Locks and incoming weapons win overlap. Keep the centre pickable,
                 // then favour airborne reports in air defence and dim distant allies.
+                if(contact.LastKnown)alpha=Mathf.Max(.32f,alpha*.57f);
+                else if(contact.Missile)alpha=Mathf.Max(contact.Urgent?1f:.78f,alpha);
                 float priority=primary?-6f:contact.Threat?-5f:contact.Closing?-4.5f:selected?-4.25f:radius<=FocusRadius*FocusRadius?
                     -4f+radius/(FocusRadius*FocusRadius):
-                    contact.Missile?-2.8f+fade:airPriority&&air&&!track.Friendly?-1.6f+fade:
+                    contact.LastKnown?1.15f+fade:contact.Missile?(contact.Friendly?-.85f:-2.8f)+fade:airPriority&&air&&!track.Friendly?-1.6f+fade:
                     fade+(track.Friendly?.49f:0f)-(air?.09f:0f)-focusFactor*.32f;
                 symbols.Add(new Symbol{
                     Source=track,Minimal=minimal,Missile=contact.Missile,Threat=contact.Threat,
@@ -423,7 +417,7 @@ namespace NOInfantry.Squads
                     var bounds=new Rect(Mathf.Round(icon.Point.x-width*.5f),Mathf.Round(icon.Point.y-width*.5f),width,width);
                     if(Occupied(bounds,cell))
                     {
-                        if(!fpv||width<=10f)continue;
+                        if(width<=10f||!fpv&&!icon.Missile&&!icon.Selected)continue;
                         // Distant formations can overlap the outer ring of a nearby
                         // contact. Keep a smaller symbol at its actual point if it fits.
                         width=9f;
@@ -431,7 +425,7 @@ namespace NOInfantry.Squads
                         if(Occupied(bounds,cell))continue;
                     }
                     taken[count++]=bounds;
-                    if(bounds.Contains(center))hover=icon.Source;
+                    if(!icon.Source.LastKnown&&bounds.Contains(center))hover=icon.Source;
                     var texture=AircraftMarks.Get(styling.SpriteFor(icon),icon.Minimal&&icon.Friendly);
                     if(!texture)texture=ContactMark(icon.Source.Unit is Aircraft||icon.Missile,icon.Friendly,icon.Missile);
                     GUI.color=styling.Tint(icon);

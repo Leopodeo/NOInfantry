@@ -104,8 +104,8 @@ namespace NOInfantry.Squads
             Check(ParachutePlan.For(carrier).Mode==1,"An invalid wet LZ displaced the accepted plan.");
             UnityEngine.Object.Destroy(pad);
             var support=Catalog.Specs[5];
-            Check(AirDrop.Validate(carrier,out _,support) && AirDrop.Validate(carrier,out _,Catalog.Specs[3]),
-                "Any-height release failed for HALO or standard parachutes.");
+            Check(!AirDrop.Validate(carrier,out _,support) && AirDrop.Validate(carrier,out _,Catalog.Specs[3]),
+                "At 82 m above water only standard parachutes should be eligible.");
             Transport.DropLimits(carrier,support,out var haloHeight,out var haloSpeed);
             Check(haloHeight==Plugin.HaloAltitude.Value && float.IsPositiveInfinity(haloSpeed),"Wrong HALO envelope.");
             ParachutePlan.Set(carrier,2,false,default(GlobalPosition));

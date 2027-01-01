@@ -26,10 +26,11 @@ namespace NOInfantry.Squads
         private static bool CountLaunch(WeaponStation __instance,bool __runOriginal){if(__instance!=watched)return true;if(__runOriginal)launches++;return false;}
         internal static async UniTask Run(Player player,FactionHQ own,FactionHQ enemy,float y)
         {
-            File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"workflow050.txt"),"Native offline world: any-height cargo, copied HALO plans, input isolation and editor airborne guidance.\n");
+            File.WriteAllText(Path.Combine(BepInEx.Paths.GameRootPath,"workflow050.txt"),"Native offline world: jump minimums, copied HALO plans, input isolation and editor airborne guidance.\n");
+            int paraIndex=System.Array.FindIndex(Catalog.Specs,spec=>spec.Key=="PARATROOPER");
             var definition=Encyclopedia.i.aircraft.First(d=>d.unitName.Contains("Ibis"));var loadout=new Loadout();bool added=false;
             foreach(var set in definition.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets)
-            {var mount=!added&&set.weaponOptions.Contains(Catalog.CargoMounts[10])?Catalog.CargoMounts[10]:null;loadout.WeaponSlots().Add(mount);added|=mount!=null;}
+            {var mount=!added&&set.weaponOptions.Contains(Catalog.CargoMounts[paraIndex])?Catalog.CargoMounts[paraIndex]:null;loadout.WeaponSlots().Add(mount);added|=mount!=null;}
             Check(added,"No native airborne cargo hardpoint");
             var a=Spawner.i.SpawnAircraft(null,definition.unitPrefab,loadout,1,default(LiveryKey),new Vector3(0,y+35,0).ToGlobalPosition(),Quaternion.identity,Vector3.zero,null,null,"Workflow050 transport",1,1);
             a.HQ.Value=own;UnitRegistry.persistentUnitLookup[a.persistentID]=new PersistentUnit(a,a.persistentID);await UniTask.Delay(150);
@@ -38,20 +39,24 @@ namespace NOInfantry.Squads
             a.rb.isKinematic=false;a.rb.useGravity=false;foreach(var aero in a.GetComponentsInChildren<AeroPart>(true))aero.enabled=false;
             a.rb.velocity=Vector3.zero;
             var cargo=Transport.Fresh(a).Single();
-            foreach(float height in new[]{1f,10f,45f,200f,4000f,5000f,7000f,20000f})
+            foreach(float height in new[]{1f,10f,45f,49.99f,50f,50.01f,Plugin.HahoAltitude.Value,Plugin.HaloAltitude.Value,4000f,20000f})
             {
                 F.Set(a,"radarAlt",height);
                 foreach(byte mode in new byte[]{0,1,2})
-                {ParachutePlan.Set(a,mode,false,default(GlobalPosition));Check(AirDrop.Validate(a,out var why,Catalog.Specs[10]),"Height "+height+" mode "+mode+": "+why);}
+                {
+                    ParachutePlan.Set(a,mode,false,default(GlobalPosition));
+                    float minimum=mode==0?50f:mode==1?Plugin.HaloAltitude.Value:Plugin.HahoAltitude.Value;
+                    Check(AirDrop.Validate(a,out var why,Catalog.Specs[paraIndex])==(height>=minimum),"Height "+height+" mode "+mode+": "+why);
+                }
             }
             MoveCarrier(a,new Vector3(0,y+15,0));F.Set(a,"radarAlt",15f);
             bool ropeSafe=FastRope.Validate(a,out var ropeWhy);
-            Check(AutomaticInsertion.Choose(a,Catalog.Specs[10],true,out var automatic,out _)&&automatic==(ropeSafe?Insertion.Rope:Insertion.Parachute),"AUTO did not respect configured/physical rope eligibility: "+ropeWhy);
+            Check(AutomaticInsertion.Choose(a,Catalog.Specs[paraIndex],true,out var automatic,out _)==ropeSafe&&(!ropeSafe||automatic==Insertion.Rope),"AUTO did not respect configured/physical rope eligibility: "+ropeWhy);
             TransportOverhaulChecks.Landed(a);
-            Check(AutomaticInsertion.Choose(a,Catalog.Specs[10],true,out automatic,out _)&&automatic==Insertion.Ground,"AUTO did not choose landed unload");
-            MoveCarrier(a,new Vector3(0,y+35,0));F.Set(a,"radarAlt",35f);
-            a.rb.velocity=Vector3.forward*500;Check(Transport.DropSafe(a,Catalog.Specs[10]),"Removed airdrop speed limit still enforced");a.rb.velocity=Vector3.zero;
-            Record("PASS standard/HALO/HAHO release validation at1,10,45,200,4000,5000,7000,20000m radar altitude; 500m/s release accepted (no maximum speed).");
+            Check(AutomaticInsertion.Choose(a,Catalog.Specs[paraIndex],true,out automatic,out _)&&automatic==Insertion.Ground,"AUTO did not choose landed unload");
+            MoveCarrier(a,new Vector3(0,y+1600,0));F.Set(a,"radarAlt",1600f);
+            a.rb.velocity=Vector3.forward*500;Check(Transport.DropSafe(a,Catalog.Specs[paraIndex]),"Removed airdrop speed limit still enforced");a.rb.velocity=Vector3.zero;
+            Record("PASS 50 m threshold, mode-specific jump minimums and 500 m/s release.");
 
             AccessTools.Property(typeof(Player),"Aircraft").SetValue(player,a,null);
             Check(MenuFlightSafety.Local(a),"Native local-aircraft lookup missing");
@@ -74,8 +79,8 @@ namespace NOInfantry.Squads
             Check(ParachutePlan.For(a).HasLZ&&ParachutePlan.For(a).Mode==2,"Native map LZ did not default HAHO");
             NativeLandingZoneMarkers.Refresh(DynamicMap.i);var image=F.Get<GameObject>(DynamicMap.i,"mapImage");
             Check(image.GetComponentsInChildren<TMPro.TMP_Text>(true).Any(t=>t.name=="Infantry native-map landing zone"&&t.gameObject.activeSelf),"Native map LZ marker not created");
-            var f6=Spawn(10,new Vector3(-50,y+.2f,-40),own);f6.SetMode(SquadMode.Carried,a.persistentID.Id,10);
-            var f7=Spawn(10,new Vector3(-80,y+.2f,-40),own);f7.SetMode(SquadMode.Carried,a.persistentID.Id,20);
+            var f6=Spawn(paraIndex,new Vector3(-50,y+.2f,-40),own);f6.SetMode(SquadMode.Carried,a.persistentID.Id,10);
+            var f7=Spawn(paraIndex,new Vector3(-80,y+.2f,-40),own);f7.SetMode(SquadMode.Carried,a.persistentID.Id,20);
             // No cockpit is spawned by this fixture. Native ramp HUD callbacks
             // require one, so clear only the local cockpit association for release.
             AccessTools.Property(typeof(Player),"Aircraft").SetValue(player,null,null);
@@ -84,7 +89,7 @@ namespace NOInfantry.Squads
             Check(cargo.ammo==0&&fresh?.Flight!=null&&fresh.Flight.JumpMode==2&&fresh.Flight.HasLZ,"Native cargo lost accepted HAHO LZ");
             string f6Result=Transport.Execute(a,15);Check(f6.Flight!=null&&f7.Flight!=null&&f6.Flight.JumpMode==2,"F6 shared release failed "+f6Result);
             // Test F7 independently on a returning identity.
-            var selected=Spawn(10,new Vector3(-110,y+.2f,-40),own);selected.SetMode(SquadMode.Carried,a.persistentID.Id,30);AccessTools.Property(typeof(Player),"Aircraft").SetValue(player,a,null);
+            var selected=Spawn(paraIndex,new Vector3(-110,y+.2f,-40),own);selected.SetMode(SquadMode.Carried,a.persistentID.Id,30);AccessTools.Property(typeof(Player),"Aircraft").SetValue(player,a,null);
             string f7Result=SquadCommands.Execute(player,selected.Vehicle.persistentID.Id,4,0);Check(selected.Flight!=null&&selected.Flight.JumpMode==2,"F7 release failed "+f7Result);
             await NativeLzChecks053.Run(a,fresh,y);
             CommandLandingZones.Tick();await UniTask.Delay(400);CommandLandingZones.Tick();
@@ -94,13 +99,13 @@ namespace NOInfantry.Squads
             Check(!CommandLandingZones.All.Any()&&!ParachutePlan.For(a).HasLZ,"Completed LZ was not cleared");
             Record("PASS native cargo and F6/F7 releases copy HAHO destination; explicit HALO does not redirect released flights; completed marker/plan removed.");
 
-            foreach(int index in new[]{6,10})
+            foreach(int index in new[]{6,paraIndex})
             {
                 var s=Spawn(index,new Vector3(-300+index*10,y+.2f,-300),own);s.transform.position+=Vector3.up*300;s.Vehicle.rb.position=s.transform.position;Physics.SyncTransforms();
                 var saved=new SavedVehicle{holdPosition=true,waypoints=new List<VehicleWaypoint>{new VehicleWaypoint{position=lz,objective="Unit Spawn"},new VehicleWaypoint{position=new Vector3(330,y+.04f,350).ToGlobalPosition(),objective="Unit Spawn"}}};
                 s.Vehicle.LinkSavedUnit(saved);AccessTools.Method(typeof(GroundVehicle),"GetMissionWaypoints").Invoke(s.Vehicle,new object[]{saved});
                 Check(s.Mode==SquadMode.Paradropping&&s.Flight.Members.All(m=>m.Phase==FlightPhase.Chute),"Editor air spawn did not use individual parachutes "+index);
-                Check(index==10?s.Flight.JumpMode==2&&s.Flight.HasLZ&&s.GetComponent<EditorWaypoints>().Remaining==1:s.Flight.JumpMode==0&&!s.Flight.HasLZ&&s.GetComponent<EditorWaypoints>().Remaining==2,"Editor waypoint guidance wrong "+index);
+                Check(index==paraIndex?s.Flight.JumpMode==2&&s.Flight.HasLZ&&s.GetComponent<EditorWaypoints>().Remaining==1:s.Flight.JumpMode==0&&!s.Flight.HasLZ&&s.GetComponent<EditorWaypoints>().Remaining==2,"Editor waypoint guidance wrong "+index);
                 Check(!s.OptionalParachutes,"Editor spawn charged optional kit/ammo penalty");
             }
             Record("PASS native saved-unit link/GetMissionWaypoints: normal editor-airborne unit gets round parachutes; capable unit consumes first spawn waypoint as HAHO LZ and retains next waypoint, without optional ammo penalty.");
@@ -109,7 +114,7 @@ namespace NOInfantry.Squads
             var building=Spawner.i.SpawnUnit(radarDefinition,new Vector3(850,y,-100),Quaternion.identity,Vector3.zero,null,null);building.HQ.Value=enemy;
             UnitRegistry.persistentUnitLookup[building.persistentID]=new PersistentUnit(building,building.persistentID);var buildingReport=new TrackingInfo(building);buildingReport.UpdateInfo(building.transform.position.ToGlobalPosition());buildingReport.lastSpottedTime=Time.timeSinceLevelLoad;own.trackingDatabase[building.persistentID]=buildingReport;NativeContacts.Reset();
             foreach(var turret in building.GetComponentsInChildren<Turret>(true))turret.enabled=false;
-            var demo=Spawn(10,new Vector3(885,y+.2f,-100),own);await UniTask.Delay(120);
+            var demo=Spawn(paraIndex,new Vector3(885,y+.2f,-100),own);await UniTask.Delay(120);
             var demoOrder=Demolition.Designate(demo,building);Check(demo.ChargeOrder!=null,"Demolition approach rejected at edge: "+demoOrder);
             var retreat=F.Get<GlobalPosition>(demo.ChargeOrder,"retreat").ToLocalPosition();
             Check(retreat.x<900f,"Retreat fallback left the only supported floor");

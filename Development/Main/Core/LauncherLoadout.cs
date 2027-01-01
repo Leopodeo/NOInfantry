@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
             if(CannonRules.IsLauncher(member))return CannonRules.Direct(member,target);
             if (LightGuidedLauncher.Is(member.Secondary))return target is GroundVehicle&&target.GetComponent<Squad>()==null;
             if (member.Role==Role.Grenadier) return target is Building || target is GroundVehicle;
-            if (member.Role==Role.Manpads) return target is Aircraft || target is Missile;
+            if (member.Role==Role.Manpads) return !ReconDroneAirframe.IsFpv(target)&&(target is Aircraft||target is Missile);
             if (!InfantryProjectiles.IsLightRocket(member.Secondary?.info)) return ShortAT.Appropriate(target);
             if (target is GroundVehicle) return target.GetComponent<Squad>()==null;
             var owner=member.Owner;

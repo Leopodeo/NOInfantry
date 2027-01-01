@@ -1,0 +1,13 @@
+{
+  "mission": "Fleet.mission.json",
+  "mods": "clean",
+  "plugins": ["Blueprinter", "../../Build/Expansion", "Probe"],
+  "timeout": 165,
+  "steps": [
+    {"label":"Parked host", "wait":{"path":"mods.leo.vcs.fleet.ready","eq":true}, "timeout":65},
+    {"config":{"guid":"leo.vcs.fleet","section":"Probe","key":"Mode","value":19}},
+    {"label":"MBT aircraft lock, ATGM and main gun", "wait":{"path":"mods.leo.vcs.fleet.done","eq":true}, "timeout":88},
+    {"label":"Two confirmed native shots", "check":{"path":"mods.leo.vcs.fleet.fired","eq":2}},
+    {"label":"Report, speed, store transfer and handback", "check":{"path":"mods.leo.vcs.fleet.complete","eq":true}}
+  ]
+}

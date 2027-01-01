@@ -11,6 +11,7 @@ namespace NOInfantry.Squads
             internal readonly Vector3 Point;
             internal readonly float Metres;
             internal readonly bool Friendly,Air,Missile,Threat,Closing;
+            internal bool LastKnown=>Source.LastKnown;
             internal bool Urgent=>Threat||Closing;
             internal readonly Track Source;
             internal readonly GlobalPosition Known;
@@ -21,12 +22,12 @@ namespace NOInfantry.Squads
                 Unit=source.Unit;Friendly=source.Friendly;
                 Missile=Unit is global::Missile;
                 Air=Missile||Unit is Aircraft;
-                Threat=!Friendly&&ownId!=0&&Unit is global::Missile m&&m.targetID.Id==ownId;
-                Closing=!Friendly&&!Threat&&Unit is global::Missile other&&Approaching(other,receiver,point);
+                Threat=!source.LastKnown&&!Friendly&&ownId!=0&&Unit is global::Missile m&&m.targetID.Id==ownId;
+                Closing=!source.LastKnown&&!Friendly&&!Threat&&Unit is global::Missile other&&Approaching(other,receiver,point);
             }
         }
 
-        // Cache membership, never hostile positions. Fast weapons can appear and
+        // Cache membership, never independent hostile positions. Fast weapons can appear and
         // cross the view before the general map's half-second snapshot refreshes.
         static readonly List<Track> friends=new(128),hostiles=new(96);
         static readonly List<Contact> picture=new(224);
@@ -94,15 +95,15 @@ namespace NOInfantry.Squads
             if(unit is GroundVehicle)unit.TryGetComponent(out team);
             else if(unit is Building building)
             {
-                // Civilian scenery and hidden infrastructure must not flood the display.
-                if(!building.radar&&!(building.weaponStations?.Count>0)||F.Get<bool>(building,"hideOnMap"))return;
+                // Static objectives need neither a radar nor an attached weapon.
+                if(F.Get<bool>(building,"hideOnMap"))return;
             }
             else if(unit is PilotDismounted p)
             {
                 if(p.IsOnEjectionRail||p.IsSlung()||CSAR.Controlled(p)||SFRescue.Controlled(p)||
                     F.Get<bool>(p,"captured")||F.Get<float>(p,"hitPoints")<=0)return;
             }
-            else if(!(unit is Aircraft||unit is Ship||unit is Missile&&!friendly))return;
+            else if(!(unit is Aircraft||unit is Ship||unit is Missile))return;
             float firstSeen=-10f;
             if(!friendly)
             {
@@ -115,6 +116,14 @@ namespace NOInfantry.Squads
 
         static bool ReadTrack(FactionHQ hq,Track track,Vector3 eye,out GlobalPosition known,out float metres,out Vector3 position)
         {
+            // Callers of this overload are optical pickers, not renderers.
+            return ReadPicture(hq,ref track,eye,out known,out metres,out position)&&!track.LastKnown&&
+                (!VcsGrenades.HasSmoke||!VcsGrenades.Blocked(eye,position));
+        }
+
+        static bool ReadPicture(FactionHQ hq,ref Track track,Vector3 eye,out GlobalPosition known,out float metres,out Vector3 position)
+        {
+            track.LastKnown=false;
             known=default;metres=0;position=default;
             var u=track.Unit;
             // The caller already checks the receiving HQ. Keep the report
@@ -122,44 +131,49 @@ namespace NOInfantry.Squads
             if(!u||u.disabled||!u.gameObject.activeInHierarchy||
                 track.Infantry is not null&&track.Infantry&&track.Infantry.Mode==SquadMode.Carried)return false;
             var affiliation=u.NetworkHQ;
-            if(!affiliation||track.Friendly!=(affiliation==hq))return false;
+            if(track.Friendly!=(affiliation==hq))return false;
+            // A client's weapon report can precede that missile's HQ reference.
+            if(!affiliation&&!(u is Missile))return false;
             if(track.Friendly)
             {
                 if(!hq.TryGetKnownPosition(u,out known))return false;
             }
             else
             {
-                // Match FactionHQ.GetKnownPosition's native report path, checking
-                // validity first. A known building alone is not a live sighting.
+                // Match UnitMapIcon.UpdateIcon. After observation lapses, GetPosition
+                // returns the report's stored fix, never the moving unit transform.
+                // Recheck identity every draw so deregistration takes effect at once.
                 if(hq.trackingDatabase==null||!hq.trackingDatabase.TryGetValue(u.persistentID,out var report)||
-                    report==null||!report.Observed()||!report.TryGetUnit(out var current)||current!=u)return false;
+                    report==null||!report.TryGetUnit(out var current)||current!=u)return false;
+                track.LastKnown=!(u is Building)&&!report.Observed();
                 known=report.GetPosition();
             }
             position=known.ToLocalPosition();
             float square=(position-eye).sqrMagnitude;
-            if(!(square>.1f)||float.IsInfinity(square)||VcsGrenades.HasSmoke&&VcsGrenades.Blocked(eye,position))return false;
+            if(!(square>.1f)||float.IsInfinity(square))return false;
             metres=Mathf.Sqrt(square);
             return true;
         }
 
         static void Sample(List<Track> candidates,Vector3 eye,uint ownId)
         {
-            foreach(var track in candidates)
-                if(ReadTrack(side,track,eye,out var known,out var metres,out var point))
+            for(int i=0;i<candidates.Count;i++)
+            {
+                var track=candidates[i];
+                if(!ReadPicture(side,ref track,eye,out var known,out var metres,out var point))continue;
+                var c=new Contact(track,known,point,metres,ownId);
+                if(c.Urgent&&(!ClosestThreat||EstimatedThreat&&c.Threat||
+                    EstimatedThreat==c.Closing&&c.Metres<threatRange))
                 {
-                    var c=new Contact(track,known,point,metres,ownId);
-                    if(c.Urgent&&(!ClosestThreat||EstimatedThreat&&c.Threat||
-                        EstimatedThreat==c.Closing&&c.Metres<threatRange))
-                    {
-                        ClosestThreat=c.Unit;EstimatedThreat=c.Closing;
-                        ThreatPosition=point;threatRange=c.Metres;
-                    }
-                    picture.Add(c);
+                    ClosestThreat=c.Unit;EstimatedThreat=c.Closing;
+                    ThreatPosition=point;threatRange=c.Metres;
                 }
+                picture.Add(c);
+            }
         }
 
         // Uncapped borrowed list. Consume immediately, without sorting or retaining
-        // it. Another eye in the same frame can have a different smoke sight line.
+        // it. Another eye in the same frame needs its own ranges.
         internal static List<Contact> MonitorContacts(Unit own,Vector3 eye)
         {
             var hq=own?own.NetworkHQ:null;
@@ -175,14 +189,14 @@ namespace NOInfantry.Squads
             float now=Time.unscaledTime;
             if(now>=nextFriends)
             {
-                nextFriends=now+.25f;
+                nextFriends=now+.125f;
                 friends.Clear();
                 foreach(var id in hq.factionUnits)
                     if(id.TryGetUnit(out var friend))Register(friend,true);
             }
             if(now>=nextHostiles||reports!=reportCount&&now>=nextHostiles-.075f)
             {
-                nextHostiles=now+.125f;
+                nextHostiles=now+.10f;
                 reportCount=reports;
                 hostiles.Clear();
                 (priorTimes,currentTimes)=(currentTimes,priorTimes);
@@ -191,7 +205,7 @@ namespace NOInfantry.Squads
                 if(hq.trackingDatabase!=null)
                 {
                     foreach(var report in hq.trackingDatabase.Values)
-                        if(report!=null&&report.Observed()&&report.TryGetUnit(out var enemy))Register(enemy,false);
+                        if(report!=null&&report.TryGetUnit(out var enemy))Register(enemy,false);
                     seeded=true;
                 }
             }

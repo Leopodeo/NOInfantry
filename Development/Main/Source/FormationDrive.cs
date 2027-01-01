@@ -19,7 +19,7 @@ namespace NOInfantry.Squads
             SendElements(p,group,command,mark,append);
         static bool SendElements(Player p,IList<uint> ids,byte command,GlobalPosition mark,bool append)
         {
-            if(command>2||!p||!p.HQ||ids.Count==0||ids.Count>Limit)return false;
+            if(command>2||!p||!p.HQ||ids.Count==0||ids.Count>OrderLimit)return false;
             var targets=new List<(uint id,uint carrier)>(Limit);
             // Queuing is a native infantry operation. Never include a carrier
             // in the request, even if a squad boards while it is in flight.
@@ -58,9 +58,10 @@ namespace NOInfantry.Squads
             r.Text="Formation order unavailable";
             if(!NetworkManagerNuclearOption.i.Server.Active||!p||!p.HQ||!LevelInfo.i||
                 peer!=null&&(!SquadNet.peers.Contains(peer)||SquadNet.ResolvePlayer(peer)!=p)||
-                b==null||b.Length<27||b[4]!=GroupOrder||b[5]>3||b[6]<1||b[6]>Limit)return r;
+                b==null||b.Length<27||b[4]!=GroupOrder||b[5]>3||b[6]<1||b[6]>OrderLimit)return r;
             int end=19+b[6]*8;
             if(b.Length!=end&&(b.Length!=end+2||b[5]<2||b[end]>4||b[end+1]>2))return r;
+            if(!ExtendedOrder(p,peer,b,19))return r;
             Shape layout=b.Length>end?(Shape)b[end]:Shape.Wedge;
             byte spacing=b.Length>end?b[end+1]:(byte)0;
             byte op=b[5];

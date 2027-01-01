@@ -40,7 +40,7 @@ namespace NOInfantry.Squads
             {
                 c=new ScreenCloud{Id=id,Ground=ground};
                 smoke.Add(c);
-                if(Render)c.View=VcsGrenadeEffects.Cloud(ground.ToLocalPosition());
+                if(Render)c.View=VcsGrenadeEffects.Cloud(ground.ToLocalPosition(),VcsGrenadeRules.ReportTint(id));
             }
             else if(age<=Time.time-c.Start)return;
             c.Start=Time.time-age;

@@ -112,10 +112,10 @@ namespace NOInfantry.Squads
                 {
                     if(!EmbarkedMapVisibility.Hidden(s)&&selected.Contains(s.Vehicle.persistentID.Id))commandMap.Route(s);
                     GlobalPosition point;
-                    if(s.Mode==SquadMode.Carried&&TeamLandingZones.TryGet(s,out point)&&!CommandLandingZones.Contains(point))commandMap.Zone(point,s.Spec.Name+" #"+s.Vehicle.persistentID.Id,selected.Contains(s.Vehicle.persistentID.Id));
+                    if(s.Mode==SquadMode.Carried&&TeamLandingZones.TryGet(s,out point)&&!CommandLandingZones.Contains(point))commandMap.Zone(point,s.Spec.Name,selected.Contains(s.Vehicle.persistentID.Id));
                     else if(s.Mode==SquadMode.Paradropping&&s.Flight!=null&&s.Flight.HasLZ&&
                         s.Flight.Members.Any(m=>m.Phase==FlightPhase.Waiting||m.Phase==FlightPhase.Falling||m.Phase==FlightPhase.Chute||m.Phase==FlightPhase.Roping))
-                        {if(!CommandLandingZones.Contains(s.Flight.LZ))commandMap.Zone(s.Flight.LZ,s.Spec.Name+" #"+s.Vehicle.persistentID.Id,selected.Contains(s.Vehicle.persistentID.Id));}
+                        {if(!CommandLandingZones.Contains(s.Flight.LZ))commandMap.Zone(s.Flight.LZ,s.Spec.Name,selected.Contains(s.Vehicle.persistentID.Id));}
                 }
                 foreach(var cargo in manifest)
                     if(TeamLandingZones.TryGet(cargo,out var point)&&!CommandLandingZones.Contains(point))commandMap.Zone(point,cargo.info.weaponName,freshSelected.Contains(cargo.GetInstanceID()));
@@ -158,6 +158,7 @@ namespace NOInfantry.Squads
 
         private bool PreferOrderTarget(Unit unit)
         {
+            if(mapTool==MapTool.Repair)return EngineeringWork.RepairIcon(unit,pointerFaction);
             if(mapTool==MapTool.AssignCrew)return unit.HQ.Value==pointerFaction&&unit.GetComponent<FieldWeapon>()!=null;
             if(mapTool==MapTool.FireMission||mapTool==MapTool.None&&pointerIndirect)return IndirectFire.IsTarget(pointerFaction,unit);
             return (mapTool==MapTool.DroneStrike||mapTool==MapTool.None&&pointerDrones)&&CanStrike(pointerFaction,unit.persistentID.Id);
@@ -175,6 +176,7 @@ namespace NOInfantry.Squads
                 MapTool.DroneStrike=>"Click an identified unit to assign your drones a strike.",
                 MapTool.LandingZone=>planningDrop&&dropEntries.Any(Chosen)?"Click land to save and assign an LZ to the selected teams.":"Click clear land to save a landing zone.",
                 MapTool.BuildSite=>"Click a site within 500 m for "+EngineerRecipes.Names[chosenRecipe]+".",
+                MapTool.Repair=>EngineeringWork.RepairPrompt,
                 MapTool.AssignCrew=>"Click a friendly emplacement with an open crew position.",
                 _=>null
             };
@@ -245,6 +247,7 @@ namespace NOInfantry.Squads
                     break;
                 case MapTool.BuildSite:
                 case MapTool.AssignCrew:
+                case MapTool.Repair:
                     if(!SubmitEngineeringPick(point,near))return;
                     break;
             }

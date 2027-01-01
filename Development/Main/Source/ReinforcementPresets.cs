@@ -35,6 +35,7 @@ namespace NOInfantry.Squads
                 var spec=Catalog.Specs[e.Index];Append(spec.Key);
                 foreach(var role in spec.Members)Append(role.ToString());
                 Append(e.Air?e.Type.jsonKey:carriers[e.Carrier]);
+                if(e.Section!=0)Append(sectionNames[e.Section]);
             }
             return result;
         }
@@ -64,8 +65,8 @@ namespace NOInfantry.Squads
         [Serializable] sealed class SavedElement
         {
             public string Team,Hull,Lift;
-            public int Seat,Carrier;
-            public bool Solo;
+            public int Seat,Carrier,Section;
+            public bool Solo,Chutes;
         }
         [Serializable] sealed class Preset
         {
@@ -156,7 +157,7 @@ namespace NOInfantry.Squads
                 saved.Method=(int)directive.Method;saved.Order=(int)directive.Post;
                 saved.Elements=cart.Select(e=>new SavedElement{Team=e.Armor?"":Catalog.Specs[e.Team].Key,
                     Hull=e.Armor?pool[e.Seat].Key:"",Lift=e.Air?e.Type.jsonKey:"",
-                    Seat=e.Armor?0:e.Seat,Carrier=e.Carrier,Solo=e.Solo}).ToArray();
+                    Seat=e.Armor?0:e.Seat,Carrier=e.Carrier,Solo=e.Solo,Chutes=e.Chutes,Section=e.Section}).ToArray();
             }
             try
             {
@@ -194,13 +195,13 @@ namespace NOInfantry.Squads
                 if(set?.weaponOptions!=null)foreach(var mount in set.weaponOptions)
                 {
                     k++;
-                    if(mount&&mount.jsonKey==saved.Stores[i]&&CanMount(mount,set,p,site)){choices[i]=(ushort)k;break;}
+                    if(mount&&mount.jsonKey==saved.Stores[i]&&CanMount(mount,set,p,OriginFor(def))){choices[i]=(ushort)k;break;}
                 }
                 if(choices[i]==0){status="Saved store unavailable on station "+(i+1);return false;}
             }
-            if(!AirQuote(p,site,def,choices,out _,out _,out _))
+            if(!AirQuote(p,OriginFor(def),def,choices,out _,out _,out _))
             {status="Saved stores or aircraft unavailable at this base";return false;}
-            planeRow=aircraftList.IndexOf(def);storeRow=package=0;SetLoad(p,0);
+            ResetBays();planeRow=aircraftList.IndexOf(def);storeRow=package=0;SetLoad(p,0);
             arms=choices;fitName=slotNames[n];Quote(p);
             status=fitName+" loaded   /   Review cost before dispatch";return true;
         }
@@ -213,7 +214,7 @@ namespace NOInfantry.Squads
             var proposed=new List<Item>(saved.Elements.Length);
             foreach(var row in saved.Elements)
             {
-                if((uint)row.Carrier>AirLift||(uint)row.Seat>254){status="Unsupported role or transport";return false;}
+                if((uint)row.Carrier>AirLift||(uint)row.Seat>254||(uint)row.Section>2||row.Section!=0&&row.Carrier!=AirLift){status="Unsupported role or transport";return false;}
                 Item e;
                 if(!string.IsNullOrEmpty(row.Hull))
                 {
@@ -225,7 +226,7 @@ namespace NOInfantry.Squads
                 {
                     int at=Array.FindIndex(Catalog.Specs,s=>s.Key==row.Team);
                     if((uint)at>=255){status="Saved squad unavailable";return false;}
-                    e=new Item{Team=(byte)at,Seat=(byte)row.Seat,Carrier=(byte)row.Carrier,Solo=row.Solo};
+                    e=new Item{Team=(byte)at,Seat=(byte)row.Seat,Carrier=(byte)row.Carrier,Solo=row.Solo,Chutes=row.Chutes,Section=(byte)row.Section};
                     if(e.Seat>=Catalog.Specs[at].Members.Length||e.Index<0){status="This role is no longer available";return false;}
                     if(e.Air)
                     {

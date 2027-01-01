@@ -12,7 +12,7 @@ using System.Reflection.Emit;
 [BepInPlugin("leo.vcs.transport","VCS transport and shared crew QA","1.0.0")]
 [BepInDependency("leo.vcs.infantry")]
 [BepInDependency("com.baanish.nuclearoption.agenticframework")]
-public sealed class VcsPeerTest:BaseUnityPlugin
+public sealed partial class VcsPeerTest:BaseUnityPlugin
 {
     // Keep the actual saved loadout and stock spawner. Only trim optional
     // weapon lists from the framework's oversized hardpoint-count reply.
@@ -22,6 +22,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(!Environment.GetCommandLineArgs().Contains("-agentic"))return;
         step=Config.Bind("Probe","Step",0,"Transport action");var h=new Harmony("leo.vcs.transport");
         probe=this;
+#if PERSISTENT_PING
+        HookPingPins(h);
+#endif
         h.Patch(AccessTools.Method(typeof(GroundVehicle),"ApplyJobFields"),
             postfix:new HarmonyMethod(typeof(VcsPeerTest),nameof(SampleWheels)));
         h.Patch(AccessTools.Method("NoAgenticFramework.Plugin:Hardpoints"),
@@ -296,6 +299,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     uint entryRequest;
     static void BoardingReceipt(MapOrderReceipt.Result __0)
     {
+#if PERSISTENT_PING
+        if(probe)probe.PingReceipt(__0);
+#endif
         if(probe&&!probe.host&&probe.entryRequest!=0&&__0.Id==probe.entryRequest)
         {
             if(probe.mixed&&probe.action==111)
@@ -568,6 +574,12 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {"pilotMark",(VcsTransport.PilotMarker-Goal).sqrMagnitude<100f},
         {"overlapping",overlapping},{"peerNamed",Card!=null&&!string.IsNullOrWhiteSpace(Data<string>(Card,"Sender"))},
         {"crewPing",Field<System.Collections.IList>("pings").Count>0},
+#if PERSISTENT_PING
+        {"pingMap",pingMap},{"pingVisible",pingVisible},{"pingHeld",pingHeld},{"pingMoved",pingMoved},{"pingGone",pingGone},
+        {"pingCount",pingCount},{"pingDetail",PingDetail},{"pingAccepted",pingAccepted},
+        {"pingComplete",pingComplete&&errors==0},
+        {"pilotClearDenied",deniedAt>=0&&lastPaint-deniedAt>1f&&position==1},
+#endif
         {"info",Field<string>("info")??""},{"toast",Vcs.Notice??""},{"state",Phase},
         {"route",VcsJourney.Phase??""},{"empty",NoCard},{"page",Page},{"menu",MenuReady},
         {"groundChoice",Available(false,false)>=0},{"airChoice",Available(true,false)>=0},
@@ -792,6 +804,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                     n==135?VcsJourney.Fast:VcsJourney.Ground;
                 if(!VcsJourney.SendInsertion(markedTeam.Value,insertion))throw new InvalidOperationException("insertion unavailable: "+VcsJourney.InsertionBlock(insertion));
                 break;
+#if PERSISTENT_PING
+            case 201: case 202: case 203: case 204: PingAction(n);break;
+            case 205: break; // WatchPings checks the final frame after the current crew/zone update.
+#endif
             case 137:
                 if(!host||captain||!teamZone||!VcsLink.Controls(player,team))throw new InvalidOperationException("no pilot to ping");
                 byte[] ping=VcsJourney.Packet(team,helo,Goal);
@@ -1046,6 +1062,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         onboard=team.Mode==SquadMode.Carried&&team.CarrierId==carrier.persistentID.Id&&active==1&&drivers==0&&
             role&&registered&&unchanged&&(!shared||remaining==0&&passengers==1&&Transport.SeatsUsed(helo)==6);
         held=onboard&&NoCard&&(!shared||controlled);
+#if PERSISTENT_PING
+        WatchPings();
+#endif
         CheckInvitation();
         unloadingBeforeClaim|=team.Mode==SquadMode.Deploying&&active==0&&unchanged&&
             (host&&captain&&VcsLink.PassengerReserved(team)||!host&&guestWaiting);

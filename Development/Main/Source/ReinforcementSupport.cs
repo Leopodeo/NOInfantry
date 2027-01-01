@@ -51,6 +51,7 @@ namespace NOInfantry.Squads
             string caption=done||!a?"Air support":a.unitName+"   "+Mathf.RoundToInt(a.speed*3.6f)+" km/h   "+
                 Mathf.Max(0,Mathf.RoundToInt(a.radarAlt))+" m AGL";
             w.Write(caption.Length>76?caption.Substring(0,76):caption);
+            w.Write(job.Customer.NetId);
             new Directive{Site=done||!a?default:a.GlobalPosition()}.Write(w);
             if(job.Peer==null)MissionUpdate(stream.ToArray());else SquadNet.SendAuthenticated(job.Peer,Report,stream.ToArray());
         }
@@ -86,7 +87,7 @@ namespace NOInfantry.Squads
                     SupportTicket(job,"Returned to base",true);supportFlights.RemoveAt(i);continue;
                 }
                 string label=state is AIPilotLandingState||state is AIHeloLandingState?"Returning":
-                    state is AIPilotTaxiState?"Taxiing":state is AIHeloTakeoffState?"Taking off":
+                    state is AIPilotTaxiState?"Taxiing":state is AIPilotTakeoffState||state is AIHeloTakeoffState?"Taking off":
                     job.Airborne?"On station":a.NetworkIgnition?"Starting":"Parked";
                 SupportTicket(job,label,false);
             }
@@ -102,7 +103,7 @@ namespace NOInfantry.Squads
             return VcsTransport.ReinforcementBay(where.Airbase,def);
         }
         static bool CanMount(WeaponMount m,HardpointSet set,Player p,SavedAirbase where)=>
-            m&&m.info&&!m.Cargo&&!m.Troops&&!Catalog.InfantryMount(m)&&!m.info.nuclear&&
+            m&&m.info&&!m.Cargo&&!m.Troops&&!Catalog.InfantryMount(m)&&!m.info.nuclear&&!VcsTransport.DeliveryStore(m)&&
             WeaponChecker.MountAllowedHardpoint(m,set)&&WeaponChecker.MountAllowedHQ(m,p.HQ)&&
             WeaponChecker.MountAllowedAirbase(m,where.Airbase);
         static bool AirQuote(Player p,SavedAirbase where,AircraftDefinition def,ushort[] indexes,out Loadout load,
@@ -125,14 +126,19 @@ namespace NOInfantry.Squads
             }
             load=new Loadout(list);
             if(!load.AllowedByHQ(manager,p.HQ))return false;
-            var resources=new WeaponChecker.LoadoutResources(1000f,0,new Dictionary<VehicleDefinition,FactionHQ.RuntimeSupply>());
+            var resources=new WeaponChecker.LoadoutResources(1e6f,0,new Dictionary<VehicleDefinition,FactionHQ.RuntimeSupply>());
+            double stores=0;
             for(int i=0;i<sets.Length;i++)
             {
                 var m=list[i].WeaponMount;
                 if(m&&(!WeaponChecker.MountAllowedConflict(sets[i],load)||
                     !WeaponChecker.VetWeapon(ref resources,m,sets[i],load,p,p.HQ,where.Airbase,out _,out _)))return false;
+                if(!m)continue;
+                float stationPrice=WeaponChecker.GetMountCost(m,sets[i]);
+                if(!(stationPrice>=0f&&stationPrice<1e6f))return false;
+                stores+=stationPrice;
             }
-            stock=resources.VehicleSupply;price=def.value+(1000f-resources.Budget);
+            stock=resources.VehicleSupply;price=def.value+(float)stores;
             return price>=def.value&&price<1e6f;
         }
         // The catalogue can differ between machines. Never replace a requested
@@ -185,11 +191,31 @@ namespace NOInfantry.Squads
         static uint fingerprint;
         static bool acceptable;
         static AircraftDefinition PilotChoice=>aircraftList.Count>0?aircraftList[planeRow]:null;
+        enum FlightFilter { All, Fixed, Rotary }
+        static FlightFilter filter;
+        static readonly Dictionary<AircraftDefinition,SavedAirbase> departures=new();
+        static SavedAirbase OriginFor(AircraftDefinition def)=>def&&departures.TryGetValue(def,out var origin)?origin:site;
+        static SavedAirbase LaunchField=>OriginFor(PilotChoice);
+        static bool Plane(AircraftDefinition def)=>def&&def.unitPrefab&&def.unitPrefab.TryGetComponent<Aircraft>(out var prefab)&&
+            (AIAircraftPolicy.FixedWing(prefab)||!prefab.autopilot&&prefab.GetComponentInChildren<AutopilotPlane>(true));
         static void ListFlights(Player p)
         {
-            planeRow=storeRow=package=0;aircraftList.Clear();arms=null;acceptable=false;
-            if(!Encyclopedia.i)return;
-            foreach(var def in Encyclopedia.i.aircraft)if(SupportAircraft(p,site,def))aircraftList.Add(def);
+            planeRow=storeRow=package=0;aircraftList.Clear();departures.Clear();arms=null;acceptable=false;
+            ResetBays();status=null;
+            if(!Encyclopedia.i||site==null)return;
+            // Keep the formation's departure base independent. A nearby FARP can
+            // stage helicopters while a runway farther away supplies the jets.
+            var fields=MissionManager.CurrentMission.airbases.Where(b=>Available(b,p))
+                .OrderBy(b=>b==site?-1:(b.Center-site.Center).sqrMagnitude).ToArray();
+            foreach(var def in Encyclopedia.i.aircraft)
+            {
+                if(!def||filter!=FlightFilter.All&&Plane(def)!=(filter==FlightFilter.Fixed))continue;
+                foreach(var field in fields)
+                {
+                    if(!SupportAircraft(p,field,def))continue;
+                    aircraftList.Add(def);departures[def]=field;break;
+                }
+            }
             aircraftList.Sort((a,b)=>string.Compare(a.unitName,b.unitName,StringComparison.OrdinalIgnoreCase));
             SetLoad(p,0);
         }
@@ -197,6 +223,7 @@ namespace NOInfantry.Squads
         {
             var def=PilotChoice;
             if(!def)return;
+            InspectBays();
             var sets=def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
             stations.Clear();
             for(int j=0;j<sets.Length;j++)
@@ -204,9 +231,9 @@ namespace NOInfantry.Squads
                 var set=sets[j];
                 if(set?.weaponOptions==null)continue;
                 foreach(var option in set.weaponOptions)
-                    if(CanMount(option,set,p,site)){stations.Add(j);break;}
+                    if(CanMount(option,set,p,LaunchField)){stations.Add(j);break;}
             }
-            storeRow=Mathf.Clamp(storeRow,0,Math.Max(0,stations.Count-7));
+            storeRow=Mathf.Clamp(storeRow,0,Math.Max(0,stations.Count-VisibleStores));
             var choices=def.aircraftParameters.StandardLoadouts;
             int n=2+(choices?.Count()??0);
             for(int i=0;i<n;i++)
@@ -221,7 +248,7 @@ namespace NOInfantry.Squads
                 {
                     var m=fit?.mounts!=null&&j<fit.mounts.Count?fit.mounts[j].WeaponMount:null;
                     var set=sets[j];
-                    if(!m||set?.weaponOptions==null||!CanMount(m,set,p,site))continue;
+                    if(!m||set?.weaponOptions==null||!CanMount(m,set,p,LaunchField))continue;
                     int at=0;
                     foreach(var weapon in set.weaponOptions){at++;if(weapon==m){arms[j]=(ushort)at;break;}}
                 }
@@ -230,12 +257,13 @@ namespace NOInfantry.Squads
         }
         static void Quote(Player p)
         {
-            acceptable=AirQuote(p,site,PilotChoice,arms,out var load,out _,out estimate);
+            acceptable=AirQuote(p,LaunchField,PilotChoice,arms,out var load,out _,out estimate);
             fingerprint=acceptable?FitKey(load):0;status=null;
         }
         static void ChangePlane(Player p,int delta)
         {
             if(aircraftList.Count==0)return;
+            ResetBays();
             planeRow=(planeRow+delta+aircraftList.Count)%aircraftList.Count;
             package=storeRow=0;SetLoad(p,0);
         }
@@ -247,17 +275,17 @@ namespace NOInfantry.Squads
             for(int i=0;i<total;i++)
             {
                 at=(at+total+delta)%total;
-                if(at!=0&&!CanMount(set.weaponOptions[at-1],set,p,site))continue;
+                if(at!=0&&!CanMount(set.weaponOptions[at-1],set,p,LaunchField))continue;
                 arms[line]=(ushort)at;fitName="Custom";Quote(p);return;
             }
         }
         static void PurchaseFlight(Player p)
         {
-            if(!PilotChoice||!acceptable||p.Allocation<estimate||pending!=0)return;
+            if(bayTab!=BayTab.Stores||!PilotChoice||!acceptable||p.Allocation<estimate||pending!=0)return;
             using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
             var key=Encoding.UTF8.GetBytes(PilotChoice.jsonKey);
             pending=MapOrderReceipt.NextId();
-            w.Write(pending);w.Write(Action);w.Write((ushort)SiteIndex(site));w.Write((byte)3);w.Write((byte)key.Length);w.Write(key);
+            w.Write(pending);w.Write(Action);w.Write((ushort)SiteIndex(LaunchField));w.Write((byte)3);w.Write((byte)key.Length);w.Write(key);
             w.Write((byte)arms.Length);foreach(var slot in arms)w.Write(slot);
             w.Write(estimate);w.Write(fingerprint);UtilitySend(stream.ToArray());
         }

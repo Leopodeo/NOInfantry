@@ -9,133 +9,133 @@
   "timeout": 530,
   "steps": [
     {
-      "timeout": 65,
+      "label": "Friendly parked host and vehicle catalogue ready",
       "wait": {
-        "path": "mods.leo.vcs.fleet.ready",
-        "eq": true
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.ready"
       },
-      "label": "Friendly parked host and vehicle catalogue ready"
+      "timeout": 65
     },
     {
       "config": {
-        "key": "Mode",
         "value": 2,
         "guid": "leo.vcs.fleet",
-        "section": "Probe"
+        "section": "Probe",
+        "key": "Mode"
       }
     },
     {
-      "timeout": 375,
+      "label": "All native mobile hulls and seats surveyed",
       "wait": {
-        "path": "mods.leo.vcs.fleet.done",
-        "eq": true
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.done"
       },
-      "label": "All native mobile hulls and seats surveyed"
+      "timeout": 375
     },
     {
+      "label": "errors",
       "check": {
-        "path": "mods.leo.vcs.fleet.errors",
-        "eq": 0
-      },
-      "label": "errors"
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.errors"
+      }
     },
     {
+      "label": "faults",
       "check": {
-        "path": "mods.leo.vcs.fleet.faults",
-        "eq": 0
-      },
-      "label": "faults"
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.faults"
+      }
     },
     {
+      "label": "catalog",
       "check": {
-        "path": "mods.leo.vcs.fleet.catalog",
-        "eq": 49
-      },
-      "label": "catalog"
+        "eq": 49,
+        "path": "mods.leo.vcs.fleet.catalog"
+      }
     },
     {
+      "label": "captured",
       "check": {
-        "path": "mods.leo.vcs.fleet.captured",
-        "eq": 0
-      },
-      "label": "captured"
+        "eq": 0,
+        "path": "mods.leo.vcs.fleet.captured"
+      }
     },
     {
+      "label": "complete",
       "check": {
-        "path": "mods.leo.vcs.fleet.complete",
-        "eq": true
-      },
-      "label": "complete"
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.complete"
+      }
     },
     {
+      "label": "clean",
       "check": {
-        "path": "mods.leo.vcs.fleet.clean",
-        "eq": true
-      },
-      "label": "clean"
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.clean"
+      }
     },
     {
+      "label": "parked",
       "check": {
-        "path": "mods.leo.vcs.fleet.parked",
-        "eq": true
-      },
-      "label": "parked"
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.parked"
+      }
     },
     {
+      "label": "unchanged",
       "check": {
-        "path": "mods.leo.vcs.fleet.unchanged",
-        "eq": true
-      },
-      "label": "unchanged"
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.unchanged"
+      }
     },
     {
+      "label": "noShots",
       "check": {
-        "path": "mods.leo.vcs.fleet.noShots",
-        "eq": true
-      },
-      "label": "noShots"
+        "eq": true,
+        "path": "mods.leo.vcs.fleet.noShots"
+      }
     },
     {
+      "label": "drivers",
       "check": {
         "path": "mods.leo.vcs.fleet.drivers",
         "gt": 0
-      },
-      "label": "drivers"
+      }
     },
     {
+      "label": "commanders",
       "check": {
         "path": "mods.leo.vcs.fleet.commanders",
         "gt": 0
-      },
-      "label": "commanders"
+      }
     },
     {
+      "label": "gunners",
       "check": {
         "path": "mods.leo.vcs.fleet.gunners",
         "gt": 0
-      },
-      "label": "gunners"
+      }
     },
     {
+      "label": "systems",
       "check": {
         "path": "mods.leo.vcs.fleet.systems",
         "gt": 0
-      },
-      "label": "systems"
+      }
     },
     {
+      "label": "operatorPages",
       "check": {
         "path": "mods.leo.vcs.fleet.operatorPages",
         "gt": 0
-      },
-      "label": "operatorPages"
+      }
     },
     {
+      "label": "released",
       "check": {
         "path": "mods.leo.vcs.fleet.released",
         "gt": 0
-      },
-      "label": "released"
+      }
     }
   ]
 }

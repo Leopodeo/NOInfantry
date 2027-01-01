@@ -273,7 +273,7 @@ namespace NOInfantry.Squads
                 VcsJourney.Alert?"Check the route or choose another site":
                 VcsJourney.StandBy?"Approaching drop-off. Stand by.":
                 VcsJourney.Transit?"Following the existing route":
-                human?(rest?"Stopped. Wait for a clear exit.":tracked?"MMB    Ping pilot":"L    Request a drop-off from the crew"):
+                human?(rest?"Stopped. Wait for a clear exit.":tracked?"MMB    Ping cabin":"L    Request a drop-off from the crew"):
                 tracked?"Automatic deployment on arrival":
                 rest?"Select a destination or open the doors":"Select a destination or request a stop";
             feedback.text=hint;feedback.color=VcsJourney.Alert||VcsJourney.StandBy||ready?tint:Dim;

@@ -31,7 +31,7 @@ namespace NOInfantry.Squads
                 return Time.unscaledTime-state.WheelsOffAt>=.5f;
             }
         }
-        internal static bool InMenu => (CursorManager.GetFlags() & ~(CursorFlags.Map|VcsCommand.Flag|VcsDismount.Flag|VcsFirePanel.Flag|VcsVehicle.Flag|VcsDeployment.Flag|VcsCannonLoad.Flag|VcsThermal.Flag|VcsTransport.Flag)) != 0 ||
+        internal static bool InMenu => (CursorManager.GetFlags() & ~(CursorFlags.Map|VcsRecon.Flag|VcsCommand.Flag|VcsDismount.Flag|VcsFirePanel.Flag|VcsVehicle.Flag|VcsDeployment.Flag|VcsCannonLoad.Flag|VcsThermal.Flag|VcsTransport.Flag)) != 0 ||
             GameplayUI.GameIsPaused || InputFieldChecker.InsideInputField || NativeInfantryPage.TextEntryFocused ||
             TransportUI.IsOpen || SquadCommandUI.IsOpen || InfantryCargoPanel.IsOpen ||
             (RadialMenuMain.i && RadialMenuMain.IsInUse());

@@ -98,9 +98,9 @@ namespace NOInfantry.Squads
                     bool descending=direction.y*speed-gravity*hitTime<0f;
                     if(hostileImpact&&descending&&CoversPoint(unit,impact))return true;
                     if((unit==null||hostileImpact)&&horizontal.sqrMagnitude<=tolerance*tolerance&&hitTime>=flight*.97f)return true;
-                    string obstacle=unit==null?hit.collider.name:unit.unitName+" #"+unit.persistentID.Id;
+                    string obstacle=unit==null?hit.collider.name:unit.unitName;
                     problem="blocked by "+obstacle+" at "+Mathf.Max(0,flight-hitTime).ToString("F2")+"s before "+
-                        (target==null?"marked point":"target #"+target.persistentID.Id)+" impact";
+                        (target==null?"marked point":"target")+" impact";
                     return false;
                 }
                 before=next;

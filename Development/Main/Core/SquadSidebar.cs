@@ -50,7 +50,8 @@ namespace NOInfantry.Squads
             if(rosterQuery.Length==0)return true;
             if(rosterQuery[0]=='#'&&rosterQuery.Length>1&&uint.TryParse(rosterQuery.Substring(1),out uint exact))
                 return exact!=0&&id==exact;
-            return title.IndexOf(rosterQuery,System.StringComparison.OrdinalIgnoreCase)>=0;
+            return title.IndexOf(rosterQuery,System.StringComparison.OrdinalIgnoreCase)>=0||
+                id!=0&&id.ToString().Contains(rosterQuery);
         }
         private void FocusRosterResult()
         {
@@ -86,7 +87,7 @@ namespace NOInfantry.Squads
             NativeCargoView.Place(search,1026,-145,-38,-178);
             Surface(search,FlightStyle.Key);
             var entry=Ink(search,"",16,InkTone);
-            var placeholder=Ink(search,"Search by name or #ID",16,MutedTone);
+            var placeholder=Ink(search,"Search by name",16,MutedTone);
             foreach(var label in new[]{entry,placeholder})
             {
                 NativeCargoView.Place(label.rectTransform,10,-1,-9,-32);
@@ -212,8 +213,8 @@ namespace NOInfantry.Squads
                 if(squad.Fpv!=null)detail+=(squad.Fpv.Wing?"  ·  Kestrel ":"  ·  FPV ")+
                     squad.Fpv.Left+"/"+squad.Fpv.Maximum+(squad.Fpv.InFlight?" flying":"");
                 if(SFRescue.Capable(squad)&&squad.AutoRescue)detail+="  ·  Rescue";
-                if(squad.CommandOwner!=0)detail+=SquadOwnership.CanCommand(squad,commander)?"  |  Yours":"  |  Teammate's squad";
-                Add(aboard,ModelAssets.IconFor(squad.SpecIndex),squad.Spec.Name+" #"+id,detail,selected.Contains(id),
+                if(SquadOwnership.HasOwner(squad))detail+=SquadOwnership.CanCommand(squad,commander)?"  |  Yours":"  |  Teammate's squad";
+                Add(aboard,ModelAssets.IconFor(squad.SpecIndex),squad.Spec.Name,detail,selected.Contains(id),
                     ()=>SelectUnit(id,CommandMapView.Additive),unit:id);
             }
             if(ShowGround&&aircraft!=null&&Transport.Supported(aircraft.definition))
@@ -234,7 +235,7 @@ namespace NOInfantry.Squads
                 if(carrierId!=0&&(aircraft==null||aircraft.persistentID.Id!=carrierId))continue;
                 bool aboard=carrierId!=0;
                 if(!ShowSupport)continue;
-                Add(aboard,field.Vehicle.definition.mapIcon,field.Vehicle.unitName+" #"+id,field.Status,selected.Contains(id),
+                Add(aboard,field.Vehicle.definition.mapIcon,field.Vehicle.unitName,field.Status,selected.Contains(id),
                     ()=>SelectUnit(id,CommandMapView.Additive),unit:id);
             }
             if(ShowSupport&&hq!=null)
@@ -243,7 +244,7 @@ namespace NOInfantry.Squads
                     var carrier=GroundTransport.Carrier(persistent.Id);
                     if(carrier==null||carrier.disabled||carrier.HQ.Value!=hq)continue;
                     uint id=persistent.Id;
-                    Add(false,carrier.definition.mapIcon,carrier.unitName+" #"+id,GroundTransport.Status(carrier),selected.Contains(id),
+                    Add(false,carrier.definition.mapIcon,carrier.unitName,GroundTransport.Status(carrier),selected.Contains(id),
                         ()=>SelectUnit(id,CommandMapView.Additive),unit:id);
                 }
             if(ShowSupport)

@@ -65,11 +65,11 @@ namespace NOInfantry.Squads
             string time=(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
             string bearing(float degrees)=>TacticalRules.Bearing(degrees).ToString("000")+"°";
             const float top=26;
-            string aircraft="UAS  "+d.Id;
-            float number=TypeWidth(aircraft,14)+16;
-            ShadeUnder(Edge-31,top-16,number+150,34,.76f);
-            Text(Edge,top,number,aircraft,Bright,14,TextAnchor.MiddleLeft,true);
-            Text(Edge+number,top,88,(VcsScout.Infrared?"WHOT":"DAY")+"    "+VcsScout.Power+"×",Mint,14,TextAnchor.MiddleRight,true);
+            const string aircraft="RECON UAS";
+            float labelWidth=TypeWidth(aircraft,14)+16;
+            ShadeUnder(Edge-31,top-16,labelWidth+150,34,.76f);
+            Text(Edge,top,labelWidth,aircraft,Bright,14,TextAnchor.MiddleLeft,true);
+            Text(Edge+labelWidth,top,88,(VcsScout.Infrared?"WHOT":"DAY")+"    "+VcsScout.Power+"×",Mint,14,TextAnchor.MiddleRight,true);
             ShadeUnder(cx-148,top-16,296,34,.76f);
             Text(cx-116,top,105,"HDG   "+bearing(d.Heading),Bright,14,TextAnchor.MiddleRight,true);
             Box(cx,top-6,1,13,VcsInterface.P.Rule);

@@ -12,17 +12,23 @@ namespace NOInfantry.Squads
             internal readonly int Recipe,Seconds;
             internal readonly bool Building;
             internal readonly float Fraction;
-            internal Project(int recipe,bool building,float left)
+            internal readonly Unit Target;
+            internal Project(int recipe,bool building,float left,Unit target=null)
             {
                 Recipe=recipe;
+                Target=recipe==RepairIndex?target:null;
                 Building=building;
-                Seconds=building?Mathf.Max(0,Mathf.CeilToInt(left)):0;
-                Fraction=building?Mathf.Clamp01(1-left/EngineerRecipes.Seconds[recipe]):0;
+                // A replicated deadline minus the local clock can round a
+                // fraction above the full duration on the first frame.
+                Seconds=building?Mathf.CeilToInt(Mathf.Clamp(left,0,Duration(recipe))):0;
+                Fraction=building?Mathf.Clamp01(1-left/Duration(recipe)):0;
             }
-            internal string Name=>EngineerRecipes.Names[Recipe];
+            internal string Name=>Recipe==RepairIndex?"Repair"+(Target?" "+Target.unitName:""):EngineerRecipes.Names[Recipe];
             internal int Percent=>Mathf.FloorToInt(Fraction*100);
-            internal string Label=>Building?Name+"   /   "+Percent+"%   /   "+Seconds+" s":"Moving to "+Name+" site";
+            internal string Label=>Building?Name+"   /   "+Percent+"%   /   "+Seconds+" s":
+                Recipe==RepairIndex?"Moving to repair "+(Target?Target.unitName:"target"):"Moving to "+Name+" site";
         }
+        private static float Duration(int key)=>key==RepairIndex?RepairSeconds:EngineerRecipes.Seconds[key];
 
         // This is a display-only replica. Only the server's ordered/completes
         // fields may start construction, create a unit or consume supplies.
@@ -37,15 +43,15 @@ namespace NOInfantry.Squads
             if(!squad||!squad.Vehicle||squad.Vehicle.disabled||squad.Mode!=SquadMode.Ground)return false;
             if(squad.Server)
             {
-                if(!ordered||!EngineerRecipes.Valid(recipe))return false;
-                project=new Project(recipe,completes>0,completes-Time.time);
+                if(!ordered||recipe!=RepairIndex&&!EngineerRecipes.Valid(recipe))return false;
+                project=new Project(recipe,completes>0,completes-Time.time,repairTarget);
             }
             else
             {
                 if(remotePhase==0||Time.unscaledTime>=remoteUntil||
                    !GameManager.GetLocalPlayer<Player>(out var local)||!local||!local.HQ||
                    local.HQ!=squad.Vehicle.HQ.Value)return false;
-                project=new Project(remoteRecipe,remotePhase==2,remoteDeadline-Time.time);
+                project=new Project(remoteRecipe,remotePhase==2,remoteDeadline-Time.time,repairTarget);
             }
             return true;
         }
@@ -78,11 +84,16 @@ namespace NOInfantry.Squads
         private void PublishProgress(byte phase)
         {
             var unit=squad.Vehicle;
-            var data=new byte[14];
+            var data=new byte[recipe==RepairIndex?22:14];
             BitConverter.GetBytes(unit.persistentID.Id).CopyTo(data,0);
             BitConverter.GetBytes(unit.NetId).CopyTo(data,4);
             data[8]=(byte)recipe;data[9]=phase;
             if(phase==2)BitConverter.GetBytes(MissionManager.i.MissionTime+Mathf.Max(0,completes-Time.time)).CopyTo(data,10);
+            if(recipe==RepairIndex)
+            {
+                BitConverter.GetBytes(repairId).CopyTo(data,14);
+                BitConverter.GetBytes(repairNet).CopyTo(data,18);
+            }
             SquadNet.ForConnected((peer,player)=>
             {
                 if(player.HQ&&player.HQ==unit.HQ.Value&&SquadNet.VisibleTo(peer,unit))
@@ -91,18 +102,26 @@ namespace NOInfantry.Squads
         }
         internal static void ReceiveProgress(byte[] data)
         {
-            if(data==null||data.Length!=14||!MissionManager.IsRunning||!MissionManager.i)return;
+            if(data==null||!MissionManager.IsRunning||!MissionManager.i)return;
+            if(data.Length==10){ReceiveRepair(data);return;}
+            if(data.Length!=14&&data.Length!=22)return;
             uint id=BitConverter.ToUInt32(data,0),net=BitConverter.ToUInt32(data,4);
             byte index=data[8],phase=data[9];
-            if(id==0||net==0||phase>2||!EngineerRecipes.Valid(index)||
+            if(id==0||net==0||phase>2||(index==RepairIndex?data.Length!=22:data.Length!=14||!EngineerRecipes.Valid(index))||
                !new PersistentID{Id=id}.TryGetUnit(out var unit)||!unit||unit.IsServer||unit.disabled||
                unit.NetId!=net||unit.persistentID.Id!=id||
                !GameManager.GetLocalPlayer<Player>(out var local)||!local||!local.HQ||local.HQ!=unit.HQ.Value||
                !unit.TryGetComponent<EngineeringWork>(out var work))return;
             float left=phase==2?BitConverter.ToSingle(data,10)-MissionManager.i.MissionTime:0;
-            if(!(left>=-3f&&left<=EngineerRecipes.Seconds[index]+1f))return;
+            if(!(left>=-3f&&left<=Duration(index)+1f))return;
+            if(index==RepairIndex)
+            {
+                work.repairId=BitConverter.ToUInt32(data,14);
+                work.repairNet=BitConverter.ToUInt32(data,18);
+                work.repairTarget=ResolveRepairUnit(work.repairId,work.repairNet);
+            }
             work.remotePhase=phase;work.remoteRecipe=index;
-            work.remoteDeadline=Time.time+Mathf.Clamp(left,0,EngineerRecipes.Seconds[index]);
+            work.remoteDeadline=Time.time+Mathf.Clamp(left,0,Duration(index));
             work.remoteUntil=Time.unscaledTime+3.5f;
         }
     }

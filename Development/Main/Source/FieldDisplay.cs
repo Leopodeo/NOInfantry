@@ -20,7 +20,6 @@ namespace NOInfantry.Squads
                 if(plotMarks[i])Object.Destroy(plotMarks[i]);
                 plotMarks[i]=null;
             }
-            plotBins.Clear();
             if(cone)Object.Destroy(cone);if(needle)Object.Destroy(needle);
             cone=needle=null;nearRoads.Clear();seenRoads.Clear();mappedWidth=0;
         }
@@ -115,8 +114,7 @@ namespace NOInfantry.Squads
         // Bake borders and silhouettes together. This avoids changing the
         // whole IMGUI transform twice per hostile and drawing each wing,
         // stem and shadow as its own quad.
-        static readonly Texture2D[] plotMarks=new Texture2D[6];
-        static readonly System.Collections.Generic.Dictionary<int,int> plotBins=new(128);
+        static readonly Texture2D[] plotMarks=new Texture2D[7];
         static Texture2D MapMark(int kind)
         {
             if(plotMarks[kind])return plotMarks[kind];
@@ -204,23 +202,22 @@ namespace NOInfantry.Squads
             bool Inside(Vector2 a)=>Mathf.Abs(a.x-mid.x)<width*.5f-7&&Mathf.Abs(a.y-mid.y)<height*.5f-7;
             bool OnTop(Vector2 a)=>(a-mid).sqrMagnitude<53;
             if(VcsInterface.Section)ReferenceRings(mid,Mathf.Min(height*.45f,step*k));
-            int plotted=0;
-            plotBins.Clear();
-            float rad=orientation*Mathf.Deg2Rad,cos=k*Mathf.Cos(rad),sin=k*Mathf.Sin(rad);
-            foreach(var r in VcsDatalink.Reports)
+            var inset=new FieldInset.Projection(map,coord,span,orientation);
+            var camera=VcsView.Camera;
+            int plotted=FieldInset.Gather(team.Vehicle,camera?camera.transform.position:feet,inset,false);
+            void Contacts(int first,int end)
             {
-                var v=mid+new Vector2(r.Delta.x*cos+r.Delta.y*sin,r.Delta.y*cos-r.Delta.x*sin);
-                if(!Inside(v)||r.Ally&&OnTop(v))continue;
-                plotted++;
-                int key=((int)(v.y*.25f)<<16)|(int)(v.x*.25f);
-                int type=r.Threat?5:r.Missile?4:(r.Air?2:0)+(r.Ally?0:1);
-                int rank=r.Ally?0:r.Threat?4:r.Missile?3:r.Air?2:1;
-                // Keep the correct LINK count even when several reports
-                // collapse onto one symbol at the widest map setting.
-                if(plotBins.TryGetValue(key,out var last)&&rank<=last)continue;
-                plotBins[key]=rank;
-                GUI.DrawTexture(new Rect(v.x-6,v.y-6,12,12),MapMark(type));
+                GUI.color=Color.white;
+                for(int i=first;i<end;i++)
+                foreach(var mark in FieldInset.Layers[i])
+                {
+                    Color tone=mark.Urgent?Amber:mark.Friendly?RadioBlue:Danger;
+                    if(MapSymbols.Draw(mark.Unit,mark.Friendly,mark.LastKnown,mark.Pixel,map,mark.Missile?11:mark.Air?17:12,orientation,tone))continue;
+                    int type=mark.Urgent?5:mark.Missile?mark.Friendly?6:4:(mark.Air?2:0)+(mark.Friendly?0:1);
+                    FieldInset.Icon(map,mark.Pixel,MapMark(type),12,mark.LastKnown);
+                }
             }
+            Contacts(0,FieldInset.Weapons);
             for(int i=0;i<team.Members.Length;i++)
             {
                 var m=team.Members[i];
@@ -256,6 +253,8 @@ namespace NOInfantry.Squads
             VcsHud.Rotate(Vcs.Yaw-orientation,mid);
             GUI.color=Color.white;GUI.DrawTexture(new Rect(mid.x-10,mid.y-10,20,20),needle);
             GUI.matrix=old;
+            Contacts(FieldInset.Weapons,FieldInset.Layers.Length);
+            FieldInset.Pings(inset);
             string range=span>=1000?(span/1000).ToString("0.#")+" km":span.ToString("0")+" m";
             Caption(x+6,y+11,54,range,Bright,11);
             Caption(x+width-49,y+11,42,VcsSettings.HeadingUp?"HDG":"N ↑",Bright,11,TextAnchor.MiddleRight);

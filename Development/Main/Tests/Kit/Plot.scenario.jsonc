@@ -41,7 +41,7 @@
     {"config":{"guid":"leo.vcs.kit","section":"Probe","key":"Plot","value":2}},
     {"input":{"button":"right","press":"down"}},
     {"label":"Operator aiming secondary","wait":{"path":"mods.leo.vcs.kit.aim","eq":true},"timeout":10},
-    {"label":"MANPADS lock caption contains the near aircraft type and its confirmed track number","wait":{"path":"mods.leo.vcs.kit.identified","eq":true},"timeout":10},
+    {"label":"MANPADS locks the near aircraft and shows only its type","wait":{"path":"mods.leo.vcs.kit.identified","eq":true},"timeout":10},
     {"record":{"path":"mods.leo.vcs.kit.identity"}},
     {"screenshot":{"name":"04-Manpads","hide_chat":true}},
     {"input":{"button":"right","press":"up"}},

@@ -49,21 +49,22 @@ namespace NOInfantry.Squads
         // local row. Use a negative wing number for that display-only entry.
         internal static int PlatoonRows(Player p,int[] rows)
         {
-            int n=group.Count,listed=0,reserved=0;
+            int n=group.Count;ulong listed=0,reserved=0;
             for(int i=0;i<n;i++)
             {
                 rows[i]=i;
                 int wing=WingIndex(group[i]);
                 if(wing==0)wing=WingNumber(GroupUnit(i,p));
-                if(wing==0||(listed&(1<<wing))!=0)continue;
-                listed|=1<<wing;reserved|=1<<i;
+                if(wing==0||(listed&(1UL<<wing))!=0)continue;
+                listed|=1UL<<wing;reserved|=1UL<<i;
             }
             for(int wing=1;wing<=WingCount;wing++)
             {
-                if((listed&(1<<wing))!=0)continue;
-                int row=n<Limit?n++:Limit-1;
-                while((reserved&(1<<row))!=0)row--;
-                rows[row]=-wing;reserved|=1<<row;
+                if((listed&(1UL<<wing))!=0)continue;
+                int row=n<rows.Length?n++:rows.Length-1;
+                while(row>=0&&(reserved&(1UL<<row))!=0)row--;
+                if(row<0)break;
+                rows[row]=-wing;reserved|=1UL<<row;
             }
             return n;
         }
@@ -355,6 +356,7 @@ namespace NOInfantry.Squads
         {
             if(!MissionManager.IsRunning)return;
             FireOrderTick();
+            CabinTick();
             PatrolTick();
             if(trackedToken!=0&&!StagedLead&&(trackedToken!=LocalKey||trackedFoot!=FootMode)){trackedToken=0;trackedCount=0;}
             if(platoonOrder!=null&&(!PlatoonPending||Time.unscaledTime>platoonOrder.Deadline))
@@ -370,6 +372,7 @@ namespace NOInfantry.Squads
         {
             trackedCount=0;trackedToken=deploymentKey=deploymentLead=0;sections.Clear();nextSection=0;
             ClearFireOrders();
+            sticks.Clear();onboard=null;onboardKey=0;nextStick=0;
             patrols.Clear();nextPatrol=0;trackedFoot=false;joiningInfantry=0;platoonOrder=null;
             shape=Shape.Wedge;interval=0;
         }
@@ -394,8 +397,8 @@ namespace NOInfantry.Squads
             deploymentKey=request;deploymentLead=0;
         }
         static int trackedCount;
-        static readonly uint[] trackedIds=new uint[Limit];
-        static readonly byte[] trackedState=new byte[Limit];
+        static readonly uint[] trackedIds=new uint[WingLimit];
+        static readonly byte[] trackedState=new byte[WingLimit];
         internal static bool Linked=>trackedToken!=0&&trackedToken==CommandKey&&trackedCount>0&&trackedFoot==FootMode;
         internal static int WingCount=>Linked?trackedCount:0;
         internal static int WingNumber(Unit v)=>v?WingIndex(v.persistentID.Id):0;
@@ -466,11 +469,13 @@ namespace NOInfantry.Squads
         }
         internal static void SectionUpdate(byte[] b)
         {
-            if(b==null||b.Length<6||(b[4]&~FootFlag)>4||b[5]>2)return;
+            if(b==null||b.Length<6)return;
+            if(b[4]==CabinFlag){CabinUpdate(b);return;}
+            if((b[4]&~FootFlag)>4||b[5]>2)return;
             bool staged=b.Length%5==0,foot=(b[4]&FootFlag)!=0;
             if(staged?foot:foot!=FootMode)return;
             int end=staged?b.Length-4:b.Length;
-            if(end<6||end>6+5*Limit||(end-6)%5!=0)return;
+            if(end<6||end>6+5*(foot?WingLimit:Limit)||(end-6)%5!=0)return;
             uint key=BitConverter.ToUInt32(b,0);
             if(key==0||key!=(staged?deploymentKey:LocalKey))return;
             if(staged)
@@ -490,6 +495,16 @@ namespace NOInfantry.Squads
             shape=(Shape)(b[4]&~FootFlag);interval=b[5];
             for(int i=0;i<trackedCount;i++)
             {trackedIds[i]=BitConverter.ToUInt32(b,6+i*5);trackedState[i]=b[10+i*5];}
+            if(foot&&trackedCount>0&&onboardKey==key&&VcsLink.Local&&VcsLink.Local.Vehicle&&
+                GameManager.GetLocalPlayer<Player>(out var player)&&player)
+            {
+                uint lead=VcsLink.Local.Vehicle.persistentID.Id;
+                if(group.Count==0||group.Contains(lead))
+                {
+                    AddElement(lead,player,true);
+                    for(int i=0;i<trackedCount&&group.Count<Limit;i++)AddElement(trackedIds[i],player,true);
+                }
+            }
             if(PlatoonPending){platoonOrder.Reported=true;SettlePlatoon();}
         }
         internal static void Respace(int direction,bool distance)

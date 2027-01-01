@@ -36,11 +36,33 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         {
             if(team.Members[2].Role!=Role.Manpads||!(team.Members[2].Secondary is MissileLauncher))
                 throw new Exception("FPV team did not carry MANPADS");
+            if(a.HasIRSignature()||a.RCS>.00025f||a.definition.visibleRange>360f||
+                !FpvDefence.Blocked(team.Members[2].Secondary,a)||FpvDefence.Blocked(team.Members[0].Weapon,a))
+                throw new Exception("FPV signature or missile exclusion");
+            int radar=0,thermal=0;
+            foreach(var model in Encyclopedia.i.vehicles)
+            {
+                if(!model||!model.unitPrefab)continue;
+                foreach(var launcher in model.unitPrefab.GetComponentsInChildren<MissileLauncher>(true))
+                {
+                    if(!launcher||!launcher.missile||!launcher.missile.unitPrefab)continue;
+                    var round=launcher.missile.unitPrefab;
+                    bool ir=round.GetComponent<IRSeeker>();
+                    bool rf=round.GetComponent<ARHSeeker>()||round.GetComponent<SARHSeeker>();
+                    if(!ir&&!rf)continue;
+                    if(!FpvDefence.Blocked(launcher,a))throw new Exception("Allowed "+model.jsonKey+" launcher");
+                    if(ir)thermal++;
+                    if(rf)radar++;
+                }
+            }
+            if(radar==0||thermal==0)throw new Exception("No radar or IR examples "+radar+" "+thermal);
+            Logger.LogInfo("FPV rejected by "+radar+" radar and "+thermal+" infrared launcher mounts");
             native=true;
             firstAirframe=flight.AirframeId;
             var donor=Encyclopedia.i.aircraft.First(d=>d&&d.jsonKey=="COIN").unitPrefab
                 .GetComponentsInChildren<TargetDetector>(true).Where(t=>!(t is Radar)).OrderByDescending(t=>t.GetVisualRange()).First();
             var sensor=a.GetComponentsInChildren<TargetDetector>(true).Single(t=>!(t is Radar)&&t.GetVisualRange()>0);
+            if(DroneVisibility.Within(sensor,a,DroneVisibility.RadarRange))throw new Exception("Radar can report FPV");
             scouting=sensor.GetAttachedUnit()==a&&Mathf.Abs(sensor.GetVisualRange()-donor.GetVisualRange()*2/3)<.01f&&
                 Mathf.Abs(sensor.GetVisualMagnification()-donor.GetVisualMagnification()*2/3)<.001f&&FShared(sensor);
             Logger.LogInfo($"Native FPV id={firstAirframe}, optic={sensor.GetVisualRange()} m, magnification={sensor.GetVisualMagnification()}, shared={scouting}");

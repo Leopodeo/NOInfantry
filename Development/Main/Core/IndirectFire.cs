@@ -38,8 +38,8 @@ namespace NOInfantry.Squads
                 var field=unit.GetComponent<FieldWeapon>();
                 if(field==null)continue;
                 string reason=field.FiringBlock;
-                if(reason!=null)return " Waiting on #"+unit.persistentID.Id+": "+reason+".";
-                if(field.Gun.GetAmmoTotal()==0)return " Howitzer #"+unit.persistentID.Id+" is out of shells.";
+                if(reason!=null)return " Waiting on "+unit.unitName+" · "+reason+".";
+                if(field.Gun.GetAmmoTotal()==0)return " Howitzer is out of shells.";
             }
             return "";
         }
@@ -191,8 +191,8 @@ namespace NOInfantry.Squads
         }
         internal static string Label(Mission m)
         {
-            string crews=string.Join(",",m.Crews.OrderBy(id=>id).Select(id=>"#"+id).ToArray());
-            string label=crews+" / "+m.Remaining+" shells";
+            string crews=m.Crews.Count+(m.Crews.Count==1?" crew":" crews");
+            string label=crews+" / "+m.Remaining+(m.Remaining==1?" shell":" shells");
             if(m.Remaining==0)return label+" · awaiting impacts";
             if(m.Crews.Count!=1)return label;
             if(!new PersistentID{Id=m.Crews.First()}.TryGetUnit(out var unit)||unit==null)return label;

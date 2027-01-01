@@ -199,7 +199,7 @@ namespace NOInfantry.Squads
                 sight.Issuing=true;
                 if(cannon)
                 {
-                    if(!VcsCannon.Missile(m)||!CannonRules.TryMissile(s,m,target,0)){Alert(sight,Phase.Busy);return false;}
+                    if(!VcsCannon.Missile(m)||!CannonRules.TryPlayerMissile(s,m,target)){Alert(sight,Phase.Busy);return false;}
                 }
                 else
                 {
@@ -226,7 +226,11 @@ namespace NOInfantry.Squads
 
         static bool Suitable(Member m,Sight sight,Unit u)
         {
-            if(!u||!NativeContacts.KnownEnemy(m.Owner.Vehicle.HQ.Value,u))return false;
+            if(!u||!u.gameObject.activeInHierarchy||!NativeContacts.KnownEnemy(m.Owner.Vehicle.HQ.Value,u))return false;
+            if(FpvDefence.Blocked(sight.Weapon,u)||m.Role==Role.Manpads&&ReconDroneAirframe.IsFpv(u))return false;
+            // The player can hold a reported aircraft in a guided AT sight.
+            // Keep the squad's autonomous target selection and RPGs unchanged.
+            if(u is Aircraft&&sight.Weapon is MissileLauncher&&(sight.Field||m.Role!=Role.Manpads))return u.definition;
             return sight.Field?u is GroundVehicle&&!u.GetComponent<Squad>():
                 LauncherLoadout.Appropriate(m,u);
         }
@@ -243,7 +247,7 @@ namespace NOInfantry.Squads
             if(delta.sqrMagnitude<1f)return false;
             if(portable&&!ShotPath.Segment(eye,muzzle,from,null))return false;
             if(!ShotPath.Segment(muzzle,point,from,target))return false;
-            if(CannonRules.IsLauncher(m)&&!sight.Field)return CannonRules.ReadyMissile(m,target);
+            if(CannonRules.IsLauncher(m)&&!sight.Field)return CannonRules.PlayerMissileReady(m,target);
             var kick=F.Get<Vector3>(sight.Weapon,"ejectionVelocity");
             var outAxis=kick.sqrMagnitude>.01f?Quaternion.LookRotation(delta)*kick.normalized:delta.normalized;
             return ShotPath.Segment(muzzle,muzzle+outAxis*Mathf.Min(18,delta.magnitude),from,target);

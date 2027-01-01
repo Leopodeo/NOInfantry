@@ -9,11 +9,23 @@ namespace NOInfantry.Squads
         internal static float MinimumHeight(TargetRequirements limits,float range)
             =>limits.maxRange>0?limits.minAltitude*Mathf.Clamp01(range/limits.maxRange):limits.minAltitude;
 
+        // Stock surface stores use height and speed to choose AI targets.
+        // Copy the value type for manual fire, leaving shared stores and
+        // air-defence altitude limits intact. Actual speeds still drive lead.
+        static TargetRequirements TrackLimits(Station l,Mount m,Unit target)
+        {
+            var limits=m.Weapon.info.targetRequirements;
+            if(target is Aircraft&&SurfaceDirect(l,m))
+            {
+                limits.minAltitude=0;
+                limits.maxAltitude=0;
+            }
+            return limits;
+        }
         static VehicleSignal TrackEnvelope(TargetRequirements limits,Unit target,float distance)
         {
             if(target.radarAlt<MinimumHeight(limits,distance))return VehicleSignal.Below;
             if(limits.maxAltitude>0&&target.radarAlt>limits.maxAltitude)return VehicleSignal.Above;
-            if(limits.maxSpeed>0&&target.speed>limits.maxSpeed)return VehicleSignal.Fast;
             if(limits.minIR>0&&!target.HasIRSignature())return VehicleSignal.Cold;
             if(limits.minRadar>0&&!target.HasRadarEmission())return VehicleSignal.Silent;
             return VehicleSignal.Ready;

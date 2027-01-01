@@ -107,7 +107,9 @@ public sealed partial class VcsPeerTest
         // or rounds there must not point the gun at hidden terrain or clear E.
         yield return GlassPress(Pos(new Vector3(425f/876f,73f/447f,0)));
         Require(Primary==contact&&Selection.Count==1&&TriggerIdle,"Weapon row cleared lock or fired");
-        Require(((TMPro.TextMeshProUGUI)Get(vid,"condition")).text.Contains("#"+contact.persistentID.Id),"Contact lost to weapon readout");
+        var readout=((TMPro.TextMeshProUGUI)Get(vid,"condition")).text;
+        Require(readout.StartsWith(contact.definition.unitName.ToUpperInvariant()+"   /   ",StringComparison.Ordinal)
+            &&!readout.Contains("#"),"Contact lost or numeric ID displayed on the weapon readout");
         yield return TapOptic();
         Require(TriggerIdle&&VcsVehicle.OpticActive&&Primary==contact,"Sight lost live panel");
         yield return TapOptic();

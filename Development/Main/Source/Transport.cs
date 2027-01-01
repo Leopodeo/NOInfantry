@@ -441,6 +441,7 @@ namespace NOInfantry.Squads
             AdvanceSupplies();
             AdvanceReturns();
             UpdateDrivers();
+            if(flightPings.Count!=0)SweepPings();
             if(jobs.Count>0||preparing.Count>0||crewRequests.Count>0)
             {
                 work.Clear();work.AddRange(jobs.Values);work.AddRange(preparing.Values);work.AddRange(crewRequests.Values);
@@ -465,12 +466,13 @@ namespace NOInfantry.Squads
                     if(!item.Key||item.Value.Until<Time.unscaledTime)expired.Add(item.Key);
                 foreach(var p in expired)quotes.Remove(p);
             }
-            SweepHandoffs();ReturnFlights();SweepPings();
+            SweepHandoffs();ReturnFlights();
         }
 
         internal static void Tick()
         {
             if(Server)ServerStep();
+            if(!GameManager.IsHeadless)UpdateTeamMarks();
             if(!GameManager.IsHeadless)VcsCommand.ResumeCargoPicker();
             if(Menu||card!=null||pending!=0)InterfaceStep();
             ExpireReturns();

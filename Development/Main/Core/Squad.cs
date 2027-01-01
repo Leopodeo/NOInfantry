@@ -87,6 +87,7 @@ namespace NOInfantry.Squads
         internal StaboFlight External;
         internal uint CarrierId;
         internal ulong CommandOwner;
+        internal uint CommandPlayerId;
         internal bool GroundAutoDismount;
         internal int SeatOffset;
         // Presentation-only backoff for unreachable local slots. Reset on every
@@ -425,7 +426,7 @@ namespace NOInfantry.Squads
                     m.Part.hitPoints=0;m.Hitbox.enabled=false;
                     if(!m.Model.Dead)
                     {
-                        m.Turret.DestroyTurret();m.Weapon.enabled=false;if(m.SecondaryTurret!=null){m.SecondaryTurret.DestroyTurret();m.Secondary.enabled=false;}SoldierModel.Dead(m.Model,bodies&&Mode==SquadMode.Ground);
+                        SupplyCare.Suspend(m);SoldierModel.Dead(m.Model,bodies&&Mode==SquadMode.Ground);
                     }
                 }
                 else alive++;
@@ -900,12 +901,25 @@ namespace NOInfantry.Squads
             Cabin.PreserveWorldPoses(this,positions,rotations);
             AirDrop.Begin(this,carrier,true);
         }
+        // One passenger order may differ from the pilot's mode. Keep the
+        // override on this squad only, and still run normal Deploy hooks.
+        internal byte? PendingJumpMode { get; private set; }
+        internal void DeployJump(Aircraft carrier,int slot,byte mode)
+        {
+            var previous=PendingJumpMode;
+            try { PendingJumpMode=mode;Deploy(carrier,true,slot); }
+            finally { PendingJumpMode=previous; }
+        }
         internal void Deploy(Aircraft carrier,bool airborne,int slot)
         {
             SFRescue.RecordController(this,carrier.Player);
             if(airborne&&!ParachuteKit.Available(this))throw new InvalidOperationException(ParachuteKit.Missing);
-            if(airborne&&AirDrop.Eligible(this))
-            {string reason;if(!AirDrop.Validate(carrier,out reason,Spec))throw new InvalidOperationException(reason);}
+            if(airborne)
+            {
+                var mode=PendingJumpMode??Transport.DropMode(carrier,Spec);
+                if(!Transport.JumpHeightSafe(carrier,mode,out var reason)||
+                   AirDrop.Eligible(this)&&!AirDrop.Validate(carrier,out reason,Spec,mode))throw new InvalidOperationException(reason);
+            }
             int portal=0;var pos=airborne?Transport.DropPosition(carrier,true,slot):PassengerExit.Position(carrier,slot,SeatOffset,Members.Length,Motorbikes.Is(Spec),this,out portal);
             var positions=Array.ConvertAll(Members,m=>m.Part.transform.position);
             var rotations=Array.ConvertAll(Members,m=>m.Part.transform.rotation);

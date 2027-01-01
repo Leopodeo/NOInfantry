@@ -22,13 +22,15 @@ namespace NOInfantry.Squads
             observer=s;
         }
         internal static void Clear(){observer=null;expires=0;pending=0;}
-        internal static void ClearMark(){expires=0;Vcs.Notify("Marker cleared");}
-        static bool Sight(float limit,out GlobalPosition point,out float range)
+        internal static void ClearMark(){expires=0;Vcs.Notify("Optical mark cleared");}
+        internal static bool Sight(float limit,out GlobalPosition point,out float range)
+            =>SightSurface(limit,out point,out range,out _);
+        internal static bool SightSurface(float limit,out GlobalPosition point,out float range,out Collider surface)
         {
-            var c=VcsView.Camera;range=0;point=default;
+            var c=VcsView.Camera;range=0;point=default;surface=null;
             if(!c||!Physics.Raycast(c.transform.position,c.transform.forward,out var hit,limit,
                 ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore)||VcsGrenades.Blocked(c.transform.position,hit.point))return false;
-            range=hit.distance;point=hit.point.ToGlobalPosition();return true;
+            surface=hit.collider;range=hit.distance;point=hit.point.ToGlobalPosition();return true;
         }
         internal static bool RangeAtSight(out float distance)
         {
@@ -82,7 +84,11 @@ namespace NOInfantry.Squads
         internal static void Prepare(Squad s)=>Send(s,Kind.Prepare);
         internal static void Build(Squad s,int recipe)
         {
-            if(!Sight(500,out var point,out _)){Vcs.Notify("Aim at a building site within 500 m");return;}
+            if(VcsRepairs.Project(s,out var task)){Vcs.Notify(task.Label);return;}
+            if(!SightSurface(500,out var point,out _,out var surface)){Vcs.Notify("Aim at a site or friendly unit within 500 m");return;}
+            var target=VcsRepairs.Friendly(s,surface);
+            if(target){VcsRepairs.Start(s,target);return;}
+            if(VcsRepairs.Recent(s)){Vcs.Notify("Repair target moved. Aim again.");return;}
             // The input edge precedes the next camera tick. Use the site shown
             // on the most recent frame, with a fresh host check on receipt.
             if(owner==s&&selected==recipe&&shownFrame>=Time.frameCount-1&&resample>0&&
@@ -100,7 +106,7 @@ namespace NOInfantry.Squads
             if(!gun||!gun.Vehicle){Vcs.Notify("Move within 8 m of a friendly gun or firing position");return;}
             Send(s,Kind.Crew,gun.Vehicle.persistentID.Id);
         }
-        internal static void Throw(Squad s,byte slot,int strength)=>Send(s,Kind.Throw,(uint)(slot*256+strength));
+        internal static void Throw(Squad s,byte slot,int strength)=>Send(s,Kind.Throw,VcsGrenadeRules.ThrowArg(slot,strength,VcsGrenades.Tint));
         static bool ReadyFor(Squad s,int index,Kind kind)=>s.Mode==SquadMode.Ground||
             (kind==Kind.Throw||kind==Kind.Report||kind==Kind.Support)&&VcsTransit.OnFoot(s,index);
         static void Send(Squad s,Kind kind,uint arg=0,GlobalPosition point=default)
@@ -162,9 +168,9 @@ namespace NOInfantry.Squads
             var axis=Quaternion.Euler(d.Input.Pitch,d.Input.Yaw,0)*Vector3.forward;
             if(kind==Kind.Point||kind==Kind.Works||kind==Kind.Report)
                 if(!((point.ToLocalPosition()-eye).sqrMagnitude<=30100f*30100f))return r;
-            if(kind==Kind.Throw&&d.Slot>=6&&arg/256==d.Slot&&arg%256<=101)
+            if(kind==Kind.Throw&&VcsGrenadeRules.TryThrow(arg,d.Slot,out int power,out var tint))
             {
-                r.Text=VcsGrenades.Launch(p,m,d,(int)(arg%256),out int sent);r.Accepted=sent;
+                r.Text=VcsGrenades.Launch(p,m,d,power,tint,out int sent);r.Accepted=sent;
                 return r;
             }
             if(kind==Kind.Support&&d.Slot==3)

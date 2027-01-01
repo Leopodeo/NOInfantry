@@ -9,12 +9,12 @@ namespace NOInfantry.Squads
     internal static partial class VcsFpv
     {
         internal const byte Control=159,Report=160;
-        internal const int FlyingReportSize=94;
+        internal const int FlyingReportSize=114;
         // The latest four slices fit in 134 bytes. This also covers two drops
         // immediately followed by two packets arriving in reverse order.
         const int SliceSize=28,Redundancy=4;
         const float SendStep=1f/30,MaxSlice=.20f,MaxQueue=.24f,MaxRate=460f;
-        internal enum Command:byte { Launch,Fly,Cut }
+        internal enum Command:byte { Launch,Fly,Cut,Select }
         static uint counter;
         static float nextRefresh;
         static uint NextSequence()
@@ -182,7 +182,8 @@ namespace NOInfantry.Squads
             using var ms=new MemoryStream(edge?41:22+SliceSize*n);using var w=new BinaryWriter(ms);
             w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
             w.Write(token);w.Write(edge?NextSequence():link[link.Count-1].Sequence);w.Write(f.FlightId);w.Write((byte)cmd);
-            if(edge){Write(w,input.Aim);w.Write(input.Throttle);}
+            if(cmd==Command.Select){w.Write(input.Track);w.Write(input.TrackNet);}
+            else if(edge){Write(w,input.Aim);w.Write(input.Throttle);}
             else
             {
                 w.Write((byte)n);
@@ -197,7 +198,7 @@ namespace NOInfantry.Squads
             {
                 NetworkManagerNuclearOption.i.Client.Send(new InfantryPacket{Kind=Control,Data=ms.ToArray()},
                     edge?Channel.Reliable:Channel.Unreliable);
-                if(edge)f.Pending=Time.unscaledTime+2;
+                if(edge&&cmd!=Command.Select)f.Pending=Time.unscaledTime+2;
             }
             catch(InvalidOperationException){ }
         }
@@ -209,13 +210,19 @@ namespace NOInfantry.Squads
         }
         internal static void Handle(INetworkPlayer peer,byte[] b)
         {
-            if(b==null||b.Length<22||b[20]>(byte)Command.Cut||!MissionManager.IsRunning)return;
-            bool fly=b[20]==(byte)Command.Fly;
-            if(fly?(b[21]<1||b[21]>Redundancy||b.Length!=22+SliceSize*b[21]):b.Length!=41)return;
+            if(b==null||b.Length<22||b[20]>(byte)Command.Select||!MissionManager.IsRunning)return;
+            bool fly=b[20]==(byte)Command.Fly,select=b[20]==(byte)Command.Select;
+            if(fly?(b[21]<1||b[21]>Redundancy||b.Length!=22+SliceSize*b[21]):b.Length!=(select?29:41))return;
             var s=Resolve(b);
             if(!Ready(s)||!s.Server||!SquadNet.VisibleTo(peer,s.Vehicle)||
                 !VcsLink.Controls(SquadNet.ResolvePlayer(peer),s))return;
             if(fly){HandleRates(s,b);return;}
+            if(select)
+            {
+                Accept(s,BitConverter.ToUInt32(b,8),BitConverter.ToUInt32(b,12),BitConverter.ToUInt32(b,16),
+                    Command.Select,new Controls{Track=BitConverter.ToUInt32(b,21),TrackNet=BitConverter.ToUInt32(b,25)});
+                return;
+            }
             var aim=new Quaternion(BitConverter.ToSingle(b,21),BitConverter.ToSingle(b,25),
                 BitConverter.ToSingle(b,29),BitConverter.ToSingle(b,33));
             float power=BitConverter.ToSingle(b,37);
@@ -263,6 +270,11 @@ namespace NOInfantry.Squads
             // A reliable discard can arrive after newer unreliable stick
             // packets. The lease + flight pair, not packet timing, identifies
             // the one airframe the sender is allowed to discard.
+            if(cmd==Command.Select)
+            {
+                if(f.Active&&f.Lease==token&&f.FlightId==id)SelectTrack(f,seq,c);
+                return;
+            }
             if(cmd==Command.Cut)
             {
                 if(f.Active&&f.Lease==token&&f.FlightId==id)End(f,Event.Discarded);
@@ -314,6 +326,8 @@ namespace NOInfantry.Squads
                 Write(w,f.Velocity);Write(w,f.Rotation);
                 w.Write(f.Battery);w.Write(f.Age);w.Write(f.Motor);w.Write(f.AirframeId);
                 Write(w,f.AngularVelocity);w.Write(f.Radio.Played);
+                w.Write(f.Track);w.Write(f.TrackNet);
+                w.Write(f.TrackFix.x);w.Write(f.TrackFix.y);w.Write(f.TrackFix.z);
             }
             w.Write(lease);
             var packet=new InfantryPacket{Kind=Report,Data=ms.ToArray()};
@@ -352,7 +366,7 @@ namespace NOInfantry.Squads
             f.Active=flying;
             if(!flying)
             {
-                f.AirframeId=0;f.Radio.Reset();
+                ClearTrack(f);f.AirframeId=0;f.Radio.Reset();
                 return;
             }
             using var ms=new MemoryStream(b);using var r=new BinaryReader(ms);
@@ -368,6 +382,8 @@ namespace NOInfantry.Squads
             f.Battery=r.ReadSingle();f.Age=r.ReadSingle();f.Motor=r.ReadSingle();f.AirframeId=r.ReadUInt32();
             f.AngularVelocity=Read(r);
             float played=r.ReadSingle();
+            f.Track=r.ReadUInt32();f.TrackNet=r.ReadUInt32();
+            f.TrackFix=new GlobalPosition(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
             if(start)
             {
                 f.CameraFov=f.Wing?70:76;f.Correction=Vector3.zero;

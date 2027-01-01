@@ -300,7 +300,7 @@ namespace NOInfantry.Squads
             var reason=ServiceLock();
             live=reason==null&&systems.ArmedService;
             label=live?"CONFIRM":"DISPATCH";tint=deckOrange;
-            note=reason??(live?"#"+systems.SelectedId:"AI DRIVE");
+            note=reason??"AI DRIVE";
         }
         static void ServiceSwitch(int i)
         {
@@ -322,7 +322,7 @@ namespace NOInfantry.Squads
             if(!s.ArmedService)
             {
                 s.ConfirmUntil=Time.unscaledTime+4f;nextPaint=0;
-                CrewFeedback(true,"Confirm AI drive to #"+s.SelectedId);
+                CrewFeedback(true,"Confirm AI drive to "+TrackName(s.SelectedJob.Unit));
                 return;
             }
             s.ConfirmUntil=0;
@@ -375,7 +375,7 @@ namespace NOInfantry.Squads
                     string kind=rig.Engineer?u.disabled?"DISABLED":"DAMAGED":rig.Tank?"AIRCRAFT":"REARM";
                     TypeAt(148,y+16,220,Fit((u.definition.unitName??"UNIT").ToUpperInvariant(),20),tint,15,TextAnchor.MiddleLeft,true);
                     TypeAt(369,y+16,82,Distance(distance),tint,15,TextAnchor.MiddleRight,true);
-                    TypeAt(148,y+36,222,"#"+u.persistentID.Id+"    "+(job.Local?"REPAIRING":distance<=rig.Radius?"IN RANGE":kind),
+                    TypeAt(148,y+36,222,job.Local?"REPAIRING":distance<=rig.Radius?"IN RANGE":kind,
                         job.Local||distance<=rig.Radius?deckGreen:deckGrey,13,TextAnchor.MiddleLeft,true);
                     TypeAt(369,y+36,82,Bearing(Heading(job.Offset)),deckGrey,13,TextAnchor.MiddleRight,true);
                 }
@@ -387,7 +387,7 @@ namespace NOInfantry.Squads
             DataRow(0,rig.Ammo?"SUPPLY STOCK":"EQUIPMENT",!report?"--":!s.ServiceOnline?"OFF LINE":rig.Ammo?s.LoadPercent+" %":"ON LINE",
                 ready?phosphor:deckOrange,18);
             DataRow(1,"SERVICE RADIUS",rig.Radius>0?Distance(rig.Radius):"--",plotText,18);
-            DataRow(2,"SELECTED",report&&selected.Unit?"#"+s.SelectedId:"--",phosphor,16);
+            DataRow(2,"SELECTED",report&&selected.Unit?Fit(TrackName(selected.Unit),18):"--",phosphor,15);
             DataRow(3,"DRIVER",PowerLabel(),mine.Manual?plotText:phosphor,16);
             DataRow(4,"DESTINATION",s.Route,plotText,16);
             string status=!report?"UPDATING":selected.Local?"REPAIRING":s.InRadius?"IN RANGE":s.ServiceBusy?"ASSIGNED":

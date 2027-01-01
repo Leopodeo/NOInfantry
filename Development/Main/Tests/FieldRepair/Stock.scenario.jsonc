@@ -1,0 +1,161 @@
+{
+  "mission": "RepairSolo.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "../Concurrent/Blueprinter",
+    "Probe"
+  ],
+  "timeout": 225,
+  "steps": [
+    {
+      "label": "Stock engineer team with 480 supplies and an undamaged MBT within 18 m",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.host",
+        "eq": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.test.fieldrepair.vehicle"
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "Native hull damage arrives before any engineer command",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.damaged",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "record": {
+        "path": "mods.leo.test.fieldrepair.hit"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 480
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "label": "Repair project identifies the same MBT",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.progress",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "record": {
+        "path": "mods.leo.test.fieldrepair.label"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.orders",
+        "eq": 1
+      }
+    },
+    {
+      "label": "Native repair complete and supply debit stable for another pulse",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.hp",
+        "eq": 100
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Both invalid requests refused and no additional costs",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.done",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "record": {
+        "path": "mods.leo.test.fieldrepair.enemyWhy"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.test.fieldrepair.wreckWhy"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.enemyRejected",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.wreckRejected",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.test.fieldrepair.error",
+        "eq": ""
+      }
+    }
+  ]
+}

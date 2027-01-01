@@ -214,7 +214,7 @@ namespace NOInfantry.Squads
             // magazines and clears timers, so it must precede the copy.
             if(s.OptionalParachutes)ParachuteKit.Equip(team);
             KeepFieldStores(team);
-            team.CommandOwner=s.CommandOwner;
+            team.CommandOwner=s.CommandOwner;team.CommandPlayerId=s.CommandPlayerId;
             if(team.CommandOwner==0&&t.Requester)SquadOwnership.RecordDeployment(team,t.Requester);
             NavigationPolicy.Hold(team,false);
             team.HoldFire=s.HoldFire;

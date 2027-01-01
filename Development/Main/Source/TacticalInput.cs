@@ -49,7 +49,7 @@ namespace NOInfantry.Squads
         internal static bool FollowPressed=>FollowKey!=KeyCode.None&&Input.GetKeyDown(FollowKey)&&
             (Here is Context.Foot or Context.Optical or Context.Riding||Vcs.Roster);
         internal static void Clear(){stamp=crewThermalFrame=-1;context=Context.None;cycleHeld=reverseHeld=cycle=cycleAttempt=ads=false;}
-        static bool Modal=>VcsCommand.Busy||VcsDeployment.Open||VcsTransport.Menu||VcsFirePanel.Open||
+        static bool Modal=>VcsRecon.DeskOpen||VcsRecon.DeskClosedThisFrame||VcsCommand.Busy||VcsDeployment.Open||VcsTransport.Menu||VcsFirePanel.Open||
             VcsCannonLoad.Active||VcsHowitzer.Active||VcsDirectLoad.Active||VcsPad.Wheel||VcsTactical.Open;
         internal static void Sample()
         {
@@ -111,6 +111,10 @@ namespace NOInfantry.Squads
         internal static bool LeanRight=>Here==Context.Foot&&ads&&Input.GetKey(KeyCode.E);
         internal static bool AdsOwnsMenu=>Here==Context.Foot&&ads&&VcsInterface.Key==KeyCode.Q;
         internal static bool PlainTab(bool down)=>down&&!Control;
+        // Use the sampled owner for both the shortcut and native input guard.
+        // An open roster owns its close key even when opened from a passenger menu.
+        internal static bool FootRoster=>Here is Context.Foot or Context.Optical;
+        internal static bool RosterTab(bool down)=>PlainTab(down)&&(FootRoster||Here==Context.Menu&&Vcs.Roster&&!Modal);
         internal static bool CrewKey(KeyCode key)
         {
             if(key==KeyCode.Tab&&Control||key==KeyCode.N&&Alt)return false;
@@ -131,7 +135,7 @@ namespace NOInfantry.Squads
             if(c==Context.None||key==KeyCode.None||key==KeyCode.T)return false;
             if(key==KeyCode.N)return c is Context.Optical or Context.Scout or Context.Menu||
                 c==Context.Crew&&!VcsVehicle.Door&&VcsVehicle.Seat!=VehicleSeat.Passenger;
-            if(key==KeyCode.Tab)return cycleAttempt||cycleHeld||c is Context.Scout or Context.Menu||
+            if(key==KeyCode.Tab)return cycleAttempt||cycleHeld||FootRoster||c is Context.Scout or Context.Menu||
                 c is Context.Passenger or Context.Crew&&VcsSettings.SeatKey==key;
             if(key==Vcs.ReleaseKey||key==VcsInterface.Key&&c!=Context.Scout||key==KeyCode.Q&&ads)return true;
             if(c==Context.Menu)return key is KeyCode.E or KeyCode.G or KeyCode.Q or KeyCode.Return or KeyCode.Backspace
@@ -140,7 +144,7 @@ namespace NOInfantry.Squads
                 return key is KeyCode.E or KeyCode.J||VcsManifest.Count>1&&!Alt&&key is KeyCode.LeftArrow or KeyCode.RightArrow;
             if(c==Context.Scout)
                 return VcsKit.DroneBinding(key)||key is KeyCode.Return or KeyCode.KeypadEnter or KeyCode.Backspace or
-                    KeyCode.R or KeyCode.X or KeyCode.W or KeyCode.A or KeyCode.S or KeyCode.D||
+                    KeyCode.R or KeyCode.X or KeyCode.W or KeyCode.A or KeyCode.S or KeyCode.D or KeyCode.E||
                     VcsScout.Video&&key is KeyCode.E or KeyCode.C or KeyCode.Home or KeyCode.UpArrow or KeyCode.DownArrow;
             if(c==Context.Crew||c==Context.Passenger)
             {

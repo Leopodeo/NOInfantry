@@ -1,0 +1,381 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "headless": true,
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 205,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Parked player ready on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked player ready on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 27
+      }
+    },
+    {
+      "on": "host",
+      "label": "Client deployment acknowledged by host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Client owns the new rifle squad on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.owned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host charged",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client deployment acknowledged by client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Client owns the new rifle squad on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.owned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client charged",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Ibis transport carrying AI squad on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.loaded",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "host",
+      "label": "host air",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.air",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Assigned LZ reported by host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.initial",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Ibis transport carrying AI squad on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.loaded",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "client",
+      "label": "client air",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.air",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Assigned LZ reported by client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.initial",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host cannot redirect the client purchase",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.denied",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Buyer redirect receipt on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.receipt",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "The second LZ replaced the first on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.retarget",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.motion"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Buyer redirect receipt on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.receipt",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "The second LZ replaced the first on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.retarget",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.motion"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees the Ibis cabin seating forward of the divider",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.frontBoarding",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client sees the Ibis cabin seating forward of the divider",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.frontBoarding",
+        "eq": true
+      }
+    }
+  ]
+}

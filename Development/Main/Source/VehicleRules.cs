@@ -5,7 +5,7 @@ namespace NOInfantry.Squads
     internal enum VehicleSeat:byte { Passenger, Commander, Driver, Gunner, Port, Starboard }
     internal enum VehicleSignal:byte { Ready, Waiting, Aligning, Empty, Reload, Limit, Buffer, Opening, Friendly, Driver, Looking, Tracking, Auto, Blocked, Crew, Parked,
         Lost, TooNear, TooFar, Outside, NoSolution, Release, Halt, Sensor, Deploying,
-        Below, Above, Fast, Cold, Silent, RadarJam, RadarOff, RadarLost, AzLimit, ElLimit, Masked }
+        Below, Above, Cold=28, Silent, RadarJam, RadarOff, RadarLost, AzLimit, ElLimit, Masked } // 27 was the retired speed veto.
     internal enum VehicleResult:byte { Granted, OutOfReach, Occupied, Permission, Invalid, Slow, Missing, Leave, Reserved, Airborne }
 
     // Clients request controls and bounded chart positions. The host resolves

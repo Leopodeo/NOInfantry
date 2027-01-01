@@ -2,6 +2,39 @@
 // dependencies as OrderChecks. Test both a local buyer and a remote peer.
 public static partial class OrderChecks
 {
+    static void AssertNativeWings()
+    {
+        foreach(var p in new[]{local,second})
+        {
+            D.ResetTest();VcsVehicle.mine=null;VcsTransport.HandedOff=null;
+            GameManager.Local=p;SquadNet.Receiver=p==second?peer:null;
+            var rows=Enumerable.Range(0,D.Limit+3).Select(_=>Team(p)).ToArray();
+            VcsLink.Take(rows[0],0);
+            D.BoardTest(p,SquadNet.Receiver,rows);
+            D.TickTest(.5f);
+            Check(D.AboardRows==rows.Length&&D.WingCount==0&&!VcsTransport.HandedOff,
+                "The cabin manifest was lost or assigned before release");
+            rows[^1].GroundOrderRevision++; // A fresh player order must win over the old manifest.
+            foreach(var s in rows){s.Mode=SquadMode.Ground;s.CarrierId=0;}
+            D.TickTest(.5f);
+            Check(D.TeamCount==D.Limit&&D.WingCount==rows.Length-2&&VcsTransport.HandedOff==rows[^2],
+                "Post-release wings were limited to the purchase roster");
+            Check(!rows[^1].Player&&D.WingNumber(rows[^1].Vehicle)==0,"Took a separately ordered squad");
+            Check(D.PlatoonCommand(p,0,D.PlatoonHoldFire)&&VcsOrders.Last.Accepted==rows.Length-1&&
+                rows.Take(rows.Length-1).All(s=>s.HoldFire)&&!rows[^1].HoldFire,
+                "Extended fire order did not reach exactly the released formation");
+            var duplicate=(byte[])VcsOrders.Packet.Clone();
+            Array.Copy(duplicate,7,duplicate,15,8);
+            Check(VcsOrders.Apply(p,SquadNet.Receiver,duplicate).Accepted==0,"Accepted a duplicate extended order row");
+            var outsiders=Enumerable.Range(0,D.Limit+1).Select(_=>Team(p).Vehicle).ToArray();
+            Select(outsiders);
+            Check(D.SendFormation(p,0,default,false)&&VcsOrders.Last.Accepted==0&&
+                outsiders.All(v=>v.Team.GroundOrderRevision==0),"Wing membership expanded the regular order limit");
+            VcsLink.Release();D.ResetTest();
+        }
+        GameManager.Local=local;SquadNet.Receiver=null;
+    }
+
     static void AssertDeploymentJoin()
     {
         void Advance(float dt=.4f){Time.time+=dt;VcsDeployment.Tick();}

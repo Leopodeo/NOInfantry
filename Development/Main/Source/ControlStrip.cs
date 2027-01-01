@@ -152,6 +152,7 @@ namespace NOInfantry.Squads
             bool ads=VcsLean.AdsQ;
             if(!ads||VcsInterface.Key!=KeyCode.Q)Add(VcsInterface.KeyText,"Orders");
             else if(!pad&&!VcsKit.Crew(m))Add(VcsKit.Optical?"Q":"Q / E",VcsKit.Optical?"Lean left":"Lean");
+            if(!pad&&TacticalInput.FootRoster)Add("Tab","Squad");
             Add(pad?"View":"Ctrl+Tab",pad?"Squad":"Switch");
             if(VcsDismount.InSeat)
             {
@@ -160,7 +161,7 @@ namespace NOInfantry.Squads
                 if(a.OtherLive)Add(a.OtherKey,a.OtherAction);
                 if(VcsTransit.Supported)Add(pad?"X":"F",VcsTransit.Cabin(s,VcsLink.Index)?"Sit":"Stand");
                 Add(pad?"Y":VcsSettings.SeatLabel,"Seats");
-                if(!pad){if(!VcsJourney.Direct)Add("L","Set LZ");if(VcsJourney.OtherPilot)Add("MMB","Ping pilot");Add("Alt","Handset");if(VcsJourney.JumpOption)Add("P","Drop");}
+                if(!pad){if(!VcsJourney.Direct)Add("L","Set LZ");if(VcsJourney.OtherPilot)Add("MMB","Ping cabin");Add("Alt","Handset");if(VcsJourney.JumpOption)Add("P","Drop");}
             }
             else if(VcsTransit.OnFoot(s,VcsLink.Index))
             {
@@ -192,10 +193,21 @@ namespace NOInfantry.Squads
             if(VcsKit.Optical)
             {
                 Add(pad?"LT":"Wheel","Zoom");Add(pad?"RT":"LMB",VcsKit.Slot==3?"3 rounds":"Mark");
-                if(!pad){if(VcsKit.Slot==3)Add("Shift+LMB","Mark");Add("E","Select");Add("X","Clear");}
+                if(!pad){if(VcsKit.Slot==3)Add("Shift+LMB","Artillery mark");Add("E","Select");Add("X","Clear");}
                 Add(pad?"D-right":"L","Laser");Add(pad?"Y":"N","Air support");
             }
-            else if(VcsKit.Slot==5){Add("Wheel","Project");Add(pad?"RT":"LMB","Build");}
+            else if(VcsKit.Slot==5)
+            {
+                if(VcsRepairs.Project(s,out var job))
+                {
+                    if(job.Recipe==EngineeringWork.RepairIndex&&!pad)Add("X","Cancel repair");
+                }
+                else if(VcsRepairs.Recent(s))
+                {
+                    if(VcsRepairs.Problem==null)Add(pad?"RT":"LMB","Repair");
+                }
+                else{Add("Wheel","Project");Add(pad?"RT":"LMB","Build");}
+            }
             else if(VcsKit.Slot>=6){Add(pad?"LT":"RMB","Short throw");Add(pad?"B":"X","Cancel");}
             else if(VcsKit.Slot==1&&m.Secondary is DemolitionWeapon)
             {
@@ -226,7 +238,7 @@ namespace NOInfantry.Squads
                 if(VcsKit.Available(m,5)&&VcsKit.Slot!=5)Add(VcsKit.KeyLabel(m,5),"Build");
                 if(!FieldOperators.Detached(m)&&VcsKit.Slot<6)Add("G","Frag / smoke");
                 if(VcsKit.Available(m,1)&&VcsKit.Slot==0)Add(VcsKit.KeyLabel(m,1),VcsKit.Name(m,1));
-                if(s.Mode==SquadMode.Ground){Add("MMB","Designate");Add("U","Transport");Add("Hold J","Treat");Add("K","Drag");}
+                if(s.Mode==SquadMode.Ground){Add("MMB","Ping / focus");Add("U","Transport");Add("Hold J","Treat");Add("K","Drag");}
             }
         }
     }

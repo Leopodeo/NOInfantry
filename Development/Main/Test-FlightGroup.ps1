@@ -9,9 +9,10 @@ foreach ($case in $Cases.Split(',')) {
  $start=Get-Date
  "Starting $case at $start"
  $options=@()
- if($case -in @('CargoPicker/Picker','Tracker/Tracker','Wing/KestrelSight')){$options=@('-Resolution','1600x900')}
+ if($case -like 'Arrival/*'){$options=@('-Speed','2')}
+ if($case -in @('CargoPicker/Picker','Tracker/Tracker','Wing/KestrelSight','Hangar/Chutes','Care/Marksman','Operators/AirSymbols')){$options=@('-Resolution','1600x900')}
  if($case -like 'Transport/Jump*'){$options=@('-Resolution','1280x720','-BuildMode','Jump')}
- if($case -in @('Battery/Shells','Wing/Wing','Fpv/FpvAcroPeers','Fortifications/PortSurvey')){$options=@('-Resolution','1280x720')}
+ if($case -in @('Tube/Tracked','Battery/Shells','Wing/Wing','Fpv/FpvAcroPeers','Fortifications/PortSurvey')){$options=@('-Resolution','1280x720')}
  & pwsh -NoProfile -File ./Test-Candidate.ps1 -Case $case -Rebuild @options *> $log
  $result=$LASTEXITCODE
  $name=$case.Split('/')[1]

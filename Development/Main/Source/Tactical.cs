@@ -62,7 +62,7 @@ namespace NOInfantry.Squads
             VcsAudio.Cue(2);return true;
         }
         internal static bool Open=>command&&Time.unscaledTime-began>=TacticalRules.OpenAfter;
-        internal static bool Blocked=>command||helping||discardUntilRelease&&frame==Time.frameCount;
+        internal static bool Blocked=>VcsRecon.DeskOpen||VcsRecon.DeskClosedThisFrame||command||helping||discardUntilRelease&&frame==Time.frameCount;
         internal static int Selected=>selected;
         internal static Vector2 Cursor=>cursor;
         internal static bool Helping=>helping;
@@ -167,8 +167,18 @@ namespace NOInfantry.Squads
             if((kind==TacticalTask.Assault||kind==TacticalTask.Suppress)&&!hasMark)return Feedback("Aim at an enemy or clear ground");
             if(kind==TacticalTask.Defend&&(!hasMark||hover))
             {mark=VcsLink.Feet.ToGlobalPosition();hover=null;hasMark=true;}
+            if(kind==TacticalTask.Strike)
+            {
+                VcsRecon.OpenDesk(s,hover,mark,strikeTracks);
+                return true;
+            }
             Send(s,kind);
             return true;
+        }
+        internal static void ShareSpot(Squad s,Unit contact,GlobalPosition location)
+        {
+            hover=contact;mark=location;hasMark=true;
+            Do(s,TacticalTask.Ping);
         }
         internal static void FromMenu(Squad s,TacticalTask task)
         {
@@ -213,7 +223,13 @@ namespace NOInfantry.Squads
                 bool wheel=Open;
                 int chosen=selected;
                 command=false;selected=-1;
-                if(!wheel)return Do(s,TacticalTask.Designate);
+                if(!wheel)
+                {
+                    if(!hasMark&&VcsTools.Sight(Optical?30000f:5000f,out var hit,out _))
+                    {hover=null;mark=hit;hasMark=true;}
+                    if(!hasMark)return Feedback("Mark terrain or a reported contact");
+                    ShareSpot(s,hover,mark);return true;
+                }
                 if(chosen>=0)VcsCommand.FromWheel(s,chosen);
                 return true;
             }
@@ -256,6 +272,7 @@ namespace NOInfantry.Squads
             strikeTracks.Clear();
             SendPacket(s,TacticalTask.CancelStrike,order);
         }
+        internal static void ConfirmStrike(Squad s)=>SendPacket(s,TacticalTask.RequestStrike,0);
         static void Send(Squad s,TacticalTask kind)=>SendPacket(s,kind,0);
         internal static void BuyEvac(Squad s,uint quote)
         {
@@ -273,7 +290,8 @@ namespace NOInfantry.Squads
             w.Write(pending);w.Write(Action);w.Write(VcsLink.Assignment(s));
             w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
             w.Write((byte)VcsLink.Index);w.Write((byte)kind);
-            if(kind==TacticalTask.CancelStrike||kind==TacticalTask.BuyEvac)
+            if(kind==TacticalTask.RequestStrike)VcsRecon.WriteDesk(w);
+            else if(kind==TacticalTask.CancelStrike||kind==TacticalTask.BuyEvac)
             {
                 w.Write(reference);w.Write(0u);w.Write(0f);w.Write(0f);w.Write(0f);
             }
@@ -331,7 +349,8 @@ namespace NOInfantry.Squads
                 var point=new GlobalPosition(BitConverter.ToSingle(data,27),BitConverter.ToSingle(data,31),BitConverter.ToSingle(data,35));
                 Unit target=null;
                 uint targetId=BitConverter.ToUInt32(data,19);
-                bool needsTarget=job==TacticalTask.Designate||job==TacticalTask.Laser||job==TacticalTask.Strike&&targetId!=0;
+                bool strike=job==TacticalTask.Strike||job==TacticalTask.RequestStrike;
+                bool needsTarget=job==TacticalTask.Ping&&targetId!=0||job==TacticalTask.Designate||job==TacticalTask.Laser||strike&&targetId!=0;
                 if(needsTarget||targetId!=0&&(job==TacticalTask.Suppress||job==TacticalTask.Assault||job==TacticalTask.Cover))
                 {
                     if(!new PersistentID{Id=targetId}.TryGetUnit(out target)||!target||
@@ -339,7 +358,13 @@ namespace NOInfantry.Squads
                        !VcsRecon.Sighted(m,d,target,out point))
                     {r.Text="Target lost or obscured";return r;}
                 }
-                if(job==TacticalTask.Strike)
+                if(job==TacticalTask.Ping||job==TacticalTask.Designate)
+                {
+                    if(!target&&(point-m.Part.transform.position.ToGlobalPosition()).sqrMagnitude>30100f*30100f)
+                    {r.Text="Choose a nearer point";return r;}
+                    r.Text=VcsTransport.ShareFocus(p,s,m,target,point,out ok);
+                }
+                else if(strike)
                     r.Text=VcsRecon.Support(m,d,target,point,peer,data,out ok);
                 else if(job==TacticalTask.Laser||job==TacticalTask.StopLaser)
                     r.Text=VcsRecon.Order(m,d,job,target,out ok);
@@ -357,6 +382,8 @@ namespace NOInfantry.Squads
                 case MedicalReport:VcsMedical.Receive(data);return true;
                 case LaserReport:VcsRecon.Receive(data);return true;
                 case VcsRecon.Report:VcsRecon.ReceiveSupport(data);return true;
+                case VcsRecon.FlightReport:VcsRecon.ReceiveFlights(data);return true;
+                case VcsRecon.PilotReport:VcsRecon.ReceivePilot(data);return true;
                 case SquadReport:VcsSquadTactics.Receive(data);return true;
                 default:return false;
             }

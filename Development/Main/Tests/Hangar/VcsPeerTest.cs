@@ -27,6 +27,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     bool matched,restored,closed,opened,retained,assigned,uiClean,prepared;
     bool ray,preview,draft,live,returned,own,boarding;
     int boarded;
+    bool packed;
     bool tank,variant,flank,afv;
     int hits;
     static T Read<T>(string field)=>(T)AccessTools.Field(typeof(VcsDeployment),field).GetValue(null);
@@ -52,7 +53,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         {"tank",tank},{"flank",flank},{"variant",variant},{"afv",afv},{"view",seen},{"settled",seen>=0&&Time.unscaledTime-since>1.3f},
         {"ready",opened&&Time.unscaledTime-since>1.3f},{"errors",errors},{"reason",reason},
         {"tabs",buttons},{"open",VcsDeployment.Open},{"sameBase",matched},{"restored",restored},
-        {"own",own},{"boarding",boarding},{"boarded",boarded},{"ray",ray},{"hits",hits},{"preview",preview},{"draft",draft},{"live",live},{"returned",returned},
+        {"packed",packed},{"deployedChutes",live&&VcsLink.Local&&VcsLink.Local.OptionalParachutes},{"own",own},{"boarding",boarding},{"boarded",boarded},{"ray",ray},{"hits",hits},{"preview",preview},{"draft",draft},{"live",live},{"returned",returned},
         {"prepared",prepared},{"retained",retained},{"assigned",assigned},{"clean",uiClean},{"closed",closed}
     };
     void LateUpdate()
@@ -194,6 +195,14 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
                 SelectRide(8);Press("Add element");
                 var items=Read<List<VcsDeployment.Item>>("cart");
                 if(items.Count!=2||items[1].Carrier!=8)throw new Exception("Linebreaker selection lost");
+            }
+            if(seen>=15&&seen<=17)
+            {
+                Press("Chutes 0");
+                var items=Read<List<VcsDeployment.Item>>("cart");
+                if(items.Count!=1||items[0].Chutes!=(seen!=16)||!items[0].Valid())
+                    throw new Exception("Parachute toggle did not update manifest");
+                packed=items[0].Chutes;
             }
             if(seen==8)Press("Deploy");
             return;

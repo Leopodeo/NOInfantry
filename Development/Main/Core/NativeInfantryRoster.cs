@@ -32,7 +32,7 @@ namespace NOInfantry.Squads
             var background=search.gameObject.AddComponent<Image>();
             background.color=FlightStyle.Key;
             var searchText=factory.Text(search,"",15);
-            rosterPlaceholder=factory.Text(search,"Find unit by name or #ID",15);
+            rosterPlaceholder=factory.Text(search,"Find unit by name",15);
             searchText.color=FlightStyle.Ink;
             rosterPlaceholder.color=FlightStyle.Muted;
             foreach(var text in new[]{searchText,rosterPlaceholder})
@@ -175,7 +175,7 @@ namespace NOInfantry.Squads
                 browsingContacts=contacts;
                 RosterHome();
             }
-            rosterPlaceholder.text=contacts?"Find reported target by name or #ID":"Find unit by name or #ID";
+            rosterPlaceholder.text=contacts?"Find reported target by name":"Find unit by name";
             bool searching=unitSearch.text.Length!=0;
             Show(clearUnitSearch,searching);
             NativeCargoView.Place((RectTransform)unitSearch.transform,0,0,searching?-73:0,-34);
@@ -208,7 +208,7 @@ namespace NOInfantry.Squads
                 int type=UnitCategory(unit,player);
                 return type>0&&(rosterFilter==0||type==rosterFilter);
             }).OrderBy(u=>u.unitName).ThenBy(u=>u.persistentID.Id);
-            DrawRoster(units,unit=>unit.unitName+" #"+unit.persistentID.Id+
+            DrawRoster(units,unit=>unit.unitName+
                 (RecentDeployments.Contains(unit.persistentID.Id)?" · recent":""),
                 unit=>{
                     if(UnitCategory(unit,player)<0||!icons.TryGetValue(unit,out var icon)||icon==null)return;
@@ -276,10 +276,19 @@ namespace NOInfantry.Squads
             var contacts=NativeContacts.For(player.HQ).Where(u=>u!=null&&!u.disabled&&
                 (demolition?u is Building:IndirectFire.IsTarget(player.HQ,u)));
             summary.text=demolition?"Choose a building to demolish":"Choose a reported fire target";
+            // Distinguish identical reports by range from the nearest selected crew.
+            string ContactLabel(Unit unit)
+            {
+                if((!demolition&&crews.Length==0)||!player.HQ.TryGetKnownPosition(unit,out var known))return unit.unitName;
+                var point=known.ToLocalPosition();
+                float metres=demolition?Vector3.Distance(point,demolitionCrew.transform.position):
+                    Mathf.Sqrt(crews.Min(crew=>(point-crew.transform.position).sqrMagnitude));
+                return unit.unitName+"  ·  "+(metres<1000?metres.ToString("0")+" m":(metres*.001f).ToString("0.0")+" km");
+            }
             DrawRoster(contacts.OrderBy(unit=>demolition?
                     (unit.transform.position-demolitionCrew.transform.position).sqrMagnitude:
                     crews.Length==0?0:crews.Min(crew=>(unit.transform.position-crew.transform.position).sqrMagnitude)),
-                unit=>unit.unitName+" #"+unit.persistentID.Id,unit=>{
+                ContactLabel,unit=>{
                     if(!NativeContacts.KnownEnemy(player.HQ,unit))
                     {
                         SetFeedback(MapOrderReceipt.State.Rejected,"That contact is no longer available.");

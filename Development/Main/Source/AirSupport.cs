@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
         // A report goes only to the requesting soldier's controller. Use the
         // assigned squad, lease and original order ID, not the current aircraft,
         // because a multi-contact mission may hand off to another pilot.
-        enum Phase:byte { Clear, Inbound, Search, Engage }
+        enum Phase:byte { Clear, Inbound, Search, Engage, Offered, Piloted }
         static Squad observer;
         static uint lease,order;
         static bool areaLock;
@@ -71,21 +71,21 @@ namespace NOInfantry.Squads
         internal static string Recall(Player p,Squad s,uint requested,out bool accepted)
         {
             accepted=false;
-            Request found=null;
+            var found=new System.Collections.Generic.List<Request>();
             foreach(var r in sorties.Values)
-                if(r.Order==requested&&r.Caller==s&&r.Customer==p&&Owned(r)){found=r;break;}
-            if(found==null)return "Air support order is no longer active";
-            sorties.Remove(found.Aircraft);
-            // Remove all remaining selections and the search waypoint together.
-            // Weapons already released stay under native game simulation.
-            found.Selections=null;
-            SendSupport(found,true);
-            HandBack(found);
+                if(r.Order==requested&&r.Caller==s&&r.Customer==p&&Owned(r))found.Add(r);
+            if(found.Count==0)return "Air support order is no longer active";
+            // Release every offer and assignment in this order as one group.
+            // Only the caller's own mission can be withdrawn.
+            foreach(var r in found)sorties.Remove(r.Aircraft);
+            foreach(var r in found){r.Selections=null;HandBack(r);}
+            SendSupport(found[0],true);
             accepted=true;
             return "Air support cancelled";
         }
         static void HandBack(Request task)
         {
+            if(task.Human){SendPilot(task,true);return;}
             var a=task.Aircraft;
             var pilot=task.Pilot;
             if(!a||!a.IsServer||a.Player||a.disabled||a.HasEjected()||a.IsLanded()||a.NetworkHQ!=task.Side||
@@ -107,6 +107,25 @@ namespace NOInfantry.Squads
             r.NextReport=Time.time+.85f;
             var s=r.Caller;
             if(!s||!s.Vehicle||!r.Customer||!r.Side||!Owned(r))return;
+            if(r.Human&&!ended)SendPilot(r,false);
+            int total=0,waiting=0;
+            Request lead=null;
+            if(r.Pinned)
+            {
+                foreach(var active in sorties.Values)
+                {
+                    if(active.Caller!=s||active.Order!=r.Order||active.Customer!=r.Customer)continue;
+                    total++;if(active.Offered)waiting++;
+                    if(lead==null||lead.Offered&&!active.Offered)lead=active;
+                }
+                // A late refusal cannot clear another flight's lock or its X
+                // cancellation. Only one report updates the shared status line.
+                if(lead!=null&&lead!=r)
+                {
+                    if(ended)lead.NextReport=0;
+                    return;
+                }
+            }
             var phase=Phase.Clear;
             var point=r.Area;
             float metres=0,closing=0;
@@ -118,27 +137,29 @@ namespace NOInfantry.Squads
                 var delta=ParaFlight.Horizontal(point.ToLocalPosition()-a.transform.position);
                 metres=delta.magnitude;
                 if(a.rb&&metres>1)closing=Vector3.Dot(a.rb.linearVelocity,delta/metres);
-                phase=!r.Searching?Phase.Engage:metres>1500?Phase.Inbound:Phase.Search;
+                phase=r.Offered?Phase.Offered:r.Human?Phase.Piloted:
+                    !r.Searching?Phase.Engage:metres>1500?Phase.Inbound:Phase.Search;
                 aircraft=a.persistentID.Id;net=a.NetId;
             }
             if(r.Peer==null)
             {
-                if(VcsLink.Local==s)ShowSupport(s,r.Lease,r.Order,phase,r.AreaCall,point,aircraft,net,metres,closing);
+                if(VcsLink.Local==s)ShowSupport(s,r.Lease,r.Order,phase,r.AreaCall,point,aircraft,net,metres,closing,total,waiting);
                 return;
             }
             if(!SquadNet.VisibleTo(r.Peer,s.Vehicle))return;
-            using var stream=new MemoryStream(46);
+            using var stream=new MemoryStream(48);
             using var w=new BinaryWriter(stream);
             w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
             w.Write(r.Lease);w.Write(r.Order);w.Write((byte)phase);w.Write(r.AreaCall);
             w.Write(point.x);w.Write(point.y);w.Write(point.z);
             w.Write(aircraft);w.Write(net);w.Write(metres);w.Write(closing);
+            if(r.Pinned){w.Write((byte)total);w.Write((byte)waiting);}
             SquadNet.SendAuthenticated(r.Peer,Report,stream.ToArray());
         }
         internal static void ReceiveSupport(byte[] data)
         {
-            if(data==null||data.Length!=46||!VcsTactical.Team(data,out var s)||s!=VcsLink.Local||
-                VcsLink.Assignment(s)!=BitConverter.ToUInt32(data,8)||data[16]>(byte)Phase.Engage||data[17]>1)return;
+            if(data==null||data.Length!=46&&data.Length!=48||!VcsTactical.Team(data,out var s)||s!=VcsLink.Local||
+                VcsLink.Assignment(s)!=BitConverter.ToUInt32(data,8)||data[16]>(byte)Phase.Piloted||data[17]>1)return;
             using var stream=new MemoryStream(data,8,38,false);
             using var reader=new BinaryReader(stream);
             uint token=reader.ReadUInt32(),id=reader.ReadUInt32();
@@ -149,9 +170,11 @@ namespace NOInfantry.Squads
             float metres=reader.ReadSingle(),closing=reader.ReadSingle();
             if(token==0||id==0||!TacticalRules.Finite(x)||!TacticalRules.Finite(y)||!TacticalRules.Finite(z)||
                 !TacticalRules.Finite(metres)||metres<0||!TacticalRules.Finite(closing))return;
-            ShowSupport(s,token,id,phase,area,new GlobalPosition(x,y,z),aircraft,net,metres,closing);
+            int total=data.Length==48?data[46]:0,waiting=data.Length==48?data[47]:0;
+            if(total>TacticalRules.MaxFlights||waiting>total)return;
+            ShowSupport(s,token,id,phase,area,new GlobalPosition(x,y,z),aircraft,net,metres,closing,total,waiting);
         }
-        static void ShowSupport(Squad s,uint token,uint id,Phase phase,bool area,GlobalPosition mark,uint aircraft,uint net,float metres,float closing)
+        static void ShowSupport(Squad s,uint token,uint id,Phase phase,bool area,GlobalPosition mark,uint aircraft,uint net,float metres,float closing,int total,int waiting)
         {
             if(phase==Phase.Clear)
             {
@@ -163,9 +186,16 @@ namespace NOInfantry.Squads
             string name="AIR SUPPORT";
             if(new PersistentID{Id=aircraft}.TryGetUnit(out var unit)&&unit is Aircraft a&&a&&a.NetId==net&&a.definition)
                 name=a.definition.unitName;
-            string status=phase==Phase.Inbound?"INBOUND":phase==Phase.Search?"SEARCHING":"ENGAGING";
-            string range=metres>=1000?$"{metres*.001f:0.0} km":$"{metres:0} m";
-            if(metres>350&&closing>12)
+            string status=phase==Phase.Offered?"AWAITING PILOT":phase==Phase.Piloted?"ACCEPTED":
+                phase==Phase.Inbound?"INBOUND":phase==Phase.Search?"SEARCHING":"ENGAGING";
+            string range=Distance(metres);
+            if(total>1)
+            {
+                name="AIR SUPPORT   × "+total;
+                status=waiting==total?"AWAITING PILOTS":(total-waiting)+" ACTIVE";
+                if(waiting>0)range=waiting+" pending";
+            }
+            if(waiting==0&&metres>350&&closing>12)
             {
                 int t=Mathf.CeilToInt(metres/closing);
                 if(t<3600)range+=$"    ETA {t/60:00}:{t%60:00}";

@@ -187,7 +187,28 @@ namespace NOInfantry.Squads
             AccessTools.Method(typeof(UnitCargo),"TryGetNextCarriedUnit"));
         // The game releases the item nearest the ramp, which may differ from
         // the manifest order. Never bypass it or respawn cargo on the client.
-        static int DeliveryOrder(SupplyFlight job,WeaponStation station,out UnitCargo bay)
+        static bool FrontBlocked(Aircraft a,SupplyFlight job,UnitCargo bay,bool transit)
+        {
+            // UnitCargo can span a single native station or separate stations
+            // sharing WeaponInfo. Only the rear unit can leave on this ramp.
+            if(!Transport.IsIbis(a.definition)&&a.definition.jsonKey!="QuadVTOL1")return false;
+            static string Anchor(UnitCargo hold)=>F.Get<Hardpoint>(hold,"hardpoint")?.transform?.name;
+            string name=Anchor(bay);
+            if(name!="cargoBayMount_F"&&name!="cargoBayFrontMount")return false;
+            foreach(var station in job.Stations)
+            {
+                if(!station.Cargo)continue;
+                foreach(var mounted in station.Weapons)
+                {
+                    if(!(mounted is UnitCargo other)||!other||other==bay||!other.IsAttached())continue;
+                    var rear=Anchor(other);
+                    if((rear=="cargoBayMount_R"||rear=="cargoBayRearMount")&&
+                        (other.GetAmmoLoaded()>0||transit&&IsUnloading(other)))return true;
+                }
+            }
+            return false;
+        }
+        static int DeliveryOrder(Aircraft a,SupplyFlight job,WeaponStation station,out UnitCargo bay)
         {
             bay=null;
             if(SupplyGlideStore.IsStore(station.WeaponInfo))return 0;
@@ -197,7 +218,7 @@ namespace NOInfantry.Squads
                 foreach(var mounted in station.Weapons)
                 {
                     if(!(mounted is UnitCargo candidate)||!candidate||candidate.GetAmmoLoaded()<=0||
-                       !candidate.IsAttached()||!NextAtRamp(candidate,out var item)||!item)continue;
+                       !candidate.IsAttached()||!NextAtRamp(candidate,out var item)||!item||FrontBlocked(a,job,candidate,false))continue;
                     if(!bay)bay=candidate;
                     if(!job.Landing&&HasCargoChute(item.GetDefinition())){bay=candidate;return 2;}
                 }
@@ -222,7 +243,7 @@ namespace NOInfantry.Squads
             foreach(var station in job.Stations)
             {
                 if(station.GetAmmoTotal()<=0)continue;
-                int order=DeliveryOrder(job,station,out var bay);
+                int order=DeliveryOrder(a,job,station,out var bay);
                 if(order<priority){priority=order;next=station;job.Bay=bay;}
             }
             if(next!=job.Store){job.NextProfile=job.Altitude=job.Cruise=0;job.Reposition=false;job.Store=next;}
@@ -664,7 +685,7 @@ namespace NOInfantry.Squads
                 // Commit only this bay to the native host deployment. Repeat
                 // the physical check after the approach in case of damage.
                 var bay=job.Bay;
-                if(IsUnloading(bay))return;
+                if(IsUnloading(bay)||FrontBlocked(a,job,bay,true))return;
                 if(!NextAtRamp(bay,out var unit)||!unit||!bay.IsAttached()||
                    !job.Landing&&!HasCargoChute(unit.GetDefinition()))
                 {job.Failed=true;job.Store=null;return;}

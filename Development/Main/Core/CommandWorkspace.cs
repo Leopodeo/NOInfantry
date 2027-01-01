@@ -10,7 +10,7 @@ namespace NOInfantry.Squads
 {
     internal sealed partial class SquadCommandUI
     {
-        internal enum MapTool { None, FireMission, DroneStrike, Swarm, LandingZone, BuildSite, AssignCrew }
+        internal enum MapTool { None, FireMission, DroneStrike, Swarm, LandingZone, BuildSite, AssignCrew, Repair }
         private MapTool mapTool;
         private RectTransform workspace, mapToolbar;
         private Button mapFire, swarmArea, cancelTool;

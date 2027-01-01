@@ -94,8 +94,8 @@ namespace NOInfantry.Squads
             if(!unit||!unit.definition)return "Transport";
             string type=ShortLabel(unit.definition.unitName,26);
             string sign=ShortLabel(unit.MapUniqueName,18);
-            if(sign.Length==0||sign==type||sign==VcsTransport.PilotName(unit))
-                sign="#"+unit.persistentID.Id;
+            if(type.Length==0)type="Transport";
+            if(sign.Length==0||sign==type||sign==VcsTransport.PilotName(unit))return type;
             return type+"   "+sign;
         }
         internal static string CrewName(Unit unit)

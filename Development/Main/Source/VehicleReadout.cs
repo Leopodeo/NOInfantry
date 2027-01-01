@@ -8,7 +8,7 @@ namespace NOInfantry.Squads
         {
             if(systemsPage)
             {
-                if(PickupPage)return "PICKUP   /   "+(systems.PickupId==0?"NO SQUAD":"#"+systems.PickupId);
+                if(PickupPage)return "PICKUP   /   "+(systems.PickupId==0?"NO SQUAD":systems.ArmedPickup?"CONFIRM":"SQUAD SELECTED");
                 if(ServicePage||TrackPage)
                 {
                     if(rosterPage<systems.Nearby.Count)

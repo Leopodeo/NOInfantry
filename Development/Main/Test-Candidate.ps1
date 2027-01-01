@@ -7,7 +7,7 @@ $scenario=(Resolve-Path "./Tests/$Case.scenario.jsonc").Path
 $dir=Split-Path $scenario
 $build=if($Case -eq "Follow/Sprint"){"$dir/Build-Sprint.ps1"}else{"$dir/Build.ps1"}
 if($Rebuild -and (Test-Path $build)){
- if($BuildMode -eq 'Jump' -or $Case -like 'Transport/Jump*'){& $build -Jump}else{& $build}
+ if($BuildMode -eq 'Jump' -or $Case -like 'Transport/Jump*'){& $build -Jump}elseif($Case -eq 'Transport/PersistentPing'){& $build -PersistentPing}elseif($Case -in @('InputRoute/FactionPing','InputRoute/FactionFocus')){& $build -FactionPing}elseif($Case -eq 'Kit/Plot'){& $build -Plot}else{& $build}
 }
 $name=Split-Path $scenario -Leaf
 $prefix=Split-Path $dir -Leaf
@@ -19,7 +19,8 @@ foreach($entry in $profiles){
  if($entry.mods -ne 'clean'){throw "Expected a clean game profile"}
  # The first selected stock menu item can steal the clean runner's mission while it loads.
  if(!($entry.plugins -match "MenuGuard")){$entry.plugins=@("../Bootstrap/MenuGuard") + @($entry.plugins)}
- if($prefix -in @('StockCargo','CargoPicker','StockDrones')){continue}
+ if($prefix -eq 'StockPilot' -and $entry.role -eq 'client'){continue}
+ if($prefix -in @('StockCargo','CargoPicker','StockDrones','FieldRepair')){continue}
  if(!$entry.config){$entry.config=@{}}
  if(!$entry.config['leo.vcs.infantry']){$entry.config['leo.vcs.infantry']=@{}}
  $entry.config['leo.vcs.infantry']['General']=@{BattleSpaceEnabled=$true}
@@ -31,7 +32,7 @@ if($Lint){return}
 if(Get-Process NuclearOption -ErrorAction SilentlyContinue){throw 'Another game is running. Leave it untouched.'}
 $args0=@('run',$active,'--no-activate')
 if($Speed){$args0+=@('--speed',$Speed)}else{$args0+='--realtime'}
-if($Headless){$args0+='--headless'}else{if($Case -notin @('Transport/JumpSight','Wing/Wing','CargoPicker/Picker','Tracker/Tracker','Wing/KestrelSight','Fpv/FpvAcroPeers','Fortifications/PortSurvey')){$args0+='--potato'};if(!$Resolution){$Resolution='960x540'}}
+if($Headless){$args0+='--headless'}else{if($Case -notin @('Music/InfantryMusic','Tube/Tracked','Transport/JumpSight','Wing/Wing','CargoPicker/Picker','Tracker/Tracker','Wing/KestrelSight','Hangar/Chutes','Care/Marksman','Operators/AirSymbols','Fpv/FpvAcroPeers','Fortifications/PortSurvey')){$args0+='--potato'};if(!$Resolution){$Resolution='960x540'}}
 # With a rendered host and client the framework tiles the monitor itself.
 $rendered=@($profiles|Where-Object {!$_.headless}).Count
 if($Resolution -and $rendered -eq 1){$args0+=@('--resolution',$Resolution)}

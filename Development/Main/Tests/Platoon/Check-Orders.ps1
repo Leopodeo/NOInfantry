@@ -21,13 +21,21 @@ using Result=$namespace.MapOrderReceipt.Result;
 using D=$namespace.VcsDeployment;
 namespace $namespace {
 "@
-foreach($name in 'Platoon','PlatoonCommands','PlatoonFire','InfantryPlatoon','FormationDrive','Follow','FollowTempo','TacticalRules','Formation','Orders','Deployment','Link','CommandOrders','View') {
+foreach($name in 'Platoon','PlatoonCommands','PlatoonFire','InfantryPlatoon','NativePlatoon','FormationDrive','Follow','FollowTempo','TacticalRules','Formation','Orders','Deployment','Link','CommandOrders','View') {
     $file=Join-Path $source "$name.cs"
     $tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($file))
     $members=$tree.GetRoot().Members[0].Members
     if(!$members.Count){throw "No production declarations found in $file"}
-    if($name -in 'Formation','Orders','Deployment','Link','CommandOrders','View'){
-        if($name -eq 'View'){
+    if($name -in 'Formation','Orders','Deployment','NativePlatoon','Link','CommandOrders','View'){
+        $type=$members[0]
+        if($name -eq 'NativePlatoon'){
+            # Use the actual passenger roster, handoff and expanded order checks.
+            # The scene hooks that discover native cargo are outside this fixture.
+            $type=$members|Where-Object {$_.Identifier.ValueText -eq 'VcsDeployment'}
+            $code+="internal static partial class VcsDeployment {"
+            $keys='WingLimit','CabinFlag','Rail','AirStick','ExtendedOrder','sticks','nextStick','onboardKey','onboard',
+                'Aboard','Alive','MemberPresent','CabinReport','CabinUpdate','AboardRows','AttachReleased','CabinTick'
+        }elseif($name -eq 'View'){
             $code+="internal static partial class VcsView {"
             $keys='LostAircraftContext'
         }elseif($name -eq 'CommandOrders'){
@@ -35,13 +43,13 @@ foreach($name in 'Platoon','PlatoonCommands','PlatoonFire','InfantryPlatoon','Fo
             $keys='FromWheel'
         }elseif($name -eq 'Deployment'){
             $code+="internal static partial class VcsDeployment {"
-            $keys='CanBuy','Receive','Tick'
+            $keys='Limit','CanBuy','Receive','Tick'
         }elseif($name -eq 'Link'){
             $code+="internal static partial class VcsLink {"
             $keys='CanEnter'
         }elseif($name -eq 'Formation'){
             $code+="internal static partial class VcsDeployment {"
-            $keys='ResolveAt','ResolveId','MapUnit','AddElement','Toggle'
+            $keys='deployed','ResolveAt','ResolveId','MapUnit','AddElement','Toggle'
             # Roster-only helpers can be split out of the input handler.
             $declared=@($members[0].Members | ForEach-Object {$_.Identifier.ValueText})
             foreach($helper in 'RemoveElement','ContainsUnit'){
@@ -52,8 +60,13 @@ foreach($name in 'Platoon','PlatoonCommands','PlatoonFire','InfantryPlatoon','Fo
             $keys='Send','Forget','Receipt'
         }
         foreach($key in $keys){
-            $found=@($members[0].Members | Where-Object {$_.Identifier.ValueText -eq $key})
-            if($found.Count -ne 1){throw "Missing or ambiguous $key"}
+            # A field declaration can contain several constants, e.g. WingLimit and OrderLimit.
+            $found=@($type.Members | Where-Object {
+                $_.Identifier.ValueText -eq $key -or
+                ($_ -is [Microsoft.CodeAnalysis.CSharp.Syntax.FieldDeclarationSyntax] -and
+                    $key -in $_.Declaration.Variables.Identifier.ValueText)
+            })
+            if($found.Count -ne 1){throw "Missing or ambiguous $key in $file"}
             $code+=$found[0].ToFullString()
         }
         $code+='}'

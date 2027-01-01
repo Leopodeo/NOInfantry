@@ -63,7 +63,7 @@ namespace NOInfantry.Squads
         internal Vector3 Direction=>Quaternion.Euler(0,Heading,0)*Vector3.forward;
         internal Quaternion Attitude=>Quaternion.Euler(-Pitch,Heading,Roll);
         internal Vector3 Nose=>Attitude*Vector3.forward;
-        internal string Label => (ReleaseStyle==DroneReleaseStyle.Rail&&!ReconOnly?"Strike Drone #":"Recon Drone #") + Id;
+        internal string Label => ReleaseStyle==DroneReleaseStyle.Rail&&!ReconOnly?"Strike Drone":"Recon Drone";
         internal string State => Age < 2f ? "Launching" : Committing ? "Final approach" : StrikeReposition ? "Repositioning for strike" : StrikeSearch ? "Reacquiring target" : Terminal ? "Terminal attack" :
             StrikeTargetId != 0 ? "Strike en route" : Scouting ? (Loiter?"Watching contact":"Scouting last report") : Waypoint.HasValue ? "Flying via waypoint" : Loiter ? "Patrolling" : "En route";
     }

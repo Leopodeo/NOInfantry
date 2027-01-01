@@ -134,6 +134,13 @@
       "timeout": 10
     },
     {
+      "label": "Reported MBT is inside the 6000 m mortar ring",
+      "check": {
+        "path": "mods.leo.vcs.tube.range",
+        "lt": 6000
+      }
+    },
+    {
       "input": {
         "key": "RightBracket",
         "press": "tap",

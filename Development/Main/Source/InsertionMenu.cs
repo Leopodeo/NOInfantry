@@ -27,6 +27,11 @@ namespace NOInfantry.Squads
         }
         static void RefreshInsertion()
         {
+            // Orders may be planned while on the ground. Only the actual
+            // release is height-gated, including for a human pilot.
+            insertionDetails[2]="High opening  /  "+Mathf.CeilToInt(Transport.MinimumJumpHeight(2))+" m AGL min";
+            insertionDetails[3]="Low opening  /  "+Mathf.CeilToInt(Transport.MinimumJumpHeight(1))+" m AGL min";
+            insertionDetails[4]="Straight chute  /  "+Transport.JumpFloor+" m AGL min";
             for(int i=0;i<insertionModes.Length;i++)insertionBlocks[i]=VcsJourney.InsertionBlock(insertionModes[i]);
             insertionRefresh=Time.unscaledTime+.4f;
         }

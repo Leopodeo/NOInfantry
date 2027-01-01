@@ -120,9 +120,9 @@ namespace NOInfantry.Squads
             await UniTask.Delay(400);Check(selected.HasDestination&&selected.ManualDestination&&selected.WalkingSpeed>0,"A fresh native map order was not accepted after HOLD");
             Record("PASS F7 HOLD also stops objective movement and rejects later AI takeover; a fresh native player map order still starts normally.");
             AccessTools.Method(typeof(SquadCommandUI),"Refresh").Invoke(f7,null);
-            var row=F.Get<GameObject>(f7,"canvas").GetComponentsInChildren<TMPro.TMP_Text>(true)
-                .Single(label=>label.gameObject.activeInHierarchy&&label.text.StartsWith(selected.Spec.Name+" #"+selected.Vehicle.persistentID.Id+"\n",StringComparison.Ordinal));
-            Check(!selected.AutonomousObjectives&&row.text.Contains("Moving (map order)</color>"),
+            var row=NativeInfantryRosterChecks.AvailableRow(f7,selected.Vehicle,selected.Spec.Name)
+                .GetComponentInChildren<TMPro.TMP_Text>(true);
+            Check(row.gameObject.activeInHierarchy&&!selected.AutonomousObjectives&&row.text.Contains("Moving (map order)</color>"),
                 "F7 still shows the default HOLD policy for an active map move: "+row.text);
             using(var packet=new MemoryStream())
             using(var writer=new BinaryWriter(packet))

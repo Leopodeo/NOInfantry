@@ -277,7 +277,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         Require(panel==Field<RectTransform>("instruments"),"Multiple world-space glass planes");
         ReadGlass("instruments");
         var text=panel.GetComponentsInChildren<TextMeshProUGUI>(false).Where(Lit).ToArray();
-        var badge=text.FirstOrDefault(t=>t.text.StartsWith("#")&&t.text.Contains(VcsVehicle.Title(VehicleSeat.Driver)));
+        var badge=text.FirstOrDefault(t=>t.text==VcsVehicle.Title(VehicleSeat.Driver));
         var speed=text.FirstOrDefault(t=>VehicleSeat.Driver==VehicleSeat.Driver?t.fontSizeMax>=80:
             t.text.EndsWith(" KM/H")&&float.TryParse(t.text.Split(' ')[0],out _));
         Require(badge&&!badge.isTextTruncated&&speed&&!speed.isTextTruncated&&

@@ -15,6 +15,7 @@ namespace NOInfantry.Squads
     {
         internal uint Id,Carrier;
         internal ulong CommandOwner;
+        internal uint CommandPlayerId;
         internal int Seat;
         internal SquadMode Mode;
         internal bool AutonomousObjectives,ManualDestination,HasDestination,EditorHold;
@@ -53,7 +54,7 @@ namespace NOInfantry.Squads
             if(state==null||state.Health.Length!=n)
                 state=new SquadState{Health=new ushort[n],Loaded=new int[n],Reserve=new int[n],Reload=new float[n],Secondary=new int[n]};
             state.Id=s.Vehicle.persistentID.Id;state.Carrier=s.CarrierId;state.Seat=s.SeatOffset;
-            state.Mode=s.Mode;state.CommandOwner=s.CommandOwner;state.DugIn=s.DugIn;
+            state.Mode=s.Mode;state.CommandOwner=s.CommandOwner;state.CommandPlayerId=s.CommandPlayerId;state.DugIn=s.DugIn;
             for(int i=0;i<n;i++)
             {
                 var member=s.Members[i];state.Health[i]=(ushort)Mathf.Clamp(Mathf.RoundToInt(member.Model.Dead?0:member.Part.hitPoints*100),0,10000);
@@ -81,12 +82,14 @@ namespace NOInfantry.Squads
         internal void Apply(Squad s)
         {
             if(s.Server||Health.Length!=s.Members.Length)return;
-            s.CommandOwner=CommandOwner;
+            s.CommandOwner=CommandOwner;s.CommandPlayerId=CommandPlayerId;
             if(OptionalParachutes)ParachuteKit.Equip(s);
             bool layoutChanged=MagazineLayout.Apply(s);
             for(int i=0;i<Health.Length;i++)
             {
-                var member=s.Members[i];member.Part.hitPoints=Health[i]/100f;
+                var member=s.Members[i];
+                if(Health[i]>0&&member.Model.Dead)SupplyCare.Return(member,Health[i]/100f);
+                member.Part.hitPoints=Health[i]/100f;
                 var gun=member.Weapon as Gun;
                 if(gun!=null){F.Set(gun,"bulletsLoaded",Loaded[i]);F.Set(gun,"magazines",Reserve[i]);F.Set(gun,"timeUntilReload",Reload[i]);ReplicaFire.Reload(member,gun,Reload[i]);gun.ammo=SquadSupply.GunAmmo(gun);}
                 else member.Weapon.ammo=Loaded[i];
@@ -121,7 +124,7 @@ namespace NOInfantry.Squads
     }
     internal static class SquadNet
     {
-        internal const ushort Protocol=76;
+        internal const ushort Protocol=77;
         private const byte AircraftNoticeKind=46;
         internal const int RecordsPerPacket=24;
         internal static bool Dirty;
@@ -165,7 +168,7 @@ namespace NOInfantry.Squads
         }
         internal static void Tick()
         {
-            if(!NetworkManagerNuclearOption.IsLoaded){ReplicaFire.Clear();CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;serverHandler=null;massUpdate=false;return;}
+            if(!NetworkManagerNuclearOption.IsLoaded){SquadHandoff.Reset();ReplicaFire.Clear();CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();TransportSession.Clear();MagazineLayout.Clear();clientHandler=null;serverHandler=null;massUpdate=false;return;}
             CargoReceipt.Tick();StoreInventory.Tick();TransportControls.Tick();
             // Twenty-four squads per packet may mean several full rosters in
             // this frame. Recompute aircraft masses once after all have arrived.
@@ -174,7 +177,7 @@ namespace NOInfantry.Squads
             if(net.Server.Active&&net.Server.MessageHandler!=serverHandler)
             {
                 CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();TransportSession.Clear();MagazineLayout.Clear();hadPilots=false;lastPilotSnapshot=nextCSAR=0f;
-                TransportSession.ResetPublisher();ReplicaFire.Clear();serverHandler=net.Server.MessageHandler;nextState=nextDirty=nextTransit=0;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();GroundReplicaPose.ResetServer();
+                SquadHandoff.Reset();TransportSession.ResetPublisher();ReplicaFire.Clear();serverHandler=net.Server.MessageHandler;nextState=nextDirty=nextTransit=0;peers.Clear();cockpitNoticePeers.Clear();requestTimes.Clear();GroundReplicaPose.ResetServer();
                 serverHandler.RegisterHandler<InfantryPacket>(ServerMessage,true);
                 net.SetModdedServer(true);
                 if(GameManager.IsHeadless)
@@ -182,7 +185,7 @@ namespace NOInfantry.Squads
             }
             if(net.Client.Active&&net.Client.MessageHandler!=clientHandler)
             {
-                if(!net.Server.Active){CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();}
+                if(!net.Server.Active){SquadHandoff.Reset();CargoReceipt.Reset();StoreInventory.Clear();TransportControls.Clear();}
                 TransportSession.Clear();MagazineLayout.Clear();pending.Clear();Embark.ClearFrames();clientHandler=net.Client.MessageHandler;helloAcknowledged=false;nextHello=0;GroundReplicaPose.ResetClient();
                 clientHandler.RegisterHandler<InfantryPacket>(ClientMessage,true);
             }
@@ -198,6 +201,7 @@ namespace NOInfantry.Squads
                 }
                 catch(InvalidOperationException){}
             }
+            SquadHandoff.Tick(net.Server.Active);
             if(net.Server.Active && MissionManager.IsRunning && peers.Count!=0)
             {
                 var settings=TransportSession.Changed(Time.unscaledTime);
@@ -277,7 +281,7 @@ namespace NOInfantry.Squads
             }
             // Never rely on the average soldier count. A ten-member parachute
             // record can include more data than an entire small ground squad.
-            // Retain the protocol 76 record layout and the original batch bound.
+            // Protocol 77 also carries the commanding player's session ID.
             MemoryStream stream=null;
             BinaryWriter writer=null;
             SquadState[] scratch=null;
@@ -355,7 +359,7 @@ namespace NOInfantry.Squads
 
         internal static void WriteState(BinaryWriter writer,SquadState s)
         {
-            writer.Write(s.Id);writer.Write(s.CommandOwner);writer.Write((byte)s.Mode);writer.Write(s.Carrier);writer.Write(s.Seat);writer.Write(s.DugIn);writer.Write(s.HoldFire);writer.Write(s.BikeRiding);writer.Write(s.MortarAutomatic);writer.Write(s.AutoRescue);writer.Write(s.FieldRescueCredit);writer.Write(s.AutonomousObjectives);writer.Write(s.ManualDestination);writer.Write(s.HasDestination);writer.Write(s.EditorHold);writer.Write(s.OptionalParachutes);writer.Write(s.AdaptiveGroundFormation);writer.Write(Mathf.Clamp(s.AdaptiveFormationScale,.3f,1f));writer.Write((byte)s.Health.Length);
+            writer.Write(s.Id);writer.Write(s.CommandOwner);writer.Write(s.CommandPlayerId);writer.Write((byte)s.Mode);writer.Write(s.Carrier);writer.Write(s.Seat);writer.Write(s.DugIn);writer.Write(s.HoldFire);writer.Write(s.BikeRiding);writer.Write(s.MortarAutomatic);writer.Write(s.AutoRescue);writer.Write(s.FieldRescueCredit);writer.Write(s.AutonomousObjectives);writer.Write(s.ManualDestination);writer.Write(s.HasDestination);writer.Write(s.EditorHold);writer.Write(s.OptionalParachutes);writer.Write(s.AdaptiveGroundFormation);writer.Write(Mathf.Clamp(s.AdaptiveFormationScale,.3f,1f));writer.Write((byte)s.Health.Length);
             writer.Write(s.UnderFire);
             if(s.UnderFire)
             {WriteVector(writer,s.CombatCover);writer.Write(s.Flanking);writer.Write(s.Prone);writer.Write(s.CombatReturning);}
@@ -439,7 +443,7 @@ namespace NOInfantry.Squads
         {var v=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());if(!Finite(v.x)||!Finite(v.y)||!Finite(v.z)||Mathf.Abs(v.x)>limit||Mathf.Abs(v.y)>limit||Mathf.Abs(v.z)>limit)throw new InvalidDataException("Invalid flight vector.");return v;}
         internal static SquadState ReadState(BinaryReader reader)
         {
-            var s=new SquadState{Id=reader.ReadUInt32(),CommandOwner=reader.ReadUInt64(),Mode=(SquadMode)reader.ReadByte(),Carrier=reader.ReadUInt32(),Seat=reader.ReadInt32(),DugIn=reader.ReadBoolean(),HoldFire=reader.ReadBoolean(),BikeRiding=reader.ReadBoolean(),MortarAutomatic=reader.ReadBoolean(),AutoRescue=reader.ReadBoolean(),FieldRescueCredit=reader.ReadBoolean(),AutonomousObjectives=reader.ReadBoolean(),ManualDestination=reader.ReadBoolean(),HasDestination=reader.ReadBoolean(),EditorHold=reader.ReadBoolean(),OptionalParachutes=reader.ReadBoolean(),AdaptiveGroundFormation=reader.ReadBoolean(),AdaptiveFormationScale=reader.ReadSingle()};
+            var s=new SquadState{Id=reader.ReadUInt32(),CommandOwner=reader.ReadUInt64(),CommandPlayerId=reader.ReadUInt32(),Mode=(SquadMode)reader.ReadByte(),Carrier=reader.ReadUInt32(),Seat=reader.ReadInt32(),DugIn=reader.ReadBoolean(),HoldFire=reader.ReadBoolean(),BikeRiding=reader.ReadBoolean(),MortarAutomatic=reader.ReadBoolean(),AutoRescue=reader.ReadBoolean(),FieldRescueCredit=reader.ReadBoolean(),AutonomousObjectives=reader.ReadBoolean(),ManualDestination=reader.ReadBoolean(),HasDestination=reader.ReadBoolean(),EditorHold=reader.ReadBoolean(),OptionalParachutes=reader.ReadBoolean(),AdaptiveGroundFormation=reader.ReadBoolean(),AdaptiveFormationScale=reader.ReadSingle()};
             if(!Finite(s.AdaptiveFormationScale)||s.AdaptiveFormationScale<.29f||s.AdaptiveFormationScale>1.01f)throw new InvalidDataException("Invalid adaptive formation scale.");
             int count=reader.ReadByte();if(count<1||count>Catalog.MaxMembers||s.Mode>SquadMode.ExternalLift||s.Seat<0||s.Seat>=CargoSlotLayout.MercatorMaximum)throw new InvalidDataException("Malformed squad state.");
             s.UnderFire=reader.ReadBoolean();
@@ -535,6 +539,8 @@ namespace NOInfantry.Squads
         private static void ClientMessage(INetworkPlayer sender,InfantryPacket packet)
         {
             if(NetworkManagerNuclearOption.i.Server.Active)return;
+            if(packet.Kind==SupportBrief.Report){SupportBrief.Receive(packet.Data);return;}
+            if(packet.Kind==SquadHandoff.Kind){SquadHandoff.Receive(packet.Data);return;}
             if(packet.Kind==EngineeringWork.ProgressKind){EngineeringWork.ReceiveProgress(packet.Data);return;}
             if(packet.Kind==FieldSpotter.Kind){FieldSpotter.Receive(packet.Data);return;}
             if(packet.Kind==CabinDefense.Kind){CabinDefense.Receive(packet.Data);return;}
@@ -670,6 +676,8 @@ namespace NOInfantry.Squads
                 return player;
             return null;
         }
+        internal static bool Authenticated(INetworkPlayer peer,Player player)
+            => peer!=null&&peers.Contains(peer)&&player!=null&&ResolvePlayer(peer)==player;
         private static bool TakeOrderSlot(INetworkPlayer sender,float interval)
         {
             float now=Time.unscaledTime;
@@ -679,6 +687,11 @@ namespace NOInfantry.Squads
         }
         private static void ServerMessage(INetworkPlayer sender,InfantryPacket packet)
         {
+            if(packet.Kind==SquadHandoff.Kind)
+            {
+                if(peers.Contains(sender))SquadHandoff.Handle(sender,ResolvePlayer(sender),packet.Data);
+                return;
+            }
             if(packet.Kind==AircraftNoticeKind)
             {
                 if(packet.Data.Length==0&&peers.Contains(sender))cockpitNoticePeers.Add(sender);

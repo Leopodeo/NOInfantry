@@ -32,13 +32,24 @@ namespace NOInfantry.Squads
                 trips.Add(__state,new Trip{Revision=s.GroundOrderRevision});
         }
 
+        // The core validates the request and owns the route. Release follow
+        // only on host acceptance, never on a speculative client click.
+        [HarmonyPostfix,HarmonyPatch(typeof(EngineeringWork),"StartRepair")]
+        static void RepairAccepted(Squad __0,bool __result)
+        {
+            if(!__result||!__0||!__0.Server)return;
+            if(__0.TryGetComponent<EngineeringWork>(out var work))trips.Remove(work);
+            VcsFollow.EndForTask(__0);
+        }
+
         // Local waypoints, avoidance and blocked-route retries keep the
         // revision. Check before Update so its own arrival Hold and timer
         // start together, without ever cancelling an active construction.
         [HarmonyPrefix,HarmonyPatch(typeof(EngineeringWork),"Update")]
         static void Check(EngineeringWork __instance)
         {
-            if(!__instance.ordered||__instance.completes!=0||!trips.TryGetValue(__instance,out var trip))return;
+            if(!__instance.ordered||__instance.recipe==EngineeringWork.RepairIndex||
+                __instance.completes!=0||!trips.TryGetValue(__instance,out var trip))return;
             var s=__instance.squad;
             if(!s||!s.Server||s.GroundOrderRevision==trip.Revision)return;
             var delta=s.Destination-__instance.site;

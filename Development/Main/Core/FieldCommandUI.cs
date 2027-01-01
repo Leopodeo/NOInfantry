@@ -19,7 +19,7 @@ namespace NOInfantry.Squads
 
         private static string FieldLabel(FieldWeapon field)
         {
-            string label=field.Vehicle.unitName+" #"+field.Vehicle.persistentID.Id+" | "+field.Status;
+            string label=field.Vehicle.unitName+" | "+field.Status;
             if(field.Kind==3)label+=" | "+field.Gun.GetAmmoTotal()+" shells";
             return label;
         }

@@ -34,13 +34,13 @@ namespace NOInfantry.Squads
         // deliberate semi-auto cadence and lighter, finite airborne magazines.
         private static void ConfigureDMR(Gun gun)
         {
-            var info=gun.info;info.name=info.weaponName="Airborne 7.62 DMR";info.shortName="7.62 DMR";
+            var info=gun.info;info.name=info.weaponName="Airborne 7.62 DMR";info.shortName="7.62 DMR";info.dragCoef=.067f;F.Set(gun,"bulletSelfDestruct",7f);
             info.description="Lightweight designated-marksman rifle; native bullets, limited airborne magazines and deliberate semi-auto fire.";
             info.muzzleVelocity=840f;info.pierceDamage=22f;info.blastDamage=0;info.massPerRound=.024f;
             info.costPerRound=Economy.Dollars(2);info.fireInterval=.34f;
-            var req=info.targetRequirements;req.maxRange=1000f;info.targetRequirements=req;
+            var req=info.targetRequirements;req.maxRange=2500f;info.targetRequirements=req;
             F.Set(gun,"magazineCapacity",20);F.Set(gun,"magazines",Plugin.ParaCarbineMagazines.Value-1);
-            F.Set(gun,"fireRate",176f);F.Set(gun,"reloadTime",3.1f);F.Set(gun,"bulletSpread",.0012f);
+            F.Set(gun,"fireRate",176f);F.Set(gun,"reloadTime",3.1f);F.Set(gun,"bulletSpread",.00030f);
             F.Set(gun,"recoilImpulse",1.3f);
         }
 

@@ -38,6 +38,7 @@ namespace NOInfantry.Squads
         }
         internal static string Apply(Player player,byte[] data)
         {
+            if(data?.Length==17)return ApplyRepair(player,data);
             if(player?.HQ==null||data==null||data.Length!=16)return "Invalid engineer order.";
             uint id=BitConverter.ToUInt32(data,0);float x=BitConverter.ToSingle(data,4),y=BitConverter.ToSingle(data,8),z=BitConverter.ToSingle(data,12);
             if(!Finite(x)||!Finite(y)||!Finite(z))return "Invalid FOB location.";
@@ -85,6 +86,7 @@ namespace NOInfantry.Squads
         private void Update()
         {
             if(squad==null||!squad.Server||!ordered||Time.time<next)return;next=Time.time+.5f;
+            if(recipe==RepairIndex){TickRepair();return;}
             int cost=EngineerRecipes.Costs[recipe];
             if(squad.Vehicle.disabled||squad.Mode!=SquadMode.Ground||SupportTeams.Materials(squad)<cost){ordered=false;TransportUI.Notice("FOB construction cancelled: engineers unavailable or supplies lost.");return;}
             if((site.ToLocalPosition()-squad.transform.position).sqrMagnitude>14f*14f){if(completes>0){ordered=false;TransportUI.Notice("FOB construction cancelled after engineers left the site.");}return;}

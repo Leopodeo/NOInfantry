@@ -12,12 +12,37 @@ namespace NOInfantry.Squads
         // A cancellation names the prior request. It cannot be read as a fire order.
         CancelStrike=31,
         // A purchase names one server-issued offer, never a caller-supplied price.
-        BuyEvac=32
+        BuyEvac=32, Ping=33, RequestStrike=34
     }
 
     internal static class TacticalRules
     {
         internal const int OrderSize=39,MaxStrikeTracks=12;
+        // A flight carries stable unit, network, pilot, station and weapon IDs.
+        // Count bytes are last, after any optical marks and flight records.
+        internal const int FlightRecord=20,MaxFlights=6;
+        static bool ValidSize(byte[] b)
+        {
+            if(b[18]!=(byte)TacticalTask.RequestStrike)
+                return b.Length==OrderSize||b[18]==(byte)TacticalTask.Strike&&
+                    b.Length<=OrderSize+8*MaxStrikeTracks&&(b.Length-OrderSize)%8==0;
+            if(b.Length<OrderSize+2)return false;
+            int tracks=b[b.Length-2],flights=b[b.Length-1];
+            if(tracks>MaxStrikeTracks||flights>MaxFlights||
+               b.Length!=OrderSize+2+8*tracks+FlightRecord*flights)return false;
+            uint contact=BitConverter.ToUInt32(b,19);
+            if((contact==0)!=(BitConverter.ToUInt32(b,23)==0)||tracks>0&&contact!=0)return false;
+            for(int i=0,offset=OrderSize+8*tracks;i<flights;i++,offset+=FlightRecord)
+            {
+                uint id=BitConverter.ToUInt32(b,offset);
+                int station=BitConverter.ToInt32(b,offset+12);
+                if(id==0||BitConverter.ToUInt32(b,offset+4)==0||station< -1||
+                    (station==-1)!=(BitConverter.ToUInt32(b,offset+16)==0))return false;
+                for(int j=0;j<i;j++)
+                    if(BitConverter.ToUInt32(b,offset-(i-j)*FlightRecord)==id)return false;
+            }
+            return true;
+        }
         internal const float OpenAfter=.20f;
         internal const float SuppressSeconds=16f, SectorRadius=32f;
         internal static bool InSector(float x,float y,float z)=>
@@ -39,9 +64,9 @@ namespace NOInfantry.Squads
         internal static bool Finite(float x)=>Math.Abs(x)<10000000f;
         internal static bool ValidOrder(byte[] b)
         {
-            return b!=null&&b.Length>=OrderSize&&b.Length<=OrderSize+8*MaxStrikeTracks&&
-                (b.Length==OrderSize||b[18]==(byte)TacticalTask.Strike&&(b.Length-OrderSize)%8==0)&&b[4]==100&&
-                (b[18]<=(byte)TacticalTask.CancelEvac||
+            return b!=null&&b.Length>=OrderSize&&ValidSize(b)&&b[4]==100&&
+                (b[18]<=(byte)TacticalTask.CancelEvac||b[18]==(byte)TacticalTask.RequestStrike||b[18]==(byte)TacticalTask.Ping&&
+                    (BitConverter.ToUInt32(b,19)==0)==(BitConverter.ToUInt32(b,23)==0)||
                     (b[18]==(byte)TacticalTask.CancelStrike||b[18]==(byte)TacticalTask.BuyEvac)&&
                     BitConverter.ToUInt32(b,19)!=0&&BitConverter.ToUInt32(b,23)==0)&&
                 (b[18]!=(byte)TacticalTask.BuyEvac||

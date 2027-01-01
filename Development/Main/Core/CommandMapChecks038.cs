@@ -51,8 +51,8 @@ namespace NOInfantry.Squads
                 var recovered=SquadAt(carrier,20,own);var later=SquadAt(carrier,30,own);
                 var selected=F.Get<HashSet<uint>>(f7,"selected");var freshSelected=F.Get<HashSet<int>>(f7,"freshSelected");selected.Clear();freshSelected.Clear();Refresh(f7);
                 Check(F.Get<int>(f7,"aboardUsed")==4,"On board section missed fresh or recovered squads");
-                var pool=F.Get<List<Button>>(f7,"rowPool");Check(pool.Any(b=>b.gameObject.activeSelf&&b.GetComponentInChildren<TMP_Text>().text.Contains("#"+first.Vehicle.persistentID.Id)),"Available list omitted an unselected deployed squad");
-                Check(!pool.Any(b=>b.gameObject.activeSelf&&b.GetComponentInChildren<TMP_Text>().text.Contains("#"+recovered.Vehicle.persistentID.Id)),"On-board squad duplicated in Available list");
+                NativeInfantryRosterChecks.AvailableRow(f7,first.Vehicle,first.Spec.Name);
+                Check(!F.Get<List<uint>>(f7,"listedAvailable").Contains(recovered.Vehicle.persistentID.Id),"On-board squad duplicated in Available list");
                 Record("PASS independent On board and all Available roster sections; no selection needed to list deployed teams.");
                 first.GroundRootRotation=Quaternion.Euler(0,95,0);first.transform.rotation=first.GroundRootRotation;first.Vehicle.rb.rotation=first.GroundRootRotation;map.UpdatePositions();
                 var markers=F.Get<System.Collections.IDictionary>(map,"markers");var marker=markers[first.Vehicle.persistentID.Id];var glyph=F.Get<Image>(marker,"Icon");var label=F.Get<TMP_Text>(marker,"Label");

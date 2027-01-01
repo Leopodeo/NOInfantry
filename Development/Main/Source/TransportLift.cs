@@ -16,6 +16,7 @@ namespace NOInfantry.Squads
             internal Pilot Pilot;
             internal Player Customer;
             internal List<Squad> Teams;
+            internal List<int> Blocks;
             internal float Deadline,Opened;
             internal Squad Admitting;
         }
@@ -66,11 +67,12 @@ namespace NOInfantry.Squads
             return choices;
         }
         internal static bool LaunchLift(Player p,INetworkPlayer peer,SavedAirbase site,AircraftDefinition def,
-            List<Squad> teams,out Aircraft lift,out string error)
+            List<Squad> teams,out Aircraft lift,out string error,List<int> blocks=null)
         {
             lift=null;error="Air transport unavailable";
             if(!Server||!p||!p.HQ||!def||!Airfield(site,p)||teams==null||teams.Count==0||
                (peer==null?!Local(p):SquadNet.ResolvePlayer(peer)!=p))return false;
+            if(blocks!=null&&(blocks.Count!=teams.Count||blocks.Exists(n=>n<0)))return false;
             int seats=LiftSeats(def);
             foreach(var s in teams)
             {
@@ -104,7 +106,7 @@ namespace NOInfantry.Squads
                     // slow door or a failed embark by teleporting walkers.
                     foreach(var team in teams)
                     {
-                        int seat=Transport.ReturnSeat(lift,team);
+                        int seat=blocks==null?Transport.ReturnSeat(lift,team):CheckedBlock(lift,team,blocks[teams.IndexOf(team)]);
                         if(seat<0)throw new InvalidOperationException("Cargo bay full");
                         team.RememberHold();
                         team.SetMode(SquadMode.Carried,lift.persistentID.Id,seat);
@@ -112,7 +114,7 @@ namespace NOInfantry.Squads
                     }
                     RecoveredCargo.Sync();
                 }
-                startingLifts.Add(new Lift{Airframe=lift,Net=lift.NetId,Customer=p,Teams=new List<Squad>(teams),
+                startingLifts.Add(new Lift{Airframe=lift,Net=lift.NetId,Customer=p,Teams=new List<Squad>(teams),Blocks=blocks,
                     Deadline=Time.time+100f});
                 error=null;return true;
             }

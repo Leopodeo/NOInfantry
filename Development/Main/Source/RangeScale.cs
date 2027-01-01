@@ -52,6 +52,20 @@ namespace NOInfantry.Squads
                 }
                 if(!(p.y>4&&p.y<=reach&&Mathf.Abs(p.x)<=width))continue;
                 int hand=p.x>30?1:p.x< -30?-1:side;
+                // Keep the end of the marksman's scale legible when labels crowd
+                // together at low power. Never move a line off its projection.
+                if(i==n-1&&mark.Metres==2500&&p.y>=10)
+                {
+                    if(Mathf.Abs(p.x)<=30)hand=left<right?-1:1;
+                    while(tick>0&&p.y-Ticks[tick-1].Delta.y<4)tick--;
+                    for(int j=tick-1;j>=0&&p.y-Ticks[j].Delta.y<18;j--)
+                    {
+                        var t=Ticks[j];
+                        if(t.Side==hand&&t.Label!=null)Ticks[j]=new Division(t.Delta,null,hand);
+                    }
+                    Ticks[tick++]=new Division(p,"2500 m",hand);
+                    break;
+                }
                 bool major=(mark.Metres%every==0||i==n-1)&&p.y>=10&&p.y-(hand<0?left:right)>=18;
                 if(p.y-previous<4)
                 {
@@ -134,6 +148,7 @@ namespace NOInfantry.Squads
             // Manual vehicle zeroing can exceed the AI engagement envelope.
             // The printed scale stops at the round lifetime or end of the dial.
             if(native||limit<=0)limit=6400;
+            else if(info.shortName=="7.62 DMR")limit=Mathf.Max(2500,limit);
             limit=Mathf.Min(limit,6400f);
             var velocity=bore*speed+drift;
             if(native)

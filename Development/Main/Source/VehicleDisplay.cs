@@ -114,8 +114,7 @@ namespace NOInfantry.Squads
             TypeAt(x,r.center.y-(note.Length==0?0:8),101,label,ink,16,align,true);
             if(note.Length!=0)TypeAt(x,r.center.y+11,101,note,live?tint:enabled?deckGrey:inactive,12,align,true);
         }
-        // The hull number in the header identifies our own station. This
-        // short identifier follows the selected report across all three views.
+        // Cache both label widths for the same selected report across views.
         static uint namedContact;
         static Unit namedUnit;
         static bool namedOwn;
@@ -128,10 +127,9 @@ namespace NOInfantry.Squads
             if(namedUnit!=u||namedContact!=id||namedLabel==null||own!=namedOwn)
             {
                 namedUnit=u;namedContact=id;namedOwn=own;
-                string tag="  #"+id.ToString("000");
                 var name=TrackName(u);
-                namedLabel=Fit(name,Mathf.Max(6,21-tag.Length))+tag;
-                namedShort=Fit(name,Mathf.Max(5,17-tag.Length))+tag;
+                namedLabel=Fit(name,21);
+                namedShort=Fit(name,17);
             }
             return compact?namedShort:namedLabel;
         }
@@ -342,7 +340,7 @@ namespace NOInfantry.Squads
             var cursor=console&&(transition>.97f||reaching)?CursorPoint(r):new Vector2(-1,-1);
             string page=systemsPage?systemsTab==0?"SYSTEMS":systemsTab==1?"MOBILITY":DetailTitle:operatorPage?AirDesk?"AIR DEFENCE":SurfaceDesk?"DIRECT FIRE":systems?.Role=="MLRS"?"MLRS":"ARTILLERY":drivePage?"DRIVE":"NAVIGATION";
             TypeAt(126,21,330,page+"   /   "+PlatformName(),phosphor,16,TextAnchor.MiddleLeft,true);
-            TypeAt(468,21,225,"#"+mine.Unit.persistentID.Id+"    "+Title(mine.Role),plotText,14,TextAnchor.MiddleRight,true);
+            TypeAt(468,21,225,Title(mine.Role),plotText,14,TextAnchor.MiddleRight,true);
             Tile(122,7,1,398,plotLine);Tile(697,7,1,398,plotLine);
             Tile(126,36,566,1,plotLine);Tile(126,392,566,1,plotLine);
             if(systemsPage)DrawSystemPage();

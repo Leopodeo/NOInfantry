@@ -1,0 +1,230 @@
+{
+  "mission": "CarePeers.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "headless": false,
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "headless": false,
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0
+  },
+  "timeout": 300,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host native aircraft symbol, calibrated light rifle and parachute selection",
+      "wait": {
+        "path": "mods.leo.vcs.care.ready",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "label": "Client has an oriented aircraft symbol and synchronized team",
+      "wait": {
+        "path": "mods.leo.vcs.care.ready",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host resolves torso and lethal head hits",
+      "wait": {
+        "path": "mods.leo.vcs.care.dead",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "label": "Client sees the individual casualty",
+      "wait": {
+        "path": "mods.leo.vcs.care.dead",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Five kg paid for half health and no free replacement",
+      "wait": {
+        "path": "mods.leo.vcs.care.care",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "label": "Partial service replicated",
+      "wait": {
+        "path": "mods.leo.vcs.care.care",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "One tonne charged once with weapon restored",
+      "wait": {
+        "path": "mods.leo.vcs.care.back",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "label": "Live crew and health on client",
+      "wait": {
+        "path": "mods.leo.vcs.care.back",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "client verifies control of revived soldier",
+      "wait": {
+        "path": "mods.leo.vcs.care.controlled",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "host verifies control of revived soldier",
+      "wait": {
+        "path": "mods.leo.vcs.care.controlled",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Single enemy casualty with surviving squadmates",
+      "wait": {
+        "path": "mods.leo.vcs.care.individual",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "label": "Only the remote shooter receives the individual confirmation",
+      "wait": {
+        "path": "mods.leo.vcs.care.confirmed",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "SingleKill",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "No networking errors",
+      "check": {
+        "path": "net.error_kicks",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Both players stayed connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "for": 1
+    }
+  ]
+}

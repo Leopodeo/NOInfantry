@@ -323,6 +323,7 @@ namespace NOInfantry.Squads
         public Transform LeftHip,RightHip,LeftKnee,RightKnee,Upper,Gun;
         public GameObject[] Details;
         public GameObject Corpse,Chute,Tripod;
+        internal GameObject Fallen;
         public LODGroup LOD;
         internal MeshFilter Distant;
         internal Mesh DistantRest;
@@ -532,7 +533,7 @@ namespace NOInfantry.Squads
             if(!custom&&Plugin.LeaveBodies.Value&&leaveBody&&model.Corpse.transform.parent.gameObject.activeInHierarchy)
             {
                 var corpse=UnityEngine.Object.Instantiate(model.Corpse,model.Corpse.transform.position,model.Corpse.transform.rotation);
-                corpse.name="Fallen infantry";corpse.SetActive(true);UnityEngine.Object.Destroy(corpse,Plugin.CorpseSeconds.Value);
+                model.Fallen=corpse;corpse.name="Fallen infantry";corpse.SetActive(true);UnityEngine.Object.Destroy(corpse,Plugin.CorpseSeconds.Value);
             }
             model.Corpse.SetActive(false);
         }

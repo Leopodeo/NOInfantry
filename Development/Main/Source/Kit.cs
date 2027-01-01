@@ -245,6 +245,7 @@ namespace NOInfantry.Squads
             if(Input.GetKeyDown(KeyCode.X))
             {
                 if(Slot==2&&Indirect(member))VcsTools.Cancel(s);
+                else if(Slot==5&&EngineeringWork.Repairing(s))EngineeringWork.CancelRepair(s);
                 else VcsTools.ClearMark();
                 return true;
             }

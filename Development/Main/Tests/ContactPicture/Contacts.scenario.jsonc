@@ -1,0 +1,29 @@
+{
+  "mission": "../Vehicle/Cab.mission.json",
+  "timeout": 100,
+  "mods": "clean",
+  "config": {
+    "leo.vcs.infantry": {"General": {"BattleSpaceEnabled": true}},
+    "leo.no.infantry": {"Airbase infantry": {"Enabled": false}}
+  },
+  "plugins": ["../Bootstrap/MenuGuard", "Blueprinter", "../../Build/Expansion", "Probe"],
+  "steps": [
+    {"label":"Wait for isolated Sandrift contact checks","wait":{"path":"mods.leo.vcs.picture.done","eq":true},"timeout":75},
+    {"record":{"path":"mods.leo.vcs.picture.result"}},
+    {"record":{"path":"mods.leo.vcs.picture.ids"}},
+    {"record":{"path":"mods.leo.vcs.picture.staleOffset"}},
+    {"label":"No probe exceptions or failed assertions","check":{"path":"mods.leo.vcs.picture.error","eq":false}},
+    {"label":"Active hostile missile appears only with a faction report","check":{"path":"mods.leo.vcs.picture.hostile","eq":true}},
+    {"label":"The native allied missile is listed as friendly","check":{"path":"mods.leo.vcs.picture.allied","eq":true}},
+    {"label":"Unarmed non-radar map building survives observation lapse","check":{"path":"mods.leo.vcs.picture.building","eq":true}},
+    {"label":"An active enemy with no faction report remains absent","check":{"path":"mods.leo.vcs.picture.unreported","eq":true}},
+    {"label":"Stale vehicle shows only the stored coordinates and range","check":{"path":"mods.leo.vcs.picture.stale","eq":true}},
+    {"label":"A live observation replaces a stored fix","check":{"path":"mods.leo.vcs.picture.fresh","eq":true}},
+    {"label":"Expired observation reverts to last known without alert or optical targeting","check":{"path":"mods.leo.vcs.picture.expired","eq":true}},
+    {"label":"Withdrawal drops cached contacts on the next picture","check":{"path":"mods.leo.vcs.picture.removed","eq":true}},
+    {"label":"Reacquisition restores one current symbol per unit","check":{"path":"mods.leo.vcs.picture.reacquired","eq":true}},
+    {"label":"Infantry minimap checks heading-up, edge, close missiles and stale fixes","check":{"path":"mods.leo.vcs.picture.infantryInset","gt":23}},
+    {"label":"Vehicle minimap checks panned returns, stale fixes and weapon priority","check":{"path":"mods.leo.vcs.picture.vehicleInset","gt":23}},
+    {"label":"Original tracking entries restored after each sample","check":{"path":"mods.leo.vcs.picture.restored","eq":true}}
+  ]
+}

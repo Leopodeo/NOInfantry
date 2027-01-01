@@ -241,7 +241,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         !team.HasDestination&&!team.HoldFire;
     public Dictionary<string,object> AgenticState()=>new Dictionary<string,object>{
         {"detail",VcsFirePanel.Detail&&VcsFirePanel.Span<=1600&&VcsFirePanel.TargetSet&&
-            VcsFirePanel.TargetLabel.Contains("#")&&Vector2.Distance(VcsFirePanel.Target,VcsFirePanel.Center)<.1f},
+            contact&&ReferenceEquals(AccessTools.Field(typeof(VcsFirePanel),"selected").GetValue(null),contact)&&
+            VcsFirePanel.TargetLabel==contact.definition.unitName.Trim().ToUpperInvariant()&&
+            Vector2.Distance(VcsFirePanel.Target,VcsFirePanel.Center)<.1f},
         {"overview",VcsFirePanel.Open&&!VcsFirePanel.Detail&&VcsFirePanel.Span>=16000&&VcsFirePanel.TargetSet},
         {"hitRange",destroyed},{"revision",revised},{"changeOK",changeOK},{"airborne",Controlling?VcsIndirect.InFlight(gunner):0},
         {"other",alternate&&team&&MortarOrders.Target(team)==alternate},

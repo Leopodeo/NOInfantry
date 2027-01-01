@@ -166,21 +166,37 @@ namespace NOInfantry.Squads
                 PhysicsLayers.StaticsMask|PhysicsLayers.ShipsMask,QueryTriggerInteraction.Ignore)
                 ||hit.point.y<Datum.LocalSeaY-.05f;
         }
-        internal static bool DropSafe(Aircraft a,TeamSpec spec=null)
+        internal const float JumpFloor=50f;
+        internal static float MinimumJumpHeight(byte mode)
+            => mode==1?Mathf.Max(JumpFloor,Plugin.HaloAltitude.Value):
+               mode==2?Mathf.Max(JumpFloor,Plugin.HahoAltitude.Value):JumpFloor;
+        internal static byte DropMode(Aircraft a,TeamSpec spec)
+            => a!=null&&TransportPolicy.IndividualAirdrop&&ParachutePlan.Capable(spec)?ParachutePlan.For(a).Mode:(byte)0;
+        // Check the aircraft's height over its current ground/water surface.
+        // The planned LZ may be much lower and must not unlock an early exit.
+        internal static bool JumpHeightSafe(Aircraft a,byte mode,out string reason)
         {
-            if(a==null||a.disabled||a.rb==null||KarTransport.Is(a.definition))return false;
-            return true; // Parachute releases have no maximum aircraft speed.
+            if(a==null||a.disabled||a.rb==null){reason="Transport unavailable.";return false;}
+            if(KarTransport.Is(a.definition)){reason=KarTransport.StopMessage;return false;}
+            float minimum=MinimumJumpHeight(mode);
+            if(!(a.radarAlt>=minimum)||float.IsInfinity(a.radarAlt))
+            {
+                reason=(mode==0?"Airdrop":ParachutePlan.Name(mode))+" requires "+Mathf.CeilToInt(minimum)+" m AGL.";
+                return false;
+            }
+            reason="";return true;
         }
+        internal static bool DropSafe(Aircraft a,TeamSpec spec=null)
+            => JumpHeightSafe(a,DropMode(a,spec),out _);
         internal static void DropLimits(Aircraft a,TeamSpec spec,out float altitude,out float speed)
         {
-            byte mode=TransportPolicy.IndividualAirdrop&&ParachutePlan.Capable(spec)?ParachutePlan.For(a).Mode:(byte)0;
-            altitude=mode==1?Plugin.HaloAltitude.Value:mode==2?Plugin.HahoAltitude.Value:Plugin.DropAltitude.Value;
+            altitude=MinimumJumpHeight(DropMode(a,spec));
             speed=float.PositiveInfinity;
         }
         internal static string DropEnvelope(Aircraft a,TeamSpec spec)
         {
             return a!=null&&KarTransport.Is(a.definition)?KarTransport.StopMessage:
-                "Parachutes may release at any height and speed. Very low jumps may not have time to open.";
+                "Minimum jump height "+Mathf.CeilToInt(MinimumJumpHeight(DropMode(a,spec)))+" m AGL. No speed limit.";
         }
         internal static string Execute(Aircraft carrier,byte action)
         {

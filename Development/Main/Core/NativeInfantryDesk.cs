@@ -94,6 +94,16 @@ namespace NOInfantry.Squads
             workFill=EngineerProgressBar.Create(workStatus.transform,Tile,Accent);
             buildProject=support.Button("BUILD",()=>{choosingProject=true;tool=MapTool.None;localFeedback=null;Refresh();ResetScroll();});
             Skin(buildProject,true);
+            repairProject=support.Button("Repair",()=>{
+                var teams=Selection(DynamicMap.i);
+                if(teams.Length!=1)return;
+                if(EngineeringWork.Repairing(teams[0]))
+                {
+                    tool=MapTool.None;EngineeringWork.CancelRepair(teams[0]);Refresh();
+                }
+                else Begin(MapTool.Repair);
+            });
+            support.Row(buildProject,repairProject);
             rescue=support.Button("Pilot rescue",()=>RescueOrder(false));
             handover=support.Button("Rescue handover",()=>RescueOrder(true));
             support.Row(rescue,handover);
@@ -187,7 +197,7 @@ namespace NOInfantry.Squads
             {
                 if(page==Page.Orders||page==Page.Support)ResetScroll();
                 if(choosingProject){choosingProject=false;nextRefresh=0;}
-                if(tool==MapTool.BuildSite||tool==MapTool.AssignCrew||tool==MapTool.Demolition||tool==MapTool.BoardCarrier)tool=MapTool.None;
+                if(tool==MapTool.BuildSite||tool==MapTool.Repair||tool==MapTool.AssignCrew||tool==MapTool.Demolition||tool==MapTool.BoardCarrier)tool=MapTool.None;
             }
             if(!engineer)choosingProject=false;
             if((changed||Time.unscaledTime>=feedbackUntil)&&(noticeFeedback||feedbackState!=MapOrderReceipt.State.Pending)&&pending==0&&expectedZone==null)
@@ -262,14 +272,14 @@ namespace NOInfantry.Squads
             selectionHint.gameObject.SetActive(hint);
             selectionHint.text=utility?"Select a unit for specialist actions. Faction settings affect all friendly squads.":
                 "Right-click to move. Shift + right-click adds a waypoint. Select a squad to see its other orders.";
-            if(!utility&&idle&&!pilot&&tool==MapTool.None&&!supplyActions.activeSelf)help="Open Roster to find and select units by name or #ID.";
+            if(!utility&&idle&&!pilot&&tool==MapTool.None&&!supplyActions.activeSelf)help="Open Roster to find and select units by name.";
             if(!utility&&squads.Length>0&&!guns&&handlers&&tool==MapTool.None)
                 help="Right-click to move or board a friendly carrier. Shift + right-click adds a waypoint.";
             if(!utility&&vehicles>0&&tool==MapTool.None)help="Select the infantry to order them back aboard.";
             if(devices&&squads.Length==0)
             {
                 var field=fields[0];
-                summary.text=fields.Length==1?field.Vehicle.unitName+"  #"+field.Vehicle.persistentID.Id+"\n"+
+                summary.text=fields.Length==1?field.Vehicle.unitName+"\n"+
                     field.AssignedCrew+"/"+field.RequiredCrew+" operators   /   "+(field.HoldFire?"Hold fire":"Weapons free"):
                     fields.Length+" emplacements\n"+fields.Sum(f=>f.AssignedCrew)+" operators assigned";
                 if(tool==MapTool.None&&!guns)help="Select an infantry squad and choose Assign operators to crew a nearby gun.";
@@ -312,12 +322,15 @@ namespace NOInfantry.Squads
             Text(rescue,teams.Any(s=>!s.AutoRescue)?"Enable pilot rescue":"Disable pilot rescue");
             Text(handover,teams.Any(s=>!s.FieldRescueCredit)?"Field rescue":"Escort to base");
             bool construction=engineer&&solo;
-            Show(buildProject,construction);workStatus.gameObject.SetActive(construction);
+            Show(buildProject,construction);Show(repairProject,construction);workStatus.gameObject.SetActive(construction);
             if(construction)
             {
                 var work=team.GetComponent<EngineeringWork>();
                 workStatus.text=work&&work.TryProgress(out var project)?project.Label:SupportTeams.Materials(team)+" supplies   /   Ready";
                 EngineerProgressBar.Show(workFill,work);
+                bool repairing=EngineeringWork.Repairing(team);
+                repairProject.interactable=repairing||work&&!work.TryProgress(out _)&&SupportTeams.Materials(team)>0;
+                Text(repairProject,repairing?"Cancel repair":tool==MapTool.Repair?"Cancel selection":"Repair");
                 Text(buildProject,tool==MapTool.BuildSite?"Change project":"Build");
             }
             bool demolition=able&&Demolition.Capable(team);

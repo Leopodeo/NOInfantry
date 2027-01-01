@@ -9,7 +9,7 @@ namespace NOInfantry.Squads
         // distance. Only contacts already available to this faction count.
         internal static float BrakingRoom(float speed) => Mathf.Max(280f, speed*1.35f+speed*speed/9f);
 
-        // Keep the existing straight profile for player-assisted flights.
+        // Fallback for airframes without a compatible hover controller.
         // Native Hover closes each horizontal axis at 1.5 * sqrt(remaining).
         // Time to go therefore scales with sqrt(range). A diagonal is slightly
         // faster than an axial arrival. Blend into and out of a 3 m/s glide.
@@ -70,8 +70,8 @@ namespace NOInfantry.Squads
             !PayloadStructure.Tarantula(a);
 
         // Survey the curved corridor once at the entry gate. The polar
-        // curve is about 65 degrees, with 64 m of lateral travel on a
-        // 780 m final. Test both sides before falling back to straight in.
+        // curve sweeps up to 73 degrees on a clear Ibis arrival.
+        // Sample the same curve as the pilot. Test both sides before falling back to straight in.
         internal static float HookSide(Aircraft a,GlobalPosition mark,Vector3 course,float range)
         {
             var site=mark.ToLocalPosition();
@@ -87,7 +87,7 @@ namespace NOInfantry.Squads
             var from=site-course*range+Vector3.up*32f;
             for(float radius=range;radius>20f;)
             {
-                radius=Mathf.Max(20f,.66f*radius);
+                radius=Mathf.Max(20f,.79f*radius);
                 float angle=RotorArrival.HookAngle(radius/range);
                 float outer=Mathf.InverseLerp(20f,120f,radius);
                 var to=site+(side*Mathf.Sin(angle)-course*Mathf.Cos(angle))*radius+

@@ -185,7 +185,7 @@ namespace NOInfantry.Squads
                 if((pos-aim).sqrMagnitude>25||!screen&&!Safe(s,side,pos))continue;
                 if(screen)bag.Smoke--;else bag.Frag--;
                 bag.Next=Time.time+.8f;
-                var shot=new Throw{Id=++sequence,Source=s.Vehicle.persistentID,Auto=s,Side=side,Smoke=screen,
+                var shot=new Throw{Id=VcsGrenadeRules.NextReport(ref sequence),Source=s.Vehicle.persistentID,Auto=s,Side=side,Smoke=screen,
                     Local=true,Position=from.ToGlobalPosition(),Velocity=velocity};
                 Spawn(shot);Broadcast(shot,false);return true;
             }

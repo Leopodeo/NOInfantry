@@ -29,6 +29,15 @@ internal static bool Reachable(Squad s,Rearmer rearmer)
 internal static void Tick(Squad s){if(s==null||!s.Server||s.Vehicle.disabled||s.Mode!=SquadMode.Ground)return;float at;if(polls.TryGetValue(s,out at)&&Time.time<at)return;polls[s]=Time.time+2;
  var stock=s.Fpv?.Stock??s.DroneTeam?.Stock;
  bool missing=false;
+ var hq=s.Vehicle.HQ.Value as FactionHQ;
+ if(hq!=null&&hq.RearmMissionController!=null)
+ {
+     bool care=false;
+     foreach(var m in s.Members)
+         if(m.Part&&m.Part.hitPoints<100&&SupplyCare.Eligible(m)){care=true;break;}
+     if(care)foreach(var station in hq.RearmMissionController.Rearmers)
+         if(SupplyCare.Service(s,station))break;
+ }
  if(stock){stock.Refresh();missing=stock.GetAmmoTotal()<stock.GetFullAmmo();}
  foreach(var m in s.Members)
  {
@@ -48,7 +57,6 @@ internal static void Tick(Squad s){if(s==null||!s.Server||s.Vehicle.disabled||s.
      }
  }
  foreach(var station in s.Vehicle.weaponStations){station.AssessAmmo();station.AccountAmmo();}
- var hq=s.Vehicle.HQ.Value as FactionHQ;
  if(missing&&hq!=null&&hq.RearmMissionController!=null)
  {
      foreach(var rearmer in hq.RearmMissionController.Rearmers)

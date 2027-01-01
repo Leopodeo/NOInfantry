@@ -14,7 +14,7 @@ namespace NOInfantry.Squads
     internal sealed partial class NativeInfantryPage : MonoBehaviour
     {
         private enum MapTool { None, LandingZone, FireMission, Move, Waypoint, DroneStrike, DronePatrol, SupplyDrop,
-            Swarm, BuildSite, AssignCrew, Demolition, SaveZone, SelectZone, AssignZone, MoveField, BoardCarrier }
+            Swarm, BuildSite, AssignCrew, Demolition, SaveZone, SelectZone, AssignZone, MoveField, BoardCarrier, Repair }
         private static NativeInfantryPage current;
         private static bool capturedPress;
         private RectTransform panel;
@@ -67,7 +67,8 @@ namespace NOInfantry.Squads
             return true;
         }
 
-        internal static bool BlocksScreenPoint(Vector2 screen)
+        internal static bool BlocksScreenPoint(Vector2 screen)=>SquadHandoff.Covers(screen)||InsidePage(screen);
+        private static bool InsidePage(Vector2 screen)
         {
             if(!Visible)return false;
             var canvas=current.panel.GetComponentInParent<Canvas>();
@@ -403,7 +404,7 @@ namespace NOInfantry.Squads
                 bool held=selected.All(s=>s.HoldFire)&&fields.All(f=>f.HoldFire);
                 Text(fire,held?"WEAPONS FREE":"HOLD FIRE");
                 if(fields.Length>0)summary.text=selected.Length+" squads + "+fields.Length+" emplacements\nHold and fire orders apply to both.";
-                else if(selected.Length==1)summary.text=selected[0].Spec.Name+"  #"+selected[0].Vehicle.persistentID.Id+"   "+selected[0].AliveCount+"/"+selected[0].Members.Length+"\n"+SquadCommandUI.NavigationStatus(selected[0])+(held?"   /   Hold fire":"   /   Weapons free");
+                else if(selected.Length==1)summary.text=selected[0].Spec.Name+"   "+selected[0].AliveCount+"/"+selected[0].Members.Length+"\n"+SquadCommandUI.NavigationStatus(selected[0])+(held?"   /   Hold fire":"   /   Weapons free");
             }
             else
             {
@@ -436,6 +437,7 @@ namespace NOInfantry.Squads
                 MapTool.DronePatrol=>"Click a patrol location for the selected drones.",
                 MapTool.Swarm=>$"Click the center of the swarm area ({swarmRadius:F0} m radius).",
                 MapTool.BuildSite=>"Place "+EngineerRecipes.Names[recipe]+" within 500 m of the engineers.",
+                MapTool.Repair=>EngineeringWork.RepairPrompt,
                 MapTool.AssignCrew=>"Click a friendly emplacement.",
                 MapTool.BoardCarrier=>"Click a friendly APC or IFV to board.",
                 MapTool.Demolition=>"Click a reported hostile building.",
@@ -448,6 +450,7 @@ namespace NOInfantry.Squads
                     squads?"Right-click to move. Use Add Waypoint to continue a route.":""
             };
             RefreshDesk(selected,fields,indirectUnits,drones.Length,aboard?aircraft:null,transports.Length,ref help);
+            RefreshHandoff(ref help);
             if(localFeedback==null||noticeFeedback)
             {
                 feedback.color=FlightStyle.Ink;
@@ -656,9 +659,10 @@ namespace NOInfantry.Squads
             private static bool Prefix(DynamicMap __instance)
             {
                 if(Input.GetMouseButtonDown(0))capturedPress=false;
+                if(SquadHandoff.CaptureMapPress())return false;
                 if(SupplyGlidePicker.Active)
                 {
-                    if(BlocksScreenPoint(Input.mousePosition))return false;
+                    if(InsidePage(Input.mousePosition))return false;
                     if(Input.GetMouseButtonDown(1))
                     {
                         SupplyGlidePicker.Cancel();
@@ -673,7 +677,7 @@ namespace NOInfantry.Squads
                     return true;
                 }
                 if(!Visible)return true;
-                if(BlocksScreenPoint(Input.mousePosition))return false;
+                if(InsidePage(Input.mousePosition))return false;
                 if(current.tool==MapTool.None)return true;
                 if(current.tool==MapTool.Swarm&&Input.mouseScrollDelta.y!=0f)
                 {

@@ -46,7 +46,7 @@ namespace NOInfantry.Squads
         // Keep the 37-byte ground order unchanged. An airborne order carries an
         // explicit trailing mode. Older hosts reject its length rather than
         // silently substituting a landing. The host resolves the actual kit.
-        internal const byte Ground=0,Guided=1,Straight=2,Halo=3,Fast=4,PilotPing=5;
+        internal const byte Ground=0,Guided=1,Straight=2,Halo=3,Fast=4,PilotPing=5,ClearPilotPing=6;
         static float nextPing;
         internal static void Ping(bool map)
         {
@@ -69,7 +69,7 @@ namespace NOInfantry.Squads
             if(!Finite(mark))return;
             var data=Packet(VcsLink.Local,u,mark);
             Array.Resize(ref data,38);data[37]=PilotPing;
-            nextPing=Time.unscaledTime+1f;
+            nextPing=Time.unscaledTime+.25f;
             VcsOrders.Send(data,"Ping crew");
         }
         static byte planned;
@@ -109,7 +109,9 @@ namespace NOInfantry.Squads
             if(Reserved(s,a))return "Medical flight";
             if(kind==Ground)return AIAircraftPolicy.FixedWing(a)&&!a.Player?"Requires a landing aircraft":
                 DoorRouting.Mask(a,DoorOperation.Ground)==0?"No ground exit":null;
-            if(a.Player&&!OtherPilot)return "Use the aircraft cargo controls";
+            // An assisted Ibis keeps the owner in the pilot slot while the
+            // same player operates the squad. Only offer supported exits.
+            if(a.Player&&!OtherPilot&&(kind!=Fast||!VcsFerry.Supports(a)))return "Use the aircraft cargo controls";
             if(kind==Fast)
             {
                 if(AIAircraftPolicy.FixedWing(a)||KarTransport.Is(a.definition)||DoorRouting.RearRampOnly(a.definition)||PrimroseCompatibility.Is(a.definition))return "Helicopter only";
@@ -343,6 +345,9 @@ namespace NOInfantry.Squads
         {
             r.Requested=1;
             r.Text="Transport unavailable. Select your passenger again.";
+            // The sender can remove their own mark after leaving the aircraft.
+            if(b!=null&&b.Length==38&&b[4]==Destination&&b[37]==ClearPilotPing)
+                return VcsTransport.ClearPilotMark(p,peer,b,r);
             bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast||b[37]==PilotPing);
             if(b==null||b.Length<5||!drop&&b.Length!=(IsExit(b[4])?25:37)||p?.HQ==null||
                 !new PersistentID{Id=BitConverter.ToUInt32(b,9)}.TryGetUnit(out var unit)||!unit||
@@ -385,6 +390,8 @@ namespace NOInfantry.Squads
                 if(!(carrier is Aircraft aircraft))return r;
                 if(aircraft.Player&&aircraft.Player!=p)
                     r.Text=VcsTransport.CrewOrder(p,s,aircraft,Destination,mark,out accepted,b[37]);
+                else if(aircraft.Player&&aircraft.Player==p&&b[37]==Fast)
+                    r.Text=VcsFerry.Assign(p,s,aircraft,mark,out accepted,true);
                 else r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true):
                     VcsAirMission.AssignJump(p,s,aircraft,mark,b[37]==Straight?(byte)0:b[37]==Halo?(byte)1:(byte)2,out accepted);
             }

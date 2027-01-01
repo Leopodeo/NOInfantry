@@ -101,7 +101,9 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         {"shellMoving",probe?.Moving??false},{"shellGone",probe?.Ended??false},{"shellFrames",probe?.Samples??0},
         {"shellTravel",probe?.Distance??0f},{"shellError",probe?.MaxError??0f},
         {"detail",VcsFirePanel.Detail&&VcsFirePanel.Span<=1600&&VcsFirePanel.TargetSet&&
-            VcsFirePanel.TargetLabel.Contains("#")&&Vector2.Distance(VcsFirePanel.Target,VcsFirePanel.Center)<.1f},
+            farTarget&&ReferenceEquals(AccessTools.Field(typeof(VcsFirePanel),"selected").GetValue(null),farTarget)&&
+            VcsFirePanel.TargetLabel==farTarget.definition.unitName.Trim().ToUpperInvariant()&&
+            Vector2.Distance(VcsFirePanel.Target,VcsFirePanel.Center)<.1f},
         {"overview",VcsFirePanel.Open&&!VcsFirePanel.Detail&&VcsFirePanel.Span>=16000&&VcsFirePanel.TargetSet},
         {"finish",victory},{"fourLive",FourLive},{"peakFlights",peakFlights},{"cycles",cycles},
         {"range",ranged},{"rangeHit",disabled},{"panel",VcsFirePanel.Open},{"salvo",VcsFirePanel.Salvo},

@@ -1,0 +1,138 @@
+{
+  "mission": "Operators.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 270,
+  "steps": [
+    {
+      "label": "Parked aircraft and native vehicles ready",
+      "wait": {
+        "path": "mods.leo.vcs.operators.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "label": "Step 10 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 10
+      },
+      "timeout": 5
+    },
+    {
+      "label": "SPAAG gunner seat ready",
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "label": "Step 11 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 11
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Controlled hostile aircraft report inserted",
+      "wait": {
+        "path": "mods.leo.vcs.operators.reported",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Gunner sees air picture",
+      "wait": {
+        "path": "mods.leo.vcs.operators.operator",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Console geometry settled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "sleep": 1.2
+    },
+    {
+      "screenshot": {
+        "name": "07-AirPicture",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.operators",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "label": "Step 12 sampled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.step",
+        "eq": 12
+      },
+      "timeout": 5
+    },
+    {
+      "label": "Selected chart report matches test aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.operators.tracked",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "label": "Console geometry settled",
+      "wait": {
+        "path": "mods.leo.vcs.operators.screen",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "screenshot": {
+        "name": "08-Track",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "No UI or test errors",
+      "check": {
+        "path": "mods.leo.vcs.operators.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

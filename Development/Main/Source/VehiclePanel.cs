@@ -165,7 +165,7 @@ namespace NOInfantry.Squads
             for(int n=1;n<=tracks.Count;n++)
             {
                 var report=tracks[(start+n)%tracks.Count];
-                if(report.Friendly)continue;
+                if(report.Friendly||report.LastKnown)continue;
                 var u=report.Unit;
                 if(u is Missile||!Report(mine,u,out var at)||!chart.Contains(ToChart(at))||
                     AirDesk&&!ShownOnScope(u)||SurfaceDesk&&!SurfaceShown(u))continue;
@@ -175,6 +175,30 @@ namespace NOInfantry.Squads
             if(MissileScope&&NextMissile(true))return;
             Vcs.Notify(AirDesk?"No compatible tracks in this sector.":"No reported vehicles in this sector.");
             CabCue(denied:true);
+        }
+        // A faded symbol is not empty road. Only a deliberate artillery
+        // pick may reuse the stored coordinates, never the moving unit ID.
+        static bool PickHistoricalPoint(Vector2 pixel,float best)
+        {
+            if(operatorPage&&AirDesk&&localPicture)return false;
+            Vector2 offset=default;
+            bool found=false,ground=false;
+            foreach(var report in PlotReports())
+            {
+                if(!report.LastKnown||report.Friendly)continue;
+                if(operatorPage&&(SurfaceDesk&&!SurfaceShown(report.Unit)||
+                    AirDesk&&filterTracks&&(missilePicture?!report.Missile:!(report.Unit is Aircraft))))continue;
+                var pin=ToChart(report.Point);
+                float cost=(pin-pixel).sqrMagnitude;
+                if(cost>=best||pin.x<chart.x+6||pin.y<chart.y+6||pin.x>chart.xMax-6||pin.y>chart.yMax-6)continue;
+                var delta=report.Point-mine.Unit.transform.position;
+                offset=new Vector2(delta.x,delta.z);
+                found=true;ground=report.Unit is GroundVehicle;best=cost;
+            }
+            if(!found)return false;
+            if(ground&&ArtilleryDesk&&FreePick)SelectMark(null,offset);
+            else {Vcs.Notify("Last known position   /   No live track");CabCue(denied:true);}
+            return true;
         }
         static void OperatorClick(Vector2 pixel)
         {
@@ -205,12 +229,13 @@ namespace NOInfantry.Squads
             if(database!=null&&(AirDesk?!missilePicture:filterTracks||!FreePick))
                 foreach(var report in database.Values)
                 {
-                    if(report==null||!report.TryGetUnit(out var u)||!report.Observed()&&!(ArtilleryDesk&&u is Building)||u is Missile&&!ArtilleryDesk||
+                    if(report==null||!report.TryGetUnit(out var u)||!report.Observed()&&!(u is Building)||u is Missile&&!ArtilleryDesk||
                         !Report(mine,u,out var p)||AirDesk&&!ShownOnScope(u)||SurfaceDesk&&!SurfaceShown(u))continue;
                     float cost=(ToChart(p)-pixel).sqrMagnitude;
                     if(cost>=best)continue;
                     best=cost;selected=u;
                 }
+            if((AirDesk||filterTracks||!FreePick)&&PickHistoricalPoint(pixel,best))return;
             if(selected){ToggleTrack(selected);return;}
             if(!FreePick)
             {

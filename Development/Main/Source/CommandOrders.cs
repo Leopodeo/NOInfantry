@@ -50,10 +50,11 @@ namespace NOInfantry.Squads
         }
         static void GroupPage()
         {
+            if(D.AboardRows>0){CabinPage();return;}
             rosterCount=D.PlatoonRows(user,roster);
             title=D.Linked?"Platoon   /   In formation":"Platoon";
             subtitle=D.PlatoonPending?"Transmitting…":D.ShapeName+"    "+D.Spacing+" m";
-            Group("Entire platoon",rosterCount+" units","Issue one order to the whole formation.",()=>goal=0);
+            Group("Entire platoon",D.WingCount>rosterCount?D.WingCount+" following":rosterCount+" units","Issue one order to the whole formation.",()=>goal=0);
             bool found=goal==0;
             for(int i=0;i<rosterCount;i++)
             {
@@ -240,6 +241,11 @@ namespace NOInfantry.Squads
             else Group("Motorcycle","","Manage the engine and dismount.");
             Group("Squad","","Change soldier or return to spectator view.");
             if(!riding)Group("Medical","","Care for a casualty or call for evacuation.");
+            if(!riding&&SupportTeams.Engineer(team.Spec))
+            {
+                Group("Engineering","","Build a field position or repair a friendly unit.");
+                if(section==6){EngineerPage();return;}
+            }
             if(section==0)Movement();
             else if(riding&&section==1)
             {
@@ -283,7 +289,7 @@ namespace NOInfantry.Squads
                 if(VcsKit.Optical||VcsRecon.Lasing(team))
                 {
                     Task(VcsRecon.Lasing(team)?"End designation":"Laser designation",TacticalTask.Laser,"Share a visible hostile target with friendly aircraft.","L");
-                    if(VcsKit.Optical)Task("Request air support",TacticalTask.Strike,"Aim at terrain or select specific targets with E. X clears your selection.","N");
+                    if(VcsKit.Optical)Task("Request air support",TacticalTask.Strike,"Aim at terrain or select contacts with E. Choose flights and weapons, or press N again for automatic AI. X cancels.","N");
                 }
                 if(VcsKit.Available(team.Members[member],3))
                 {
@@ -314,6 +320,7 @@ namespace NOInfantry.Squads
                 }
                 if(issued.Number(VcsKit.Count)>0)Add(VcsFpv.Team(team)?(VcsFpv.WingTeam(team)?"Kestrel":"FPV")+" goggles   /   "+VcsFpv.Stock(team)+" left":"Recon drone",issued.Label(VcsKit.Count),"Open the team’s drone receiver.",()=>VcsScout.OpenReceiver(team));
                 if(VcsMotorcycle.Near(team))Add("Mount motorcycle","E","Take the motorcycle beside you.",()=>VcsMotorcycle.Request(VcsMotorcycle.Key.Mount));
+                if(issued.Number(7)>0)Add("Smoke color",VcsGrenades.Tint.ToString(),"Cycle gray, red, green, purple and yellow. All colors use the same smoke pouch.",VcsGrenades.CycleSmoke,false,true);
             }
         }
         static void Task(string caption,TacticalTask task,string hint,string key="")=>Add(caption,key,hint,()=>VcsTactical.FromMenu(team,task));
@@ -338,7 +345,8 @@ namespace NOInfantry.Squads
                 if(CommandLandingZones.Active!=null)Add("Use saved landing zone","","Choose how to deploy at your saved marker.",UseSavedZone);
             }
             else Add("Cancel current stop","Backspace","Cancel before setting another destination.",()=>VcsJourney.Door(cancel:true));
-            if(VcsJourney.OtherPilot)Add("Ping pilot","MMB","Mark a location for the pilot without changing the route.",()=>VcsJourney.Ping(DynamicMap.mapMaximized));
+            if(VcsJourney.OtherPilot)Add(VcsTransport.HasMyPing?"Move cabin ping":"Ping cabin","MMB","Mark a point for the pilot and passengers. Middle-click your pin to clear it.",()=>VcsJourney.Ping(DynamicMap.mapMaximized));
+            if(VcsTransport.HasMyPing)Add("Clear my ping","","Remove the marker for everyone aboard. The flight plan stays intact.",VcsTransport.RemoveMyPing);
             if(!DynamicMap.mapMaximized&&!vehicle)Add("Transport status","U","Contact the crew or review the trip.",VcsTransport.Open);
         }
         static void TeamActions()
@@ -347,6 +355,8 @@ namespace NOInfantry.Squads
             Add("Squad roster","","Inspect squad health and switch members.",()=>{Vcs.Roster=true;Vcs.CursorIndex=VcsLink.Index;});
             Add("Next soldier","Ctrl+Tab","Switch directly to the next surviving squad member.",Vcs.SwitchMember);
             Add("Tactical map","","Select units and give orders.",Map);
+            if(VcsTransport.HasTeamPing)Add("Clear team mark","","Remove your shared marker from friendly displays.",VcsTransport.RemoveTeamPing);
+            if(VcsTransport.HasMyPing)Add("Clear my ping","","Remove your marker from the flight.",VcsTransport.RemoveMyPing);
         }
     }
 }

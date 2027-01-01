@@ -1,0 +1,80 @@
+{
+  "mission": "Marksman.mission.json",
+  "timeout": 140,
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {
+      "label": "Test squads ready",
+      "wait": {
+        "path": "mods.leo.vcs.care.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.care",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "label": "Playing the standard squad marksman",
+      "wait": {
+        "path": "mods.leo.vcs.care.dmr",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "sleep": 1.1
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "down"
+      }
+    },
+    {
+      "sleep": 1.1
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.care.lines"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "DMR",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "The 2500 m label appears at the end of the actual scope scale",
+      "wait": {
+        "path": "mods.leo.vcs.care.engraved",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "label": "At least two distinct projected ticks",
+      "check": {
+        "path": "mods.leo.vcs.care.lines",
+        "gt": 1
+      }
+    },
+    {
+      "input": {
+        "button": "right",
+        "press": "up"
+      }
+    }
+  ]
+}

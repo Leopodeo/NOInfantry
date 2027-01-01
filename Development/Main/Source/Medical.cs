@@ -17,6 +17,7 @@ namespace NOInfantry.Squads
         internal sealed class Wound
         {
             internal Member Patient,Helper,Dragger;
+            internal Player DownedBy;
             internal bool Remote,AI;
             internal float Expires,Began,LastPulse,NextProbe,RemoteUntil,RemoteProgress;
             internal float LastClock,Protected;
@@ -55,6 +56,12 @@ namespace NOInfantry.Squads
             }
             lastLocal=current;
             lastLocalUntil=Time.unscaledTime+.55f;
+        }
+        internal static void ConfirmDown(Member m,Player shooter)
+        {
+            if(m==null||!wounds.TryGetValue(m,out var w)||w.Remote||w.DownedBy)return;
+            w.DownedBy=shooter;
+            VcsFeedback.Emit(shooter,VcsFeedback.Downed);
         }
         internal static bool Down(Member m)=>m!=null&&wounds.Count!=0&&wounds.ContainsKey(m);
         internal static Wound Patient(Member m)=>m!=null&&wounds.TryGetValue(m,out var w)?w:null;
@@ -339,6 +346,17 @@ namespace NOInfantry.Squads
                 Finish(m,true);
             }
         }
+        [HarmonyPostfix,HarmonyPatch(typeof(SupplyCare),nameof(SupplyCare.Eligible))]
+        static void CareSlot(Member __0,ref bool __result)
+        {
+            if(__result&&VcsMedicalEvac.Absence(__0)!="KIA")__result=false;
+        }
+        [HarmonyPostfix,HarmonyPatch(typeof(SupplyCare),nameof(SupplyCare.Treated))]
+        static void CareComplete(Member __0)
+        {
+            spent.Remove(__0);
+            if(Down(__0))Finish(__0,true);
+        }
         internal static void Recovered(Squad s,uint manifest)
         {
             if(!s||!s.Server||s.Vehicle.disabled)return;
@@ -366,7 +384,13 @@ namespace NOInfantry.Squads
                 float now=Time.time;
                 float grace=TacticalRules.EvacGrace(VcsMedicalEvac.Waiting(s),now-w.LastClock,w.Protected);
                 w.LastClock=now;w.Protected+=grace;w.Expires+=grace;
-                if(now>=w.Expires){m.Part.hitPoints=0;finished.Add(m);continue;}
+                if(now>=w.Expires)
+                {
+                    m.Part.hitPoints=0;
+                    if(w.DownedBy&&w.DownedBy.HQ&&w.DownedBy.HQ!=s.Vehicle.NetworkHQ)
+                        VcsFeedback.Emit(w.DownedBy,VcsFeedback.Kill);
+                    finished.Add(m);continue;
+                }
                 if(!m.CombatProne&&VcsMotor.Driver(m)==null)CombatProne.Apply(s,s.Combat.ProneMask);
                 Move(w);Assist(w);
             }

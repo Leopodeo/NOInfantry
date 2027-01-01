@@ -118,6 +118,8 @@ namespace NOInfantry.Squads
             float completed=0;
             bool building=readBuildMeter!=null&&SupportTeams.Engineer(s.Spec)&&s.TryGetComponent<EngineeringWork>(out var work)&&
                 readBuildMeter(work,out projectIndex,out onSite,out completed,out secondsLeft)&&EngineerRecipes.Valid(projectIndex);
+            EngineeringWork.Project repair=default;
+            bool repairing=projectIndex==EngineeringWork.RepairIndex&&VcsRepairs.Project(s,out repair)&&repair.Recipe==EngineeringWork.RepairIndex;
             int percent=Mathf.FloorToInt(completed*100);
             var a=FieldOperators.For(m);
             if(heldStore!=slot){heldStore=slot;enteredKit=Time.unscaledTime;}
@@ -129,11 +131,11 @@ namespace NOInfantry.Squads
                 rows=issued.Count;
                 Stores(s,m,issued,slot,h-96);
             }
-            if(building&&slot!=5)
+            if((building||repairing)&&slot!=5)
             {
                 float top=h-126-(kit?(VcsInterface.Section?rows*21:17):0);
                 ShadeUnder(w-279,top-16,274,40);
-                Caption(w-259,top,180,EngineerRecipes.Names[projectIndex],Bright,13);
+                Caption(w-259,top,180,repairing?(onSite?"Repairing":"Repair · within 18 m"):EngineerRecipes.Names[projectIndex],Bright,13);
                 Caption(w-85,top,62,onSite?percent+"%":"To site",Mint,13,TextAnchor.MiddleRight);
                 Box(w-259,top+12,236,4,GlassBlack);
                 if(onSite)Box(w-259,top+13,236*completed,2,Mint);
@@ -154,12 +156,27 @@ namespace NOInfantry.Squads
             {
                 int left=VcsGrenades.Count(m,slot);
                 warn=left==0;
-                count=left.ToString("00");detail=slot==6?"FRAG":"SCREEN";
+                count=left.ToString("00");detail=slot==6?"FRAG":VcsGrenadeRules.HudTint(VcsGrenades.Tint);
                 state=warn?"EMPTY":VcsGrenades.Charging?"RELEASE":"READY";
                 if(VcsGrenades.Charging)
                 {
                     VcsGrenades.Preview(m,w,h);
                 }
+            }
+            else if(slot==5&&(repairing||VcsRepairs.Recent(s)&&VcsRepairs.Target))
+            {
+                var target=repairing?repair.Target:VcsRepairs.Target;
+                string problem=repairing?null:VcsRepairs.Problem;
+                string hint=repairing?(onSite?"Repairing part   /   "+percent+"%":"Move within 18 m")+
+                    (VcsPad.Last?"   /   Orders to cancel":"   /   X   Cancel"):
+                    problem??(VcsPad.Last?"RT   Repair":"LMB   Repair");
+                float top=h*.62f;
+                ShadeUnder(w*.5f-210,top-16,420,52);
+                Caption(w*.5f-202,top,404,hint,problem==null?Mint:Amber,14,TextAnchor.MiddleCenter);
+                Caption(w*.5f-202,top+19,404,VcsRepairs.Description(s,target),Bright,13,TextAnchor.MiddleCenter);
+                label="FIELD REPAIR";count=SupportTeams.Materials(s).ToString();detail="SUPPLIES";
+                state=repairing?(onSite?"REPAIR   /   "+secondsLeft+" s":"TO REPAIR SITE"):"ENGINEER KIT";
+                warn=false;
             }
             else if(slot==5)
             {
@@ -258,7 +275,7 @@ namespace NOInfantry.Squads
             if(slot==1&&m.Secondary is DemolitionWeapon demo)capacity=demo.GetFullAmmo();
             float fraction=capacity>0?Mathf.Clamp01((float)VcsLink.Ammo/capacity):1f;
             if(slot>=6){capacity=0;fraction=VcsGrenades.Charging?VcsGrenades.Power:warn?0:1;}
-            if(slot==5&&building)fraction=completed;
+            if(slot==5&&(building||repairing))fraction=completed;
             else if(VcsKit.DrawTime>0)fraction=1-VcsKit.DrawTime;
             else if(reload&&weapon)fraction=VcsFortification.Is(a?.Field)?VcsFortification.Progress(m,weapon):Mathf.Clamp01(weapon.GetReloadProgress());
             if(slot==2&&VcsDirectLoad.Station&&VcsDirect.For(m) is VcsDirect.Feed service&&service.Open)
@@ -339,7 +356,7 @@ namespace NOInfantry.Squads
                 if(a.Field&&a.Field.Kind==3)return VcsKit.KeyLabel(m,2)+"   Gun display     R   Load     F   Leave";
                 return "F   Leave station";
             }
-            if(VcsKit.Slot==3)return "LMB   3 rounds     Shift + LMB   Mark     RMB   Zoom";
+            if(VcsKit.Slot==3)return "LMB   3 rounds     Shift + LMB   Artillery mark     RMB   Zoom";
             if(VcsKit.Optical)return "RMB   Zoom     LMB   Mark     X   Clear";
             if(VcsKit.Slot==2&&VcsKit.Indirect(m))return VcsTube.NeedsHold(s)?VcsKit.KeyLabel(m,2)+"   Deploy and open fire control":
                 VcsKit.FireScreen(m)?VcsIndirect.Loading(m)?"Clear of tube     X   Cancel":

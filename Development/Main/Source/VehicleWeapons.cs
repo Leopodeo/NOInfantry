@@ -236,16 +236,21 @@ namespace NOInfantry.Squads
         {
             alignment=-1;
             var mount=l.Operated;
-            if(!target||target.disabled||target==l.Unit||!target.definition||
-                !NativeContacts.KnownEnemy(l.Unit.HQ.Value,target))return false;
+            if(!target||target.disabled||target==l.Unit||!target.gameObject.activeInHierarchy||FpvDefence.Blocked(mount.Weapon,target))return false;
+            if(target is Building)
+            {
+                if(!Report(l,target,out _,mount))return false;
+            }
+            else if(!target.definition||!NativeContacts.KnownEnemy(l.Unit.HQ.Value,target))return false;
             var info=mount.Weapon.info;
             if(target is Missile?l.Desk!=OperatorDesk.Air||!CanIntercept(mount):
-                target is Aircraft?info.effectiveness.antiAir<=.001f:info.effectiveness.antiSurface<=.001f)return false;
+                target is Aircraft?!SurfaceDirect(l,mount)&&!CanEngageAir(mount,target):
+                info.effectiveness.antiSurface<=.001f)return false;
             var port=FiringPort(mount);
             if(!port)return false;
             Vector3 from=FiringOrigin(mount,port),point=RocketFireControl.TargetPoint(target);
             var delta=point-from;float distance=delta.magnitude;
-            var limits=info.targetRequirements;
+            var limits=TrackLimits(l,mount,target);
             if(distance<Mathf.Max(5,limits.minRange)||limits.maxRange>0&&distance>limits.maxRange||
                 TrackEnvelope(limits,target,distance)!=VehicleSignal.Ready)return false;
             alignment=Vector3.Dot(delta.normalized,l.Axis);

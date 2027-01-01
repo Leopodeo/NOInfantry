@@ -184,7 +184,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                     }
                 }
                 hasRoped|=onRope;
-                if(readySignal&&hasRoped){delivered=true;stage=5;}
+                if((readySignal||step.Value==17&&VcsFerry.HoldingOverhead)&&hasRoped){delivered=true;stage=5;}
             }
             else onRope=false;
             if(stage==4&&joined&&VcsLink.Local==null&&!VcsView.Active&&!MenuFlightSafety.Blocked&&
@@ -244,6 +244,11 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                     passive|=!manual&&Mathf.Abs(site.z+19100)<5&&Mathf.Abs(site.x-27877)<5&&
                         state is InfantryTransportPilotState&&!ride.IsLanded();
                     auto|=manual&&VcsFerry.Steering(ride)&&state is PilotPlayerState;
+                }
+                if(step.Value==17&&!issued)
+                {
+                    issued=true;
+                    VcsJourney.SendInsertion(new GlobalPosition(27877,139.35f,-18860),VcsJourney.Fast);
                 }
                 if((step.Value==1||step.Value==5)&&!issued)
                 {

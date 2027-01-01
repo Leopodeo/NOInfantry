@@ -6,9 +6,49 @@ using UnityEngine.UI;
 
 namespace NOInfantry.Squads
 {
+    internal sealed partial class EngineeringWork
+    {
+        internal const string RepairPrompt="Click a damaged friendly vehicle, landed aircraft or structure within 500 m.";
+        internal static bool Repairing(Squad s)=>s&&s.TryGetComponent<EngineeringWork>(out var work)&&
+            work.TryProgress(out var p)&&p.Recipe==RepairIndex;
+        internal static bool RepairIcon(Unit unit,FactionHQ faction)=>unit&&!unit.disabled&&faction&&
+            unit.NetworkHQ==faction&&(unit is GroundVehicle||unit is Building||unit is Aircraft)&&
+            !unit.TryGetComponent<Squad>(out _);
+
+        internal static bool PickRepair(Squad s,GlobalPosition point,uint preferred,out string reason)
+        {
+            reason="Select a friendly vehicle, landed aircraft or structure.";
+            if(!s||!s.Vehicle)return false;
+            var faction=s.Vehicle.NetworkHQ;
+            Unit target=null;
+            if(preferred!=0&&new PersistentID{Id=preferred}.TryGetUnit(out var unit)&&RepairIcon(unit,faction))
+                target=unit;
+            // Some friendly units have no selectable icon. Check only cells
+            // bordering this click, once, and never override an exact pick.
+            if(!target&&BattlefieldGrid.gridLookup!=null)
+            {
+                var at=point.ToLocalPosition();
+                var span=new Vector3(20,0,20);
+                float nearest=20f*20f;
+                if(BattlefieldGrid.TryGetGridXY((at-span).ToGlobalPosition(),out int x0,out int y0)&&
+                   BattlefieldGrid.TryGetGridXY((at+span).ToGlobalPosition(),out int x1,out int y1))
+                for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
+                foreach(var candidate in BattlefieldGrid.GetSquare(x,y).units)
+                {
+                    if(!RepairIcon(candidate,faction))continue;
+                    var d=RepairPoint(candidate).ToLocalPosition()-at;d.y=0;
+                    if(d.sqrMagnitude>=nearest)continue;
+                    nearest=d.sqrMagnitude;target=candidate;
+                }
+            }
+            if(!target||!RepairEligible(s,target,out reason))return false;
+            RequestRepair(s,target);return true;
+        }
+    }
+
     internal sealed partial class SquadCommandUI
     {
-        private Button buildFob,crewWeapon,leaveWeapons;
+        private Button buildFob,repairUnit,crewWeapon,leaveWeapons;
         private GameObject buildChoices;
         private Image constructionFill;
         private int chosenRecipe;
@@ -58,6 +98,15 @@ namespace NOInfantry.Squads
                 Refresh();
             });
             constructionFill=EngineerProgressBar.Create(buildFob.transform,PanelTone,AccentTone);
+            repairUnit=factory.Button(panel,"REPAIR",()=>{
+                var team=SelectedEngineer();
+                if(!team)return;
+                if(EngineeringWork.Repairing(team))
+                {
+                    ClearMapTools();EngineeringWork.CancelRepair(team);Refresh();
+                }
+                else ArmMapTool(MapTool.Repair);
+            });
             crewWeapon=factory.Button(panel,"ASSIGN CREW",()=>ArmMapTool(MapTool.AssignCrew));
             leaveWeapons=factory.Button(panel,"RECALL OPERATORS",RecallSelectedOperators);
             HideEngineeringControls();
@@ -73,18 +122,21 @@ namespace NOInfantry.Squads
                 (f.transform.position-crew.transform.position).sqrMagnitude<=500f*500f);
             var work=showBuild?engineer.GetComponent<EngineeringWork>():null;
             bool busy=work&&work.TryProgress(out _);
+            bool repairing=showBuild&&EngineeringWork.Repairing(engineer);
+            PlaceAction(repairUnit,showBuild,repairing||!busy&&showBuild&&SupportTeams.Materials(engineer)>0);
             PlaceAction(buildFob,showBuild,showBuild&&!busy);
             if(showBuild)
             {
+                repairUnit.GetComponentInChildren<TMP_Text>(true).text=repairing?"CANCEL REPAIR":"REPAIR";
                 buildFob.GetComponentInChildren<TMP_Text>(true).text=work&&work.TryProgress(out var p)?
-                    p.Building?"BUILD   "+p.Percent+"%":"TO SITE":"BUILD";
+                    p.Building?(repairing?"REPAIR   ":"BUILD   ")+p.Percent+"%":repairing?"TO REPAIR":"TO SITE":"BUILD";
                 EngineerProgressBar.Show(constructionFill,work);
             }
             PlaceAction(crewWeapon,canCrew,canCrew);
             bool recall=SelectedGroundFields(faction).Any(f=>f.AssignedCrew>0)||Squad.Live.Any(s=>
                 s!=null&&s.Vehicle.HQ.Value==faction&&selected.Contains(s.Vehicle.persistentID.Id)&&FieldOperators.Count(s)>0);
             PlaceAction(leaveWeapons,recall,recall);
-            if(!showBuild&&(mapTool==MapTool.BuildSite||buildChoices.activeSelf)||!canCrew&&mapTool==MapTool.AssignCrew)
+            if(!showBuild&&(mapTool==MapTool.BuildSite||mapTool==MapTool.Repair||buildChoices.activeSelf)||!canCrew&&mapTool==MapTool.AssignCrew)
                 ClearMapTools();
             if(buildChoices.activeSelf)
             {
@@ -109,6 +161,7 @@ namespace NOInfantry.Squads
         private void HideEngineeringControls()
         {
             buildFob.gameObject.SetActive(false);
+            repairUnit.gameObject.SetActive(false);
             crewWeapon.gameObject.SetActive(false);
             leaveWeapons.gameObject.SetActive(false);
             buildChoices.SetActive(false);
@@ -118,6 +171,11 @@ namespace NOInfantry.Squads
         {
             var crew=SelectedCrew();
             if(crew==null)return true;
+            if(mapTool==MapTool.Repair)
+            {
+                if(EngineeringWork.PickRepair(crew,point,near,out string error))return true;
+                SetMapFeedback(error,true);return false;
+            }
             if(mapTool==MapTool.AssignCrew)
             {
                 var field=FriendlyFields(crew.Vehicle.HQ.Value as FactionHQ).FirstOrDefault(f=>f.Vehicle.persistentID.Id==near);

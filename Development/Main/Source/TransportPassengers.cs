@@ -108,6 +108,21 @@ namespace NOInfantry.Squads
             RememberHandoff(s,p,a);
             Message(a.Player,"Passenger joined   /   Pilot keeps cargo release");
         }
+        internal static string HandoffBlock(Squad s)
+        {
+            if(VcsLink.Assignment(s)!=0)return "A player is already leading this squad";
+            if(VcsLink.PassengerReserved(s)||PendingHandoff(s,null)||Assigned(s)||
+               VcsMedicalEvac.Waiting(s)||VcsMedicalEvac.Assigned(s))return "Complete the current transport first";
+            return null;
+        }
+        internal static void GroundHandoff(Squad s,Player receiver)
+        {
+            // A previous passenger grant must no longer restore the pilot when
+            // the former rider disconnects. The new operator is still on foot.
+            grants.Remove(s);
+            VcsDeployment.AssignPassenger(s,receiver);
+            VcsDeployment.DetachTransferredWing(s);
+        }
         static void RememberHandoff(Squad s,Player holder,Aircraft a)
         {
             grants[s]=new Transfer{Holder=holder,Vehicle=a,Owner=holder.SteamID};
@@ -125,7 +140,8 @@ namespace NOInfantry.Squads
                     if(!s||!s.Vehicle||s.Vehicle.disabled||!InHandoff(s))returned.Add(s);
                     continue;
                 }
-                if(!s||!s.Vehicle||s.Vehicle.disabled||s.CommandOwner!=t.Owner)
+                if(!s||!s.Vehicle||s.Vehicle.disabled||s.CommandOwner!=t.Owner||
+                    t.Holder&&s.CommandPlayerId!=0&&s.CommandPlayerId!=t.Holder.NetId)
                 {VcsDeployment.ReleasePassenger(s,t.Holder);returned.Add(s);continue;}
                 if(Reachable(t.Holder)&&t.Holder.HQ==s.Vehicle.HQ.Value)continue;
                 // Return a disconnected passenger's cabin to its current pilot.
@@ -448,9 +464,14 @@ namespace NOInfantry.Squads
                     {
                         // Only the consenting squad inherits this destination.
                         // Leave the pilot's global jump mode and other rails alone.
-                        s.Flight.JumpMode=j.Kind==Task.Straight?(byte)0:j.Kind==Task.Halo?(byte)1:(byte)2;
-                        s.Flight.HasLZ=true;s.Flight.LZ=j.Point;
-                        SquadNet.Dirty=true;
+                        // A pilot can initiate a native drop independently.
+                        // Never convert that drop into a jump below its minimum.
+                        if(Transport.JumpHeightSafe(a,JumpMode(j),out _))
+                        {
+                            s.Flight.JumpMode=JumpMode(j);
+                            s.Flight.HasLZ=true;s.Flight.LZ=j.Point;
+                            SquadNet.Dirty=true;
+                        }
                     }
                     End(j,"Squad deploying   /   Keep steady");
                 }
@@ -470,7 +491,7 @@ namespace NOInfantry.Squads
         {
             if(!s||!s.Server)return;
             if(p)deployed[s]=p;else deployed.Remove(s);
-            s.CommandOwner=p?p.SteamID:0;
+            SquadOwnership.SetOwner(s,p);
             SquadNet.Dirty=true;
         }
     }

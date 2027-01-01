@@ -63,7 +63,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     static bool Down(int key)=>key==0&&click;
     bool Clean=>!hull&&!VcsVehicle.Active&&!VcsVehicle.Pending&&!VcsVehicle.ConsoleOpen;
     int Seats=>drivers+commanders+gunners;
-    bool Complete=>modeId==17?done&&verified==2&&removed==2&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:(modeId==18||modeId==16||modeId==11||modeId==12||modeId==13||modeId==14)?done&&verified==1&&removed==1&&released==1&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:modeId==9?done&&verified==4&&removed==1&&released==1&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:(modeId==10||modeId==15)?done&&verified==2&&released==1&&Clean&&errors==0&&faults==0&&parked&&unchanged&&noShots:modeId>=7?
+    bool Complete=>modeId==17?done&&verified==2&&removed==2&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:(modeId==19||modeId==18||modeId==16||modeId==11||modeId==12||modeId==13||modeId==14)?done&&verified==1&&removed==1&&released==1&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:modeId==9?done&&verified==4&&removed==1&&released==1&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:(modeId==10||modeId==15)?done&&verified==2&&released==1&&Clean&&errors==0&&faults==0&&parked&&unchanged&&noShots:modeId>=7?
         done&&hulls==(modeId==7?AirKeys.Length:44)&&removed==hulls&&released>=hulls&&verified==hulls&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:modeId==6?done&&hulls==44&&removed==hulls&&Clean&&errors==0&&faults==0&&parked&&unchanged&&noShots:modeId==5?
         done&&hulls==2&&removed==2&&released==2&&captured==3&&errors==0&&faults==0&&Clean&&parked&&unchanged&&noShots:
         modeId==4?
@@ -90,7 +90,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         if(!Environment.GetCommandLineArgs().Contains("-agentic"))return;
         dynamics=Config.Bind("Probe","Dynamics",false,"IFV live fire on the private proving ground.");
         density=Config.Bind("Probe","Density",72,"Number of live vehicles for the frame cost probe.");
-        mode=Config.Bind("Probe","Mode",0,"1 Survey with Agentic captures. 2 Survey without captures. 3 Wide seated views. 4 Lens and controls. 5 Map pan. 6 Geometry. 7 Tracks and ripple. 8 Vehicle camera check. 9 Frame budget. 10 Skyguard. 11 Surface tracks. 12 Laser workstation. 13 Virtual crew controller. 14 Vanished tracks and trigger safety. 15 Overwatch. 16 Gunner takeover and handoff. 17 Sensor clearance. 18 Live cabin video.");
+        mode=Config.Bind("Probe","Mode",0,"1 Survey with Agentic captures. 2 Survey without captures. 3 Wide seated views. 4 Lens and controls. 5 Map pan. 6 Geometry. 7 Tracks and ripple. 8 Vehicle camera check. 9 Frame budget. 10 Skyguard. 11 Surface tracks. 12 Laser workstation. 13 Virtual crew controller. 14 Vanished tracks and trigger safety. 15 Overwatch. 16 Gunner takeover and handoff. 17 Sensor clearance. 18 Live cabin video. 19 MBT aircraft locks.");
         ack=Config.Bind("Probe","Ack",0,"Last completed screenshot.");
         probes=new Harmony("leo.vcs.fleet");
         probes.Patch(AccessTools.Method(V,"RefreshWorkingPage"),
@@ -339,7 +339,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         Require(panel==Field<RectTransform>("instruments"),"Multiple world-space glass planes");
         ReadGlass("instruments");
         var text=panel.GetComponentsInChildren<TextMeshProUGUI>(false).Where(Lit).ToArray();
-        var badge=text.FirstOrDefault(t=>t.text.StartsWith("#")&&t.text.Contains(VcsVehicle.Title(role)));
+        var badge=text.FirstOrDefault(t=>t.text==VcsVehicle.Title(role));
         var speed=text.FirstOrDefault(t=>role==VehicleSeat.Driver?t.fontSizeMax>=80:
             t.text.EndsWith(" KM/H")&&float.TryParse(t.text.Split(' ')[0],out _));
         Require(badge&&!badge.isTextTruncated&&speed&&!speed.isTextTruncated&&
@@ -561,7 +561,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         else if(modeId==14)selected=candidates.Where(x=>x.Definition.jsonKey=="Linebreaker_SAM");
         else if(modeId==13)selected=candidates.Where(x=>x.Definition.jsonKey=="SPAAG1");
         else if(modeId==12)selected=candidates.Where(x=>x.Definition.jsonKey=="Truck2-LADS");
-        else if(modeId==9||modeId==11||modeId==16||modeId==18)selected=candidates.Where(x=>x.Definition.jsonKey=="MBT1");
+        else if(modeId==9||modeId==11||modeId==16||modeId==18||modeId==19)selected=candidates.Where(x=>x.Definition.jsonKey=="MBT1");
         else if(modeId==7)selected=AirKeys.Select(k=>candidates.Single(x=>x.Definition.jsonKey==k));
         else if(modeId==5)selected=new[]{"MBT1","HLT-MART"}.Select(k=>candidates.Single(x=>x.Definition.jsonKey==k));
         else if(modeId==4)selected=LensKeys.Select(k=>candidates.Single(x=>x.Definition.jsonKey==k));
@@ -581,7 +581,8 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
             yield return Until(()=>hull&&hull.IsServer&&hull.NetId!=0&&hull.HQ.Value==pilot.HQ&&
                 hull.rb&&hull.rb.linearVelocity.sqrMagnitude<=4&&VcsVehicle.Eligible(hull),"parked eligible "+key,6);
             Require(hull.definition==d&&hull.GetHoldPosition(),"Native vehicle setup mismatch");
-            if(modeId==14)yield return BrokenTracks(sample);
+            if(modeId==19)yield return AirLock();
+            else if(modeId==14)yield return BrokenTracks(sample);
             else if(modeId==13)yield return PadSeat(sample);
             else if(modeId==11||modeId==16||modeId==18)yield return SurfaceRange(sample);
             else if(modeId==9)yield return Budget(sample);
@@ -661,13 +662,13 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
             {
                 if(mode.Value==0)return;
                 modeId=mode.Value;
-                Require(modeId>=1&&modeId<=18,"Unsupported mode");
+                Require(modeId>=1&&modeId<=19,"Unsupported mode");
                 if(modeId!=2)CleanCapture();
                 began=Time.unscaledTime;running=true;
                 tasks.Push(modeId==15?Overwatch():modeId==10?Skyguard():Survey());
             }
             frames++;
-            if(modeId==7||modeId==12||modeId==13||modeId==14)RefreshContacts();
+            if(modeId==7||modeId==12||modeId==13||modeId==14||modeId==19)RefreshContacts();
             if(modeId==9||modeId==11||modeId==16||modeId==18)RefreshBudget();
             Require(parked&&pilot==player&&player.Aircraft==plane,"Lost parked aircraft");
             if(hull&&stage!="Despawn")unchanged&=hull.Networkowner==original;

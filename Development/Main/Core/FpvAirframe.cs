@@ -11,7 +11,7 @@ namespace NOInfantry.Squads
     internal sealed partial class ReconDroneAirframe
     {
         internal const string FpvKey="LEO_FPV_AIRFRAME",WingKey="LEO_LANCET_AIRFRAME";
-        internal const float FpvOpticalSignature=1250f;
+        internal const float FpvOpticalSignature=360f,WingOpticalSignature=540f;
         internal static AircraftDefinition FpvDefinition,WingDefinition;
         internal static Func<uint,bool> Riding;
         internal static bool IsFpv(Unit unit)=>unit&&unit.definition&&

@@ -306,7 +306,8 @@ namespace NOInfantry.Squads
                         var extent=track*(halfSpan*cruise*1.12f);
                         reachDepth=Mathf.Max((point-drop+extent).magnitude,(point-drop-extent).magnitude);
                     }
-                    float height=MinimumHeight(mode,reachDepth+(localRisk>1.3f?105f:30f));
+                    float height=Mathf.Max(Transport.MinimumJumpHeight(mode)+35f,
+                        MinimumHeight(mode,reachDepth+(localRisk>1.3f?105f:30f)));
                     if(height>ceiling)continue;
                     if(!FootprintClear(drop,point,height,33f))
                     {

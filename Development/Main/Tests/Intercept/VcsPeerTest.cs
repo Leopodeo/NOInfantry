@@ -61,11 +61,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
            !ReferenceEquals(Value(Card,"Track"),q.incoming)||!Field<bool>("operatorPage"))return;
         q.deskText=__2;
         q.hudText=VcsDatalink.Identifier(q.incoming);
-        string tag="#"+q.threatId.ToString("000");
         string title=VcsDatalink.MissileName(q.incoming);
-        string type=title.Substring(0,Math.Min(6,title.Length));
-        q.namedOnGlass=title!="MISSILE"&&__2.StartsWith(type)&&__2.EndsWith(tag)&&
-           q.hudText.StartsWith(type)&&q.hudText.EndsWith(tag);
+        string desk=title.Length>21?title.Substring(0,19)+"..":title;
+        string hud=title.Length>23?title.Substring(0,22)+".":title;
+        q.namedOnGlass=q.incoming.persistentID.Id==q.threatId&&title!="MISSILE"&&__2==desk&&q.hudText==hud;
         if(q.namedOnGlass)q.Logger.LogInfo("INTERCEPT native="+q.missileName+" display="+__2+" HUD="+q.hudText);
     }
     float nextPlot;

@@ -32,7 +32,7 @@ namespace NOInfantry.Squads
         // roster entry. Include NetId as well as persistent ID on every row.
         static bool SendFireOrder(Player p,uint selected,bool hold)
         {
-            var rows=new int[Limit];
+            var rows=new int[OrderLimit];
             int count=selected==0?PlatoonRows(p,rows):1;
             using var stream=new MemoryStream(7+8*count);
             using var writer=new BinaryWriter(stream);
@@ -76,8 +76,9 @@ namespace NOInfantry.Squads
             r.Text="Fire command unavailable";
             if(!p||!p.HQ||!NetworkManagerNuclearOption.i.Server.Active||!MissionManager.IsRunning||
                 peer!=null&&(!SquadNet.peers.Contains(peer)||SquadNet.ResolvePlayer(peer)!=p)||
-                b.Length<15||b[4]!=GroupOrder||b[5]<4||b[5]>7||b[6]<1||b[6]>Limit||
+                b.Length<15||b[4]!=GroupOrder||b[5]<4||b[5]>7||b[6]<1||b[6]>OrderLimit||
                 b.Length!=7+b[6]*8||b[5]>=6&&b[6]!=1||r.Id==0||r.Id!=BitConverter.ToUInt32(b,0))return r;
+            if(!ExtendedOrder(p,peer,b,7))return r;
             bool individual=b[5]>=6,hold=(b[5]&1)==0;
             var seen=new HashSet<uint>();
             r.Requested=b[6];

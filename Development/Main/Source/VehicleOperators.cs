@@ -67,17 +67,20 @@ namespace NOInfantry.Squads
         {
             p=default;
             var hq=l.Unit.NetworkHQ;
-            if(!hq||!u||u.disabled||!u.definition&&!(u is Missile)&&!(l.Desk==OperatorDesk.Artillery&&u is Building)||u==l.Unit||!NativeContacts.KnownEnemy(hq,u)||
+            if(!hq||hq.trackingDatabase==null||!u||u.disabled||!u.gameObject.activeInHierarchy||
+                !u.definition&&!(u is Missile)&&!(u is Building)||u==l.Unit||!NativeContacts.KnownEnemy(hq,u)||
                 !CompatibleTrack(l,store??(l.Input.Weapon<l.Mounts.Length?l.Mounts[l.Input.Weapon]:null),u)||
                 u.TryGetComponent<Squad>(out var s)&&s.Mode==SquadMode.Carried)return false;
-            if(l.Desk==OperatorDesk.Artillery&&u is Building building)
+            if(u is Building building)
             {
                 if(F.Get<bool>(building,"hideOnMap"))return false;
                 p=building.transform.position;
-                return true;
             }
-            if(!hq.TryGetKnownPosition(u,out var point))return false;
-            p=point.ToLocalPosition();
+            else
+            {
+                if(!hq.TryGetKnownPosition(u,out var point))return false;
+                p=point.ToLocalPosition();
+            }
             return l.Desk==OperatorDesk.Artillery||!VcsGrenades.Blocked(l.Unit.transform.position+Vector3.up*2,p);
         }
         static Radar LinkedRadar(Station l,Mount m)
@@ -269,8 +272,8 @@ namespace NOInfantry.Squads
             var op=l.Order;
             if(!Suitable(l,m)||op.Weapon!=l.Input.Weapon||op.Lost)return VehicleSignal.Lost;
             var info=m.Weapon.info;
-            var limits=info.targetRequirements;
             var target=op.Track;
+            var limits=TrackLimits(l,m,target);
             var port=FiringPort(m);
             if(!port)return VehicleSignal.Waiting;
             var from=FiringOrigin(m,port);

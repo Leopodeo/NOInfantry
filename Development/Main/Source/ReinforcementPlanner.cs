@@ -91,7 +91,7 @@ namespace NOInfantry.Squads
                         click();
                     }});
             }
-            Readout(17,9,390,editor==Editor.Active?"Active reinforcements":editor==Editor.Stores?"Aircraft loadouts":"Formation planner",Heading,19);
+            Readout(17,9,390,editor==Editor.Active?"Active deployments":editor==Editor.Stores?"Aircraft loadouts":"Formation planner",Heading,19);
             Key(695,9,35,27,"×",DraftClose);
             if(editor==Editor.Active)
             {
@@ -104,7 +104,7 @@ namespace NOInfantry.Squads
                     for(int i=top;i<Math.Min(top+6,tickets.Count);i++)
                     {
                         int n=i;var item=tickets[n];float y=64+(i-top)*38;
-                        Key(18,y,708,34,(n+1).ToString("00")+"    "+(item.Support?"Air support":"Deployment")+"    /    "+item.Summary,
+                        Key(18,y,708,34,(n+1).ToString("00")+"    "+item.Title+"    /    "+item.Summary,
                             ()=>{ticketIndex=n;RefreshTicket();},current==item);
                     }
                     Readout(18,306,701,current.Detail,Heading,16);
@@ -142,7 +142,9 @@ namespace NOInfantry.Squads
                 {
                     int index=Mathf.Clamp(editRow,0,cart.Count-1);
                     var e=cart[index];
-                    Readout(346,96,374,labels[index]+"   /   "+e.Cost(p.PlayerRank)+" DP",Sea,13);
+                    Readout(346,96,199,labels[index]+"   /   "+e.Cost(p.PlayerRank)+" DP",Sea,13);
+                    if(e.Issued)Readout(549,96,175,"Chutes issued",Sea,13);
+                    else if(e.CanPack)Key(549,94,177,28,e.Chutes?"Chutes    /    ½ ammo":"+ Parachutes",()=>ToggleChutes(index),e.Chutes);
                     Key(346,124,32,32,"‹",()=>EditRide(p,index,-1));
                     Readout(393,127,275,e.Armor?e.Name:e.Position?PositionName(e.Carrier):
                         e.Air?e.Type.unitName+"   /   "+e.Seats+" seats":e.Mounted?Chassis(e.Carrier).unitName:RideLabel(e),Heading);
@@ -253,12 +255,12 @@ namespace NOInfantry.Squads
                 int first=current.Position?PositionFirst:0,end=current.Position?PositionLast:PositionFirst-1;
                 for(int i=first;i<=end;i++)
                 {
-                    var choice=current;choice.Type=null;choice.Seats=choice.Fare=choice.Flight=0;choice.Carrier=(byte)i;
+                    var choice=current;choice.Section=0;choice.Type=null;choice.Seats=choice.Fare=choice.Flight=0;choice.Carrier=(byte)i;
                     if(choice.Valid()&&(!choice.Fly||LiftFor(p,site,choice)))options.Add(choice);
                 }
                 if(!current.Position)foreach(var def in VcsTransport.DeploymentLifts(p,site,Catalog.Specs[current.Index]))
                 {
-                    var choice=current;choice.Type=def;choice.Seats=VcsTransport.LiftSeats(def);choice.Carrier=AirLift;
+                    var choice=current;choice.Section=0;choice.Type=def;choice.Seats=VcsTransport.LiftSeats(def);choice.Carrier=AirLift;
                     if(choice.Valid())options.Add(choice);
                 }
             }

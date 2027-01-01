@@ -1,0 +1,193 @@
+{
+  "mission": "../Uniform/Uniform.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "timeout": 200,
+  "steps": [
+    {
+      "label": "ready True",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 1
+      }
+    },
+    {
+      "label": "Native formation row",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.prepared",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Row settled",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 15
+      }
+    },
+    {
+      "label": "Select parachutes",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 15
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Cart change applied",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.packed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Row refreshed",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 16
+      }
+    },
+    {
+      "label": "Remove parachutes",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 16
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Cart change applied",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.packed",
+        "eq": false
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Row refreshed",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 17
+      }
+    },
+    {
+      "label": "Select parachutes",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.view",
+        "eq": 17
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Cart change applied",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.packed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "label": "Row refreshed",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.settled",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "screenshot": {
+        "name": "Parachutes",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 8
+      }
+    },
+    {
+      "label": "Deployed squad carries parachutes",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.deployedChutes",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.hangar",
+        "section": "Probe",
+        "key": "View",
+        "value": 9
+      }
+    },
+    {
+      "label": "Release",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.returned",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "label": "No test errors",
+      "wait": {
+        "path": "mods.leo.vcs.hangar.errors",
+        "eq": 0
+      },
+      "timeout": 16
+    },
+    {
+      "label": "No UI or test errors",
+      "check": {
+        "path": "mods.leo.vcs.hangar.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

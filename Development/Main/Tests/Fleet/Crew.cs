@@ -123,6 +123,91 @@ public sealed partial class VcsPeerTest
         }
         Require(false,"Not ready "+Signal+" "+Vcs.Notice);
     }
+    // The test changes the reported speed for synchronous eligibility
+    // checks only. The physical aircraft, weapon and shot remain native.
+    void CheckAirGate(Aircraft target,bool missile)
+    {
+        var mount=Get(Lease,"Operated");
+        var weapon=(Weapon)Get(mount,"Weapon");
+        Require((missile?weapon is MissileLauncher:weapon is Gun)&&Primary==target&&TriggerIdle,
+            "Wrong selected store, lost track or uncommanded fire");
+        Require(!(bool)Call("Report",Lease,plane,null,mount),"Friendly aircraft accepted");
+        var original=weapon.info.targetRequirements;
+        var limits=(TargetRequirements)Call("TrackLimits",Lease,mount,target);
+        var speed=target.speed;
+        try
+        {
+            if(limits.maxSpeed<=0)limits.maxSpeed=50;
+            target.speed=Mathf.Max(230,limits.maxSpeed+25);
+            float range=Vector3.Distance(target.transform.position,hull.transform.position);
+            Require((VehicleSignal)Call("TrackEnvelope",limits,target,range)==VehicleSignal.Ready,
+                "AI target speed still blocks the operator");
+            Require((VehicleSignal)Call("AssessOrder",Lease,mount)==VehicleSignal.Ready,
+                "Air designation lost its fire permit above AI speed");
+            if(missile)Require((bool)Call("TrackContact",Lease,target,0f),"Free seeker rejected reported aircraft");
+            Logger.LogInfo($"AIR LOCK {weapon.info.shortName} gate speed={target.speed} AI speed={original.maxSpeed} AGL={target.radarAlt}");
+        }
+        finally{target.speed=speed;}
+        var after=weapon.info.targetRequirements;
+        Require(original.minAltitude==after.minAltitude&&original.maxAltitude==after.maxAltitude&&
+            original.maxSpeed==after.maxSpeed,"Player gate changed the shared stock store");
+    }
+
+    IEnumerator AirLock()
+    {
+        stage="MBT aircraft lock";synthetic=true;pixel=new Vector3(-50,-50);
+        VcsVehicle.Take(hull,VehicleSeat.Gunner);
+        yield return Until(()=>VcsVehicle.Active&&VcsVehicle.Seat==VehicleSeat.Gunner&&VcsView.Camera,"MBT gunner");
+        yield return Pause(.65f,6);
+        if(Intent.AutoGun)yield return Pulse(KeyCode.G);
+        yield return TapOptic();
+        Require(VcsVehicle.OpticActive&&Intent.Weapon==0&&TriggerIdle,"No MBT cannon sight");
+        rangeVehicle=hull;launches.Clear();recentRounds.Clear();
+        for(int i=0;i<2;i++)
+        {
+            stage=i==0?"E, cannon to ATGM":"E, cannon fire";
+            var eye=VcsView.Camera.transform;
+            float gain=.84f/Field<float>("currentPower");
+            yield return Look((i==0?0:24)/gain,Mathf.DeltaAngle(eye.eulerAngles.x,-5f)/gain);
+            yield return Pause(.48f);
+            Require(eye.forward.y>.04f&&eye.forward.y<.2f,"Sight outside aircraft corridor");
+            PlaceAircraft(i,eye.position+eye.forward*1280);
+            var target=airTargets[i];
+            yield return Pause(.58f);
+            yield return Pulse(KeyCode.E);
+            Require(Primary==target&&Selection.Count==1&&TriggerIdle,"E rejected reported aircraft");
+            yield return WaitReady();
+            CheckAirGate(target,false);
+            if(i==0)
+            {
+                yield return Pulse(KeyCode.Alpha2);
+                yield return Pause(.3f);
+                Require(Intent.Weapon==1&&Primary==target&&TriggerIdle,"ATGM lost the cannon's air track");
+                yield return WaitReady();
+                CheckAirGate(target,true);
+            }
+            var weapon=(Weapon)Get(Get(Lease,"Operated"),"Weapon");
+            int before=weapon.GetAmmoTotal();
+            Require(VcsVehicle.ShotCount==i&&before>0,"Uncommanded shot or no ammo");
+            liveWindow=true;pressSpace=true;
+            yield return Until(()=>VcsVehicle.ShotCount>i,"native shot on aircraft",6f);
+            pressSpace=false;yield return Pause(.35f);
+            fired=VcsVehicle.ShotCount;
+            Require(fired==i+1&&weapon.GetAmmoTotal()==before-1&&TriggerIdle,"Wrong ammunition debit or held trigger");
+            if(i==0)
+            {
+                Require(launches.Count==1&&launches[0]==target,"Native missile had the wrong target");
+                yield return Until(()=>!recentRounds[0]||recentRounds[0].disabled,"missile flight",38f);
+            }
+            TakeDown(i);
+            yield return Until(()=>Card==null&&Selection.Count==0&&TriggerIdle,"dead track release");
+            if(i==0){yield return Pulse(KeyCode.Alpha1);yield return Pause(.4f);}
+        }
+        yield return Pause(5.5f);
+        Require(VcsVehicle.ShotCount==2&&TriggerIdle,"Late shot");
+        rangeVehicle=null;ReleaseSeat();liveWindow=synthetic=false;verified++;
+    }
+
     IEnumerator BrokenTracks(Sample sample)
     {
         stage="Four reported aircraft";synthetic=true;pixel=new Vector3(-50,-50);

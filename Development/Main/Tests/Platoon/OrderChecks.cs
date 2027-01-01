@@ -5,9 +5,11 @@
 class Live { public static implicit operator bool(Live item)=>item!=null; }
 class FactionHQ:Live {}
 class Player:Live { public FactionHQ HQ; public Aircraft Aircraft; public bool AircraftSpawnPending; }
-class Aircraft:Live
+class MountedUnit:Live {internal Aircraft attachedUnit;internal int ammo;}
+class Aircraft:Unit
 {
-    internal bool disabled,Landed;
+    internal bool Landed;
+    internal Player Player;
     internal bool IsLanded()=>Landed;
     internal bool HasEjected()=>false;
     internal Aircraft rb=>this;
@@ -174,6 +176,9 @@ static class VcsTransport
     internal static int Recovery;
     public static bool Assigned(GroundVehicle v)=>v.Booked;
     public static bool Assigned(Squad s)=>s.Booked;
+    internal static bool PendingHandoff(Squad s,INetworkPlayer peer)=>s.Booked;
+    internal static Squad HandedOff;
+    internal static void HandOffWing(Squad s,Player p,Aircraft a)=>HandedOff=s;
     public static bool CanOrderPassengers(Squad s,Player p)=>s.Player==p;
     public static void RecoverRoute(GroundVehicle v,GlobalPosition pt,ref float next,ref int turns,float last)=>Recovery++;
 }
@@ -235,7 +240,7 @@ internal static partial class VcsGroundTransport
     static Transfer State(Transfer t)=>t;
 }
 
-enum SquadMode { Ground,Carried,Deploying,Paradropping }
+enum SquadMode { Ground,Carried,Deploying,Paradropping,Boarding,Ejected }
 static class VcsTransit
 {
     internal static bool OnFoot(Squad s,int i)=>s&&(s.Mode==SquadMode.Ground||
@@ -248,7 +253,7 @@ partial class Squad:Live
     internal Transform transform=>Vehicle.transform;
     internal int Index=0,AliveCount=8,EarlyFeet=-1;
     internal Member[] Members=Enumerable.Range(0,8).Select(i=>new Member()).ToArray();
-    internal uint CarrierId,GroundOrderRevision,Token;
+    internal uint CarrierId,GroundOrderRevision,Token,CommandPlayerId;
     internal ulong CommandOwner;
     internal Player Player;
     internal SquadMode Mode;
@@ -267,13 +272,18 @@ static class UrbanShelter {internal static bool IsApproaching(Squad s)=>false;in
 static class FieldOperators {internal static bool Detached(Member m)=>false;}
 static class Emplacements {internal static bool Deployed(Squad s,Member m,float speed)=>false;}
 static class VcsMedical {internal static bool Treating(Member m)=>false;internal static bool Dragging(Member m)=>false;}
-static class VcsMedicalEvac {internal static Squad Inbound;internal static bool Waiting(Squad s)=>s==Inbound;}
+static class VcsMedicalEvac {internal static Squad Inbound;internal static bool Waiting(Squad s)=>s==Inbound;internal static bool Assigned(Squad s)=>Waiting(s);}
+static class VcsCabin {internal static bool Converted(Squad s)=>s.Mode==SquadMode.Carried;}
 static class MortarOrders {internal static bool HasMission(Squad s)=>false;}
 static class Motorbikes {internal static bool Riding(Squad s)=>false;internal static float Speed(Squad s)=>3.4f;}
 static class VcsMotorcycle {internal static bool Assigned(Squad s)=>false;}
 static class CombatProne {internal static void Apply(Squad s,ushort low){}}
 static class SFRescue {internal static bool Owns(Squad s)=>false;internal static void Set(Squad s,bool rescue)=>s.AutoRescue=rescue;}
-static class SquadOwnership {internal static bool CanCommand(Squad s,Player p)=>s.Player==p;}
+static class SquadOwnership {
+    internal static bool CanCommand(Squad s,Player p)=>s.Player==p;
+    internal static bool HasOwner(Squad s)=>s.Player!=null;
+    internal static void SetOwner(Squad s,Player p)=>s.Player=p;
+}
 static class VcsRules {internal static int Leader(Squad s)=>s.Index; internal static bool Eligible(Squad s,int i)=>i>=0&&i<s.Members.Length&&!s.Members[i].Dead;}
 internal static partial class VcsLink
 {
@@ -282,6 +292,7 @@ internal static partial class VcsLink
     internal static Squad Local;
     internal static int Index=>Local.Index;
     internal static bool Pending=false;
+    internal static bool PassengerReserved(Squad s)=>s.Booked;
     internal static uint Assignment(Squad s)=>s?.Token??0;
     internal static int ControlledMember(Squad s)=>s.Index;
     internal static Squad Controlled(INetworkPlayer peer)=>Local?.Player==(peer?.Player??GameManager.Local)?Local:null;
@@ -374,7 +385,23 @@ internal static partial class VcsOrders
 }
 internal static partial class VcsDeployment
 {
-    const int Limit=4;
+    static bool compact;
+    // Seed only the native manifest and the passenger's existing seat lease.
+    // Production ticks own the cabin report and any subsequent wing attachment.
+    internal static void BoardTest(Player captain,INetworkPlayer peer,Squad[] rows)
+    {
+        var plane=new Aircraft{Player=captain,NetworkHQ=captain.HQ,NetId=5001};
+        var stick=new AirStick{Aircraft=plane,Net=plane.NetId,Carrier=501,Captain=captain};
+        foreach(var squad in rows)
+        {
+            squad.Mode=SquadMode.Carried;squad.CarrierId=stick.Carrier;
+            bool lead=squad==rows[0];
+            if(!lead)squad.Player=null;
+            stick.Rows.Add(new Rail{Live=squad,Converted=true,Joined=lead,Player=lead?captain:null,
+                Peer=lead?peer:null,Revision=squad.GroundOrderRevision});
+        }
+        sticks.Add(stick);
+    }
     internal static readonly List<uint> group=new();
     static int focus=-1; static uint pending;
     const int Capacity=12; const float Period=90; const byte Report=120;
@@ -854,7 +881,7 @@ public static partial class OrderChecks
         second=new Player{HQ=hq};
         peer=new INetworkPlayer{Player=second};SquadNet.peers.Add(peer);
         AssertDeploymentJoin();AssertMenus(local,null);AssertMenus(second,peer);AssertTerrainOrders();AssertLayouts(); AssertPickupReservations(); AssertFollow(); AssertProjectedRoutes(); AssertDelayedRoster(); AssertOrders();
-        AssertWheelAndFire();AssertAircraftBounce();
+        AssertWheelAndFire();AssertAircraftBounce();AssertNativeWings();
         foreach(var kind in new[]{TacticalTask.HoldFire,TacticalTask.Transport})
         {
             var packet=new byte[TacticalRules.OrderSize];

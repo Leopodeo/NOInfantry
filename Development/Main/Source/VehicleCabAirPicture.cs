@@ -15,7 +15,7 @@ namespace NOInfantry.Squads
                 internal Vector2 Point;
                 internal int Priority;
                 internal float Distance;
-                internal bool Friend,Round,Edge;
+                internal bool Friend,Round,Edge,Memory;
             }
             const int Grid=19;
             static readonly Vector2 pole=new(139,181);
@@ -62,10 +62,10 @@ namespace NOInfantry.Squads
                 Plot.Stroke(pole+P(6,6),pole+P(0,-7),4,chalk);
                 foreach(var c in PlotReports())
                 {
-                    if(!c.Unit||c.Unit==mine.Unit||c.Friendly&&c.Missile)continue;
+                    if(!c.Unit||c.Unit==mine.Unit)continue;
                     if(c.Threat)urgent=true;
                     if(!c.Air)continue;
-                    bool locked=c.Unit==lockOn;
+                    bool locked=!c.LastKnown&&c.Unit==lockOn;
                     if(locked)lockReported=true;
                     if(!locked&&!c.Threat&&(filter==1&&!c.Missile||filter==2&&c.Missile))continue;
                     var d=c.Point-own;
@@ -76,16 +76,16 @@ namespace NOInfantry.Squads
                         if(!locked&&!c.Threat)continue;
                         delta=delta.normalized*metres;
                     }
-                    else if(!c.Friendly)
+                    else if(!c.Friendly&&!c.LastKnown)
                     {
                         if(c.Missile)missiles++;
                         else aircraft++;
                     }
                     var p=pole+delta*(Radius/metres);
-                    int rank=locked?7:c.Threat?6:!c.Friendly&&targets.Count>1&&targets.Contains(c.Unit)?5:
+                    int rank=c.LastKnown?1:locked?7:c.Threat?6:!c.Friendly&&targets.Count>1&&targets.Contains(c.Unit)?5:
                         c.Closing?4:c.Friendly?1:c.Missile?3:2;
                     var blip=new Blip{Unit=c.Unit,Point=p,Priority=rank,Distance=c.Metres,
-                        Round=c.Missile,Friend=c.Friendly,Edge=off};
+                        Round=c.Missile,Friend=c.Friendly,Edge=off,Memory=c.LastKnown};
                     int cell=Cell(p.x-pole.x)+Cell(p.y-pole.y)*Grid;
                     if(Better(blip,plots[cell]))plots[cell]=blip;
                     if(!c.Friendly&&Better(blip,priority))priority=blip;
@@ -97,7 +97,7 @@ namespace NOInfantry.Squads
                     if(b.Priority==0)continue;
                     bool cursor=pointing&&b.Unit==preview;
                     if(cursor){pointed=true;priority=b;}
-                    ReturnSymbol(b,cursor);
+                    ReturnSymbol(b,cursor,course);
                 }
                 string title=urgent?"INBOUND":systems.Role=="LASER"?"LASER":"AIR PICTURE";
                 Title(title,systems.Sensor?systems.RadarState:systems.Director?"LINK":"DATALINK",
@@ -116,7 +116,7 @@ namespace NOInfantry.Squads
                 }
                 else if(priority.Unit)
                 {
-                    string detail=pointed?"PICK":priority.Priority==7?"TRACK":priority.Priority==6?"ALERT":"NEAR";
+                    string detail=priority.Memory?"LAST":pointed?"PICK":priority.Priority==7?"TRACK":priority.Priority==6?"ALERT":"NEAR";
                     Footer(MarkedName(priority.Unit,true),detail+" "+Distance(priority.Distance),
                         priority.Priority==6?warning:priority.Priority==7?screenGreen:amber);
                 }
@@ -194,12 +194,14 @@ namespace NOInfantry.Squads
             static int Cell(float offset)=>Mathf.Clamp(Mathf.FloorToInt((offset/Radius+1f)*.5f*Grid),0,Grid-1);
             static bool Better(Blip a,Blip b)=>a.Priority>b.Priority||a.Priority==b.Priority&&a.Distance<b.Distance;
 
-            void ReturnSymbol(Blip b,bool under)
+            void ReturnSymbol(Blip b,bool under,float course)
             {
                 var p=b.Point;
                 bool selected=b.Priority==5||b.Priority==7;
-                Color32 colour=b.Friend?grey:selected?screenGreen:b.Priority==6?warning:amber;
-                if(b.Friend)
+                Color32 colour=b.Friend||b.Memory?grey:selected?screenGreen:b.Priority==6?warning:amber;
+                if(!Plot.Symbol(b.Unit,p,b.Round?14:18,colour,b.Friend,b.Memory,course))
+                {
+                if(b.Friend&&!b.Round)
                 {
                     Plot.Stroke(p+P(-5,3),p+P(-5,-4),2,colour);
                     Plot.Stroke(p+P(5,3),p+P(5,-4),2,colour);
@@ -215,6 +217,7 @@ namespace NOInfantry.Squads
                     Plot.Stroke(p+P(-7,4),p+P(0,-7),3,colour);
                     Plot.Stroke(p+P(7,4),p+P(0,-7),3,colour);
                     Plot.Stroke(p+P(-7,4),p+P(7,4),3,colour);
+                }
                 }
                 if(b.Edge)
                 {

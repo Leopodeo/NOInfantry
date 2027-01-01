@@ -7,17 +7,19 @@ namespace NOInfantry.Squads
     internal readonly struct RotorArrival
     {
         private readonly float cruise,braking,glide,maxSink,wheelHeight;
-        private const float Ease=7f;
+        private readonly float intake;
+        private const float Turn=1.27f;
         internal bool Enabled=>cruise>0f;
 
         internal RotorArrival(bool light,float maxSpeed,bool protectedLeg,float groundOffset)
         {
             // Hold a fast level run until the braking envelope. Accelerating
             // past it makes the subsequent pitch-up gain height even at idle.
-            cruise=Mathf.Clamp(maxSpeed*.83f,36f,protectedLeg?45f:light?55f:54f);
-            braking=light?2.75f:2.45f;
-            glide=light?4.5f:4.3f;
-            maxSink=light?7.25f:6.25f;
+            cruise=Mathf.Clamp(maxSpeed*.89f,36f,protectedLeg?47f:light?70f:58f);
+            braking=light?3.03f:2.72f;
+            intake=protectedLeg?1200f:light?1780f:1520f;
+            glide=light?6.8f:5.5f;
+            maxSink=light?11.2f:8.5f;
             wheelHeight=Mathf.Clamp(groundOffset,1.8f,8f);
         }
 
@@ -26,27 +28,23 @@ namespace NOInfantry.Squads
         // slowing all the way down to the stock sqrt(range) hover speed.
         internal float Entry(float speed,float height,float end)
         {
-            float seconds=Mathf.Max(0f,height-end)/glide+Ease;
+            float seconds=Mathf.Max(0f,height-end)/glide+6f;
             float peak=Mathf.Min(cruise,braking*seconds);
             float descent=peak*(seconds-.5f*peak/braking);
-            float stop=speed*(1.6f+.5f*speed/braking);
-            return Mathf.Max(stop,Mathf.Clamp(descent+85f,840f,2200f));
+            // Include the transition from forward flight. An inbound above
+            // the cruise cap needs extra space to unload the propulsor.
+            float stop=speed*(2.6f+.5f*speed/braking)+6f*Mathf.Max(0f,speed-cruise);
+            return Mathf.Max(stop,Mathf.Clamp(descent+220f,intake,2800f));
         }
 
         internal float Clearance(float range,float speed,float height,float end)
         {
-            float t=range<=cruise*cruise/(2f*braking)?Mathf.Sqrt(2f*range/braking):
-                range/cruise+.5f*cruise/braking;
-            float span=Mathf.Max(Ease+1f,(height-end)/glide+Ease);
-            t=Mathf.Min(span,t);
-            float rest=span-t;
-            float area=t<Ease?t*t/(2f*Ease):
-                rest<Ease?span-Ease-rest*rest/(2f*Ease):t-.5f*Ease;
-            float path=Mathf.Lerp(end,height,area/(span-Ease));
-            // Hold the original overflight clearance when we cannot stop
-            // short. On a controlled final we can flare as we decelerate.
-            float guard=Mathf.Max(Mathf.InverseLerp(6f,85f,range),Mathf.InverseLerp(3.2f,22f,speed));
-            guard=Mathf.Max(guard,Mathf.InverseLerp(9f,81f,speed*speed-6f*range));
+            // Fly a descending leg before the flare. A short continuous
+            // slope brings the nose to the hover plane as the aircraft slows.
+            float path=Mathf.Min(height,end+range*(end<0f?.064f:.052f));
+            float energy=speed*speed-2.45f*braking*range;
+            float guard=Mathf.Max(Mathf.InverseLerp(6f,118f,range),Mathf.InverseLerp(4f,30f,speed));
+            guard=Mathf.Max(guard,Mathf.InverseLerp(12f,95f,energy));
             if(end<0f)
             {
                 // A tall airframe touches down higher above the surface.
@@ -59,30 +57,28 @@ namespace NOInfantry.Squads
 
         internal float Speed(float range,float speed,float heightToLose,float excess,float ground)
         {
-            float lag=1.6f*braking;
+            float lag=1.14f*braking;
             float demand=Mathf.Min(cruise,Mathf.Sqrt(2f*braking*range+lag*lag)-lag);
-            // A ridge or a late diversion can leave too much height. Account
-            // for the slower last 23 m and keep moving off elevated shelves.
-            float seconds=Mathf.Max(0f,heightToLose-23f)/maxSink+
-                Mathf.Clamp(heightToLose,0f,23f)/3.4f+1.6f*Mathf.InverseLerp(0f,14f,heightToLose);
-            float late=Mathf.InverseLerp(6f,30f,excess)*(1f-Mathf.InverseLerp(180f,750f,range));
-            float pace=Mathf.Lerp(2f,1.08f,late)*range/Mathf.Max(1f,seconds);
-            float shelf=Mathf.Min(8f,range*.4f)*Mathf.InverseLerp(5f,35f,ground);
-            // A loaded or turning helicopter may lag the intended schedule.
-            // Use measured kinetic energy to reserve room for the flare.
-            float brake=Mathf.InverseLerp(4f+4.25f*range,18f+5.55f*range,speed*speed);
+            // Bleed off extra altitude on the way in, without pausing over
+            // a ridge. Reserve the last few seconds for the hover capture.
+            float seconds=Mathf.Max(0f,heightToLose-12f)/(maxSink*.84f)+
+                Mathf.Clamp(heightToLose,0f,12f)/4.3f;
+            float late=Mathf.InverseLerp(10f,40f,excess);
+            float pace=Mathf.Lerp(2.35f,1.3f,late)*range/Mathf.Max(1f,seconds);
+            float shelf=Mathf.Min(12f,range*.62f)*Mathf.InverseLerp(5f,35f,ground);
+            float brake=Mathf.InverseLerp(5f+1.79f*braking*range,24f+2.18f*braking*range,speed*speed);
             return Mathf.Min(demand,Mathf.Max(shelf,pace))*(1f-brake);
         }
 
         internal float TrackHeight(float command,float target,float above,float available,
             float speed,float verticalSpeed,float dt)
         {
-            // Keep the faster descent in translational flight with a clear
-            // escape margin. Below that, taper to the original landing sink.
+            // Clearance sets the recovery margin even in a slow vertical
+            // approach. A late stop high above a clear site can still descend.
             available-=Mathf.Max(0f,wheelHeight-2f);
-            float fast=Mathf.InverseLerp(15f,26f,speed)*Mathf.InverseLerp(16f,38f,available);
-            float sink=Mathf.Lerp(.75f,3.55f,Mathf.InverseLerp(2f,14f,available))+
-                .4f*Mathf.InverseLerp(15f,25f,available)+(maxSink-3.95f)*fast;
+            float fast=Mathf.Lerp(.54f,1f,Mathf.InverseLerp(8f,27f,speed));
+            float sink=Mathf.Lerp(.75f,4.2f,Mathf.InverseLerp(2f,11f,available))+
+                (maxSink-4.2f)*fast*Mathf.InverseLerp(11f,40f,available);
             float recovery=Mathf.Clamp(-verticalSpeed-sink-.1f,0f,7f);
             command=Mathf.MoveTowards(command,target,(target>command?14f:maxSink+1f)*dt);
             return Mathf.Max(command,above-sink+recovery);
@@ -114,13 +110,13 @@ namespace NOInfantry.Squads
             float fraction=hookRange>0f?Mathf.Clamp01(range/hookRange):0f;
             float u=1f-fraction;
             // Correct transverse drift to unwind the bank on final.
-            return side*4.5f*fraction*u*u*u-Mathf.Clamp(.95f*slip/Mathf.Max(12f,range),-.45f,.45f);
+            return side*(Turn*2f)*fraction*u-Mathf.Clamp(2.4f*slip/Mathf.Max(11f,range),-.72f,.72f);
         }
 
         internal static float HookAngle(float fraction)
         {
             float u=1f-fraction;
-            return 1.125f*u*u*u*u;
+            return Turn*u*u;
         }
     }
 }

@@ -21,7 +21,7 @@ namespace NOInfantry.Squads
         static ConfigEntry<float> volume;
         static ConfigEntry<bool> acknowledgements;
         internal static bool Radio=>acknowledgements?.Value==true;
-        internal static float Gain(string name)=>audio.ContainsKey(name)?volume?.Value??1:1;
+        internal static float Gain(string name)=>name!="Kill"&&audio.ContainsKey(name)?volume?.Value??1:1;
         internal static void Init(ConfigFile settings)
         {
             volume=settings.Bind("Sound","Weapon handling",1f,new ConfigDescription(
@@ -31,6 +31,7 @@ namespace NOInfantry.Squads
             if(Application.isBatchMode||SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)return;
             try
             {
+                BuildConfirmation();
                 using var stream=typeof(VcsFoley).Assembly.GetManifestResourceStream("VCS.Handling");
                 if(stream==null)return;
                 using var r=new BinaryReader(stream);
@@ -55,6 +56,30 @@ namespace NOInfantry.Squads
                 Clear();
                 if(Plugin.Log!=null)Plugin.Log.LogWarning("NOInfantry: BattleSpace handling audio unavailable. Using core recordings. "+e.Message);
             }
+        }
+        // Short double mechanical snap with a damped metal tail. Generate it
+        // once, outside combat. A user-provided Kill.wav still takes priority.
+        static void BuildConfirmation()
+        {
+            if(audio.ContainsKey("Kill"))return;
+            const int rate=32000;
+            var data=new float[rate/5];
+            var noise=new System.Random(7631);
+            for(int j=0;j<2;j++)
+            {
+                int start=j*1450;
+                for(int i=start;i<data.Length;i++)
+                {
+                    float t=(i-start)/(float)rate;
+                    float strike=(float)(noise.NextDouble()*2-1)*Mathf.Exp(-t*205);
+                    float ring=Mathf.Sin(t*(j==0?5174:9741))*Mathf.Exp(-t*(j==0?67:42));
+                    float tail=Mathf.Sin(t*14873)*Mathf.Exp(-t*60);
+                    data[i]+=(strike*.46f+ring*.38f+tail*.10f)*Mathf.Min(1,t*4000);
+                }
+            }
+            var clip=AudioClip.Create("BattleSpace / confirmation",data.Length,1,rate,false);
+            if(!clip||!clip.SetData(data,0)){if(clip)Object.Destroy(clip);return;}
+            var row=new Takes();row.Clips.Add(clip);audio.Add("Kill",row);
         }
         internal static AudioClip Pick(string key)
         {

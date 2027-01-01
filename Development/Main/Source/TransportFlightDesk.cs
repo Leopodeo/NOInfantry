@@ -11,6 +11,8 @@ namespace NOInfantry.Squads
     {
         static string JumpName(Task kind)=>kind==Task.Halo?"HALO":kind==Task.Haho?"HAHO":"STRAIGHT DROP";
 
+        static byte JumpMode(Job j)=>j.Kind==Task.Halo?(byte)1:j.Kind==Task.Haho?(byte)2:(byte)0;
+
         static string JumpEligibility(Aircraft a,Squad s,Task kind)
         {
             if(!Transport.Supported(a.definition)||!AirDrop.Eligible(s)||!a.rb||!a.isActiveAndEnabled||
@@ -31,7 +33,7 @@ namespace NOInfantry.Squads
             var problem=JumpEligibility(a,s,j.Kind);
             if(problem!=null)return problem;
             if(a.IsLanded())return "Await takeoff";
-            if(!AirDrop.Validate(a,out var reason,s.Spec))return reason;
+            if(!AirDrop.Validate(a,out var reason,s.Spec,JumpMode(j)))return reason;
             var busy=InfantryManifest.Conflict(a,Insertion.Parachute);
             if(busy!=null)return busy;
             foreach(var other in Squad.Live)
@@ -60,7 +62,7 @@ namespace NOInfantry.Squads
             if(blocked!=null)return blocked;
             try
             {
-                j.Team.Deploy(a,true,Transport.NextDropSlot(a));
+                j.Team.DeployJump(a,Transport.NextDropSlot(a),JumpMode(j));
             }
             catch(InvalidOperationException failure){return failure.Message;}
             accepted=j.Team.Mode==SquadMode.Paradropping||j.Team.Mode==SquadMode.Airborne;
@@ -71,82 +73,10 @@ namespace NOInfantry.Squads
             return JumpName(j.Kind)+"   /   Squad deploying";
         }
 
-        // Brief, crew-only navigation pings are independent of every ticket.
-        // Authenticated carrier identity prevents a stale mark from following
-        // the pilot to a new aircraft or appearing to observers.
-        static readonly Dictionary<Player,float> pingCooldown=new();
-        static readonly List<Player> pingExpired=new();
-        sealed class CabinPing
-        {
-            internal uint Unit,Net,Team;
-            internal GlobalPosition Point;
-            internal string Name;
-            internal float Until;
-        }
-        static readonly List<CabinPing> pings=new();
-        static void ClearPings(){pingCooldown.Clear();pingExpired.Clear();pings.Clear();}
-        static void SweepPings()
-        {
-            if(pingCooldown.Count==0)return;
-            foreach(var row in pingCooldown)if(!row.Key||Time.unscaledTime>=row.Value)pingExpired.Add(row.Key);
-            foreach(var key in pingExpired)pingCooldown.Remove(key);
-            pingExpired.Clear();
-        }
-        internal static Result PingPilot(Player p,Squad s,Unit carrier,byte[] b,Result r)
-        {
-            if(!Server||!p||!s||!carrier||!s.Vehicle||b.Length!=38||!Reachable(p)||
-               s.Mode!=SquadMode.Carried||s.CarrierId!=carrier.persistentID.Id||!VcsLink.Controls(p,s))return r;
-            var operatorAt=Operator(carrier);
-            if(!operatorAt||operatorAt==p||operatorAt.HQ!=p.HQ||!Reachable(operatorAt)||!Visible(operatorAt,carrier))
-                return Reject(r,"No player crew available");
-            if(pingCooldown.TryGetValue(p,out float after)&&after>Time.unscaledTime)
-                return Reject(r,"Wait a moment before pinging again");
-            var point=new GlobalPosition(BitConverter.ToSingle(b,25),BitConverter.ToSingle(b,29),BitConverter.ToSingle(b,33));
-            if(!Finite(point.x)||!Finite(point.y)||!Finite(point.z)||!((point-carrier.GlobalPosition()).sqrMagnitude<=60000f*60000f))
-                return Reject(r,"Choose a point within 60 km");
-            // Give map points a ground height. Open water can be marked too.
-            if(SquadCommandUI.TryMapGround(point,out var ground))point=ground;
-            else if(Physics.Raycast(new Vector3(point.ToLocalPosition().x,Datum.LocalSeaY+30000,point.ToLocalPosition().z),
-                      Vector3.down,out var hit,60000,PhysicsLayers.WaterMask|PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))
-                point=hit.point.ToGlobalPosition();
-            else return Reject(r,"Choose terrain or water");
-            pingCooldown[p]=Time.unscaledTime+1f;
-            using var stream=new MemoryStream();
-            using var w=new BinaryWriter(stream);
-            w.Write((byte)Wire.Ping);w.Write(carrier.persistentID.Id);w.Write(carrier.NetId);w.Write(s.Vehicle.persistentID.Id);
-            w.Write(point.x);w.Write(point.y);w.Write(point.z);w.Write(Callsign(p));
-            SendTo(operatorAt,stream.ToArray());
-            return OK(r,"Ping sent to "+Callsign(operatorAt));
-        }
         static Unit PilotUnit(uint id,uint net)
         {
             if(!new PersistentID{Id=id}.TryGetUnit(out var unit)||!unit||unit.disabled||unit.NetId!=net)return null;
             return unit==VcsVehicle.Local||unit is Aircraft a&&GameManager.IsLocalAircraft(a)?unit:null;
-        }
-        static void ReadPing(BinaryReader reader)
-        {
-            var ping=new CabinPing{Unit=reader.ReadUInt32(),Net=reader.ReadUInt32(),Team=reader.ReadUInt32(),
-                Point=new GlobalPosition(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()),
-                Name=reader.ReadString(),Until=Time.unscaledTime+12f};
-            if(reader.BaseStream.Position!=reader.BaseStream.Length||ping.Team==0||
-               !Finite(ping.Point.x)||!Finite(ping.Point.y)||!Finite(ping.Point.z))return;
-            var vehicle=PilotUnit(ping.Unit,ping.Net);
-            if(!vehicle)return;
-            for(int i=pings.Count-1;i>=0;i--)
-                if(pings[i].Team==ping.Team||pings[i].Until<Time.unscaledTime)pings.RemoveAt(i);
-            if(pings.Count>=6)pings.RemoveAt(0);
-            pings.Add(ping);
-            Feedback(ping.Name+"   /   Ping   "+VectorLabel(ping.Point,vehicle.transform.position));
-            if(!GameManager.IsHeadless)VcsAudio.Cue(2);
-        }
-        static void DrawPings()
-        {
-            for(int i=pings.Count-1;i>=0;i--)
-            {
-                var ping=pings[i];
-                if(ping.Until<Time.unscaledTime||!PilotUnit(ping.Unit,ping.Net)){pings.RemoveAt(i);continue;}
-                Marker(ping.Point,Short(ping.Name,15),Gold);
-            }
         }
         static Player namedPilot;
         static string captain;

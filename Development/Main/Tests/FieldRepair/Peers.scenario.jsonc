@@ -1,0 +1,322 @@
+{
+  "mission": "Repair.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "../Concurrent/Blueprinter",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": false,
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "../Concurrent/Blueprinter",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 75,
+    "drop": 0.01
+  },
+  "timeout": 225,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Two private stock peers connected",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 65
+    },
+    {
+      "on": "host",
+      "label": "Stock engineer team with 480 supplies and an undamaged MBT within 18 m",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.host",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.vehicle"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Stock engineer team with 480 supplies and an undamaged MBT within 18 m",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.host",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.vehicle"
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Native hull damage arrives before any engineer command",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.damaged",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.hit"
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 480
+      }
+    },
+    {
+      "on": "client",
+      "label": "Native hull damage arrives before any engineer command",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.damaged",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.hit"
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 480
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Repair project identifies the same MBT",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.progress",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.label"
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.orders",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "Repair project identifies the same MBT",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.progress",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.label"
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.orders",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Native repair complete and supply debit stable for another pulse",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.hp",
+        "eq": 100
+      }
+    },
+    {
+      "on": "client",
+      "label": "Native repair complete and supply debit stable for another pulse",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.hp",
+        "eq": 100
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.test.fieldrepair",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Both invalid requests refused and no additional costs",
+      "wait": {
+        "path": "mods.leo.test.fieldrepair.done",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.enemyWhy"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.test.fieldrepair.wreckWhy"
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.enemyRejected",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.wreckRejected",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.error",
+        "eq": ""
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.stock",
+        "eq": 470
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.restored",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "check": {
+        "path": "mods.leo.test.fieldrepair.error",
+        "eq": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "mission": "PilotZone.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PingProbe"
+      ],
+      "headless": false,
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "headless": false,
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "PingProbe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 235,
+  "steps": [
+    {"label":"Both private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":40}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":41}},
+    {"on":"client","label":"client sees the remote pilot's parked Ibis and six airborne soldiers","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"host","label":"host sees the remote pilot's parked Ibis and six airborne soldiers","wait":{"path":"mods.leo.vcs.transport.ready","eq":true},"timeout":48},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":101}},
+    {"on":"client","label":"client sees the pilot's individual LZ on the fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.railZone","eq":true},"timeout":14},
+    {"on":"host","label":"host sees the pilot's individual LZ on the fresh cargo rail","wait":{"path":"mods.leo.vcs.transport.railZone","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":102}},
+    {"on":"client","label":"client sees the distinct aircraft LZ and HAHO mode","wait":{"path":"mods.leo.vcs.transport.flightZone","eq":true},"timeout":14},
+    {"on":"host","label":"host sees the distinct aircraft LZ and HAHO mode","wait":{"path":"mods.leo.vcs.transport.flightZone","eq":true},"timeout":14},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":42}},
+    {"on":"client","label":"The pilot sees the guest's first boarding request","wait":{"path":"mods.leo.vcs.transport.offered","eq":true},"timeout":14},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":45}},
+    {"on":"client","label":"client sees one active passenger and the recovered team","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"on":"host","label":"host sees one active passenger and the recovered team","wait":{"path":"mods.leo.vcs.transport.onStop","eq":true},"timeout":28},
+    {"on":"client","label":"client sees the exact original team LZ and HAHO mode on the new team","wait":{"path":"mods.leo.vcs.transport.teamZone","eq":true},"timeout":14},
+    {"on":"host","label":"host sees the exact original team LZ and HAHO mode on the new team","wait":{"path":"mods.leo.vcs.transport.teamZone","eq":true},"timeout":14},
+    {"on":"client","label":"client keeps the separate aircraft LZ and HAHO mode","check":{"path":"mods.leo.vcs.transport.flightZone","eq":true}},
+    {"on":"host","label":"host keeps the separate aircraft LZ and HAHO mode","check":{"path":"mods.leo.vcs.transport.flightZone","eq":true}},
+    {"on":"client","label":"client confirms the aircraft pilot is unchanged","check":{"path":"mods.leo.vcs.transport.pilotControl","eq":true}},
+    {"on":"host","label":"host confirms the aircraft pilot is unchanged","check":{"path":"mods.leo.vcs.transport.pilotControl","eq":true}},
+    {"on":"client","label":"The pilot still flies the aircraft","check":{"path":"mods.leo.vcs.transport.passenger","eq":false}},
+    {"on":"host","label":"The guest controls the original team","check":{"path":"mods.leo.vcs.transport.passenger","eq":true}},
+    {"sleep":0.86},
+    {"on":"host","label":"Passenger opens the map with two separate landing zones","wait":{"path":"mods.leo.vcs.transport.pingMap","eq":true},"timeout":18},
+    {"on":"client","label":"Pilot opens the map with two separate landing zones","wait":{"path":"mods.leo.vcs.transport.pingMap","eq":true},"timeout":18},
+    {"on":"host","label":"Passenger starts with no crew pin","check":{"path":"mods.leo.vcs.transport.pingCount","eq":0}},
+    {"on":"client","label":"Pilot starts with no crew pin","check":{"path":"mods.leo.vcs.transport.pingCount","eq":0}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":201}},
+    {"on":"host","label":"Passenger sees the first passenger pin drawn on the map","wait":{"path":"mods.leo.vcs.transport.pingVisible","eq":true},"timeout":16},
+    {"on":"client","label":"Pilot sees the first passenger pin drawn on the map","wait":{"path":"mods.leo.vcs.transport.pingVisible","eq":true},"timeout":16},
+    {"on":"host","label":"Passenger received confirmation of the initial ping","check":{"path":"mods.leo.vcs.transport.pingAccepted","eq":1}},
+    {"on":"host","label":"Passenger still draws that pin at least 13.5 seconds after its first repaint","wait":{"path":"mods.leo.vcs.transport.pingHeld","eq":true},"timeout":25},
+    {"on":"client","label":"Pilot still draws that pin at least 13.5 seconds after its first repaint","wait":{"path":"mods.leo.vcs.transport.pingHeld","eq":true},"timeout":25},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":204}},
+    {"on":"client","label":"Pilot clear was denied and the same marker still draws after the receipt","wait":{"path":"mods.leo.vcs.transport.pilotClearDenied","eq":true},"timeout":16},
+    {"on":"host","label":"Passenger keeps exactly one mark after the pilot attempts to clear it","check":{"path":"mods.leo.vcs.transport.pingCount","eq":1}},
+    {"on":"client","label":"Pilot keeps exactly one mark after the pilot attempts to clear it","check":{"path":"mods.leo.vcs.transport.pingCount","eq":1}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":202}},
+    {"on":"host","label":"Passenger sees only the new location for the same sender","wait":{"path":"mods.leo.vcs.transport.pingMoved","eq":true},"timeout":16},
+    {"on":"client","label":"Pilot sees only the new location for the same sender","wait":{"path":"mods.leo.vcs.transport.pingMoved","eq":true},"timeout":16},
+    {"on":"host","label":"Passenger has exactly one pin after replacement","check":{"path":"mods.leo.vcs.transport.pingCount","eq":1}},
+    {"on":"client","label":"Pilot has exactly one pin after replacement","check":{"path":"mods.leo.vcs.transport.pingCount","eq":1}},
+    {"on":"host","label":"Passenger received the replacement confirmation","check":{"path":"mods.leo.vcs.transport.pingAccepted","eq":2}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":203}},
+    {"on":"host","label":"Passenger sees an empty map layer for 1.5 seconds after passenger clear","wait":{"path":"mods.leo.vcs.transport.pingGone","eq":true},"timeout":16},
+    {"on":"client","label":"Pilot sees an empty map layer for 1.5 seconds after passenger clear","wait":{"path":"mods.leo.vcs.transport.pingGone","eq":true},"timeout":16},
+    {"on":"host","label":"Passenger has no stale crew marker","check":{"path":"mods.leo.vcs.transport.crewPing","eq":false}},
+    {"on":"client","label":"Pilot has no stale crew marker","check":{"path":"mods.leo.vcs.transport.crewPing","eq":false}},
+    {"on":"host","label":"Passenger received confirmation of all three valid requests","check":{"path":"mods.leo.vcs.transport.pingAccepted","eq":3}},
+    {"on":"host","label":"Passenger retains the original team destination","check":{"path":"mods.leo.vcs.transport.teamZone","eq":true}},
+    {"on":"client","label":"Pilot retains the original team destination","check":{"path":"mods.leo.vcs.transport.teamZone","eq":true}},
+    {"on":"host","label":"Passenger retains the separate aircraft destination","check":{"path":"mods.leo.vcs.transport.flightZone","eq":true}},
+    {"on":"client","label":"Pilot retains the separate aircraft destination","check":{"path":"mods.leo.vcs.transport.flightZone","eq":true}},
+    {"on":"host","label":"Passenger still has the original pilot and passenger aboard","check":{"path":"mods.leo.vcs.transport.onStop","eq":true}},
+    {"on":"client","label":"Pilot still has the original pilot and passenger aboard","check":{"path":"mods.leo.vcs.transport.onStop","eq":true}},
+    {"on":"host","label":"Passenger reports no probe errors","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"client","label":"Pilot reports no probe errors","check":{"path":"mods.leo.vcs.transport.errors","eq":0}},
+    {"on":"host","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":205}},
+    {"on":"client","config":{"guid":"leo.vcs.transport","section":"Probe","key":"Step","value":205}},
+    {"on":"host","label":"Passenger verifies final crew, map, receipts and empty layer before shutdown","wait":{"path":"mods.leo.vcs.transport.pingComplete","eq":true},"timeout":8},
+    {"on":"client","label":"Pilot verifies final crew, map, denial and empty layer before shutdown","wait":{"path":"mods.leo.vcs.transport.pingComplete","eq":true},"timeout":8}
+  ]
+}

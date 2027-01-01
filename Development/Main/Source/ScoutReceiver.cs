@@ -204,7 +204,7 @@ namespace NOInfantry.Squads
             {
                 initial=true;
                 azimuth=link.Heading;tilt=9;nextTrace=0;
-                Vcs.Notify("Recon link   /   "+link.Label);
+                Vcs.Notify("Recon link established");
             }
         }
         static bool Ground(out Vector3 point)
@@ -225,7 +225,7 @@ namespace NOInfantry.Squads
             {
                 foreach(var c in VcsDatalink.MonitorContacts(observer.Vehicle,eye.transform.position))
                 {
-                    if(!c.Unit||c.Friendly||c.Unit.disabled)continue;
+                    if(!c.Unit||c.Friendly||c.LastKnown||c.Unit.disabled)continue;
                     var p=eye.WorldToViewportPoint(c.Point);
                     float dx=(p.x-.5f)*eye.aspect,dy=p.y-.5f;
                     float dist=dx*dx+dy*dy;

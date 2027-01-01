@@ -191,7 +191,8 @@ namespace NOInfantry.Squads
 
         static void Graduations(float x,float y,float r,float focal,int n)
         {
-            int visible=VcsRangeScale.Layout(n,focal,r*.62f,r*.48f,r);
+            float reach=n==25&&VcsRangeScale.Marks[n-1].Metres==2500?.84f:.62f;
+            int visible=VcsRangeScale.Layout(n,focal,r*reach,r*.48f,r);
             for(int i=0;i<visible;i++)
             {
                 var tick=VcsRangeScale.Ticks[i];

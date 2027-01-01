@@ -1,0 +1,55 @@
+{
+  "mission": "../Fpv/Fpv.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "config": {
+    "leo.no.infantry": {
+      "Airbase infantry": {
+        "Enabled": false
+      }
+    },
+    "leo.vcs.infantry": {
+      "General": {
+        "BattleSpaceEnabled": true
+      }
+    }
+  },
+  "timeout": 285,
+  "steps": [
+    {"label":"Possess the authored squad's rifleman and observe the native music baseline","wait":{"path":"mods.leo.vcs.musictest.ready","eq":true},"timeout":85},
+    {"record":{"path":"mods.leo.vcs.musictest.layers"}},
+    {"record":{"path":"mods.leo.vcs.musictest.baseline"}},
+    {"record":{"path":"mods.leo.vcs.musictest.baselineLayer"}},
+    {"record":{"path":"mods.leo.vcs.musictest.native"}},
+    {"record":{"path":"mods.leo.vcs.musictest.audio"}},
+    {"config":{"guid":"leo.vcs.musictest","section":"Probe","key":"Step","value":1}},
+    {"label":"Confirm twelve real rifle emissions, corresponding shot deltas and ammunition expenditure","wait":{"path":"mods.leo.vcs.musictest.fired","eq":true},"timeout":28},
+    {"record":{"path":"mods.leo.vcs.musictest.rounds"}},
+    {"record":{"path":"mods.leo.vcs.musictest.spawned"}},
+    {"record":{"path":"mods.leo.vcs.musictest.spent"}},
+    {"record":{"path":"mods.leo.vcs.musictest.native"}},
+    {"label":"Native music intensity and active layer rise above baseline with an infantry input contribution","wait":{"path":"mods.leo.vcs.musictest.raised","eq":true},"timeout":34},
+    {"record":{"path":"mods.leo.vcs.musictest.peak"}},
+    {"record":{"path":"mods.leo.vcs.musictest.peakLayer"}},
+    {"record":{"path":"mods.leo.vcs.musictest.extra"}},
+    {"record":{"path":"mods.leo.vcs.musictest.native"}},
+    {"record":{"path":"mods.leo.vcs.musictest.audio"}},
+    {"label":"The game selects its own layer and matches it to a native source","wait":{"path":"mods.leo.vcs.musictest.selected","eq":true},"timeout":44},
+    {"label":"The selected source advances during fade-in or native audio settings explicitly indicate mute","wait":{"path":"mods.leo.vcs.musictest.output","eq":true},"timeout":38},
+    {"record":{"path":"mods.leo.vcs.musictest.playback"}},
+    {"record":{"path":"mods.leo.vcs.musictest.muted"}},
+    {"record":{"path":"mods.leo.vcs.musictest.audio"}},
+    {"record":{"path":"mods.leo.vcs.musictest.status"}},
+    {"config":{"guid":"leo.vcs.musictest","section":"Probe","key":"Step","value":2}},
+    {"label":"Release infantry, recover the original aircraft and verify the native intensity calculation","wait":{"path":"mods.leo.vcs.musictest.handoff","eq":true},"timeout":18},
+    {"record":{"path":"mods.leo.vcs.musictest.nativeFrames"}},
+    {"record":{"path":"mods.leo.vcs.musictest.native"}},
+    {"record":{"path":"mods.leo.vcs.musictest.status"}},
+    {"label":"No probe errors","check":{"path":"mods.leo.vcs.musictest.errors","eq":0}}
+  ]
+}

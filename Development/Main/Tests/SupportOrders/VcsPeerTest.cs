@@ -250,6 +250,9 @@ public sealed class VcsPeerTest : BaseUnityPlugin
         AccessTools.Field(t,"mark").SetValue(null,tracks?default(GlobalPosition):aim);
         AccessTools.Field(t,"hasMark").SetValue(null,!tracks);
         AccessTools.Method(t,"Do").Invoke(null,new object[]{team,TacticalTask.Strike});
+        // This legacy fixture covers automatic assignment. The new
+        // aircraft picker leaves the request uncommitted until Auto.
+        if(!VcsRecon.DeskOpen||!VcsRecon.Auto())throw new Exception("Air support Auto did not submit the request");
         Logger.LogInfo("Issued air support at "+(tracks?"two surface contacts":aim.ToString())+"  "+Vcs.Notice);
     }
     void StageContacts(Player player)

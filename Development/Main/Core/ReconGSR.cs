@@ -14,9 +14,9 @@ namespace NOInfantry.Squads
         private float nextMaintenance,nextScan,lastRange;
         private bool failed,active;
         private static Radar donor;
-        private static readonly List<Unit> candidates=new List<Unit>();
-        private static float refreshCandidates;
-        internal static void Reset(){candidates.Clear();refreshCandidates=0f;}
+        private static readonly List<Unit> candidates=new List<Unit>(256);
+        private static readonly RaycastHit[] barriers=new RaycastHit[16];
+        internal static void Reset(){candidates.Clear();}
         internal Radar Sensor {get{return radar;}}
         internal static bool Eligible(string key){return key=="RECON"||key=="SNIPER_TEAM"||key=="CSAR_SF";}
         internal static bool GroundTarget(Unit target)
@@ -29,28 +29,95 @@ namespace NOInfantry.Squads
         }
         internal static ReconGSR For(Radar sensor)
         {var owner=sensor.GetAttachedUnit();var gsr=owner==null?null:owner.GetComponent<ReconGSR>();return gsr!=null&&gsr.Sensor==sensor?gsr:null;}
+        // Two-way loss: a clear path retains the configured ceiling. Each
+        // additional 30 m of solid material costs another unit on both legs.
+        internal static float EffectiveRange(float ceiling,float thickness)
+        {
+            float loss=1f+thickness/30f;
+            return ceiling/(loss*loss);
+        }
+        private static float Thickness(RaycastHit hit,Ray reverse,float length)
+        {
+            Collider shape=hit.collider;
+            float remaining=length-hit.distance;
+            // Match both faces of the same obstacle. Open terrain meshes may
+            // end at a tile boundary before the beam emerges on the far side.
+            if(shape.Raycast(reverse,out var back,length))
+                remaining-=back.distance;
+            else if(shape.bounds.IntersectRay(reverse,out float edge))
+                remaining-=edge;
+            if(remaining<=0f)return .5f;
+            if(remaining<32f||!(shape is TerrainCollider||shape is MeshCollider mesh&&!mesh.convex))
+                return remaining;
+
+            // A single terrain mesh may contain several ridges. Count earth,
+            // not the open valley between the first and last intersections.
+            // Only long, obstructed spans need these bounded local probes.
+            float top=shape.bounds.max.y+1f;
+            const int probes=8;
+            float stride=remaining/probes;
+            int buried=0;
+            for(int i=0;i<probes;i++)
+            {
+                var p=hit.point-reverse.direction*((i+.5f)*stride);
+                if(top>p.y&&shape.Raycast(new Ray(new Vector3(p.x,top,p.z),Vector3.down),out _,top-p.y))
+                    buried++;
+            }
+            return Mathf.Max(.5f,buried*stride);
+        }
+        internal bool Covers(Unit target)
+        {
+            if(!GroundTarget(target))return false;
+            var origin=radar.GetScanPoint().position;
+            var point=target.transform.position;
+            float range=Plugin.ReconRadarRange.Value;
+            float square=(point-origin).sqrMagnitude;
+            if(square>range*range)return false;
+            // Aim above the vehicle's ground pivot, not into the road itself.
+            point.y+=target is Building?2.5f:1.4f;
+            var delta=point-origin;
+            float length=delta.magnitude;
+            if(length<.1f)return true;
+            var direction=delta/length;
+            int hits=Physics.RaycastNonAlloc(origin,direction,barriers,length,
+                PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore);
+            if(hits==0)return true;
+            if(hits==barriers.Length)return false;
+            Ray reverse=new Ray(point,-direction);
+            float depth=0;
+            for(int i=0;i<hits;i++)
+            {
+                var hit=barriers[i];
+                var owner=WalkSurface.Owner(hit.collider);
+                if(owner!=null&&(owner==target||owner==squad.Vehicle))continue;
+                depth+=Thickness(hit,reverse,length);
+                float reach=EffectiveRange(range,depth);
+                if(square>reach*reach)return false;
+            }
+            return true;
+        }
         internal void Scan()
         {
-            if(squad==null||!squad.Server||!radar.IsOperational())return;
+            if(squad==null||!squad.Server||!radar.IsOperational()||BattlefieldGrid.gridLookup==null)return;
             long timing=NavigationProfiling.Begin();
             try
             {
-                // Snapshot all ground candidates together, then let each radar
-                // report its own contacts on a staggered clock.
-                if(Time.time>=refreshCandidates)
-                {
-                    refreshCandidates=Time.time+1f;candidates.Clear();
-                    foreach(var pair in UnitRegistry.persistentUnitLookup)
-                        if(pair.Key.TryGetUnit(out var unit)&&(unit is GroundVehicle||unit is Building))candidates.Add(unit);
-                }
                 var scanPoint=radar.GetScanPoint().position;
                 var faction=squad.Vehicle.HQ.Value;
                 float range=Plugin.ReconRadarRange.Value;
                 float squareRange=range*range;
+                // Include both boundary cells. The native radius helper omits
+                // the positive edge when range is an exact grid-size multiple.
+                var span=new Vector3(range,0,range);
+                if(!BattlefieldGrid.TryGetGridXY((scanPoint-span).ToGlobalPosition(),out int x0,out int y0)||
+                   !BattlefieldGrid.TryGetGridXY((scanPoint+span).ToGlobalPosition(),out int x1,out int y1))return;
+                candidates.Clear();
+                for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
+                    foreach(var target in BattlefieldGrid.GetSquare(x,y).units)
+                        if((target is GroundVehicle||target is Building)&&target!=null&&!target.disabled&&target.HQ.Value!=faction&&
+                            (target.transform.position-scanPoint).sqrMagnitude<=squareRange)candidates.Add(target);
                 foreach(var target in candidates)
-                    if(target!=null&&!target.disabled&&target.HQ.Value!=faction&&
-                        (target.transform.position-scanPoint).sqrMagnitude<=squareRange)
-                        radar.DetectTarget(target); // The native prefix excludes carried infantry.
+                    radar.DetectTarget(target); // The report prefix applies terrain once, before native sharing.
             }
             finally{NavigationProfiling.End("Ground-surveillance radar scans",timing);}
         }
@@ -86,7 +153,7 @@ namespace NOInfantry.Squads
                     F.Set(radar,"activated",false);
                     go.SetActive(true);radar.AttachToUnit(squad.Vehicle);
                     nextScan=now+phase*2f;
-                    Plugin.Log.LogInfo("Recon GSR bound to native Radar reporting, range="+radar.GetRadarRange()+"m; through-terrain ground-only reports while stationary.");
+                    Plugin.Log.LogInfo("Recon GSR bound to native Radar reporting, clear range="+radar.GetRadarRange()+"m with terrain attenuation.");
                 }
                 catch(Exception e){failed=true;if(radar!=null)radar.enabled=false;Plugin.Log.LogWarning("Recon GSR unavailable: "+e.Message);}
             }
@@ -125,15 +192,20 @@ namespace NOInfantry.Squads
     internal static class ReconGroundRadarReports
     {
         private static bool Prefix(TargetDetector __instance,Unit __0)
-        {var radar=__instance as Radar;return radar==null||ReconGSR.For(radar)==null||ReconGSR.GroundTarget(__0);}
+        {
+            if(!(__instance is Radar radar))return true;
+            var gsr=ReconGSR.For(radar);
+            return gsr==null||gsr.Covers(__0);
+        }
     }
     [HarmonyPatch(typeof(TargetDetector),"InVisualRange")]
     internal static class ReconGroundSurveillanceRange
     {
         private static bool Prefix(TargetDetector __instance,Unit __0,ref bool __result)
         {
-            var radar=__instance as Radar;if(radar==null||ReconGSR.For(radar)==null)return true;
-            __result=ReconGSR.GroundTarget(__0)&&(__0.transform.position-radar.GetScanPoint().position).sqrMagnitude<=Plugin.ReconRadarRange.Value*Plugin.ReconRadarRange.Value;
+            var radar=__instance as Radar;if(radar==null)return true;
+            var gsr=ReconGSR.For(radar);if(gsr==null)return true;
+            __result=gsr.Covers(__0);
             return false;
         }
     }

@@ -116,7 +116,7 @@ namespace NOInfantry.Squads
             if(Time.time>volleyDeadline){AdvanceVolley(false);return false;}
             if(l.Signal is VehicleSignal.Blocked or VehicleSignal.Outside or VehicleSignal.TooFar or
                 VehicleSignal.TooNear or VehicleSignal.NoSolution or VehicleSignal.AzLimit or VehicleSignal.ElLimit or
-                VehicleSignal.Masked or VehicleSignal.Above or VehicleSignal.Below or VehicleSignal.Cold or VehicleSignal.Fast or
+                VehicleSignal.Masked or VehicleSignal.Above or VehicleSignal.Below or VehicleSignal.Cold or
                 VehicleSignal.Silent or VehicleSignal.RadarLost)
             {
                 if(unavailableAt<0)unavailableAt=Time.time;

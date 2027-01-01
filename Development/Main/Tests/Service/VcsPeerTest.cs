@@ -145,7 +145,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         var glass=Field<RectTransform>("workGlass");
         if(!glass||!glass.gameObject.activeInHierarchy)return false;
         var lines=glass.GetComponentsInChildren<TextMeshProUGUI>(false).Where(t=>t.isActiveAndEnabled&&!t.isTextTruncated).Select(t=>t.text).ToList();
-        return labels.All(x=>lines.Contains(x));
+        return labels.All(x=>lines.Contains(x))&&!lines.Any(x=>x.Contains("#"));
     }
     IEnumerator Until(Func<bool> condition,string note,float limit=8)
     {
@@ -285,7 +285,8 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             Available(6)&&Available(8)&&Visible("NEXT","DISPATCH","SERVICE RADIUS","REQUEST"),"two eligible requests",15);
         listed=true;
         SelectPrimary();
-        yield return Until(()=>Visible("#"+primary.persistentID.Id),"selected ID");
+        yield return Until(()=>Selection==primary.persistentID.Id&&Visible("SELECTED",primary.definition.unitName.ToUpperInvariant()),
+            "selected vehicle name");
         yield return Capture("Requests");
         stage="Confirm interlock";
         Press(8);

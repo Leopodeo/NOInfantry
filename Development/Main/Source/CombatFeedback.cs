@@ -10,7 +10,7 @@ namespace NOInfantry.Squads
     internal static class VcsFeedback
     {
         const byte Report=121;
-        internal const byte Hit=1,Kill=2,Ally=3,Injury=4;
+        internal const byte Hit=1,Kill=2,Ally=3,Injury=4,Downed=5;
         static float crackAt,dirtAt,ringAt,decay;
         static bool wasLoading,wasSeated,wasWheel;
         static Member watching;
@@ -30,7 +30,7 @@ namespace NOInfantry.Squads
         internal static bool Receive(byte kind,byte[] data)
         {
             if(kind!=Report)return false;
-            if(data!=null&&data.Length==5&&data[0]>=1&&data[0]<=4)
+            if(data!=null&&data.Length==5&&data[0]>=1&&data[0]<=Downed)
             {
                 float angle=BitConverter.ToSingle(data,1);
                 if(Mathf.Abs(angle)<=360)Show(data[0],angle);
@@ -40,14 +40,40 @@ namespace NOInfantry.Squads
         static void Show(byte kind,float dir)
         {
             if(kind==Injury){Threat=dir;DamageAt=Time.time;return;}
-            if(kind==Hit&&Last==Kill&&Time.time-HitAt<.5f)return;
+            if(Last==Kill&&(((kind==Hit||kind==Downed)&&Time.time-HitAt<.85f)||(kind==Kill&&HitAt==Time.time)))return;
             Last=kind;HitAt=Time.time;
             if(Time.time>=ringAt||kind==Kill||kind==Ally)
             {
                 ringAt=Time.time+.09f;
-                if(kind==Kill)VcsSoundPack.Play("Kill",Recording.Latch,.67f,0,1.31f);
+                if(kind==Kill)
+                {
+                    VcsSoundPack.Play("Kill",Recording.Latch,.84f);
+                }
                 else if(kind==Ally){if(!VcsSoundPack.Play("FriendlyHit"))VcsAudio.Cue(3);}
                 else VcsSoundPack.Play("Hit",Recording.Latch,.24f,0,1.65f);
+            }
+        }
+
+        // Confirm only a transition to death in the authoritative damage call.
+        // Downed members can still be rescued. Money remains on ReportKilled.
+        [HarmonyPatch(typeof(UnitPart),"TakeDamage")]
+        static class Casualty
+        {
+            static void Prefix(UnitPart __instance,PersistentID __5,out Player __state)
+            {
+                __state=null;
+                if(__instance.hitPoints<=0||!(__instance.parentUnit is GroundVehicle u)||!u.IsServer||u.disabled)return;
+                var p=VcsCredit.SourcePlayer(__5);
+                if(!p||!p.HQ||!u.NetworkHQ||u.NetworkHQ==p.HQ||!u.TryGetComponent<Squad>(out var s)||!s.Initialized)return;
+                var m=s.Find(__instance);
+                if(m!=null&&!m.Model.Dead)__state=p;
+            }
+            static void Postfix(UnitPart __instance,Player __state)
+            {
+                if(!__state||!__instance)return;
+                if(__instance.hitPoints<=0)Emit(__state,Kill);
+                else if(__instance.parentUnit&&__instance.parentUnit.TryGetComponent<Squad>(out var s))
+                    VcsMedical.ConfirmDown(s.Find(__instance),__state);
             }
         }
 
@@ -213,23 +239,23 @@ namespace NOInfantry.Squads
                 }
                 elapsed=Time.time-VcsFeedback.HitAt;
                 byte kind=VcsFeedback.Last;
-                bool kill=kind==VcsFeedback.Kill,ally=kind==VcsFeedback.Ally;
-                if(elapsed>=0&&elapsed<(kill?1.4f:ally?.92f:.23f))
+                bool kill=kind==VcsFeedback.Kill,ally=kind==VcsFeedback.Ally,downed=kind==VcsFeedback.Downed;
+                if(elapsed>=0&&elapsed<(kill?1.4f:ally||downed?.92f:.23f))
                 {
-                    var c=ally?Amber:kill?Danger:Bright;
-                    if(elapsed<.23f)
+                    var c=ally||downed?Amber:kill?Danger:Bright;
+                    if(elapsed<(kill?.53f:.23f))
                     {
-                        float offset=10+Mathf.Max(0,1-elapsed*13)*6;
+                        float offset=(kill?14:10)+Mathf.Max(0,1-elapsed*13)*6;
                         for(int i=0;i<4;i++)
                         {
                             GUI.matrix=matrix;VcsHud.Rotate(45+i*90,new Vector2(cx,cy));
-                            Box(cx-1.6f,cy-offset-8,3,10,Ink);Box(cx-.9f,cy-offset-7,1.8f,8,c);
+                            Box(cx-1.6f,cy-offset-8,3,10,Ink);if(kill)Box(cx-1.6f,cy-offset-10,3.2f,12,c);else Box(cx-.9f,cy-offset-7,1.8f,8,c);
                         }
                     }
                     GUI.matrix=matrix;
-                    if(ally||kill)
+                    if(ally||kill||downed)
                     {
-                        Box(cx-81,cy+53,162,25,Ink);Center(cx,cy+65,ally?"FRIENDLY HIT":"KILL CONFIRMED",c,12);
+                        Box(cx-81,cy+53,162,25,Ink);Center(cx,cy+65,ally?"FRIENDLY HIT":downed?"DOWNED":"KILL CONFIRMED",c,12);
                     }
                 }
             }

@@ -1,0 +1,287 @@
+{
+  "mission": "WingPeers.mission.json",
+  "timeout": 195,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.no.infantry": {
+          "Airbase infantry": {
+            "Enabled": false
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": false,
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.no.infantry": {
+          "Airbase infantry": {
+            "Enabled": false
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Private peers connected",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 58,
+      "on": "host"
+    },
+    {
+      "label": "preflight / client / ready = true",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.ready",
+        "eq": true
+      },
+      "timeout": 60,
+      "on": "client"
+    },
+    {
+      "label": "preflight / client / stock = 2",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.stock",
+        "eq": 2
+      },
+      "timeout": 12,
+      "on": "client"
+    },
+    {
+      "label": "preflight / host / ready = true",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.ready",
+        "eq": true
+      },
+      "timeout": 60,
+      "on": "host"
+    },
+    {
+      "label": "preflight / host / stock = 2",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.stock",
+        "eq": 2
+      },
+      "timeout": 12,
+      "on": "host"
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 50
+      }
+    },
+    {
+      "on": "host",
+      "label": "Server spawns opposing radar carrier",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.created",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.own",
+        "eq": true
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.desk",
+        "eq": true
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 40
+      },
+      "on": "client"
+    },
+    {
+      "label": "Native opposing radar truck and receiver aligned by mouse",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.sightReady",
+        "eq": true
+      },
+      "timeout": 10,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 41
+      },
+      "on": "client"
+    },
+    {
+      "label": "Launch by Enter and power up",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.power",
+        "eq": true
+      },
+      "timeout": 6,
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.native",
+        "eq": true
+      },
+      "timeout": 4,
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.cam",
+        "eq": true
+      },
+      "timeout": 4,
+      "on": "client"
+    },
+    {
+      "label": "Daylight gate and live faction report agree on truck ID for five consecutive frames",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.dayGate",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.wingcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 43
+      }
+    },
+    {
+      "on": "host",
+      "label": "Authority accepted only the live highlighted vehicle",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.lock",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "on": "client",
+      "label": "Remote Kestrel received the same lock",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.lock",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "RemoteLock",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Tracked contact with no further input on client",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.trackedImpact",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "on": "client",
+      "label": "Impact reached the operator",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.status",
+        "eq": "Impact"
+      },
+      "timeout": 23
+    },
+    {
+      "on": "host",
+      "label": "One detonation for the remote wing",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.blasts",
+        "eq": 1
+      },
+      "timeout": 23
+    },
+    {
+      "on": "host",
+      "label": "MANPADS rejected, optical gun still eligible",
+      "wait": {
+        "path": "mods.leo.vcs.wingcheck.defence",
+        "eq": true
+      },
+      "timeout": 23
+    },
+    {
+      "check": {
+        "path": "net.error_kicks",
+        "eq": 0
+      }
+    },
+    {
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    }
+  ]
+}

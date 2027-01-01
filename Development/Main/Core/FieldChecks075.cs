@@ -41,10 +41,9 @@ namespace NOInfantry.Squads
             var select=F.Get<HashSet<uint>>(ui,"selected");
             var refresh=AccessTools.Method(typeof(SquadCommandUI),"Refresh");
             var map=F.Get<CommandMapView>(ui,"commandMap");
-            var roster=F.Get<RectTransform>(ui,"rows");
             uint gunId=how.Vehicle.persistentID.Id;
-            var row=roster.GetComponentsInChildren<Button>().FirstOrDefault(b=>b.GetComponentInChildren<TMP_Text>().text.Contains("155mm Howitzer #"+gunId));
-            Check(row!=null,"Howitzer missing from friendly roster.");
+            var row=NativeInfantryRosterChecks.AvailableRow(ui,how.Vehicle,"155mm Howitzer");
+            Check(row.gameObject.activeInHierarchy,"Howitzer missing from friendly roster.");
             row.onClick.Invoke();
             var controls=F.Get<Dictionary<byte,Button>>(ui,"controls");
             Check(select.Contains(gunId)&&controls[0].gameObject.activeInHierarchy&&F.Get<Button>(ui,"mapFire").gameObject.activeInHierarchy,"Roster selection did not expose controls.");

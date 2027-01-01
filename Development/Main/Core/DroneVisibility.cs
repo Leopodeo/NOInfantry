@@ -12,7 +12,9 @@ namespace NOInfantry.Squads
         {
             if(!ReconDroneAirframe.Is(target))return true;
             if(ReconDroneAirframe.IsFpv(target))
-                range=range==RadarRange?3500f:ReconDroneAirframe.FpvOpticalSignature;
+                range=range==RadarRange?0f:ReconDroneAirframe.IsWing(target)?
+                    ReconDroneAirframe.WingOpticalSignature:ReconDroneAirframe.FpvOpticalSignature;
+            if(range<=0)return false;
             var scanner=detector.GetScanPoint();
             return scanner!=null&&(target.transform.position-scanner.position).sqrMagnitude<=range*range;
         }

@@ -317,7 +317,7 @@ namespace NOInfantry.Squads
                 help=walk+(a.Pad?"Y  Seats":VcsSettings.SeatLabel+"  Seats     Alt  Handset     U  Transport");
             }
             if(!a.Pad&&!VcsJourney.Direct&&DynamicMap.i&&!keys.Contains("Set LZ"))keys+=(keys.Length>0?"      ":"")+"L   Set LZ";
-            if(!a.Pad&&VcsJourney.OtherPilot)help+="     MMB  Ping pilot";
+            if(!a.Pad&&VcsJourney.OtherPilot)help+="     MMB  Ping cabin";
             if(!a.Pad&&VcsJourney.JumpOption)
                 help+=(help.Length>0?"     ":"")+"P  Drop";
             bool both=keys.Length>0&&help.Length>0;

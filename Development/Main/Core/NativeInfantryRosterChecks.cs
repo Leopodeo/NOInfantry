@@ -13,6 +13,21 @@ namespace NOInfantry.Squads
             if(!success)throw new InvalidOperationException("Native roster: "+text);
         }
 
+        // The F7 list and its pooled rows are populated in the same order.
+        // Match the exact unit before checking a caption shared by its peers.
+        internal static Button AvailableRow(SquadCommandUI ui,Unit unit,string title)
+        {
+            var ids=F.Get<List<uint>>(ui,"listedAvailable");
+            var pool=F.Get<List<Button>>(ui,"rowPool");
+            uint id=unit.persistentID.Id;
+            int index=ids.IndexOf(id);
+            Check(index>=0&&index==ids.LastIndexOf(id)&&index<pool.Count,"Missing or duplicate entry for "+title);
+            var row=pool[index];
+            Check(row&&row.gameObject.activeSelf&&row.GetComponentInChildren<TMP_Text>(true).text
+                .StartsWith(title+"\n",StringComparison.Ordinal),"Incorrect row title for "+title);
+            return row;
+        }
+
         // Runs only in the explicit UI080 fixture after single-row selection.
         internal static void Run(NativeInfantryPage panel,DynamicMap map,Squad rifle,Squad artillery)
         {
@@ -25,8 +40,8 @@ namespace NOInfantry.Squads
             Check(input.text==""&&NativeInfantryPage.Selection(map).SequenceEqual(new[]{artillery}),
                 "Resetting search should keep the selected unit.");
             tabs[4].onClick.Invoke();
-            Check(!rows.Any(row=>row.gameObject.activeInHierarchy&&
-                row.GetComponentInChildren<TMP_Text>(true).text.Contains("#"+rifle.Vehicle.persistentID.Id)),
+            Check(!F.Get<Unit[]>(panel,"rosterMatches").Contains(rifle.Vehicle)&&
+                !rows.Any(row=>row.gameObject.activeInHierarchy&&row.GetComponentInChildren<TMP_Text>(true).text.Contains(rifle.Vehicle.unitName)),
                 "Drone category leaked an infantry squad.");
             tabs[1].onClick.Invoke();
             Check(bulk.gameObject.activeInHierarchy,"No bulk action for friendly infantry.");
@@ -38,6 +53,8 @@ namespace NOInfantry.Squads
             Check(NativeInfantryPage.Selection(map).Length==0,"Deselect left map units selected.");
             tabs[0].onClick.Invoke();
             input.text="#"+artillery.Vehicle.persistentID.Id;
+            var caption=rows.Single(row=>row.gameObject.activeInHierarchy).GetComponentInChildren<TMP_Text>(true).text;
+            Check(caption.Contains(artillery.Vehicle.unitName)&&!caption.Contains("#"),"Search result lost its name or displayed its ID.");
             input.onSubmit.Invoke(input.text);
             Check(NativeInfantryPage.Selection(map).SequenceEqual(new[]{artillery})&&
                 DynamicMap.mapMaximized&&!SquadCommandUI.IsOpen&&!TransportUI.IsOpen,

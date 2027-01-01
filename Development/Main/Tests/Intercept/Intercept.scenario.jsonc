@@ -222,7 +222,7 @@
       }
     },
     {
-      "label": "Specific missile type and network identity",
+      "label": "Selected missile type without a numeric ID on either display",
       "check": {
         "path": "mods.leo.vcs.intercept.named",
         "eq": true

@@ -253,7 +253,15 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         }
         uint first=VcsLink.Assignment(team);
         yield return Input(KeyCode.Tab);
-        Check("tab",VcsLink.Index==0&&!Vcs.Roster&&!TacticalInput.SwitchMember&&VcsLink.Assignment(team)==first);
+        bool opened=Vcs.Roster&&Vcs.CursorIndex==0&&!TacticalInput.CycleAttempt&&TacticalInput.FootRoster&&
+            Field<bool>(typeof(VcsCommand),"rosterPointer");
+        yield return Input(held:KeyCode.Tab);
+        bool heldOpen=Vcs.Roster&&!TacticalInput.SwitchMember;
+        yield return Input(up:KeyCode.Tab);
+        heldOpen&=Vcs.Roster;
+        yield return Input(KeyCode.Tab);
+        Check("tab",opened&&heldOpen&&VcsLink.Index==0&&!Vcs.Roster&&!TacticalInput.SwitchMember&&
+            !Field<bool>(typeof(VcsCommand),"rosterPointer")&&VcsLink.Assignment(team)==first);
         yield return Input();
         yield return Input(KeyCode.Tab,true);
         bool issued=TacticalInput.SwitchMember&&!TacticalInput.PlainTab(true)&&!TacticalInput.CrewKey(KeyCode.Tab);

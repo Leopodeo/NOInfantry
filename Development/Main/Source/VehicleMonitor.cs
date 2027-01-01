@@ -465,14 +465,14 @@ namespace NOInfantry.Squads
                 float scale=.5f*H/Mathf.Tan(eye.fieldOfView*Mathf.Deg2Rad*.5f);
                 var list=VcsDatalink.MonitorContacts(l.Unit,origin);
                 int painted=0;
-                int firstPass=SelectionCount>0||VcsDatalink.ClosestThreat?0:1;
-                for(int pass=firstPass;pass<2;pass++)
+                // Reserve pixels for selected returns and missiles before the general
+                // picture. Remembered positions never consume a live target slot.
+                for(int pass=0;pass<4;pass++)
                 {
-                    bool priority=pass==0;
                     foreach(var c in list)
                     {
-                        bool chosen=SelectionCount>0&&SelectedTrack(c.Unit);
-                        if(priority!=(chosen||c.Urgent))continue;
+                        bool chosen=!c.LastKnown&&SelectionCount>0&&SelectedTrack(c.Unit);
+                        if(pass!=(c.LastKnown?3:chosen||c.Urgent?0:c.Missile?1:2))continue;
                         var p=inv*(c.Point-origin);
                         if(p.z<=.35f)continue;
                         float x=W*.5f+p.x*scale/p.z,y=H*.5f-p.y*scale/p.z;
@@ -480,26 +480,29 @@ namespace NOInfantry.Squads
                         int index=(int)(y*.05f)*44+(int)(x*.05f);
                         if(occupied[index]==frame&&!chosen)continue;
                         occupied[index]=frame;
-                        var tint=chosen?deckOrange:c.Friendly?deckGreen:c.Closing?deckOrange:deckRed;
+                        var tint=c.LastKnown?deckGrey:chosen?deckOrange:c.Friendly?deckGreen:c.Closing?deckOrange:deckRed;
                         float r=c.Urgent?10:c.Metres>15000?5.5f:7f;
                         void Segment(float ax,float ay,float bx,float by)
                         {
                             var a=new Vector2(x+ax,y+ay);var b=new Vector2(x+bx,y+by);
                             strokes.Stroke(a,b,4.4f,night);strokes.Stroke(a,b,2.1f,tint);
                         }
-                        if(c.Missile)
+                        if(!strokes.Symbol(c.Unit,new Vector2(x,y),2.6f*r,tint,c.Friendly,c.LastKnown,0,true))
                         {
-                            Segment(0,-r,r,0);Segment(r,0,0,r);
-                            Segment(0,r,-r,0);Segment(-r,0,0,-r);
-                        }
-                        else if(c.Air)
-                        {
-                            Segment(0,-r,-r,r*.75f);Segment(-r,r*.75f,r,r*.75f);Segment(r,r*.75f,0,-r);
-                        }
-                        else
-                        {
-                            Segment(-r,-r,r,-r);Segment(r,-r,r,r);
-                            Segment(r,r,-r,r);Segment(-r,r,-r,-r);
+                            if(c.Missile)
+                            {
+                                Segment(0,-r,r,0);Segment(r,0,0,r);
+                                Segment(0,r,-r,0);Segment(-r,0,0,-r);
+                            }
+                            else if(c.Air)
+                            {
+                                Segment(0,-r,-r,r*.75f);Segment(-r,r*.75f,r,r*.75f);Segment(r,r*.75f,0,-r);
+                            }
+                            else
+                            {
+                                Segment(-r,-r,r,-r);Segment(r,-r,r,r);
+                                Segment(r,r,-r,r);Segment(-r,r,-r,-r);
+                            }
                         }
                         if(chosen)
                         {
@@ -510,7 +513,7 @@ namespace NOInfantry.Squads
                                 Segment(16*a,16*b,7*a,16*b);Segment(16*a,16*b,16*a,7*b);
                             }
                         }
-                        if(source==0&&!c.Friendly&&c.Unit)
+                        if(source==0&&!c.LastKnown&&!c.Friendly&&c.Unit)
                         {
                             marks[markCount]=c.Unit;
                             pixels[markCount++]=new Vector2(x,y);

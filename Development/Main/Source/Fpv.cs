@@ -46,7 +46,10 @@ namespace NOInfantry.Squads
             internal Controls Input;
             internal readonly PilotLink Radio=new();
             internal ReconDroneAirframe Airframe;
-            internal uint AirframeId;
+            internal uint AirframeId,Track,TrackNet,TrackSeq;
+            internal GlobalPosition TrackFix;
+            internal float TrackTime,NextFix;
+            internal Collider Surface;
             internal float Signal=>Mathf.Clamp01(1-Mathf.Pow(Range/LinkRange,2));
             internal void Change(Event status)
             {
@@ -56,6 +59,7 @@ namespace NOInfantry.Squads
         internal struct Controls
         {
             internal Quaternion Aim; // Launch heading only.
+            internal uint Track,TrackNet;
             internal Vector3 Rates;
             internal float Throttle;
         }
@@ -111,6 +115,7 @@ namespace NOInfantry.Squads
             f.Position=pos.ToGlobalPosition();f.Rotation=rot;
             if(!Attach(f,pos))return Event.Unavailable;
             f.AngularVelocity=f.Correction=Vector3.zero;
+            ClearTrack(f);f.TrackSeq=0;
             f.Input=default;
             f.Motor=f.Wing?12f:0;
             f.Velocity=f.Wing?FpvFlight.WingLaunch(rot):Vector3.up*5.2f;
@@ -122,7 +127,7 @@ namespace NOInfantry.Squads
         static void End(Flight f,Event reason)
         {
             if(!f.Active)return;
-            f.Active=false;f.Change(reason);f.NextAction=Time.unscaledTime+.85f;
+            ClearTrack(f);f.Active=false;f.Change(reason);f.NextAction=Time.unscaledTime+.85f;
             Retire(f);
             Publish(f,true);
         }
@@ -146,6 +151,7 @@ namespace NOInfantry.Squads
         // The wing's first fraction of rail flight bridges launch latency.
         static void StepBody(Flight f,Vector3 rates,float throttle,float dt)
         {
+            if(f.Wing&&f.Track!=0){FollowTrack(f,dt);return;}
             if(f.Wing&&f.Age<.65f)throttle=Mathf.Max(.58f,throttle);
             FpvManual.Step(f.Wing,f.FlightId,f.Age,ref f.Rotation,ref f.AngularVelocity,
                 ref f.Velocity,ref f.Motor,rates,throttle,dt);
@@ -163,6 +169,7 @@ namespace NOInfantry.Squads
             if(!Ready(s)||VcsLink.Assignment(s)!=f.Lease||!PilotValid(s)||!VcsLink.Controller(s))
             {End(f,Event.Lost);return;}
             if(!f.Airframe||!f.Airframe.FpvOperational){End(f,Event.Intercepted);return;}
+            MaintainTrack(f);
             bool idle=Time.unscaledTime-f.LastInput>.28f;
             f.Debt=Mathf.Min(.3f,f.Debt+Time.deltaTime);
             while(f.Debt>=Step)
@@ -212,6 +219,12 @@ namespace NOInfantry.Squads
                 cut=0;
             }
             inputFrame=Time.frameCount;
+            if(f.Wing&&!VcsScout.MouseOnMap&&Input.GetKeyDown(KeyCode.E))
+            {
+                if(f.Track!=0)Submit(s,Command.Select,default);
+                else if(VcsHud.Highlighted(f,out var pick))Submit(s,Command.Select,pick);
+                else Vcs.Notify("Centre a reported contact to lock");
+            }
             cut=Input.GetKey(KeyCode.X)||VcsPad.CrewModifier?cut+Time.deltaTime:0;
             if(cut>=.8f){Submit(s,Command.Cut,default);cut=0;return;}
             int Held(KeyCode k)=>Input.GetKey(k)?1:0;

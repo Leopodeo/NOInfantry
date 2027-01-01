@@ -9,7 +9,19 @@ namespace NOInfantry.Squads
     // coordinates are local to the panel, in the same units as the key rows.
     internal sealed class VehicleGlassInk : MaskableGraphic
     {
-        struct Mark { public Vector2 A,B,C,D; public Color32 Ink; }
+        struct Mark { public Vector2 A,B,C,D; public Color32 Ink; public Rect UV; }
+        Texture bound;
+        public override Texture mainTexture=>MapSymbols.Sheet;
+        internal bool Symbol(Unit u,Vector2 p,float size,Color32 tint,bool friendly,bool stale,float bearing,bool hud=false)
+        {
+            if(plotted>=15800||!MapSymbols.Lookup(u,friendly,out var uv,hud))return false;
+            float a=hud?0:MapSymbols.Heading(u,stale,bearing)*Mathf.Deg2Rad;
+            var right=new Vector2(Mathf.Cos(a),-Mathf.Sin(a))*(size*.5f);
+            var up=new Vector2(-right.y,right.x);
+            var center=new Vector2(p.x,-p.y);
+            Put(new Mark{A=center-right+up,B=center+right+up,C=center+right-up,D=center-right-up,Ink=tint,UV=uv});
+            return true;
+        }
         readonly List<Mark> marks=new(256);
         // Compare the exact command stream, including colour, until the
         // first difference. A stationary page can retain its Canvas mesh
@@ -28,7 +40,7 @@ namespace NOInfantry.Squads
                 if(!changed)
                 {
                     var prev=marks[plotted];
-                    changed=!prev.A.Equals(m.A)||!prev.B.Equals(m.B)||!prev.C.Equals(m.C)||!prev.D.Equals(m.D)||
+                    changed=!prev.UV.Equals(m.UV)||!prev.A.Equals(m.A)||!prev.B.Equals(m.B)||!prev.C.Equals(m.C)||!prev.D.Equals(m.D)||
                         prev.Ink.r!=m.Ink.r||prev.Ink.g!=m.Ink.g||prev.Ink.b!=m.Ink.b||prev.Ink.a!=m.Ink.a;
                 }
                 if(changed)marks[plotted]=m;
@@ -42,6 +54,7 @@ namespace NOInfantry.Squads
                 marks.RemoveRange(plotted,marks.Count-plotted);
                 changed=true;
             }
+            if(bound!=mainTexture){bound=mainTexture;SetMaterialDirty();}
             if(changed)SetVerticesDirty();
         }
         internal void RectAt(float x,float y,float w,float h,Color32 ink)
@@ -64,10 +77,11 @@ namespace NOInfantry.Squads
             foreach(var m in marks)
             {
                 int i=vh.currentVertCount;
-                vh.AddVert(m.A,m.Ink,Vector2.zero);
-                vh.AddVert(m.B,m.Ink,Vector2.zero);
-                vh.AddVert(m.C,m.Ink,Vector2.zero);
-                vh.AddVert(m.D,m.Ink,Vector2.zero);
+                var uv=m.UV.width>0?m.UV:new Rect(MapSymbols.Solid,Vector2.zero);
+                vh.AddVert(m.A,m.Ink,new Vector2(uv.xMin,uv.yMax));
+                vh.AddVert(m.B,m.Ink,uv.max);
+                vh.AddVert(m.C,m.Ink,new Vector2(uv.xMax,uv.yMin));
+                vh.AddVert(m.D,m.Ink,uv.min);
                 vh.AddTriangle(i,i+1,i+2);vh.AddTriangle(i,i+2,i+3);
             }
         }
@@ -194,7 +208,7 @@ namespace NOInfantry.Squads
                 anchor==TextAnchor.MiddleCenter?TextAlignmentOptions.Midline:TextAlignmentOptions.MidlineLeft;
             if(item.alignment!=align)item.alignment=align;
             if(item.fontStyle!=font)item.fontStyle=font;
-            // Fitted names and numeric IDs vary by mission. Shrink only an
+            // Fitted names vary by mission. Shrink only an
             // overlong row. The glass never spills into its neighbour.
             if(item.fontSizeMax!=size)
             {

@@ -53,6 +53,7 @@ namespace NOInfantry.Squads
                 entries.Insert(index,row);
             }
             row.title=key=="air"&&title!="AIR SUPPORT"?"Air support · "+title:title??row.kind;
+            if(key=="reinforce")row.kind=row.title;
             row.status=status??"";row.detail=detail??"";row.summary=summary;
             row.until=now+Mathf.Max(.1f,lifetime);row.deskOnly=deskOnly;row.urgent=urgent||key=="medical";
             // Fit only the HUD copies. Q retains the full flight and cargo

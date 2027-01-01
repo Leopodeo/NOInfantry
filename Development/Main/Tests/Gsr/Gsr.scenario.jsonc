@@ -1,0 +1,25 @@
+{
+  "mission": "../Vehicle/Cab.mission.json",
+  "timeout": 180,
+  "mods": "clean",
+  "config": {
+    "leo.vcs.infantry": {"General": {"BattleSpaceEnabled": true}},
+    "leo.no.infantry": {
+      "Airbase infantry": {"Enabled": false},
+      "Recon": {"GroundSurveillanceRadar": true, "GroundSurveillanceRangeMeters": 6000}
+    }
+  },
+  "plugins": ["../Bootstrap/MenuGuard", "Blueprinter", "../../Build/Expansion", "Probe"],
+  "steps": [
+    {"label":"Wait for a host scout and hostile ground contact","wait":{"path":"mods.leo.vcs.gsr.done","eq":true},"timeout":75},
+    {"record":{"path":"mods.leo.vcs.gsr.result"}},
+    {"record":{"path":"mods.leo.vcs.gsr.distance"}},
+    {"record":{"path":"mods.leo.vcs.gsr.observations"}},
+    {"label":"Physical fixture completed","check":{"path":"mods.leo.vcs.gsr.error","eq":false}},
+    {"label":"Clear lane yields a native report","check":{"path":"mods.leo.vcs.gsr.clear","eq":true}},
+    {"label":"One metre of material still permits the return","check":{"path":"mods.leo.vcs.gsr.thin","eq":true}},
+    {"label":"Both range and native reports change across the predicted cutoff","check":{"path":"mods.leo.vcs.gsr.gradient","eq":true}},
+    {"label":"A hundred metres of material suppresses the GSR report","check":{"path":"mods.leo.vcs.gsr.thick","eq":true}},
+    {"label":"Removing the barrier restores native reporting","check":{"path":"mods.leo.vcs.gsr.restored","eq":true}}
+  ]
+}

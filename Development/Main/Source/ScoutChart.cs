@@ -164,7 +164,7 @@ namespace NOInfantry.Squads
             try
             {
                 Box(view.x-2,view.y-22,width+4,height+66,new Color(.018f,.03f,.027f,.94f));
-                string title=quad?(fpv.Wing?"KESTREL  ":"FPV  ")+fpv.FlightId.ToString("00"):"UAS  "+recon.Id;
+                string title=quad?(fpv.Wing?"KESTREL  ":"FPV  ")+fpv.FlightId.ToString("00"):"RECON UAS";
                 Text(view.x+6,view.y-11,width-10,title+(VcsScout.Infrared?"    IR":"    DAY"),Bright,13,TextAnchor.MiddleLeft,true);
                 Text(view.x+6,view.y-11,width-12,$"{remaining/60:00}:{remaining%60:00}",remaining<60?Amber:Mint,13,TextAnchor.MiddleRight,true);
                 var frame=VcsScout.ChartPicture;

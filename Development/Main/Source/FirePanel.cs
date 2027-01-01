@@ -83,7 +83,7 @@ namespace NOInfantry.Squads
         internal static void ResetTarget()
         {
             selected=null;TargetSet=awaiting=dragging=usingPad=false;Salvo=1;operatorAt=null;
-            rows.Clear();closest=labelUnit=null;trackText=null;Detail=false;
+            rows.Clear();closest=labelUnit=plottedFor=null;plottedSide=null;plotAt=0;trackText=null;Detail=false;
         }
         internal static void Follow(Squad s)
         {
@@ -111,12 +111,16 @@ namespace NOInfantry.Squads
             var pick=XZ(point);
             if(Contacts&&own&&!terrainOnly)
             {
-                foreach(var u in NativeContacts.For(own))
+                var observer=VcsLink.Local.Vehicle;
+                foreach(var c in VcsDatalink.MonitorContacts(observer,observer.transform.position))
                 {
-                    if(!IndirectFire.IsTarget(own,u)||!(u is GroundVehicle||u is Building)||!own.TryGetKnownPosition(u,out var pos))continue;
-                    float d=Vector2.Distance(XZ(pos),pick);
-                    if(d>=best)continue;
-                    selected=u;best=d;point=pos;
+                    var u=c.Unit;
+                    if(c.Friendly||!(u is GroundVehicle||u is Building))continue;
+                    float d=Vector2.Distance(XZ(c.Known),pick);
+                    if(d>=best||!c.LastKnown&&!IndirectFire.IsTarget(own,u))continue;
+                    // A stored map fix is a ground point. Do not send an ID or
+                    // let this selection start following a hidden moving unit.
+                    selected=c.LastKnown?null:u;best=d;point=c.Known;
                 }
             }
             if(!selected)
@@ -305,14 +309,44 @@ namespace NOInfantry.Squads
                 for(float y=area.y+Mathf.Repeat(zero.y-area.y,width);y<area.yMax;y+=width)Box(area.x,y,area.width,1,grid);
             }
             FireRadius(area,origin,k*range,range,small);
-            if(!small)VcsFirePanel.SamplePlot(s,area,center,k);
-            if(!small&&VcsFirePanel.Contacts)
-                foreach(var dot in VcsFirePanel.Plot)
+            VcsFirePanel.SamplePlot(s,area,center,k,small);
+            if(VcsFirePanel.Contacts)
+            {
+                var contacts=VcsFirePanel.Plot;
+                // The shared picture lists hostiles first. Draw them last.
+                for(int index=contacts.Count-1;index>=0;--index)
                 {
+                    var dot=contacts[index];
                     var p=Pixel(dot.Fix);
                     if(!Inside(p))continue;
-                    Box(p.x-5,p.y-5,10,10,Ink);Box(p.x-3,p.y-3,6,6,dot.Ally?Mint:Danger);
+                    Color tone=dot.LastKnown?new Color(.65f,.7f,.72f,.86f):dot.Ally?Mint:dot.Missile?Amber:Danger;
+                    if(MapSymbols.Draw(dot.Report,dot.Ally,dot.LastKnown,p,area,
+                        small?(dot.Air?7:5):(dot.Missile?12:dot.Air?18:14),0,tone))continue;
+                    if(small)
+                    {
+                        // This also runs on the physical LCD. Its map may only
+                        // be a hundred pixels across. Keep the shot overlay clear.
+                        float radius=dot.Missile?2f:dot.LastKnown?1f:1.55f;
+                        Box(p.x-radius,p.y-radius,2*radius,2*radius,tone);
+                        continue;
+                    }
+                    Box(p.x-5,p.y-5,10,10,Ink);
+                    if(dot.Missile)
+                    {
+                        Box(p.x-1,p.y-4,2,2,tone);Box(p.x-1,p.y+2,2,2,tone);
+                        Box(p.x-3,p.y-2,2,4,tone);Box(p.x+1,p.y-2,2,4,tone);
+                    }
+                    else if(dot.Air)
+                    {
+                        Box(p.x-1,p.y-4,2,8,tone);Box(p.x-4,p.y-1,8,2,tone);
+                    }
+                    else
+                    {
+                        Box(p.x-3,p.y-3,6,6,tone);
+                        if(dot.LastKnown)Box(p.x-1.5f,p.y-1.5f,3,3,Ink);
+                    }
                 }
+            }
             if(Inside(origin))
             {
                 Box(origin.x-6,origin.y-6,12,12,Ink);Box(origin.x-4,origin.y-4,8,8,Mint);
@@ -450,8 +484,7 @@ namespace NOInfantry.Squads
             string state=deploying?"Deploying":loaded?"Loaded":stock<=0?"Empty":cannon?"Load round":"";
             Text(x,y+9,112,cannon?"Aim point":"Target",Soft,13);
             Text(x+113,y+9,129,state,deploying||stock<=0?Amber:Mint,13,TextAnchor.MiddleRight,true);
-            // A custom unit name can fit the character limit but still
-            // push the ID past the edge of a proportional display.
+            // Fit wide custom names in the proportional display.
             string targetName=selected?VcsFirePanel.TargetLabel:"Select on map";
             int targetSize=15;
             while(selected&&targetSize>11&&TypeWidth(targetName,targetSize)>238)targetSize--;

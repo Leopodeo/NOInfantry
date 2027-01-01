@@ -48,18 +48,20 @@ namespace NOInfantry.Squads {
         public void Send(InfantryPacket packet,Channel channel)=>Packet=packet.Data;
     }
     internal static partial class VcsFpv {
-        internal struct Controls{public Quaternion Aim;public Vector3 Rates;public float Throttle;}
+        internal struct Controls{public uint Track,TrackNet;public Quaternion Aim;public Vector3 Rates;public float Throttle;}
         internal class Flight{
             public Controls Input;public uint Lease=197,FlightId=1,Sequence=1;public bool Active=true;public float LastInput,Pending;
             public Squad Owner;public readonly PilotLink Radio=new();
             public uint Frame,AirframeId;public float LastPacket,Age,Motor,Battery,CameraFov;
             public Vector3 Position,Velocity,AngularVelocity,Correction;
             public Quaternion Rotation=Quaternion.identity,Received;
+            public uint Track,TrackNet;public Vector3 TrackFix;
             public bool Wing;
             public Vector3 result;
             public Event Status=Event.Flying;
             public void Change(Event e){Status=e; Pending=0;}
         }
+        static void ClearTrack(Flight f){f.Track=f.TrackNet=0;f.TrackFix=default;}
         static Flight Get(Squad s)=>s.F;
         static Flight Find(Squad s)=>s.F;
         static bool Ready(Squad s)=>true;
@@ -75,6 +77,7 @@ namespace NOInfantry.Squads {
             w.Write(137u);w.Write(12u);w.Write(++f.Frame);w.Write(f.FlightId);w.Write((byte)1);w.Write((byte)Event.Flying);
             Write(w,f.Position);Write(w,f.Velocity);Write(w,f.Rotation);
             w.Write(f.Battery);w.Write(f.Age);w.Write(f.Motor);w.Write(32u);Write(w,f.AngularVelocity);w.Write(f.Radio.Played);
+            w.Write(f.Track);w.Write(f.TrackNet);Write(w,f.TrackFix);
             w.Write(f.Lease);
             return ms.ToArray();
         }
@@ -88,7 +91,11 @@ if($Case -eq 'Prediction') {
     # actual telemetry decoding, body dynamics, replay and error correction.
     $receive=$net.Substring($net.IndexOf('internal static void Receive')).Replace('new GlobalPosition(', 'new Vector3(')
     $receive=$receive.Substring(0,$receive.LastIndexOf('    }'))
-    $common+=$step+$receive
+    $tracking=Get-Content -LiteralPath "$root/Source/KestrelTrack.cs" -Raw
+    $first=$tracking.IndexOf('static void FollowTrack(')
+    $stop=$tracking.LastIndexOf('    }')
+    if($first -lt 0 -or $stop -le $first){throw 'Missing wing lock response'}
+    $common+=$step+$tracking.Substring($first,$stop-$first)+$receive
 } else {
     # Integrate the commanded angle only, without aerodynamic forces. A lost
     # or duplicated mouse flick is then directly measurable in degrees.

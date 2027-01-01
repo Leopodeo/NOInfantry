@@ -38,7 +38,7 @@ public sealed partial class VcsPeerTest
         if(!t||!t.nearTarget||!t.Seventh||VcsKit.Slot!=1)return;
         VcsLauncher.Status(t.gunner,out t.lockState,out var id,out var progress);
         if(t.lockState!=4||progress<254||id!=t.nearTarget.persistentID.Id)return;
-        if(string.IsNullOrEmpty(__1)||!__1.Contains(t.nearTarget.definition.unitName.ToUpperInvariant())||!__1.EndsWith("#"+id.ToString("000")))return;
+        if(__1!=t.nearTarget.definition.unitName.Trim().ToUpperInvariant())return;
         t.identified=true;t.identity=__1;
     }
     static void Steer()

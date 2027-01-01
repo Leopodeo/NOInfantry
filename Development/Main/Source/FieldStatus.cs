@@ -183,10 +183,11 @@ namespace NOInfantry.Squads
             bool active=notice||!simple&&(showing||slot==5)||showing&&standard;
             float edge=w-Edge,y=h-Edge-(standard?19:16);
             var accent=warn?Amber:Bright;
-            bool fast=simple||slot>=6;
+            bool fast=simple||slot==6; // Smoke needs room for the full selected color.
             // Keep the large number on one baseline. No replica health panel,
             // idle posture, inventory class, full-width box or round-by-round blocks.
             float space=fast?60:Mathf.Min(134,Mathf.Max(70,detail.Length*8+9));
+            if(slot==7)space=Mathf.Max(space,TypeWidth(detail,14)+5);
             float backing=space+(!active&&(UI.Quiet||VcsKit.Zoomed)?109:Mathf.Max(67,TypeWidth(count,count.Length>2?28:34)+18));
             if(active)backing=Mathf.Max(backing,Mathf.Min(265,TypeWidth(notice?status:name,13)));
             float rise=active?41:23;

@@ -238,7 +238,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         sampling=false;
         frames.Sort();
         int n=frames.Count;
-        linked=VcsDatalink.Reports.Count;
+        linked=VcsDatalink.ReportCount;
         Logger.LogInfo($"ACTION {seen} samples={n} time={frames.Average():F2} p95={frames[(int)(n*.95f)]:F2} peak={frames[n-1]:F2} contacts={linked} aim={aim} sprint={run} shots={shots}");
         foreach(var item in timings)
         {

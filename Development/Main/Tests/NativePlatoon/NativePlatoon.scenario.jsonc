@@ -1,0 +1,189 @@
+{
+  "mission": "NativePlatoon.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 510,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees three original cargo stations",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "client",
+      "label": "client sees three original cargo stations",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.nativeplatoon",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client claims first slot and has the lead",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.leading",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.nativeplatoon",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host has own team with no platoon authority",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.separate",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "label": "Three rows with one AI, one other player and local lead",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.split",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.nativeplatoon",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Switching seats keeps first join precedence",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.cycled",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "Three squads deployed by native AI, all original soldiers accounted for",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.ground",
+        "eq": true
+      },
+      "timeout": 250
+    },
+    {
+      "on": "client",
+      "label": "Client has one unclaimed follower, independent host retains control",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.linked",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "host",
+      "label": "Host did not acquire the AI follower",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.independent",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.nativeplatoon",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Break formation removes all links",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.ended",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "Host still controls recon squad",
+      "wait": {
+        "path": "mods.leo.vcs.nativeplatoon.independent",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "host probe errors",
+      "check": {
+        "path": "mods.leo.vcs.nativeplatoon.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client probe errors",
+      "check": {
+        "path": "mods.leo.vcs.nativeplatoon.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

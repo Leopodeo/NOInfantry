@@ -386,7 +386,7 @@ namespace NOInfantry.Squads
             if(chosenMortarTarget!=0)
             {
                 Unit previous=ValidMortarTarget(player.HQ,chosenMortarTarget);
-                if(previous!=null)add("CLEAR SAVED TARGET (current: "+previous.unitName+" #"+previous.persistentID.Id+")",()=>{chosenMortarTarget=0;Refresh();});
+                if(previous!=null)add("CLEAR SAVED TARGET (current: "+previous.unitName+")",()=>{chosenMortarTarget=0;Refresh();});
             }
             if(targetPage>0)add("PREVIOUS TARGETS (page "+targetPage+" / "+pages+")",()=>{targetPage--;Refresh();if(listScroll!=null)listScroll.verticalNormalizedPosition=1f;});
             foreach(var target in contacts.Skip(targetPage*TargetPageSize).Take(TargetPageSize))
@@ -394,7 +394,7 @@ namespace NOInfantry.Squads
                 var candidate=target;float km=Mathf.Sqrt(units.Min(unit=>(candidate.transform.position-unit.transform.position).sqrMagnitude))/1000f;
                 int eligible=units.Count(unit=>IndirectFire.Problem(unit,candidate.transform.position.ToGlobalPosition(),candidate)==null);
                 string name=string.IsNullOrEmpty(candidate.unitName)?candidate.GetType().Name:candidate.unitName;
-                add((eligible>0?"FIRE: ":"OUT OF RANGE / NO ARC: ")+name+" #"+candidate.persistentID.Id+"  ("+km.ToString("0.0")+" km; "+eligible+"/"+units.Length+" eligible)",()=>
+                add((eligible>0?"FIRE: ":"OUT OF RANGE / NO ARC: ")+name+"  ("+km.ToString("0.0")+" km; "+eligible+"/"+units.Length+" eligible)",()=>
                 {
                     chosenMortarTarget=candidate.persistentID.Id;
                     choosingMortarTarget=false;

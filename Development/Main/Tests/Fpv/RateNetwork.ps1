@@ -65,6 +65,14 @@
                 byte[] invalid=(byte[])packet2.Clone();BitConverter.GetBytes(462f).CopyTo(invalid,invalid.Length-16);
                 HandleRates(host,invalid);Assert(host.F.Sequence==before,"Invalid slice altered sequence");
                 host.F.Lease++;HandleRates(host,packet2);Assert(host.F.Sequence==before,"old lease accepted");
+                var selected=new Controls{Track=1234u,TrackNet=56789u};
+                Submit(client,Command.Select,selected);
+                byte[] pick=NetworkManagerNuclearOption.Packet;
+                Assert(pick.Length==29&&pick[20]==(byte)Command.Select&&BitConverter.ToUInt32(pick,21)==1234u&&
+                    BitConverter.ToUInt32(pick,25)==56789u,"select failed to preserve both target IDs");
+                Submit(client,Command.Select,default);
+                pick=NetworkManagerNuclearOption.Packet;
+                Assert(pick.Length==29&&BitConverter.ToUInt64(pick,21)==0ul,"release retained a target ID");
                 tests++;
             }
             return $"{tests} scenarios passed. Worst travel drift {worst:F5} degrees, replay {ackError:F5} degrees.";

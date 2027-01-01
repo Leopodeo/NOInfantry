@@ -1,8 +1,37 @@
 using System;
 namespace NOInfantry.Squads
 {
+    // These values are shared by throw requests, live reports and late-join snapshots.
+    internal enum SmokeTint:byte { Gray=0, Red=1, Green=2, Purple=3, Yellow=4 }
     internal static class VcsGrenadeRules
     {
+        internal static SmokeTint NextTint(SmokeTint tint)=>tint==SmokeTint.Yellow?SmokeTint.Gray:tint+1;
+        internal static string HudTint(SmokeTint tint)=>tint switch
+        {
+            SmokeTint.Red=>"RED", SmokeTint.Green=>"GREEN", SmokeTint.Purple=>"PURPLE",
+            SmokeTint.Yellow=>"YELLOW", _=>"GRAY"
+        };
+
+        // The legacy low two bytes are slot and strength. Frag always uses the original request.
+        internal static uint ThrowArg(byte slot,int power,SmokeTint tint)=>
+            power<0||power>101?uint.MaxValue:((uint)slot<<8)|(uint)power|(slot==7?(uint)tint<<16:0u);
+        internal static bool TryThrow(uint arg,byte slot,out int power,out SmokeTint tint)
+        {
+            power=(int)(arg&255);
+            tint=(SmokeTint)(arg>>16);
+            return (slot==6||slot==7)&&((arg>>8)&255)==slot&&power<=101&&
+                (arg>>16)<=(slot==7?(uint)SmokeTint.Yellow:0u);
+        }
+
+        // All reports (including late joins and withdrawals) carry the same opaque uint ID.
+        // Reserve three high bits for tint. Older peers still see their ordinary smoke screen.
+        internal static uint NextReport(ref uint sequence,SmokeTint tint=SmokeTint.Gray)
+        {
+            sequence=sequence>=0x1fffffffu?1u:sequence+1;
+            return sequence|((uint)tint<<29);
+        }
+        internal static SmokeTint ReportTint(uint id)=>(SmokeTint)(id>>29);
+
         internal static int Frags(bool assault,bool grenadier,bool specialist)=>
             grenadier?6:specialist?5:assault?4:3;
         internal static int Screens(bool assault,bool scout,bool grenadier)=>assault||scout||grenadier?3:2;

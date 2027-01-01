@@ -164,6 +164,24 @@ namespace NOInfantry.Squads
             crashBegan=Time.time;
             if(visual!=null)visual.SetActive(false);
         }
+        internal void ReturnedToDuty()
+        {
+            // The death animation can take the whole rig and detach both LODs.
+            // Reuse the distant proxies until a fresh detailed rig is adopted.
+            nextLookup=0;previous=transform.position;previousDatum=Datum.originPosition;
+            previousYaw=transform.eulerAngles.y;
+            current=fadingBase=null;poseSpeed=proneBlend=0;
+            if(visual||standingProxies==null||standingProxies.Length==0)return;
+            foreach(var r in standingProxies)if(r)r.forceRenderingOff=false;
+            seatingProxiesHidden=false;
+            var group=member.Model.LOD;
+            if(group)
+            {
+                group.SetLODs(new[]{new LOD(SoldierModel.DetailedLODHeight,System.Array.Empty<Renderer>()),
+                    new LOD(SoldierModel.DistantLODHeight,standingProxies)});
+                group.RecalculateBounds();
+            }
+        }
         private bool DeathVisual(bool leaveBody)
         {
             if(leaveBody&&squad!=null&&squad.Initialized&&squad.Mode==SquadMode.Ground)
@@ -202,6 +220,7 @@ namespace NOInfantry.Squads
                     visual=factionVisual=null;
                 }
                 else corpse=UnityEngine.Object.Instantiate(visual,transform.position,yaw);
+                member.Model.Fallen=corpse;
                 corpse.name="Animated fallen infantry";corpse.SetActive(true);
                 var death=transfer?animation:corpse.GetComponentInChildren<Animation>();
                 death.enabled=true;death.Stop();death.cullingType=AnimationCullingType.AlwaysAnimate;

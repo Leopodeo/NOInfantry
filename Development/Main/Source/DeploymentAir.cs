@@ -18,6 +18,8 @@ namespace NOInfantry.Squads
             internal AircraftDefinition Type;
             internal Aircraft Aircraft;
             internal readonly List<Squad> Teams=new(Limit);
+            internal readonly List<int> Blocks=new(Limit);
+            internal bool HasSelection;
         }
 
         // Entries use a bounded UTF-8 catalogue key, never an aircraft array
@@ -28,7 +30,11 @@ namespace NOInfantry.Squads
             {
                 if(!entry.Air)continue;
                 var key=Encoding.UTF8.GetBytes(entry.Type.jsonKey);
-                w.Write((byte)key.Length);w.Write(key);
+                // The high bit is unused by valid keys (maximum 120 bytes).
+                // Auto seating keeps the original packet byte-for-byte.
+                w.Write((byte)(key.Length|(entry.Section==0?0:128)));
+                if(entry.Section!=0)w.Write(entry.Section);
+                w.Write(key);
             }
         }
         static bool ReadLift(Player p,SavedAirbase field,byte[] b,ref int offset,ref Item entry)
@@ -36,6 +42,11 @@ namespace NOInfantry.Squads
             if(entry.Team>=Catalog.Specs.Length||entry.Seat>=Catalog.Specs[entry.Team].Members.Length||
                 entry.Index<0||entry.Index>=Catalog.Specs.Length||offset>=b.Length)return false;
             int n=b[offset++];
+            if((n&128)!=0)
+            {
+                if(offset>=b.Length||b[offset]<1||b[offset]>2)return false;
+                entry.Section=b[offset++];n&=127;
+            }
             if(n<1||n>120||offset+n>b.Length)return false;
             string key=Encoding.UTF8.GetString(b,offset,n);
             offset+=n;
@@ -49,15 +60,13 @@ namespace NOInfantry.Squads
         {
             if(!item.Air||!item.Type||item.Index<0)return item;
             item.Flight=count;
-            int needed=Catalog.Specs[item.Index].Members.Length*Motorbikes.Stride(Catalog.Specs[item.Index]);
+            item.Block=ReserveBlock(item,null,0,count);
             for(int i=0;i<count;i++)
             {
                 var prior=items[i];
                 if(!prior.Air||prior.Flight!=i||prior.Type!=item.Type)continue;
-                int seats=prior.Seats;
-                for(int j=i;j<count;j++)if(items[j].Air&&items[j].Flight==i)
-                    seats-=Catalog.Specs[items[j].Index].Members.Length*Motorbikes.Stride(Catalog.Specs[items[j].Index]);
-                if(seats>=needed){item.Flight=i;break;}
+                var block=ReserveBlock(item,items,count,i);
+                if(block>=0){item.Flight=i;item.Block=block;break;}
             }
             item.Fare=item.Flight==count?LiftPrice:0;
             return item;
@@ -73,7 +82,7 @@ namespace NOInfantry.Squads
             if(!e.Air)return e.Armor?e.Group.Code:carriers[e.Carrier];
             string name=e.Type?e.Type.unitName:"Unavailable";
             if(name.Length>17)name=name.Substring(0,16)+"…";
-            return name+"  "+(char)('A'+e.Flight);
+            return name+"  "+(char)('A'+e.Flight)+(e.Section==0?"":e.Section==1?" F":" R");
         }
         static int availableSeats;
         static void CycleRide(int delta)

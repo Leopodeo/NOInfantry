@@ -33,7 +33,7 @@ namespace NOInfantry.Squads
             foreach(var report in contacts)
             {
                 var target=report.Unit;
-                if(report.Friendly||!(target is GroundVehicle||report.Air))continue;
+                if(report.Friendly||report.LastKnown||!(target is GroundVehicle||target is Building||report.Air))continue;
                 var screen=camera.WorldToScreenPoint(report.Point);
                 if(screen.z<.1f)continue;
                 var pix=new Vector2(screen.x,height-screen.y)/scale;
@@ -41,7 +41,7 @@ namespace NOInfantry.Squads
                 if(score>=best)continue;
                 // The closest *eligible* contact wins. Validate against the
                 // live faction report at the moment a mark is requested.
-                if((fireControl||report.Missile)&&!Report(mine,target,out _))continue;
+                if((fireControl||report.Missile||target is Building)&&!Report(mine,target,out _))continue;
                 best=score;winner=target;
             }
             return winner;
@@ -190,20 +190,20 @@ namespace NOInfantry.Squads
                 if((pixel-new Vector2(w*.5f,h*.5f)).sqrMagnitude>r*r)return;
             }
             // A lock remains a lock through a reload. Availability belongs to
-            // the store readout, while the gate keeps the actual contact ID.
+            // the store readout, while the gate keeps the selected name.
             string state=TargetActive?"OBS":!explicitMark?VcsPad.Last?"LB":"E":
                 mine.Order==null?firingLock?"SEEK +":"SEEK":mine.Order.Lost?"LOST":
                 firingLock&&CurrentMount?.Missile==true?"LOCK":"TRACK";
-            string id=MarkedName(u);
+            string name=MarkedName(u);
             Color flag=OpticActive?explicitMark?firingLock?lit:alert:muted:explicitMark?firingLock?deckGreen:deckOrange:deckGrey;
-            if(OpticActive&&targets.Count>1)id+="  +"+(targets.Count-1);
-            float width=Mathf.Clamp(id.Length*10+176,276,455);
+            if(OpticActive&&targets.Count>1)name+="  +"+(targets.Count-1);
+            float width=Mathf.Clamp(name.Length*10+176,276,455);
             float top=OpticActive?GateTop(h):overlayPointer?95:52;
             float left=(w-width)*.5f;
             Tile(left,top,width,30,OpticActive?darkGlass:fieldBack);
             Tile(left,top,64,30,flag);
             CenterAt(left+32,top+15,62,state,deckInk,15);
-            TypeAt(left+74,top+15,width-164,Fit(id,26),OpticActive?OptInk:ice,16,TextAnchor.MiddleLeft,true);
+            TypeAt(left+74,top+15,width-164,Fit(name,26),OpticActive?OptInk:ice,16,TextAnchor.MiddleLeft,true);
             TypeAt(left+width-89,top+15,80,Distance(range),flag,15,TextAnchor.MiddleRight,true);
         }
         static void SightStroke(float x,float y,float a,float b,Color c)

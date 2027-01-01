@@ -1,34 +1,63 @@
-# NOInfantry 0.9.39 • BattleSpace 0.16.0
+# NOInfantry 0.9.41 • BattleSpace 0.18.0
 
-## Stock infantry and aircraft cargo
+## Helicopter approaches
 
-- Fixed a multiplayer timing issue that let seated soldiers slide and jump relative to a fast helicopter. The cabin uses the aircraft’s final position for that frame, including when a passenger stands in the aisle.
-- Added the Kestrel Team, with three soldiers, two fixed-wing drones and a MANPADS. The FPV Drone Team keeps its four quadcopters.
-- Fixed the aircraft squad list omitting newer teams. FPV, Kestrel, Green Light and Davy Crockett are available as cargo when the aircraft has room and supports their insertion method.
-- Stock AI drone teams fly without BattleSpace. The add-on lets you take the controls. Both draw from the squad’s finite inventory, and compatible supplies replace spent drones.
-- Added a matte fixed-wing model, three levels of detail, an animated propeller and a custom motor sound. The Kestrel has its own handheld controller and day and thermal instruments.
-- Selecting the FPV slot puts a carbon-frame quad in the soldier’s hands. Left-click or press Enter to launch.
-- Drone controls now command rotation around the airframe’s own axes. Short inputs between network sends carry through, and the camera follows the fraction of a turn between simulation ticks.
-- The flight model now accounts for motor response, momentum, drag and changing orientation. A bank turns the Kestrel. It glides under low power and loses lift at low speed. Quads retain reverse thrust.
-- AI pilots mix steady stretches with irregular corrections in bank, altitude and pace. Each flight gets its own pattern. The host simulates each flight. Other players receive its movement and see the same aircraft.
-- Both teams retain the 10-minute flight limit, 30 km link and 7 km AI dispatch limit. Hold Fire prevents new autonomous launches.
+- Transport pilots start descending sooner and plan the slowdown around the remaining height and distance. This includes assisted flights while you are riding as infantry.
+- Compatible light helicopters check both sides of the route for a clear turning approach. Heavy transports, obstructed approaches and threatened flights stay on the direct profile.
+- Fast rope is available when you ride with your own Ibis crew. A planned insertion deploys automatically. A nearby stop with Shift + E waits for the second E press.
+- Fast ropes wait for the aircraft to steady. The pilot checks readiness more frequently close to the landing zone. Pilots flying manually keep control.
 
-## BattleSpace commands and crews
+## Map and fire control
 
-- Squad Hold Fire survives member changes, switching to another squad, handing back to AI and changing operator. A platoon Weapons Free order preserves individual holds.
-- Separated crew approvals from navigation. An active landing request leaves other squads free to request control or boarding.
-- Added a mission list in Q with actions for active transport, medical, cargo, reinforcement and air support orders.
-- Saved formations and aircraft loadouts reopen as editable drafts. The game checks the available units and stores at the current base before dispatch.
-- Added first-person crew positions in engineer bunkers and pillboxes. Switch firing ports, reload and leave through the crew access point. The host checks control and tracks ammunition. The pillbox view is centered above the feed box, and the gun crew sees station controls while operating a port.
-- Added visible parachute webbing, hardware, steering and deployment animations. Passenger and jumper indicators show the destination and estimated arrival.
-- Removed the distracting “steady up” prompt. Items use consecutive numbers for each soldier’s loadout. The walking HUD and weapon selection layouts are unchanged.
+- Native unit icons now appear on infantry and vehicle minimaps, vehicle fire-control plots, air-defence displays and artillery maps. The forward display uses the game's friendly and hostile HUD symbols.
+- Aircraft turn with their heading relative to the chart, including heading-up maps. Last known reports keep their last position without revealing live turns. Unidentified contacts and units missing usable artwork retain a fallback symbol.
 
-## Purchases and pickup
+## FPV and Kestrel
 
-- When a free medical flight cannot take the job, choose another free pickup attempt or buy a quoted helicopter. The healthy part of the squad stays behind. A paid medical flight refunds a failed startup. Rescue payments apply only after delivery.
-- Helicopter crews line up with the drop zone before opening the ramp. Their approach now accounts for the time it takes a load to roll out and the distance it drifts under the parachute. Troops requesting a drop at their feet get a small safety offset.
-- Cargo Delivery charges 20% of the aircraft value plus the full cargo cost. The dispatch fee is separate from buying a passenger transport.
-- You can return a purchased passenger transport after dispatch or after using it. Empty it, release the crew and choose **Q → Missions → Purchased transports**. A refund goes to the buyer after it parks at a friendly base. Occupied or destroyed vehicles cannot be redeemed.
-- Cancelling an incoming pickup restores a paused Follow order. Splitting casualties off for evacuation preserves the surviving squad’s orders.
+- In the Kestrel, wait for the **E LOCK** prompt. Press **E** to commit to the bracketed unit. Press **E** again to return to manual flight. A lost or destroyed target releases the lock. The drone can still hit intervening obstacles.
+- Reduced the quad and Kestrel detection signatures. Their direct visual detection caps are 360 m and 540 m respectively. The change leaves their own scouting sensors intact.
+- MANPADS and radar or infrared guided missiles reject both types. Optical gunfire and physical collisions can still bring them down. Recon drones keep their previous behavior.
 
-See **CONTROLS.md** for the controls and **TEST-RESULTS.md** for verification and limitations.
+## Infantry
+
+- Individual enemy deaths give the shooter a red cross, **KILL CONFIRMED** and a distinct two-part sound. Recoverable casualties show **DOWNED**. A later bleed-out can still confirm a kill. The existing reward rules are unchanged.
+- Light infantry bullets deal 70% more direct damage to soldiers. Direct head hits are fatal. Vehicle armor, blast damage and fire are unchanged.
+- The 7.62 DMR has tighter dispersion and a trajectory scale through 2,500 m. Its last mark takes priority at low magnification. Zoom out if the mark falls below the lens. The 20 mm rifle is unchanged.
+
+## Logistics and deployment
+
+- Friendly supply sources heal nearby ground squads at 0.1 kg per missing HP, up to 10 kg per soldier. Returning a dead squadmate costs **1,000 kg**. Health gets priority. The squad needs a survivor within the supply radius and a clear spot for the returning soldier.
+- Open Ground Forces and select **+ Chutes** on an eligible squad, or **+ Parachutes** in Reinforcements. Optional kits halve carried ammunition. Issued teams and parachute flights keep automatic kits.
+- The host validates parachute selections, Kestrel locks, damage and supply charges. The shared infantry simulation also works without direct control. See [Test results](TEST-RESULTS.md) for what was verified.
+
+## Also included since the last public build
+
+### Squad command and support
+
+- Select a teammate’s deployed squad on the map to request command. The commander can approve or decline without leaving their seat. Active players cannot be displaced. A transferred squad leaves its former formation. If the recipient disconnects on the ground, command returns to the previous owner when available or to friendly AI.
+- Engineers repair damaged friendly equipment and eligible structures with construction supplies. Use the INF map or F7 in NOInfantry, or use the kit or Q menu in BattleSpace.
+- The binocular **N** menu lists friendly pilots, AI aircraft and available weapons. Choose up to six aircraft. Pilots can accept or decline even if they only use stock NOInfantry. Press **N** twice for automatic AI support.
+- Infantry combat now drives Nuclear Option’s built-in music. The game controls playback, volume and transitions.
+
+### Tracks and fire control
+
+- Player-controlled guns can track aircraft without the old speed cutoff. ATGMs can lock aircraft. Range, line of fire, weapon limits and seeker requirements still apply.
+- Added reported missiles to infantry and vehicle displays, including vehicle maps with a non-interceptor selected. Missile visibility and interception eligibility are independent.
+- Added ordinary mapped buildings and retained reported positions to the tactical picture. Stale moving reports fade and cannot provide a live lock. Artillery can use a reported ground position as a fixed point.
+- The small gun display now includes contact marks alongside your rounds. Numeric track suffixes have been removed from player-facing labels.
+- Infantry and vehicle minimaps now read the faction picture directly. Turning away or filtering a fire-control screen no longer hides reported contacts on the minimap. Nearby friendly missiles and timely threats draw over the player symbol.
+- Tap middle mouse on terrain to mark it for friendlies. Middle-click an enemy, including through binoculars, to show FOCUS to all friendlies and keep your squad on target. Shift + left click through binoculars still saves a separate artillery mark and refreshes a confirmed contact without sending a ping. Other squads and pilots decide whether to engage.
+- Smoke defaults to gray. Cycle through red, green, purple and yellow in Q → Equipment. The selected color appears beside the smoke count. All five colors provide the same concealment.
+- Recon ground radar progressively loses range through terrain. Other sensors can still contribute their own reports.
+
+### Deployment and support
+
+- Aircraft with multiple infantry squads have an onboard platoon roster. The first active infantry player leads eligible unclaimed teams after landing. Other players keep their own squads. The pilot controls deployment.
+- Restored the squad roster on Tab while on foot. Ctrl+Tab still switches soldier. Passenger, crew and map controls stay contextual.
+- Added fixed-wing and rotary filters and compatible alternate departure fields for Air support.
+- Added troop and cargo planning from Reinforcements. The Ibis lets you use individual front and rear bays or a single full-size hold. Rear-only items retain their mounting restrictions.
+- Personal air insertions use one destination marker and a private Missions entry. Each incoming status update is checked against the buyer's network identity.
+- A passenger’s middle-click ping now appears for the sender, pilot and fellow passengers. It persists beyond the old 12-second timeout. Each sender controls one independent marker and can clear it after dismount.
+- Paratrooper exits require at least 50 m above the surface under the aircraft. A descending aircraft pauses subsequent exits until it recovers altitude. Higher configured limits still apply to guided jumps. Fast rope and cargo delivery retain their own rules.
+
+See CONTROLS.md for controls and TEST-RESULTS.md for coverage.

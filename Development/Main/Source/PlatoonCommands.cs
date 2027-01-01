@@ -174,7 +174,7 @@ namespace NOInfantry.Squads
                 if(op==PlatoonAI&&entry==target&&VcsLink.Local&&entry==VcsLink.Local.Vehicle)VcsLink.Release();
                 return SendElements(p,new[]{id},op,mark,append);
             }
-            var rows=new int[Limit];
+            var rows=new int[OrderLimit];
             int count=PlatoonRows(p,rows);
             var ids=new uint[count];
             for(int i=0;i<count;i++)ids[i]=PlatoonId(rows[i]);

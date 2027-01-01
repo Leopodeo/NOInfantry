@@ -123,16 +123,20 @@ namespace NOInfantry.Squads
         private static readonly RaycastHit[] fallHits=new RaycastHit[48];
         internal static bool Eligible(Squad s){return TransportPolicy.IndividualAirdrop&&s!=null&&s.Members.Length<=Catalog.MaxMembers;}
         internal static bool Validate(Aircraft carrier,out string reason,TeamSpec spec=null)
+            =>Validate(carrier,out reason,spec,Transport.DropMode(carrier,spec));
+        internal static bool Validate(Aircraft carrier,out string reason,TeamSpec spec,byte mode)
         {
             reason="";Vector3 entry,exit;
             if(FieldCabin.BlocksTroopRamp(carrier)){reason=FieldCabin.BlockedTroopRampMessage;return false;}
-            if(!Transport.DropSafe(carrier,spec)){reason=Transport.DropEnvelope(carrier,spec);return false;}
+            if(mode>2||mode!=0&&!ParachutePlan.Capable(spec)){reason="Straight chute only.";return false;}
+            if(!Transport.JumpHeightSafe(carrier,mode,out reason))return false;
             if(!Dismount.TryAnchors(carrier,out entry,out exit)){reason="No usable exit for the jump.";return false;}
             return true;
         }
         internal static void Begin(Squad s,Aircraft carrier,bool rope=false)
         {
-            string reason;if(!(rope?FastRope.Validate(carrier,out reason):Validate(carrier,out reason,s.Spec)))throw new InvalidOperationException(reason);
+            byte mode=rope?(byte)0:s.PendingJumpMode??Transport.DropMode(carrier,s.Spec);
+            string reason;if(!(rope?FastRope.Validate(carrier,out reason):Validate(carrier,out reason,s.Spec,mode)))throw new InvalidOperationException(reason);
             // Stage the manifest together and schedule by physical exit file.
             s.Flight=new AirDrop{Portal=rope?0:DoorAssignments.Pick(carrier,DoorOperation.Air,s),owner=s,Origin=s.transform.position.ToGlobalPosition(),Yaw=s.transform.eulerAngles.y,Started=Time.time,// Fast-roping is limited by cabin release spacing, NOT rope occupancy.
                 // Several passengers can descend the same rope simultaneously.
@@ -141,7 +145,7 @@ namespace NOInfantry.Squads
                 dropPatternSeed=s.Vehicle.persistentID.Id^((uint)Time.frameCount*0x9e3779b9u)^carrier.persistentID.Id,
                 configuredPartnerDelay=PartnerInterval(carrier),configuredWaveJitter=DeploymentTempo.Duration(TransportPolicy.AirdropWaveJitter),
                 Members=Enumerable.Range(0,s.Members.Length).Select(i=>new FlightMember{Phase=s.Members[i].Model.Dead?FlightPhase.Dead:FlightPhase.Waiting}).ToArray()};
-            var jump=TeamLandingZones.For(s,carrier);if(!rope&&ParachutePlan.Capable(s.Spec)){s.Flight.JumpMode=jump.Mode;s.Flight.HasLZ=jump.HasLZ;s.Flight.LZ=jump.LZ;}
+            var jump=TeamLandingZones.For(s,carrier);if(!rope&&ParachutePlan.Capable(s.Spec)){s.Flight.JumpMode=mode;s.Flight.HasLZ=jump.HasLZ;s.Flight.LZ=jump.LZ;}
             if(!rope&&s.Flight.Portal!=0)s.Flight.FileWidth=1;
             Vector3 entry=Vector3.zero,exit=Vector3.zero,step;
             if(!rope&&!DoorRouting.Geometry(carrier,s.Flight.Portal,false,out entry,out exit,out step))
@@ -578,7 +582,7 @@ namespace NOInfantry.Squads
             {
                 var m=Members[i];
                 if(!ReadyToJump(i)||Time.time+.001f<fileFreeAt[m.RampFile])continue;
-                if(!changed&&(!DoorRouting.Ready(carrier,0)||!Validate(carrier,out _)))return false;
+                if(!changed&&(!DoorRouting.Ready(carrier,0)||!Validate(carrier,out _,s.Spec,JumpMode)))return false;
                 ReleaseMember(s,carrier,Vector3.zero,i,m.ExitLane);
                 fileFreeAt[m.RampFile]=Time.time+RampCadence(Interval,4);
                 changed=true;
@@ -623,7 +627,7 @@ namespace NOInfantry.Squads
                 else
                 {
                     if(pending.Flight!=this)return false;
-                    string pausedReason;if(!(RopeMode?FastRope.Validate(carrier,out pausedReason):Validate(carrier,out pausedReason))){if(!unsafeNotice)
+                    string pausedReason;if(!Validate(carrier,out pausedReason,s.Spec,JumpMode)){if(!unsafeNotice)
                         {Plugin.Log.LogWarning("Paired insertion paused; pending partner retained aboard: "+pausedReason);
                             TransportUI.NoticeFor(carrier,"Troops holding at the exit. "+pausedReason);}
                         unsafeNotice=true;return false;}
@@ -639,7 +643,7 @@ namespace NOInfantry.Squads
             }
             float last;
             if(lastWaveStarted.TryGetValue(stream,out last)&&Time.time<last+Interval)return false;
-            string reason;if(!(RopeMode?FastRope.Validate(carrier,out reason):Validate(carrier,out reason)))
+            string reason;if(!Validate(carrier,out reason,s.Spec,JumpMode))
             {if(!unsafeNotice)
                 {Plugin.Log.LogWarning("Staggered airdrop paused; waiting passengers retained: "+reason);
                     TransportUI.NoticeFor(carrier,"Troops holding at the exit. "+reason);}
@@ -727,7 +731,7 @@ namespace NOInfantry.Squads
             List<AirDrop> queue;string reason;Vector3 entry,exit;
             float pace=RampPace(FileWidth,briskDeck);
             bool sideDoorReady=RopeMode?FastRope.DoorsReady(carrier):Portal==0||DoorRouting.Ready(carrier,Portal);
-            bool envelope=RopeMode?FastRope.Validate(carrier,out reason):Validate(carrier,out reason);
+            bool envelope=RopeMode?FastRope.Validate(carrier,out reason):Validate(carrier,out reason,s.Spec,JumpMode);
             bool active=releaseQueues.TryGetValue(s.CarrierId,out queue)&&queue.Contains(this)&&envelope;
             bool exitOpen=sideDoorReady&&(RopeMode?Time.time>=Started+ropeDeploySeconds&&RopeStillAligned(carrier)&&(!Transport.Supported(carrier.definition)||PhysicalRopes.Ready(carrier)):DoorRouting.Ready(carrier,Portal));
             if(active)cabinClock+=dt;

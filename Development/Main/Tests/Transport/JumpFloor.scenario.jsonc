@@ -1,0 +1,56 @@
+{
+  "mission": "Jump.mission.json",
+  "mods": "clean",
+  "plugins": ["Blueprinter", "../../Build/Expansion", "JumpProbe"],
+  "timeout": 90,
+  "steps": [
+    {
+      "label": "Find the AI Ibis with ten paratroopers and the player parked separately",
+      "wait": {"path": "mods.leo.vcs.jumpproof.ready", "eq": true},
+      "timeout": 42
+    },
+    {"config": {"guid": "leo.vcs.jumpproof", "section": "Probe", "key": "Step", "value": 4}},
+    {
+      "label": "Measure native Ibis radar altitude around 50 m, then find a low hover with every rope lane clear",
+      "wait": {"path": "mods.leo.vcs.jumpproof.floorFinished", "eq": true},
+      "timeout": 10
+    },
+    {"record": {"path": "mods.leo.vcs.jumpproof.carrier"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorLow"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorHigh"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorHover"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorRefusal"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorRefusalRetained"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorModesRetained"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.floorHoverSite"}},
+    {"record": {"path": "mods.leo.vcs.jumpproof.reason"}},
+    {
+      "label": "The original cargo station, ammo, passenger count and parachutes survived the refused drop",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorRefusalRetained", "eq": true}
+    },
+    {
+      "label": "The same cargo remains after checking all three modes",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorModesRetained", "eq": true}
+    },
+    {"check": {"path": "mods.leo.vcs.jumpproof.errors", "eq": 0}},
+    {"check": {"path": "mods.leo.vcs.jumpproof.floorLow", "lt": 50}},
+    {"check": {"path": "mods.leo.vcs.jumpproof.floorHigh", "gt": 50}},
+    {
+      "label": "A straight drop becomes available just above 50 m",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorStraight", "eq": true}
+    },
+    {
+      "label": "Both steerable plans retain their higher thresholds and allow a separate straight passenger order",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorGuidedHeld", "eq": true}
+    },
+    {
+      "label": "AUTO can still select fast rope in a low hover",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorRope", "eq": true}
+    },
+    {
+      "label": "Rejected release preserved the original station, all ten seats and the parachutes",
+      "check": {"path": "mods.leo.vcs.jumpproof.floorRetained", "eq": true}
+    },
+    {"check": {"path": "mods.leo.vcs.jumpproof.done", "eq": true}}
+  ]
+}

@@ -77,8 +77,8 @@ namespace NOInfantry.Squads
                 source.length=.58f;source.width=.63f;source.height=.24f;
                 source.damageTolerance=2f;
                 source.visibleRange=FpvOpticalSignature;
-                source.iconRange=950f;
-                source.radarSize=.024f;
+                source.iconRange=300f;
+                source.radarSize=.00024f;
                 source.value=Economy.Dollars(2100);
                 if(fixedWing)
                 {
@@ -88,7 +88,9 @@ namespace NOInfantry.Squads
                     source.friendlyIcon=source.hostileIcon=source.mapIcon=FpvWingArt.Icon;
                     source.mass=7f;
                     source.length=1.6f;source.width=source.height=.99f;
-                    source.radarSize=.048f;
+                    source.radarSize=.00048f;
+                    source.visibleRange=WingOpticalSignature;
+                    source.iconRange=440f;
                     source.damageTolerance=4f;
                     source.value=Economy.Dollars(7200);
                     source.spawnOffset=Vector3.up*.55f;
@@ -225,8 +227,9 @@ namespace NOInfantry.Squads
             weaponHull=Aircraft.cockpit.rb;
             DroneWeaponVelocity.Register(weaponBody,this);
             if(weaponHull!=weaponBody)DroneWeaponVelocity.Register(weaponHull,this);
-            // The scripted electric motor replaces the donor's disabled engine and IR source.
-            Aircraft.AddIRSource(new IRSource(Aircraft.transform,IsFpv(Aircraft)?.12f:.3f,false));
+            // The stock recon aircraft keeps its original source. Neither FPV
+            // inherits a jet-engine lock signature from the donor aircraft.
+            if(!IsFpv(Aircraft))Aircraft.AddIRSource(new IRSource(Aircraft.transform,.3f,false));
             if(MissionManager.IsRunning)
             {
                 var display=transform.Find(PreviewName);

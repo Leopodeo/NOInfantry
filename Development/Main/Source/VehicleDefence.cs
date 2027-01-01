@@ -14,14 +14,18 @@ namespace NOInfantry.Squads
         // defence untouched. A crew may optically follow a reported aircraft
         // with that emitter under the same range, LOS and beam interlocks.
         static bool CanEngageAir(Mount m,Unit u)=>u is Missile?CanIntercept(m):
-            u is Aircraft&&m!=null&&m.Weapon&&m.Weapon.info&&
+            u is Aircraft&&m!=null&&m.Weapon&&m.Weapon.info&&!FpvDefence.Blocked(m.Weapon,u)&&
                 (m.Beam!=null||m.Weapon.info.effectiveness.antiAir>.001f);
+        // A crew may point a direct-fire gun or ATGM at an aircraft even
+        // when the stock AI would assign the weapon no anti-air priority.
+        static bool SurfaceDirect(Station l,Mount m)=>l.Desk==OperatorDesk.Surface&&
+            (m.Weapon is Gun||m.Missile)&&m.Weapon.info.effectiveness.antiSurface>.001f;
         static bool CompatibleTrack(Station l,Mount m,Unit u)
         {
-            if(m==null||!m.Weapon||!m.Weapon.info)return false;
+            if(m==null||!m.Weapon||!m.Weapon.info||FpvDefence.Blocked(m.Weapon,u))return false;
             if(l.Desk==OperatorDesk.Air)
                 return CanEngageAir(m,u)||u is GroundVehicle&&m.Weapon is Gun&&m.Weapon.info.effectiveness.antiSurface>.001f;
-            if(l.Desk==OperatorDesk.Surface&&u is Aircraft)return m.Weapon is Gun&&CanEngageAir(m,u);
+            if(l.Desk==OperatorDesk.Surface&&(u is Aircraft||u is Building))return SurfaceDirect(l,m);
             return l.Desk==OperatorDesk.Artillery||u is GroundVehicle;
         }
         static int CompatibleStore(Unit track)
@@ -108,6 +112,8 @@ namespace NOInfantry.Squads
                 if(a.x<chart.x+6||a.y<chart.y+6||a.x>chart.xMax-6||a.y>chart.yMax-6)continue;
                 if(previewPick)Preview(track.Missile,a);
                 var c=track.Own?deckRed:deckOrange;
+                if(!(painting?ink.Symbol(track.Missile,a,15,c,false,false,0):
+                    MapSymbols.Draw(track.Missile,false,false,a,chart,15,0,c)))
                 for(int t=-2;t<=2;t++)
                 {
                     float d=Mathf.Abs(t)*2;

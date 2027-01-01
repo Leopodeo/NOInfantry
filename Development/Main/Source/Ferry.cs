@@ -79,7 +79,7 @@ namespace NOInfantry.Squads
             (o.F7PickupAircraft==a||o.CarrierId==s.CarrierId&&
             (o.Mode==SquadMode.Boarding||o.Mode==SquadMode.Deploying||o.Mode==SquadMode.Paradropping)));
 
-        internal static string Assign(Player p,Squad s,Aircraft a,GlobalPosition mark,out bool accepted)
+        internal static string Assign(Player p,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false)
         {
             accepted=false;
             if(!SquadNet.Controls(p,a)||!VcsLink.Controls(p,s)||s.Mode!=SquadMode.Carried||
@@ -92,17 +92,31 @@ namespace NOInfantry.Squads
             if(DoorsBusy(a,s))
                 return "Wait for the other passengers to clear the doors.";
             if(FieldCabin.BlocksTroopRamp(a))return FieldCabin.BlockedTroopRampMessage;
-            if(!ClearSite(a,mark,out var site))return "Unsafe LZ. Choose level, clear land away from contacts.";
+            GlobalPosition site;
+            if(rope)
+            {
+                if(!TransportPolicy.FastRopeEnabled||Motorbikes.Is(s.Spec)||Stabo.Attached(a)!=null||
+                    DoorRouting.Mask(a,DoorOperation.Rope)==0||VcsMedicalEvac.Assigned(s))
+                    return "Fast rope unavailable for this flight.";
+                if(InfantryManifest.Conflict(a,Insertion.Rope) is string conflict)return conflict;
+                if(!AircraftLandingZones.Surface(mark,out site)||
+                    !AIAircraftPolicy.GroundFootprint(a,site.ToLocalPosition(),true)||
+                    !AIAircraftPolicy.SiteSafe(a,site.ToLocalPosition()))
+                    return "Choose clear ground below the hover point.";
+                if(a.IsLanded()&&Range(a,site)<28f)return "Choose a rope site clear of the departure point.";
+            }
+            else if(!ClearSite(a,mark,out site))return "Unsafe LZ. Choose level, clear land away from contacts.";
             float distance=Range(a,site);
             if(distance>60000f)return "Landing zone is beyond the transport's service area.";
-            bool arrived=distance<28f&&Transport.GroundSafe(a);
+            bool arrived=!rope&&distance<28f&&Transport.GroundSafe(a);
             if(!arrived&&AIAircraftPolicy.SiteReserved(a,site.ToLocalPosition()))
                 return "Another aircraft is using this landing zone.";
             trips[a]=new Trip{Owner=p,Team=s,Aircraft=a,Goal=site,
-                Deadline=Time.time+Mathf.Max(150f,110f+distance/28f),Parked=arrived,
+                Deadline=Time.time+Mathf.Max(150f,110f+distance/28f),Parked=arrived,Rope=rope,
                 Status=arrived?"TOUCHDOWN":retask?"DIVERTING":"STARTING"};
             checkedSeats.Add(s);
             accepted=true;
+            if(rope)return "Pilot confirmed. Automatic fast rope at the marked LZ.";
             return arrived?"At the LZ. Preparing to dismount.":"Pilot confirmed. Automatic landing and dismount.";
         }
 
@@ -151,17 +165,7 @@ namespace NOInfantry.Squads
             {
                 if(t==null||!t.Direct||t.Stopped||t.Status!=(t.Rope?"READY TO ROPE":"READY TO EXIT")||
                     !Stable(t))return "Wait until the aircraft is steady and the doors are clear.";
-                var result=VcsAirMission.ReleaseTeam(s,a,t.Rope,out accepted);
-                if(accepted)
-                {
-                    AircraftLandingZones.RememberRelease(a);
-                    // CarrierId clears on reaching the ground. Keep only the
-                    // existing pilot/squad association through the hover so
-                    // a soldier switch or succession still works after exit.
-                    if(t.Rope){t.Overhead=true;t.Previous=null;t.Status="HOLDING HOVER";}
-                    else trips.Remove(a);
-                }
-                return result;
+                return Release(t,out accepted);
             }
             if(t!=null&&t.Direct&&!t.Stopped)return "The crew is already preparing for exit.";
             bool parked=Transport.GroundSafe(a),rope=intent==VcsJourney.Rope;
@@ -182,6 +186,22 @@ namespace NOInfantry.Squads
             checkedSeats.Add(s);
             accepted=true;
             return parked?"Opening doors.":rope?"Preparing a low hover.":"Landing at the nearest clear site.";
+        }
+
+        static string Release(Trip t,out bool accepted)
+        {
+            var a=t.Aircraft;
+            var result=VcsAirMission.ReleaseTeam(t.Team,a,t.Rope,out accepted);
+            if(accepted)
+            {
+                AircraftLandingZones.RememberRelease(a);
+                // CarrierId clears on reaching the ground. Keep only the
+                // existing pilot/squad association through the hover so
+                // a soldier switch or succession still works after exit.
+                if(t.Rope){t.Overhead=true;t.Previous=null;t.Status="HOLDING HOVER";}
+                else trips.Remove(a);
+            }
+            return result;
         }
 
         static bool Stable(Trip t)
@@ -228,6 +248,26 @@ namespace NOInfantry.Squads
             }
             if(Time.time>t.Deadline){Abort(t,"LZ TIMEOUT");return;}
             float range=Range(a,t.Goal);
+            if(t.Rope)
+            {
+                // Planned insertions release automatically. Only a nearby
+                // Shift+E stop waits for a second, explicit confirmation.
+                t.Status="FAST ROPE";
+                if(!Stable(t)){t.ClearSince=0;return;}
+                if(t.ClearSince==0)t.ClearSince=Time.time;
+                if(Time.time<t.Retry)return;
+                t.Retry=Time.time+.2f;
+                string error=VcsAirMission.ExitCheck(t.Team,a,true,out bool opening);
+                if(opening||Time.time-t.ClearSince<.65f)return;
+                bool released=false;
+                if(error==null)Release(t,out released);
+                if(!released)
+                {
+                    t.Status="ROPE BLOCKED";
+                    if(Time.time-t.ClearSince>20f)Abort(t,"ROPE BLOCKED");
+                }
+                return;
+            }
             if(range<240f&&Time.time>=t.CheckAt&&!Transport.GroundSafe(a))
             {
                 t.CheckAt=Time.time+1.25f;
@@ -399,7 +439,7 @@ namespace NOInfantry.Squads
                 if(flight==null)
                 {
                     var plan=new InfantrySortiePlan{Goal=goal,Site=goal,Authored=true,Method=rope?Insertion.Rope:Insertion.Ground};
-                    var approach=new InfantryTransportPilotState(plan);
+                    var approach=new InfantryTransportPilotState(plan){PassengerAutopilot=true};
                     flight=VcsPilotRide.Attach(approach,pilot);
                     approach.EnterState(pilot);
                 }

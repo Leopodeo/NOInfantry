@@ -65,14 +65,22 @@ namespace NOInfantry.Squads
             BattlefieldGrid.GenerateGrid(20000,1000);
             foreach(var u in new Unit[]{recon.Vehicle,near,far,building}){GridSquare cell=null;BattlefieldGrid.UpdateUnit(u,ref cell);UnitRegistry.persistentUnitLookup[u.persistentID]=new PersistentUnit(u,u.persistentID);}
             await UniTask.Delay(400);var seen=new HashSet<Unit>();sensor.onDetectTarget+=u=>seen.Add(u);
-            Check(sensor.InVisualRange(near)&&!sensor.InVisualRange(far)&&sensor.InVisualRange(building),"Ground surveillance range/target eligibility incorrect");
+            Check(ReconGSR.EffectiveRange(6000,0)==6000&&ReconGSR.EffectiveRange(6000,30)==1500&&
+                ReconGSR.EffectiveRange(6000,90)==375,"GSR attenuation curve changed");
+            Check(!sensor.InVisualRange(near)&&!sensor.InVisualRange(far)&&sensor.InVisualRange(building),"GSR obstruction or clear target eligibility incorrect");
+            sensor.DetectTarget(near);
+            Check(!seen.Contains(near),"GSR shared a blocked contact");
+            blocker.transform.localScale=new Vector3(.1f,200,2000);Physics.SyncTransforms();
+            Check(sensor.InVisualRange(near),"A thin obstruction blanked the radar completely");
+            blocker.SetActive(false);Physics.SyncTransforms();
+            Check(sensor.InVisualRange(near)&&!sensor.InVisualRange(far),"Clear GSR range incorrect");
             until=Time.time+12;
             while(Time.time<until&&(!seen.Contains(near)||!seen.Contains(building))){recon.GetComponent<ReconGSR>().Scan();await UniTask.Delay(200);}
             Record("GSR near state: disabled="+near.disabled+" position="+near.transform.position+" radar="+recon.transform.position);
             Record("GSR native reports: near="+seen.Contains(near)+" building="+seen.Contains(building)+" far="+seen.Contains(far)+" operational="+sensor.IsOperational());
             Check(seen.Contains(near)&&seen.Contains(building)&&!seen.Contains(far),"Native detector jobs did not report eligible ground/building targets within 6km");
             fixtureHarmony.UnpatchSelf();
-            Record("PASS actual native detector reports through a solid blocker 5.9km vehicle and building, excludes 6.1km vehicle; inherited air radars absent from all ten team prefabs.");
+            Record("PASS GSR rejects the 5.9km vehicle behind 30m of material, sees through a thin screen, reports the clear vehicle and building and excludes the 6.1km vehicle.");
         }
     }
 }

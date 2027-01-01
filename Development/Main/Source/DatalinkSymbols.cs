@@ -32,7 +32,7 @@ namespace NOInfantry.Squads
             float width=BaseMarkSize*scale*relative;
             if(contact.Missile)
                 return selected||contact.Urgent?Mathf.Max(width,Mathf.Max(14f,16f*scale)):
-                    Mathf.Max(width*(1f-.22f*fade),Mathf.Max(8f,9f*scale));
+                    Mathf.Max(width*(1f-.22f*fade),Mathf.Max(12f,13f*scale));
             if(contact.Air)
             {
                 float falloff=selected?0f:Mathf.Clamp01(apparent*.00004f-.5f)*(1f-focusFactor);
@@ -82,6 +82,7 @@ namespace NOInfantry.Squads
                 var unit=symbol.Source.Unit;
                 if(assets)
                 {
+                    if(symbol.Source.LastKnown&&assets.targetUnitSpriteOld)return assets.targetUnitSpriteOld;
                     if(symbol.Selected)
                     {
                         if(unit.HasRadarEmission()&&unit.radar is Radar radar&&radar&&radar.IsJammed())

@@ -43,7 +43,7 @@ namespace NOInfantry.Squads
             VehicleSignal.Lost=>"TRACK LOST",VehicleSignal.TooNear=>"TOO CLOSE",
             VehicleSignal.TooFar=>"OUT OF RANGE",VehicleSignal.Outside=>"AIM LIMIT",
             VehicleSignal.NoSolution=>"NO SOLUTION",VehicleSignal.Release=>"RELEASE",
-            VehicleSignal.Below=>"ALT LOW",VehicleSignal.Above=>"ALT HIGH",VehicleSignal.Fast=>"TOO FAST",
+            VehicleSignal.Below=>"ALT LOW",VehicleSignal.Above=>"ALT HIGH",
             VehicleSignal.Cold=>"NO IR",VehicleSignal.Silent=>"NO EMITTER",VehicleSignal.RadarJam=>"JAMMED",
             VehicleSignal.RadarOff=>"NO RADAR",VehicleSignal.RadarLost=>"NO RETURN",
             VehicleSignal.Masked=>"ARC BLOCK",VehicleSignal.AzLimit=>"AZ LIMIT",VehicleSignal.ElLimit=>"EL LIMIT",
@@ -85,16 +85,35 @@ namespace NOInfantry.Squads
         static void Plot(in VcsDatalink.Contact report,in ChartProjection projection)
         {
             var u=report.Unit;
-            if(report.Missile||!(u is Aircraft||u is GroundVehicle||u is Ship||ArtilleryDesk&&u is Building))return;
+            if(!report.Air&&!(u is GroundVehicle||u is Ship||u is Building||u is PilotDismounted))return;
             bool friendly=report.Friendly;
             var point=report.Point;
             if(operatorPage&&SurfaceDesk&&!friendly&&!SurfaceShown(u))return;
-            if(operatorPage&&AirDesk&&(missilePicture||filterTracks&&!(u is Aircraft)))return;
-            if(operatorPage&&AirDesk&&localPicture&&!friendly&&!Detected(mine,CurrentMount,u))return;
+            if(operatorPage&&AirDesk)
+            {
+                if(missilePicture&&!report.Missile||filterTracks&&!localPicture&&!missilePicture&&!(u is Aircraft))return;
+                if(localPicture&&!friendly&&(report.LastKnown||!Detected(mine,CurrentMount,u)))return;
+                // The intercept layer paints live compatible threats with its
+                // own closure and direct-warning symbols after the base map.
+                if(report.Missile&&!friendly&&!report.LastKnown&&MissileScope&&Report(mine,u,out _))return;
+            }
             var at=projection.Pixel(point);
             if(at.x<chart.x+6||at.y<chart.y+6||at.x>chart.xMax-6||at.y>chart.yMax-6)return;
-            if(previewPick&&!friendly)Preview(u,at);
-            Color color=friendly?deckGreen:deckRed;
+            if(previewPick&&!friendly&&!report.LastKnown)Preview(u,at);
+            Color color=report.LastKnown?deckGrey:friendly?deckGreen:report.Urgent?deckOrange:deckRed;
+            float size=report.Missile?13:report.Air?20:15;
+            if(painting?ink.Symbol(u,at,size,color,friendly,report.LastKnown,0):
+                MapSymbols.Draw(u,friendly,report.LastKnown,at,chart,size,0,color))return;
+            if(report.Missile)
+            {
+                for(int i=-2;i<=2;i++)
+                {
+                    float d=4-Mathf.Abs(i)*2;
+                    Tile(at.x-d-1,at.y+2*i-1,2.4f,2.4f,color);
+                    Tile(at.x+d-1,at.y+2*i-1,2.4f,2.4f,color);
+                }
+                return;
+            }
             Tile(at.x-5,at.y-5,10,10,deckInk);
             if(u is Aircraft)
             {
@@ -103,7 +122,7 @@ namespace NOInfantry.Squads
             else
             {
                 Tile(at.x-3,at.y-3,6,6,color);
-                if(friendly)Tile(at.x-1.5f,at.y-1.5f,3,3,deckInk);
+                if(friendly||report.LastKnown)Tile(at.x-1.5f,at.y-1.5f,3,3,deckInk);
             }
         }
         static void Chart(Vector2 cursor)
@@ -131,6 +150,16 @@ namespace NOInfantry.Squads
                 Tile(chart.x+chart.width*i/6,chart.y,1.3f,chart.height,line);
                 Tile(chart.x,chart.y+chart.height*i/6,chart.width,1.3f,line);
             }
+            // Bearings sit beneath the contacts. A turret pointing straight
+            // at a nearby aircraft should not paint over its silhouette.
+            bool showHull=HullOnMap(chart,mid,false);
+            if(showHull)
+            {
+                float chassis=Heading(mine.Unit.transform.forward),axis=RingBearing(FeedSeat(mine));
+                var length=ChartLength(chart,mid,CompassAxis(chassis),30);
+                Needle(mid,chassis,length,6,deckInk);Needle(mid,chassis,Mathf.Min(length,28),3,deckWhite);
+                Needle(mid,axis,ChartLength(chart,mid,CompassAxis(axis),53),2,deckGreen);
+            }
             var hq=mine.Unit.NetworkHQ;
             if(hq)
             {
@@ -140,12 +169,8 @@ namespace NOInfantry.Squads
                 for(int i=reports.Count-1;i>=0;i--)Plot(reports[i],projection);
                 if(MissileScope)PlotMissiles();
             }
-            if(HullOnMap(chart,mid,false))
+            if(showHull)
             {
-                float chassis=Heading(mine.Unit.transform.forward),axis=RingBearing(FeedSeat(mine));
-                var length=ChartLength(chart,mid,CompassAxis(chassis),30);
-                Needle(mid,chassis,length,6,deckInk);Needle(mid,chassis,Mathf.Min(length,28),3,deckWhite);
-                Needle(mid,axis,ChartLength(chart,mid,CompassAxis(axis),53),2,deckGreen);
                 Tile(mid.x-5,mid.y-5,10,10,deckInk);Tile(mid.x-3,mid.y-3,6,6,deckWhite);
             }
             DrawDriverMark(chart,0);
@@ -162,7 +187,7 @@ namespace NOInfantry.Squads
                 if(previewTarget)
                 {
                     bool picked=SelectedTrack(previewTarget);
-                    string task=(picked?"DROP":targets.Count>0?"ADD":"MARK")+"   #"+previewTarget.persistentID.Id.ToString("000");
+                    string task=picked?"DROP TRACK":targets.Count>0?"ADD TRACK":"MARK TRACK";
                     Tile(chart.xMax-148,chart.yMax-32,141,25,deckInk);
                     CenterAt(chart.xMax-77,chart.yMax-19,138,task,picked?deckOrange:phosphor,13);
                 }

@@ -135,7 +135,8 @@ namespace NOInfantry.Squads
             Caption(automatic,"AUTO DEPLOY"+Shortcut(Plugin.AutoDeployShortcut.Value.ToString()));
             Caption(pickup,"PICK UP"+pickupKey);
             Caption(ground,"GROUND UNLOAD");
-            Caption(drop,"AIRDROP  ("+c.Chutes+")");
+            var minimum=Transport.MinimumJumpHeight(c.Steerable>0?jump.Mode:(byte)0);
+            Caption(drop,a.radarAlt<minimum?"AIRDROP  /  "+Mathf.CeilToInt(minimum)+" M AGL MIN":"AIRDROP  ("+c.Chutes+")");
             Caption(Rope,"FAST ROPE  ("+c.Foot+")");
             Caption(readyButton,TransportReadiness.Ordered(a)?"SEAT TROOPS":"READY TROOPS");
             Caption(HotDrop,"HOT DROP  /  "+(Transport.HotDrop(a)?"ON":"OFF"));

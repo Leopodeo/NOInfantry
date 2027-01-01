@@ -1,0 +1,299 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "headless": false,
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": false,
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 232,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Two players have joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 60
+    },
+    {
+      "on": "host",
+      "label": "Parked player ready at Sandrift on host",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked player ready at Sandrift on client",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.personallift",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Ground Forces requests a dedicated Ibis with JOIN ALPHA",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.ordered",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "One acknowledged personal deployment on host",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.commits",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Buyer owns the deployed squad on host",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.owned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Buyer takes the leader seat on host",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.control",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "client",
+      "label": "One acknowledged personal deployment on client",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.commits",
+        "eq": 1
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "Buyer owns the deployed squad on client",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.owned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "Buyer takes the leader seat on client",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.control",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "host",
+      "label": "The new Ibis boards the player-controlled squad",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.loaded",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "on": "client",
+      "label": "The passenger replicated on the buyer",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.loaded",
+        "eq": true
+      },
+      "timeout": 26
+    },
+    {
+      "on": "client",
+      "label": "Only the buyer has the Airborne deployment entry under Missions",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.desk",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Host confirms the chosen landing zone",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.planned",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "host",
+      "label": "Host rejects the real client ticket and a local terminal variant",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.replayed",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "Passenger receives the LZ through the normal journey channel",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.planned",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "label": "The map shows the passenger marker without a second order pin",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.verified",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Host map and mission list have no passenger or order marker",
+      "wait": {
+        "path": "mods.leo.vcs.personallift.verified",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Exactly one purchase on host",
+      "check": {
+        "path": "mods.leo.vcs.personallift.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "No ownership, status or marker errors on host",
+      "check": {
+        "path": "mods.leo.vcs.personallift.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.personallift.phase"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.personallift.detail"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.personallift.reports"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.personallift.reason"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Exactly one purchase on client",
+      "check": {
+        "path": "mods.leo.vcs.personallift.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "No ownership, status or marker errors on client",
+      "check": {
+        "path": "mods.leo.vcs.personallift.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.personallift.phase"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.personallift.detail"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.personallift.reports"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.personallift.reason"
+      }
+    }
+  ]
+}

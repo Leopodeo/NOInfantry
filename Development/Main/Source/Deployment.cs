@@ -32,9 +32,17 @@ namespace NOInfantry.Squads
         internal struct Item
         {
             internal byte Team,Seat,Carrier;
-            internal bool Solo;
+            internal bool Solo,Chutes;
+            internal bool CanPack=>!Armor&&!Position&&Index>=0&&Index<Catalog.Specs.Length&&
+                !SupportTeams.GroundOnly(Catalog.Specs[Index])&&!Motorbikes.Is(Catalog.Specs[Index])&&
+                !ParachutePlan.Capable(Catalog.Specs[Index]);
+            internal bool Issued=>!Armor&&Index>=0&&Index<Catalog.Specs.Length&&
+                (ParachutePlan.Capable(Catalog.Specs[Index])||Air&&CanPack&&
+                (directive.Set&&directive.Para||Type&&Type.unitPrefab&&Type.unitPrefab.TryGetComponent<Aircraft>(out var air)&&
+                    AIAircraftPolicy.FixedWing(air)));
             internal AircraftDefinition Type;
-            internal int Seats,Flight,Fare;
+            internal int Seats,Flight,Fare,Block;
+            internal byte Section;
             internal bool Air=>!Armor&&Carrier==AirLift;
             internal bool Armor=>Team==255;
             internal bool Fly=>Carrier==PersonalLift;
@@ -76,16 +84,18 @@ namespace NOInfantry.Squads
             }
             internal bool Valid()
             {
-                if(Armor)return !Solo&&Seat<pool.Length&&Carrier==0&&Chassis(Hull);
+                if(Section!=0&&!Air)return false;
+                if(Armor)return !Solo&&!Chutes&&Seat<pool.Length&&Carrier==0&&Chassis(Hull);
                 if(Team>=Catalog.Specs.Length||Team>=Catalog.Definitions.Count||Carrier>AirLift)return false;
                 var spec=Catalog.Specs[Team];
                 if(Seat>=spec.Members.Length||spec.Key.StartsWith("SOLO_",StringComparison.Ordinal)||Index<0||Index>=Catalog.Definitions.Count)return false;
+                if(Chutes&&!CanPack)return false;
                 if(Position)return !Solo&&FieldEmplacements.Crew(spec)&&FieldVariants.Get(GunType)&&
                     FieldWeapon.CrewRequirement(GunType)<=spec.Members.Length;
                 if(Carrier==0)return true;
                 if(Fly)return !Motorbikes.Is(spec);
                 if(Air)return Type&&!string.IsNullOrEmpty(Type.jsonKey)&&System.Text.Encoding.UTF8.GetByteCount(Type.jsonKey)<=120&&
-                    Seats>=Catalog.Specs[Index].Members.Length*Motorbikes.Stride(Catalog.Specs[Index]);
+                    Seats>=Catalog.Specs[Index].Members.Length*Motorbikes.Stride(Catalog.Specs[Index])&&LegalSection(this);
                 var def=Chassis(Carrier);
                 return def&&GroundTransport.Capacity(def)>=Catalog.Specs[Index].Members.Length&&!Motorbikes.Is(spec);
             }
@@ -149,6 +159,14 @@ namespace NOInfantry.Squads
         static AircraftSelectionMenu menu;
         static SavedAirbase site;
         internal static bool Open{get;private set;}
+        static void ToggleChutes(int index)
+        {
+            if(pending!=0||(uint)index>=cart.Count)return;
+            var e=cart[index];
+            if(!e.CanPack||e.Issued)return;
+            e.Chutes=!e.Chutes;cart[index]=e;
+            status=e.Chutes?"Parachutes packed. This squad carries half ammunition.":"Full ammunition restored.";
+        }
         static Account Wallet(Player p)
         {
             ulong id=p.NetId!=0?(ulong)p.NetId:p.SteamID;
@@ -168,7 +186,7 @@ namespace NOInfantry.Squads
         {
             using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
             w.Write(request);w.Write(Action);w.Write(siteIndex);w.Write(joinNow);w.Write((byte)items.Count);
-            foreach(var item in items){w.Write(item.Team);w.Write(item.Seat);w.Write(item.Carrier);w.Write(item.Solo);}
+            foreach(var item in items){w.Write(item.Team);w.Write(item.Seat);w.Write(item.Carrier);w.Write((byte)((item.Solo?1:0)|(item.Chutes?2:0)));}
             WriteLifts(w,items);
             WriteFormation(w,items);
             if(directive.Set)directive.Write(w);
@@ -267,7 +285,7 @@ namespace NOInfantry.Squads
         {
             r.Requested=1;r.Text="Deployment unavailable";
             if(!NetworkManagerNuclearOption.i.Server.Active||!Catalog.Ready||!LevelInfo.i||!Spawner.i||MissionManager.CurrentMission?.airbases==null||
-               !CanBuy(p)||b==null||b.Length<9||b[7]>3||b.Length>509||
+               !CanBuy(p)||b==null||b.Length<9||b[7]>4||b.Length>509||
                b[7]<2&&(b.Length<13||b[8]<1||b[8]>Limit||b.Length<9+4*b[8])||
                (peer!=null&&SquadNet.ResolvePlayer(peer)!=p))return r;
             var wallet=Wallet(p);
@@ -283,14 +301,15 @@ namespace NOInfantry.Squads
             var baseSite=MissionManager.CurrentMission.airbases.ElementAtOrDefault(index);
             if(!Available(baseSite,p)){r.Text="Airbase lost or unavailable";return r;}
             if(b[7]==3)return BuySupport(p,peer,baseSite,b,wallet,r);
+            if(b[7]==4)return BuyBayCargo(p,baseSite,b,wallet,r);
             var items=new List<Item>();int price=0;
             int trailer=9+4*b[8],cursor=trailer;
             for(int i=9;i<trailer;i+=4)
             {
-                var item=new Item{Team=b[i],Seat=b[i+1],Carrier=b[i+2],Solo=b[i+3]==1};
+                var item=new Item{Team=b[i],Seat=b[i+1],Carrier=b[i+2],Solo=(b[i+3]&1)!=0,Chutes=(b[i+3]&2)!=0};
                 if(item.Air&&!ReadLift(p,baseSite,b,ref cursor,ref item))
                 {r.Text="Aircraft unavailable at this base. Check hangars and seats";return r;}
-                if(b[i+3]>1||!item.Valid()){r.Text="Check team or vehicle capacity";return r;}
+                if(b[i+3]>3||!item.Valid()){r.Text="Check team or vehicle capacity";return r;}
                 item=AssignLift(item,items,items.Count);price+=item.Cost(p.PlayerRank);items.Add(item);
             }
             if(!ReadFormation(b,ref cursor,items,out var formation))
@@ -343,6 +362,7 @@ namespace NOInfantry.Squads
                     var team=infantry.GetComponent<Squad>();
                     if(!team)throw new InvalidOperationException("Missing crew");
                     team.Initialize();
+                    if(item.Chutes)ParachuteKit.Equip(team);
                     SquadOwnership.RecordDeployment(team,p);
                     deployed[team]=p;
                     if(item.Fly)waiting=team;
@@ -350,6 +370,8 @@ namespace NOInfantry.Squads
                     {
                         if(flights[item.Flight]==null)flights[item.Flight]=new FlightBatch{Type=item.Type};
                         flights[item.Flight].Teams.Add(team);
+                        flights[item.Flight].Blocks.Add(item.Block);
+                        flights[item.Flight].HasSelection|=item.Section!=0;
                         if(plan.Set&&plan.Para)ParachuteKit.Equip(team);
                     }
                     if(item.Position)
@@ -372,7 +394,7 @@ namespace NOInfantry.Squads
                 foreach(var batch in flights)
                 {
                     if(batch==null)continue;
-                    if(!VcsTransport.LaunchLift(p,peer,baseSite,batch.Type,batch.Teams,out batch.Aircraft,out flightError))
+                    if(!VcsTransport.LaunchLift(p,peer,baseSite,batch.Type,batch.Teams,out batch.Aircraft,out flightError,batch.HasSelection?batch.Blocks:null))
                         throw new InvalidOperationException(flightError??"Transport could not launch");
                     flightError=null;
                 }
@@ -443,11 +465,12 @@ namespace NOInfantry.Squads
                 if(airSlotMask==0)joiningInfantry=0;
             }
             pending=0;expiration=Time.unscaledTime+12;readyAt=Time.unscaledTime+.26f;status=null;
+            bool requestedReinforcements=compact;
             hangar?.ResetDraft();
             Close();
             if(menu&&menu.gameObject.activeInHierarchy&&enterId!=0)menu.ReturnToMap();
             VcsSoundPack.Play("Deploy",Recording.Buckle,.64f);
-            Vcs.Notify(enterId!=0?"Formation ready    /    Joining":"AI reinforcement deployed");
+            Vcs.Notify(enterId!=0?"Formation ready    /    Joining":requestedReinforcements?"Reinforcements dispatched":"Formation deployed");
             return true;
         }
         internal static bool Receipt(Result r)

@@ -27,7 +27,8 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     // around the normal BuySupport path. No funds or stocks are injected.
     Aircraft dispatch;
     AircraftDefinition requested;
-    bool support,supportOwner,storesMatched,charged,startup,priority,tracked;
+    bool support,supportOwner,storesMatched,charged,startup,priority,tracked,planeFilter,cargoFlight;
+    int cargoSlot,cargoRear=-1;string cargoKey;bool splitLoad,frontBoarding;
     string[] requestedStores;
     string fit="",pilot="";
     float invoiced,preflight,debited,nextPlane;
@@ -100,9 +101,9 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         }
         if(__1==null||__result.Accepted!=1||__0==q.local||SquadNet.ResolvePlayer(__1)!=__0)return;
         q.buyer=__0;
-        if(__2[7]==3)
+        if(__2[7]==3||__2[7]==4)
         {
-            try{q.Sale(__2,__1,__state);}
+            try{if(__2[7]==4)q.CargoSale(__2,__1,__state);else q.Sale(__2,__1,__state);}
             catch(Exception e){q.errors++;q.reason=e.GetBaseException().Message;q.Logger.LogError(e);}
             return;
         }
@@ -188,7 +189,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         {"charged",support?charged:paid>0&&(host||paid==cost)},{"air",air},{"delivery",confirmed},{"errors",errors},{"reason",reason},
         {"orders",support&&team&&VcsLink.Local==team&&VcsLink.Index==VcsRules.Leader(team)},
         {"supportOwner",supportOwner},{"priority",priority},{"tracked",tracked},{"stores",storesMatched},{"startup",startup},
-        {"fit",fit},{"pilot",pilot},{"quote",invoiced},{"debited",debited},
+        {"splitLoad",splitLoad},{"frontBoarding",frontBoarding},{"planeFilter",planeFilter},{"cargoFlight",cargoFlight},{"fit",fit},{"pilot",pilot},{"quote",invoiced},{"debited",debited},
         {"stanceMode",stanceMode},{"rosterReady",rosterReady},{"holdMask",mask},{"operator",operatorStep},
         {"droneGuard",droneGuard},{"holdLost",holdLost},{"unexpectedLaunch",failedLaunch},
         {"releaseRefused",releaseRefused},{"repeatRefused",repeatRefused},
@@ -235,13 +236,144 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         var sets=def.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
         return rows.Select((v,i)=>v==0?"":sets[i].weaponOptions[v-1].jsonKey).ToArray();
     }
+    void PickAircraft(bool onlyPlanes)
+    {
+        Set("site",friendly);Set("compact",true);Set("join",false);
+        Call("CompactTab",local,6);
+        if(!onlyPlanes)return;
+        Set("filter",Enum.Parse(Read<object>("filter").GetType(),"Fixed"));
+        Call("ListFlights",local);
+        var list=Read<List<AircraftDefinition>>("aircraftList");
+        planeFilter=list.Count>0&&list.All(d=>(bool)Call("Plane",d));
+        Check(planeFilter,"The fixed wing filter did not produce only planes");
+    }
+    void OpenBay(AircraftDefinition def,string mode)
+    {
+        var list=Read<List<AircraftDefinition>>("aircraftList");
+        Set("planeRow",list.IndexOf(def));Set("package",0);Call("SetLoad",local,0);
+        Call("SelectBay",local,Enum.Parse(Read<object>("bayTab").GetType(),mode));
+    }
+    void OrderTroops()
+    {
+        Check(!host&&Read<uint>("pending")==0,"Expected a remote buyer without an existing request");
+        buyer=local;air=true;
+        var cart=Read<List<Item>>("cart");cart.Clear();
+        PickAircraft(false);
+        var def=Read<List<AircraftDefinition>>("aircraftList").FirstOrDefault(d=>Transport.IsIbis(d));
+        Check(def,"No Ibis in the reinforcement catalogue");
+        OpenBay(def,"Troops");
+        Check(Read<bool>("splitSeating"),"Ibis has no physical seat selection");
+        Call("ChooseBench",(byte)1);
+        int selected=Read<List<Item>>("bayTeams").FindIndex(i=>i.Team==0);
+        Check(selected>=0,"No compatible rifle squad in Ibis troop bay");
+        Call("AddBayTeam",selected);
+        Check(cart.Count==1&&cart[0].Type==def&&cart[0].Air&&cart[0].Valid()&&Read<uint>("pending")==0,"Troop manifest mismatch");
+        Check(Field<byte>(cart[0],"Section")==1,"Front compartment not selected");
+        cost=cart[0].Cost(local.PlayerRank);Set("directive",Plan(site));Call("Send");
+        Check(Read<uint>("pending")!=0,"Troop bay did not send the ordinary AI deployment request");
+    }
+    void OrderSplit()
+    {
+        Check(!host&&team&&VcsLink.Local==team&&Read<uint>("pending")==0,"Expected the remote rifle squad operator");
+        buyer=local;preflight=local.Allocation;
+        PickAircraft(false);
+        requested=Read<List<AircraftDefinition>>("aircraftList").FirstOrDefault(d=>d.jsonKey=="UtilityHelo1");
+        Check(requested,"Native Ibis unavailable");
+        OpenBay(requested,"Cargo");
+        var sets=requested.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
+        var options=Read<System.Collections.IList>("bayChoices");
+        var slots=Read<List<int>>("baySlots");
+        int Slot(CargoBayOccupancy.Bays physical)=>slots.FirstOrDefault(n=>CargoBayOccupancy.Bay(sets[n])==physical);
+        int whole=Slot(CargoBayOccupancy.Bays.Front|CargoBayOccupancy.Bays.Rear);
+        cargoSlot=Slot(CargoBayOccupancy.Bays.Front);cargoRear=Slot(CargoBayOccupancy.Bays.Rear);
+        Check(whole!=cargoSlot&&cargoSlot!=cargoRear&&whole!=cargoRear,"Missing physical compartment");
+        string Contents()=>string.Join(", ",options.Cast<object>().Select(o=>Field<int>(o,"Slot")+":"+Field<UnitDefinition>(o,"Cargo")?.jsonKey));
+        cargoKey="MunitionsPallet2";
+        int Pick(int slot)
+        {
+            Call("ChooseCompartment",slot);
+            Check(slots[Read<int>("baySlot")]==slot,"Could not select station "+slot);
+            int i=Enumerable.Range(0,options.Count).FirstOrDefault(n=>Field<int>(options[n],"Slot")==slot&&
+                Field<UnitDefinition>(options[n],"Cargo")?.jsonKey==cargoKey);
+            Check(i<options.Count&&Field<int>(options[i],"Slot")==slot&&Field<UnitDefinition>(options[i],"Cargo")?.jsonKey==cargoKey,
+                "No small pallet on "+slot+" / "+Contents());return i;
+        }
+        Check((bool)Call("AddBayLoad",local,Pick(whole)),"Whole hold unavailable");
+        Check(!(bool)Call("AddBayLoad",local,Pick(cargoSlot)),"Whole and front loads overlapped");
+        Call("RemoveBayLoad",local,0);
+        Check((bool)Call("AddBayLoad",local,Pick(cargoSlot)),"Front bay refused small pallet");
+        Check((bool)Call("AddBayLoad",local,Pick(cargoRear)),"Rear bay refused independent load");
+        Check(!(bool)Call("AddBayLoad",local,Pick(whole)),"Whole hold overlapped the split manifest");
+        invoiced=Read<float>("bayTotal");fit=requested.jsonKey+" / "+cargoSlot+" + "+cargoRear+" / "+cargoKey;
+        Check(invoiced>0&&preflight==local.Allocation&&Read<uint>("pending")==0&&Read<System.Collections.IList>("bayManifest").Count==2,
+            "Staging charged the buyer or changed the split manifest");
+        splitLoad=cargoFlight=true;Set("cargoZone",Plan(site));Call("PurchaseCargo");
+        mission=Read<uint>("pending");Check(mission!=0,"No split cargo request sent");
+    }
+    void OrderCargo()
+    {
+        Check(!host&&team&&VcsLink.Local==team&&Read<uint>("pending")==0,"Expected the remote rifle squad operator");
+        buyer=local;preflight=local.Allocation;
+        PickAircraft(false);
+        foreach(var def in Read<List<AircraftDefinition>>("aircraftList").OrderBy(d=>Transport.IsIbis(d)?0:1))
+        {
+            if(!Transport.Supported(def))continue;
+            OpenBay(def,"Cargo");
+            var list=Read<System.Collections.IList>("bayChoices");
+            var indexes=Enumerable.Range(0,list.Count).Where(i=>Field<UnitDefinition>(list[i],"Cargo"))
+                .OrderBy(i=>Field<UnitDefinition>(list[i],"Cargo").mass);
+            foreach(int i in indexes)
+            {
+                if(!(bool)Call("AddBayLoad",local,i))continue;
+                requested=def;cargoSlot=Field<int>(list[i],"Slot");
+                cargoKey=Field<UnitDefinition>(list[i],"Cargo").jsonKey;
+                invoiced=Read<float>("bayTotal");fit=def.jsonKey+" / "+cargoSlot+" / "+cargoKey;
+                Check(invoiced>0&&preflight==local.Allocation&&Read<uint>("pending")==0,"Manifest staging charged the buyer");
+                Call("RemoveBayLoad",local,0);
+                Check(Read<float>("bayTotal")==0&&Read<System.Collections.IList>("bayManifest").Count==0,"Remove did not empty bay");
+                Check((bool)Call("AddBayLoad",local,i),"Could not re-add compatible custom cargo");
+                cargoFlight=true;Set("cargoZone",Plan(site));Call("PurchaseCargo");
+                mission=Read<uint>("pending");Check(mission!=0,"No cargo request sent");return;
+            }
+        }
+        throw new Exception("No affordable custom cargo in the aircraft catalogue");
+    }
+    void CargoSale(byte[] b,INetworkPlayer peer,Balances prior)
+    {
+        support=cargoFlight=true;commits++;mission=BitConverter.ToUInt32(b,0);
+        string key=System.Text.Encoding.UTF8.GetString(b,9,b[8]);
+        requested=Encyclopedia.i.aircraft.First(d=>d&&d.jsonKey==key);
+        invoiced=BitConverter.ToSingle(b,10+b[8]);debited=prior.Customer-buyer.Allocation;
+        charged=invoiced>=requested.value*.2f&&Mathf.Abs(invoiced-debited)<.01f&&Mathf.Abs(local.Allocation-prior.Host)<.01f;
+        var jobs=(System.Collections.IDictionary)AccessTools.Field(typeof(VcsTransport),"supplyJobs").GetValue(null);
+        Check(jobs.Count==1,"Expected exactly one registered delivery");
+        dispatch=jobs.Keys.Cast<Aircraft>().Single();var order=jobs[dispatch];
+        var plan=Field<object>(order,"Fit");var items=Field<System.Collections.IList>(plan,"Lines");
+        Check((items.Count==1||items.Count==2)&&Field<bool>(plan,"Marked"),"Expected a marked custom cargo load");
+        cargoSlot=Field<int>(items[0],"Slot");cargoKey=Field<UnitDefinition>(items[0],"Cargo").jsonKey;
+        if(items.Count==2)
+        {
+            cargoRear=Field<int>(items[1],"Slot");
+            var sets=requested.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
+            splitLoad=key=="UtilityHelo1"&&CargoBayOccupancy.Bay(sets[cargoSlot])==CargoBayOccupancy.Bays.Front&&
+                CargoBayOccupancy.Bay(sets[cargoRear])==CargoBayOccupancy.Bays.Rear&&cargoKey=="MunitionsPallet2"&&
+                Field<UnitDefinition>(items[1],"Cargo").jsonKey==cargoKey;
+        }
+        fit=key+" / "+cargoSlot+" / "+cargoKey;
+        team=VcsLink.Controlled(peer);
+        supportOwner=dispatch&&dispatch.IsServer&&dispatch.definition==requested&&dispatch.HQ.Value==buyer.HQ&&
+            !dispatch.Player&&Field<Player>(order,"Customer")==buyer&&Field<uint>(order,"ID")==mission&&
+            buyer!=local&&team&&VcsLink.Controls(buyer,team);
+        priority=dispatch&&!VcsDeployment.SupportPriority(team,dispatch)&&VcsTransport.Assigned(dispatch);
+        if(dispatch)start=dispatch.GlobalPosition();
+        approved=true;
+    }
     void OrderSupport()
     {
         if(host||!team||VcsLink.Local!=team||Read<uint>("pending")!=0)
             throw new Exception("Buyer must still control the rifle squad");
         buyer=local;
-        Set("site",friendly);Set("compact",true);Set("join",false);
-        AccessTools.Method(typeof(VcsDeployment),"CompactTab").Invoke(null,new object[]{local,6});
+        PickAircraft(seen==25);
         var list=Read<List<AircraftDefinition>>("aircraftList");
         var reset=AccessTools.Method(typeof(VcsDeployment),"SetLoad");
         var change=AccessTools.Method(typeof(VcsDeployment),"ChangeStore");
@@ -296,6 +428,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
             !dispatch.Player&&Field<Player>("Customer")==buyer&&Field<INetworkPlayer>("Peer")==peer&&
             buyer!=local&&team&&VcsLink.Controls(buyer,team);
         if(dispatch)start=dispatch.GlobalPosition();
+        planeFilter=dispatch&&AIAircraftPolicy.FixedWing(dispatch);
         approved=true;
     }
     void WatchSupport()
@@ -316,13 +449,17 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
             supportOwner=local.Aircraft==original&&VcsLink.Local==team&&!dispatch.Player&&dispatch.NetworkHQ==local.HQ;
         }
         if(!dispatch||dispatch.disabled)return;
-        if(host)priority=VcsDeployment.SupportPriority(team,dispatch);
+        if(host&&!cargoFlight)priority=VcsDeployment.SupportPriority(team,dispatch);
+        if(cargoFlight&&!host)tracked|=VcsTransport.MissionCargo==mission&&VcsTransport.CargoActive&&
+            !string.IsNullOrEmpty(VcsTransport.CargoManifest);
         authorized&=!dispatch.Player&&dispatch!=original&&local.Aircraft==original;
         var load=dispatch.loadout;
         if(load!=null&&load.mounts!=null&&!storesMatched)
         {
             var actual=load.mounts.Select(m=>m.WeaponMount?m.WeaponMount.jsonKey:"").ToArray();
-            storesMatched=actual.SequenceEqual(requestedStores)&&actual.Any(t=>t.Length>0);
+            storesMatched=cargoFlight?cargoSlot<load.mounts.Count&&load.mounts[cargoSlot].CargoLoad?.CarriedUnits?.SequenceEqual(new[]{cargoKey})==true:
+                actual.SequenceEqual(requestedStores)&&actual.Any(t=>t.Length>0);
+            if(splitLoad)storesMatched&=cargoRear<load.mounts.Count&&load.mounts[cargoRear].CargoLoad?.CarriedUnits?.SequenceEqual(new[]{cargoKey})==true;
             detail="on board: "+string.Join(",",actual.Where(t=>t.Length>0));
         }
         moved=Mathf.Max(moved,Distance(start,dispatch.GlobalPosition()));
@@ -364,7 +501,10 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
                 if(!team||host)throw new Exception("Client needs the existing rifle squad");
                 VcsLink.Take(team,VcsRules.Leader(team));
             }
-            if(seen==6)OrderSupport();
+            if(seen==6||seen==25)OrderSupport();
+            if(seen==26)OrderCargo();
+            if(seen==27)OrderTroops();
+            if(seen==28)OrderSplit();
             if(seen==3||seen==4)
             {
                 if(mission==0||!initial||seen==3!=host)throw new Exception("Invalid peer, phase or delivery ID");
@@ -387,6 +527,9 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
                 carrier is GroundVehicle g&&(!host||VcsVehicle.OwnsPurchase(g,buyer)));
         }
         if(!carrier)return;
+        if(carrier is Aircraft troopLift&&team.Mode==SquadMode.Carried)
+            frontBoarding=Enumerable.Range(team.SeatOffset,team.AliveCount).All(n=>
+                Cabin.Seat(troopLift,n).z>CargoBayOccupancy.Boundary(troopLift)+.14f);
         moved=Mathf.Max(moved,Distance(start,carrier.GlobalPosition()));
         if(aboard&&retarget&&team.Mode==SquadMode.Ground&&Distance(team.Vehicle.GlobalPosition(),other)<90f)confirmed=true;
         if(!host)return;

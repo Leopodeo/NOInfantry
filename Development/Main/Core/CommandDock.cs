@@ -127,7 +127,7 @@ namespace NOInfantry.Squads
                 Group("Indirect fire",controls[6],controls[8],clearFireMissions),
                 Group("Recon drone",cancelDroneStrike),
                 Group("Flight settings",droneAltitudeDown,droneAltitudeUp,droneSpeedDown,droneSpeedUp,droneMode),
-                Group("Specialist orders",controls[9],controls[18],buildFob,crewWeapon,leaveWeapons,demolitionButton)
+                Group("Specialist orders",controls[9],controls[18],buildFob,repairUnit,crewWeapon,leaveWeapons,demolitionButton)
             };
             pickerBack=factory.Button(panel,"BACK TO COMMAND MAP",()=>{
                 choosingMortarTarget=choosingDemolitionTarget=false;
@@ -200,11 +200,12 @@ namespace NOInfantry.Squads
         {
             var carriers=SelectedGroundCarriers(hq);
             int count=chosen.Length+fields.Length+drones.Length+freshSelected.Count+carriers.Length;
+            if(InspectHandoff(count==1&&chosen.Length==1?chosen[0]:null))return;
             if(count==0)
             {
                 inspectorTitle.text="Orders";
                 inspectorDetail.text=hq==null?"Choose a faction to issue orders.":"Select a unit on the map or in the roster.";
-                dockEmpty.text="Search by name or #ID. Press Enter to locate a single match.";
+                dockEmpty.text="Search by name. Press Enter to locate a single match.";
             }
             else if(freshSelected.Count==1&&count==1&&aircraft!=null)
             {
@@ -218,7 +219,7 @@ namespace NOInfantry.Squads
             else if(chosen.Length==1&&count==1)
             {
                 var squad=chosen[0];
-                inspectorTitle.text=squad.Spec.Name+"  #"+squad.Vehicle.persistentID.Id;
+                inspectorTitle.text=squad.Spec.Name;
                 inspectorDetail.text=squad.AliveCount+" / "+squad.Members.Length+" soldiers  ·  "+(squad.Mode==SquadMode.Ground?NavigationStatus(squad):ModeName(squad))+
                     "\n"+(squad.HoldFire?"Hold fire":"Weapons free");
                 if(squad.Mode==SquadMode.Ground&&squad.Spec.HasMortar)inspectorDetail.text+="\n"+MortarFireControl.Status(squad);

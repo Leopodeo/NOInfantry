@@ -74,7 +74,7 @@ namespace NOInfantry.Squads
                 if(i==11){label="MANIFEST";note="RETURN";return;}
                 if(i==6){label="NEXT";note="SQUAD";return;}
                 label=systems.ArmedPickup?"CONFIRM":"BOARD";live=systems.ArmedPickup;tint=deckOrange;
-                note=GateBusy?"BUSY":!mine.Helm?"CREW":!StoppedAt(mine.Ground)?"STOP FIRST":systems.PickupId==0?"NO SQUAD":"#"+systems.PickupId;return;
+                note=GateBusy?"BUSY":!mine.Helm?"CREW":!StoppedAt(mine.Ground)?"STOP FIRST":systems.PickupId==0?"NO SQUAD":"SQUAD";return;
             }
             if(ServicePage){ServiceLegend(i,out label,out note,out live,ref tint);return;}
             if(systemsTab==1)

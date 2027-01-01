@@ -12,7 +12,7 @@ namespace NOInfantry.Squads
     {
         // A quote is private to the requesting player and cannot move between
         // squads or aircraft. Only server catalogue indices ever cross the wire.
-        sealed class SupplyFit
+        internal sealed class SupplyFit
         {
             internal AircraftDefinition Type;
             internal SavedAirbase Origin;
@@ -224,11 +224,11 @@ namespace NOInfantry.Squads
                 (right.Center.ToLocalPosition()-here).sqrMagnitude));
             return sites;
         }
-        static void SupplyChoices(Player p,Squad s,AircraftDefinition def,SupplyOffer offer)
+        static void SupplyChoices(Player p,Squad s,AircraftDefinition def,SupplyOffer offer,SavedAirbase departure=null)
         {
             if(!SupplyType(p,def,out var a))return;
             var sets=a.weaponManager.hardpointSets;
-            var sites=CargoBases(p,s,def);
+            var sites=departure==null?CargoBases(p,s,def):new List<SavedAirbase>{departure};
             if(sites.Count==0)return;
             var seen=new HashSet<string>();
             var plan=new Freight{Type=def};

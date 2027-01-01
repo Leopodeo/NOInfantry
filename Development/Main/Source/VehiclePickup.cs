@@ -51,8 +51,7 @@ namespace NOInfantry.Squads
                 if(!Section&&!GateBusy)
                 {
                     foreach(var s in Squad.Live)if(PickupEligible(l,s))PickupList.Add(s);
-                    // Use stable IDs so units walking past each other do not
-                    // change the selected nose number between clicks.
+                    // Sort by identity so passing squads stay in the same rows.
                     PickupList.Sort((a,b)=>Manifest(a).CompareTo(Manifest(b)));
                 }
                 for(int i=0;i<PickupList.Count;i++)
@@ -85,7 +84,7 @@ namespace NOInfantry.Squads
             if(!s.ArmedPickup)
             {
                 s.ConfirmUntil=Time.unscaledTime+4f;nextPaint=0;
-                CrewFeedback(true,"Press CONFIRM to call squad #"+s.PickupId);
+                CrewFeedback(true,"Press CONFIRM to call the selected squad");
                 return;
             }
             s.ConfirmUntil=0;
@@ -125,7 +124,7 @@ namespace NOInfantry.Squads
                         Tile(137,y,323,40,deckTile);
                         Tile(137,y,3,40,s.ArmedPickup?deckOrange:phosphor);
                     }
-                    TypeAt(148,y+20,232,"#"+Manifest(q)+"    "+Fit(q.Spec.Name.ToUpperInvariant(),17),
+                    TypeAt(148,y+20,232,Fit(q.Spec.Name.ToUpperInvariant(),23),
                         chosen?phosphor:plotText,14,TextAnchor.MiddleLeft,true);
                     TypeAt(381,y+20,72,Distance(Vector3.Distance(q.transform.position,v.transform.position)),
                         chosen?phosphor:deckGrey,14,TextAnchor.MiddleRight,true);
@@ -134,7 +133,7 @@ namespace NOInfantry.Squads
             }
             DataRow(0,"TROOP BAY",s.Riders+"   /   "+s.Seats,plotText,18);
             DataRow(1,"REAR ACCESS",s.RampText,phosphor,17);
-            DataRow(2,"CALL SIGN",team?"#"+s.PickupId:"--",phosphor,18);
+            DataRow(2,"SELECTED",team?Fit(team.Spec.Name.ToUpperInvariant(),18):"--",phosphor,15);
             DataRow(3,"STRENGTH",team?team.AliveCount+"   TROOPS":"--",plotText,16);
             DataRow(4,"BEARING",team?Bearing(Heading(team.transform.position-v.transform.position)):"--",plotText,18);
             string state=GateBusy?"IN PROGRESS":s.ArmedPickup?"CONFIRM   "+Mathf.CeilToInt(s.ConfirmUntil-Time.unscaledTime)+" S":

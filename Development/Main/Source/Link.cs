@@ -161,6 +161,7 @@ namespace NOInfantry.Squads
             reservations.Add(new Reservation { Player = player, Peer = peer, Squad = s,
                 Request = request, Until = Time.unscaledTime + BoardingWindow, Carrier = carrier,
                 Pilot = pilot, AirNet = carrier ? carrier.NetId : 0u, TeamNet = s.Vehicle.NetId });
+            VcsDeployment.NativeOffer(s);
         }
         internal static void CancelPassenger(uint request)
         {
@@ -187,6 +188,7 @@ namespace NOInfantry.Squads
             if (VcsVehicle.Pending) { Vcs.Notify("Waiting for crew station"); return; }
             if (VcsManifest.Pending) { Vcs.Notify("Waiting for passenger assignment"); return; }
             if (!Ready || !Valid(s) || (uint)index >= s.Members.Length) return;
+            if (SquadHandoff.CanAsk(s)) { SquadHandoff.Request(s); return; }
             if (s.Server) { Acquire(null, 0, s, index); return; }
             // A second tap must not discard the ID of an unanswered grant.
             if (Pending) return;
@@ -318,6 +320,7 @@ namespace NOInfantry.Squads
             VcsMotor.Read(s, index, out l.Ammo, out l.Reserve, out l.Reloading, out l.PreviousShots);
             // The assignment receipt must precede its token-bound follow report.
             Reply(peer, request, Result.Granted, l);
+            VcsDeployment.NativePassenger(player,peer,s);
             VcsMotorcycle.SendPark(peer,s,index,l.Token);
             l.FollowMode = s.Mode;
             l.FollowAfterExit = inheritFollow && s.Mode != SquadMode.Ground;

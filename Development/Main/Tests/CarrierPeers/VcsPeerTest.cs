@@ -141,7 +141,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         // the host's reply, which only arrives after the second key.
         if(q.previewing)
         {
-            q.preview=__0&&q.reply.Contains("#"+q.teamId);
+            q.preview=__0&&q.reply.Contains("CONFIRM")&&q.reply.Contains("squad")&&!q.reply.Contains("#");
             return;
         }
         if(__0)q.acks++;else q.invalid++;

@@ -25,6 +25,7 @@ namespace NOInfantry.Squads
         internal static string PreviewProblem=>problem;
         internal static void ClearPreview()
         {
+            VcsRepairs.Clear();
             if(projection)Object.Destroy(projection);
             projection=null;template=null;owner=null;shapes.Clear();selected=shownFrame=-1;
         }
@@ -92,10 +93,11 @@ namespace NOInfantry.Squads
                 VcsView.InMenu||DynamicMap.mapMaximized||VcsCommand.Busy||VcsDeployment.Open||
                 VcsTransport.Menu||VcsTactical.Open||VcsPad.Wheel||VcsScout.Open||VcsVehicle.Active||VcsDeath.Blocked)return;
             int recipe=VcsKit.Recipe;
-            if(!EngineerRecipes.Valid(recipe)||!s.TryGetComponent<EngineeringWork>(out var work)||work.ordered)return;
+            if(!EngineerRecipes.Valid(recipe)||!s.TryGetComponent<EngineeringWork>(out var work)||work.ordered||work.TryProgress(out _))return;
+            if(!SightSurface(500,out var mark,out _,out var surface))
+            {VcsRepairs.Clear();shownFrame=Time.frameCount;problem="Aim at terrain or a friendly unit within 500 m";resample=0;return;}
+            if(VcsRepairs.Preview(s,surface))return;
             shownFrame=Time.frameCount;
-            if(!Sight(500,out var mark,out _))
-            {problem="Aim at terrain within 500 m";resample=0;return;}
             if(owner!=s||selected!=recipe||!template||Time.unscaledTime>=resample||
                 (mark-requested).sqrMagnitude>.16f)
             {

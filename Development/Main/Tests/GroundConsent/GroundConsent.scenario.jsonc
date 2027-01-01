@@ -1,0 +1,421 @@
+{
+  "mission": "GroundConsent.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 302,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Authored squad belongs exclusively to the host",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Client sees the owner and can request the idle team",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client waiting for host consent",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.asked",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "First request reaches the owner",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.first",
+        "gt": 0
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "Map displays the first request with two interactive choices",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.firstVisible",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "01-Incoming-ground-command",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Invoked the rendered DECLINE button",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.clickedDecline",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "on": "host",
+      "label": "Rejection leaves the squad idle and owned",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.declined",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "label": "No takeover after rejection and retry is available",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.declined",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client sends a second request",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.retried",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "Fresh consent token reaches host",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.second",
+        "gt": 0
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "Fresh permission request re-enables both Unity buttons",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.secondVisible",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "02-Retry-ground-command",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Invoked the rendered GIVE CONTROL button",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.clickedApprove",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "on": "host",
+      "label": "Former owner loses command without starting a lease",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.transferred",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "screenshot": {
+        "name": "03-Transferred-ground-command",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client gains command without starting a lease",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.transferred",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client manually takes control of the leader",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.occupied",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "Host sees the client as the sole operator",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.occupied",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "Former owner cannot displace the active player or bypass consent",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.protectedSeat",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "label": "Client retains the original assignment",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.acting",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client remains commander",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.rights",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Former owner still cannot command",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.rights",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.groundconsent",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Release ends the soldier lease and preserves the new owner",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.released",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "client",
+      "label": "No simultaneous operators",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.dual",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "No control change before consent or forced possession",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.early",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "No ownership rollback",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.regressed",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "No unsolicited prompt or competing lease while occupied",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.stolen",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Release ends the soldier lease and preserves the new owner",
+      "wait": {
+        "path": "mods.leo.vcs.groundconsent.released",
+        "eq": true
+      },
+      "timeout": 22
+    },
+    {
+      "on": "host",
+      "label": "No simultaneous operators",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.dual",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "No control change before consent or forced possession",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.early",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "No ownership rollback",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.regressed",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "No unsolicited prompt or competing lease while occupied",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.stolen",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.groundconsent.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Both peers remain connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "for": 2
+    },
+    {
+      "label": "No message error kicks",
+      "check": {
+        "path": "net.error_kicks",
+        "eq": 0
+      }
+    }
+  ]
+}

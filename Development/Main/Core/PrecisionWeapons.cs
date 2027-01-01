@@ -25,10 +25,10 @@ namespace NOInfantry.Squads
                 F.Set(gun,"reloadTime",4.8f);F.Set(gun,"bulletSpread",.00058f);
                 return;
             }
-            var info=gun.info;info.name=info.weaponName="Squad 7.62 marksman rifle";info.shortName="7.62 DMR";
+            var info=gun.info;info.name=info.weaponName="Squad 7.62 marksman rifle";info.shortName="7.62 DMR";info.dragCoef=.067f;F.Set(gun,"bulletSelfDestruct",7f);
             info.pierceDamage=26f;info.blastDamage=0;info.massPerRound=.024f;info.muzzleVelocity=840f;info.fireInterval=.65f;
-            info.costPerRound=Economy.Dollars(2);var req=info.targetRequirements;req.maxRange=1400f;info.targetRequirements=req;
-            F.Set(gun,"magazineCapacity",20);F.Set(gun,"magazines",4);F.Set(gun,"fireRate",92f);F.Set(gun,"reloadTime",3.1f);F.Set(gun,"bulletSpread",.0014f);
+            info.costPerRound=Economy.Dollars(2);var req=info.targetRequirements;req.maxRange=2500f;info.targetRequirements=req;
+            F.Set(gun,"magazineCapacity",20);F.Set(gun,"magazines",4);F.Set(gun,"fireRate",92f);F.Set(gun,"reloadTime",3.1f);F.Set(gun,"bulletSpread",.00030f);
         }
         internal static bool ClearShot(Member member)
         {

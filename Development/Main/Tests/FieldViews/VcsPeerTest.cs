@@ -71,11 +71,11 @@ public sealed class VcsPeerTest : BaseUnityPlugin
     static int drawFrame,chartFrame,keyFrame,reticleFrame,instrumentFrame;
     static Rect chart;
     static float width,height;
-    static bool painting,hasRange,hasReading,hasZero,hasReload,hasSpeed,hasWings,hasLockId,hasStore;
+    static bool painting,hasRange,hasReading,hasZero,hasReload,hasSpeed,hasWings,hasLockName,hasStore;
     static bool hasHeading,hasZoom,hasPitch,hasTitle,hasBand,hasHull,hasBar,hasHealth;
     static string zeroValue;
     static int divisions;
-    static uint contact;
+    static string contactName;
     static string storeTitle;
     static bool Near(float a,float b)=>Mathf.Abs(a-b)<.12f;
     static void DrawBegin(float __0,float __1)
@@ -83,7 +83,7 @@ public sealed class VcsPeerTest : BaseUnityPlugin
         width=__0;height=__1;painting=true;
         drawFrame=Time.frameCount;
         divisions=0;zeroValue=null;
-        hasRange=hasReading=hasZero=hasReload=hasSpeed=hasWings=hasLockId=hasStore=false;
+        hasRange=hasReading=hasZero=hasReload=hasSpeed=hasWings=hasLockName=hasStore=false;
         hasHeading=hasZoom=hasPitch=hasTitle=hasBand=hasHull=hasBar=hasHealth=false;
     }
     static void Chart(Rect __0){chartFrame=Time.frameCount;chart=__0;}
@@ -107,7 +107,7 @@ public sealed class VcsPeerTest : BaseUnityPlugin
         if(__3=="RELOAD")hasReload=true;
         if(__3=="INTACT"||__3=="HULL OK"||__3.Contains(" LOST")||__3=="HULL  --")hasHealth=true;
         if(__3.StartsWith(VcsDeployment.ShapeName+"   ",StringComparison.Ordinal))hasWings=true;
-        if(contact!=0&&__3.Contains("#")&&__3.Contains("#"+contact.ToString("000")))hasLockId=true;
+        if(__3==contactName)hasLockName=true;
         if(storeTitle!=null&&__3==storeTitle)hasStore=true;
         if(reticleFrame!=drawFrame&&!VcsVehicle.OpticActive)return;
         float cx=width*.5f,cy=height*.5f,x=__0+__2*.5f,y=__1;
@@ -281,11 +281,11 @@ public sealed class VcsPeerTest : BaseUnityPlugin
             fixedScope++;
         }
         else Check(!hasZero&&!hasTitle&&!hasHull,"Sight frame leaked into exterior HUD");
-        if(name=="Lock"){Check(hasLockId&&Lock==target&&target,"Incorrect locked ID");locked++;}
+        if(name=="Lock"){Check(hasLockName&&Lock==target&&target,"Incorrect lock or contact label");locked++;}
         if(reload){Check(hasReload&&hasBar,"Bar missing during real reload");cycles++;}
         Check(!Intent.Fire&&VcsVehicle.ShotCount==(reload?1:fired),"Unexpected gun trigger");
         capture=name;
-        Logger.LogInfo($"FIELD VIEWS {name} mode={layout} tone={tone} optic={optic} span={chart.width} divisions={divisions} targetId={hasLockId} reload={hasReload} bar={hasBar}");
+        Logger.LogInfo($"FIELD VIEWS {name} mode={layout} tone={tone} optic={optic} span={chart.width} divisions={divisions} targetName={hasLockName} reload={hasReload} bar={hasBar}");
         yield return Until(()=>ack.Value==captured+1,"screenshot "+capture,25);
         captured++;capture="";
     }
@@ -316,7 +316,7 @@ public sealed class VcsPeerTest : BaseUnityPlugin
             target=Spawner.i.SpawnVehicle(model.unitPrefab,ground,Quaternion.identity,Vector3.zero,opfor,"HUD range",1f,true,null);
             Check(target&&target.rb,"No range truck");
             target.rb.constraints=RigidbodyConstraints.FreezeAll;
-            picture=new TrackingInfo(target);contact=target.persistentID.Id;
+            picture=new TrackingInfo(target);contactName=target.definition.unitName.ToUpperInvariant();
             return;
         }
         throw new Exception("No open range");

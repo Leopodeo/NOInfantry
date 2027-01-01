@@ -42,7 +42,6 @@ namespace NOInfantry.Squads
         {
             return MapPixel(map,position,ChartBearing);
         }
-        static readonly System.Collections.Generic.HashSet<int> marks=new();
         // Baked 12-pixel plot symbols replace two to four immediate draws per
         // contact. Tint and the thin backing remain legible on bright terrain.
         static readonly Texture2D[] plotIcons=new Texture2D[12];
@@ -76,24 +75,24 @@ namespace NOInfantry.Squads
                 plotIcons[i]=null;
             }
         }
-        static void FieldBlip(Rect map,in VcsDatalink.Contact c,Unit selected,in ChartProjection projection)
+        internal static bool InsetSelected(Unit owner,Unit unit)=>mine!=null&&mine.Unit==owner&&SelectedTrack(unit);
+        static void FieldBlips(Rect map,Unit selected,int first,int end)
         {
-            var u=c.Unit;
-            if(!(c.Air||u is GroundVehicle||u is Ship))return;
-            if(operatorPage&&!c.Friendly)
+            GUI.color=Color.white;
+            for(int i=first;i<end;i++)
+            foreach(var c in FieldInset.Layers[i])
             {
-                if(AirDesk&&!ShownOnScope(u))return;
-                if(SurfaceDesk&&surfaceFilter!=0&&!SurfaceShown(u))return;
+                int kind=c.Missile?3:c.Air?2:c.Friendly?1:0;
+                int colour=c.Selected||c.Urgent?2:c.Friendly?1:0;
+                if(!MapSymbols.Draw(c.Unit,c.Friendly,c.LastKnown,c.Pixel,map,c.Missile?11:c.Air?16:11,ChartBearing,
+                    colour==2?deckOrange:colour==1?deckGreen:deckRed))
+                    FieldInset.Icon(map,c.Pixel,PlotIcon(kind,colour),c.Missile?10:7,c.LastKnown);
+                if(c.Selected&&(!selected||c.Id!=selected.persistentID.Id))
+                {
+                    Corners(c.Pixel,6,6,3,deckOrange);
+                    GUI.color=Color.white;
+                }
             }
-            var pos=projection.Pixel(c.Point);
-            if(Mathf.Abs(pos.x-map.center.x)>map.width*.5f-5||Mathf.Abs(pos.y-map.center.y)>map.height*.5f-5)return;
-            bool primary=selected is not null&&u==selected||!c.Friendly&&SelectedTrack(u);
-            if(!primary&&!c.Urgent&&!marks.Add((int)(pos.x/5)+4096*(int)(pos.y/5)))return;
-            int kind=c.Missile?3:c.Air?2:c.Friendly?1:0;
-            int colour=primary||c.Urgent?2:c.Friendly?1:0;
-            float size=c.Missile?10:7;
-            GUI.DrawTexture(new Rect(pos.x-size*.5f,pos.y-size*.5f,size,size),PlotIcon(kind,colour));
-            if(primary&&u!=selected){Corners(pos,6,6,3,deckOrange);GUI.color=Color.white;}
         }
         static void FieldChart(Rect map)
         {
@@ -111,6 +110,9 @@ namespace NOInfantry.Squads
                 Tile(x+w*i/4,y,1,w,grid);Tile(x,y+w*i/4,w,1,grid);
             }
             bool rear=overlayPointer&&ShowRear&&reverseLive&&reverseTexture;
+            // The dark title backing must not cover contacts along the north edge.
+            Tile(x+1,y+1,w-2,20,OpticActive?darkGlass:new Color32(5,22,30,216));
+            Tile(x+1,y+21,w-2,1,dimLine);
             if(rear)
             {
                 GUI.color=Color.white;
@@ -125,17 +127,16 @@ namespace NOInfantry.Squads
                     float minimum=CurrentMount.Weapon.info.targetRequirements.minRange*w/span;
                     FieldRing(map,hull,minimum,deckOrange);
                 }
+                var inset=new FieldInset.Projection(map,MapOrigin,span,bearing);
                 var hq=mine.Unit.NetworkHQ;
+                Unit selected=null;
                 if(hq)
                 {
-                    // DrawFieldHud already resolved the faction picture from
-                    // this eye, including smoke and instant missile warnings.
-                    // Share it instead of looking up every Unit and HQ twice.
-                    var selected=ConfirmedTrack();
-                    marks.Clear();
-                    var reports=VcsDatalink.MonitorContacts(mine.Unit,VcsView.Camera.transform.position);
-                    GUI.color=Color.white;
-                    foreach(var c in reports)FieldBlip(map,c,selected,projection);
+                    // This is the general situation inset. The operator's
+                    // track filter applies only on the full fire-control page.
+                    selected=ConfirmedTrack();
+                    FieldInset.Gather(mine.Unit,VcsView.Camera.transform.position,inset,true,selected);
+                    FieldBlips(map,selected,0,FieldInset.Weapons);
                     if(mine.Order!=null&&!mine.Order.Lost&&(mine.Order.Contact==0||selected))
                     {
                         Vector2 mark=projection.Pixel(mine.Order.Mark.ToLocalPosition());
@@ -158,11 +159,11 @@ namespace NOInfantry.Squads
                     BeamLine(hull-dir*5-side*5,hull+dir*7,2,deckWhite);
                     BeamLine(hull-dir*5+side*5,hull+dir*7,2,deckWhite);
                 }
+                if(hq)FieldBlips(map,selected,FieldInset.Weapons,FieldInset.Layers.Length);
+                FieldInset.Pings(inset);
             }
             if(!rear)DrawDriverMark(map,bearing);
             Corners(mid,w*.5f,w*.5f,12,deckGrey);
-            Tile(x+1,y+1,w-2,20,OpticActive?darkGlass:new Color32(5,22,30,216));
-            Tile(x+1,y+21,w-2,1,dimLine);
             TypeAt(x+7,y+11,w-15,rear?"REAR CAMERA":headUp.Value?"HDG":"N UP",deckWhite,12,TextAnchor.MiddleLeft,true);
             if(!rear)TypeAt(x+5,y+11,w-12,(span/1000).ToString("0")+" KM",OpticActive?lit:deckGreen,12,TextAnchor.MiddleRight,true);
             if(!rear)DrawHome(map,true);

@@ -16,7 +16,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.39";
+        public const string Version = "0.9.41";
         internal static ConfigEntry<bool> CabinDefenseEnabled;
         internal static ConfigEntry<float> CabinDefenseRadius;
         public const string VisualsVersion = "0.8.35";
@@ -108,7 +108,7 @@ namespace NOInfantry.Squads
             if(keepPreviousBalance){RecommendedBalance.Value=false;Log.LogInfo("Existing infantry configuration detected: preserved legacy balance and all saved settings. Opt into Combat Balance in F1.");}
             BalanceRevision=Config.Bind("Compatibility","BalanceDefaultsRevision",2,new ConfigDescription("Managed balance schema; preserve existing profile semantics.",null,new ConfigurationManagerAttributes{Browsable=false}));
             if(existingSettings&&!previousConfig.Contains("BalanceDefaultsRevision"))BalanceRevision.Value=1;
-            MarksmanRange=Setting("Combat Balance","GroundMarksmanRange",1500f,"Ground marksman range (m)","Agreed profile: embedded squad DMR maximum range.",new AcceptableValueRange<float>(500,2700),true);
+            MarksmanRange=Setting("Combat Balance","GroundMarksmanRange",2500f,"Ground marksman range (m)","Agreed profile: embedded squad DMR maximum range.",new AcceptableValueRange<float>(500,2700),true);
             LightGuidedRange=Setting("Combat Balance","LightGuidedATRange",300f,"Light guided AT range (m)","Agreed profile: L-ATGM maximum acquisition and firing range. Native minimum range and guidance still apply.",new AcceptableValueRange<float>(100,1200),true);
             CabinDefenseEnabled=Setting("Transport","AutomaticDoorGunners",true,"Automatic door gunners","With gear down, ready infantry at usable exits during nearby contact. Host controls this setting.");
             CabinDefenseRadius=Setting("Transport","DoorGunnerRadius",800f,"Door gunner alert range (m)","Nearby reported hostiles trigger readiness. Weapon ranges still apply.",new AcceptableValueRange<float>(100f,1800f));
@@ -154,7 +154,7 @@ namespace NOInfantry.Squads
             NavigationDiagnostics = Setting("Diagnostics","NavigationProfiling",true,"Navigation performance profiling","Log aggregated 10-second timing summaries for deployment, terrain/formation updates, path planning and ground navigation. Enabled by the agreed diagnostic defaults; disable for lower logging overhead.");
             AutonomousObjectives = Setting("Navigation","AutonomousObjectivesDefault",true,"Default autonomous objective navigation","Mobile infantry and assault squads follow objectives by default. Specialist and support teams hold. Authored waypoints and explicit orders take priority. F6 changes the current faction policy.");
             ReconRadar = Setting("Recon","GroundSurveillanceRadar",true,"Recon ground-surveillance radar","Use native shared ground radar while recon is stationary. Radar emissions are separate from passive stealth.");
-            ReconRadarRange = Setting("Recon","GroundSurveillanceRangeMeters",6000f,"Recon GSR range (m)","Ground vehicle/building surveillance within 6 km. Detects through terrain as requested. No air-search contacts; restricted to dedicated recon, sniper and Special Forces teams.",new AcceptableValueRange<float>(500,6000));
+            ReconRadarRange = Setting("Recon","GroundSurveillanceRangeMeters",6000f,"Recon GSR range (m)","Maximum clear range for ground vehicles and buildings. Intervening terrain progressively reduces detection range. Recon, sniper and Special Forces teams only.",new AcceptableValueRange<float>(500,6000));
             AllowAIReconDrones = Setting("AI","AllowAIReconDrones",true,"AI reconnaissance drones","Allow AI pilots to carry single-release drone stores and scout lost ground and naval contacts. Player aircraft and bulk pallets stay manual.");
             AllowAIInfantryLoadouts = Setting("AI","AllowAIInfantryLoadouts",true,"Allow AI to equip infantry","Allow supported AI aircraft to assemble role-based infantry loads for faction missions. Mission-authored infantry uses the separate AI aircraft release setting. Player loadouts are unaffected.");
             AIHelicopterHahoHeight = Setting("AI","HelicopterHAHOHeight",3000f,"AI HAHO planning ceiling (m above LZ)","Maximum height the airborne planner may request for HAHO. Required altitude is calculated for each sortie.",new AcceptableValueRange<float>(1000f,6000f));
@@ -299,12 +299,12 @@ namespace NOInfantry.Squads
             PickupRadius = Setting("Transport","PickupRadius",300f,"Pickup distance (m)","Maximum distance to begin physical boarding. Keep the aircraft stopped until the squad is aboard.",new AcceptableValueRange<float>(10,300),false,80);
             PickupAllNearby = Setting("Transport","PickupAllNearby",true,"Pick up all nearby squads","The pickup shortcut starts all nearby friendly squads that fit, together. Disable to retain nearest-squad-only pickup.",null,false,79);
             GroundSpeed = Setting("Transport","GroundSpeed",4f,"Ground loading speed limit (m/s)","Aircraft must also be landed.",new AcceptableValueRange<float>(0.1f,10),false,60);
-            DropAltitude = Setting("Transport","DropAltitude",45f,"Legacy standard height reference (m)","Retained for existing configs. Parachute-equipped squads may release at any height; this is not a release limit.",new AcceptableValueRange<float>(20,500),false,50);
+            DropAltitude = Setting("Transport","DropAltitude",50f,"Legacy standard height reference (m)","Retained for existing configs. Straight parachutes require at least 50 m above ground regardless of this value.",new AcceptableValueRange<float>(20,500),false,50);
             DropSpeed = Setting("Transport","DropSpeed",150f,"Legacy airdrop speed (unused)","Compatibility entry retained for existing configurations. Parachute release has no maximum speed.",new AcceptableValueRange<float>(10,300),false,40);
             MarkLZShortcut=Setting("Transport","MarkLandingZoneShortcut",new KeyboardShortcut(KeyCode.Mouse2),"Mark or remove native tactical-map LZ","With the native tactical map open, mark the cursor position as the next HAHO landing zone, replacing the previous native-map mark. Press over its marker to delete it. Released flights keep their copied plan; HAHO remains selectable.");
-            HaloAltitude = Setting("Transport","HaloMinAltitude",300f,"Legacy HALO height reference (m)","Not a release limit. HALO canopy opening remains height-dependent; low jumps are risky.",new AcceptableValueRange<float>(200,1500));
+            HaloAltitude = Setting("Transport","HaloMinAltitude",300f,"HALO minimum height (m AGL)","The host checks this minimum before each HALO exit.",new AcceptableValueRange<float>(200,1500));
             HaloSpeed = Setting("Transport","HaloMaxSpeed",250f,"Legacy HALO speed (unused)","Compatibility entry retained; HALO release has no maximum speed.",new AcceptableValueRange<float>(10,300));
-            HahoAltitude = Setting("Transport","HahoMinAltitude",120f,"Legacy HAHO height reference (m)","Not a release limit. Parachute-equipped squads may release at any height.",new AcceptableValueRange<float>(60,1500));
+            HahoAltitude = Setting("Transport","HahoMinAltitude",120f,"HAHO minimum height (m AGL)","The host checks this minimum before each HAHO exit.",new AcceptableValueRange<float>(60,1500));
             HahoSpeed = Setting("Transport","HahoMaxSpeed",250f,"Legacy HAHO speed (unused)","Compatibility entry retained; HAHO release has no maximum speed.",new AcceptableValueRange<float>(10,300));
             ChuteSpeed = Setting("Transport","ChuteDescentSpeed",5.5f,"Parachute descent limit (m/s)","Maximum downward speed while infantry parachutes are deployed.",new AcceptableValueRange<float>(2,9),false,30);
             WalkingAnimation = Setting("Visuals","WalkingAnimation",true,"Walking animations","Animate nearby soldiers' legs.",null,false,100);
@@ -413,7 +413,7 @@ namespace NOInfantry.Squads
             timing=NavigationProfiling.Begin();
             LocalPaths.Tick();NavigationProfiling.End("Local path planning",timing);
             timing=NavigationProfiling.Begin();
-            ParachutePlan.Tick();SquadNet.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();DroneDispatch.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
+            ParachutePlan.Tick();SquadNet.Tick();if(hasLocalPresentation)SupportBrief.Tick();ReconDroneRack.RefreshCarriers();DroneRackRelease.Tick();ReconDrones.Tick();DroneDispatch.Tick();SupplyGlideDelivery.Tick();AICargoLogistics0912.Tick();
             NavigationProfiling.End("Infantry network and drop planning",timing);
             timing=NavigationProfiling.Begin();
             Transport.Tick();GroundTransportEditor.Tick();GroundTransport.Tick();AirfieldGuards.Tick();
@@ -423,8 +423,16 @@ namespace NOInfantry.Squads
             NavigationProfiling.End("CSAR maintenance",timing);
             FrameHitchCapture.LeaveUpdate(frameCapture);
         }
+        private void OnGUI()
+        {
+            if(!hasLocalPresentation||!MissionManager.IsRunning)return;
+            SquadHandoff.Draw();
+            SupportBrief.Draw();
+        }
         private void OnDestroy()
         {
+            SquadHandoff.Reset();
+            SupportBrief.Clear();
             if(!hasLocalPresentation)return;
             FieldAudio.Shutdown();
             NOInfantry.MapCrewOrders.CrewOrders.Uninstall();

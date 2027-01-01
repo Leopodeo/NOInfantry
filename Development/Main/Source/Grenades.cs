@@ -33,6 +33,8 @@ namespace NOInfantry.Squads
         static readonly List<Throw> flying=new();
         static ConditionalWeakTable<Member,Pouch> bags=new();
         static uint sequence;
+        internal static SmokeTint Tint {get;private set;}=SmokeTint.Gray;
+        internal static void CycleSmoke()=>Tint=VcsGrenadeRules.NextTint(Tint);
         static float start,release=-10,lockout;
         internal static bool Charging{get;private set;}
         internal static float Power=>Mathf.Clamp01((Time.time-start)/.9f);
@@ -86,7 +88,7 @@ namespace NOInfantry.Squads
             return !Physics.SphereCast(eye,.055f,(from-eye).normalized,out _,Vector3.Distance(eye,from),
                 ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore);
         }
-        internal static string Launch(Player p,Member m,VcsMotor.Drive d,int power,out int sent)
+        internal static string Launch(Player p,Member m,VcsMotor.Drive d,int power,SmokeTint tint,out int sent)
         {
             sent=0;
             var bag=Bag(m);bool screen=d.Slot==7;
@@ -98,7 +100,7 @@ namespace NOInfantry.Squads
                 return "Throw obstructed";
             if(screen)bag.Smoke--;else bag.Frag--;
             bag.Next=Time.time+.8f;
-            var t=new Throw{Id=++sequence,Source=m.Owner.Vehicle.persistentID,Player=p,Smoke=screen,
+            var t=new Throw{Id=VcsGrenadeRules.NextReport(ref sequence,tint),Source=m.Owner.Vehicle.persistentID,Player=p,Smoke=screen,
                 Local=true,Position=from.ToGlobalPosition(),Velocity=velocity};
             Spawn(t);Broadcast(t,false);
             sent=1;
@@ -244,6 +246,7 @@ namespace NOInfantry.Squads
         internal static void Clear()
         {
             VcsEquipmentSync.Clear();ClearAI();bags=new ConditionalWeakTable<Member,Pouch>();ResetInput();
+            Tint=SmokeTint.Gray;
         }
     }
 }

@@ -1,5 +1,6 @@
 #Requires -Version 7.0
-param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',[switch]$CheckOnly,[switch]$Jump)
+param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',[switch]$CheckOnly,[switch]$Jump,[switch]$PersistentPing)
+if($Jump -and $PersistentPing){throw 'Choose either Jump or PersistentPing.'}
 $ErrorActionPreference='Stop'
 if($CheckOnly){
     # Keep trial builds in memory. Private tests never replace release DLLs.
@@ -29,10 +30,15 @@ $refs=[Microsoft.CodeAnalysis.MetadataReference[]]@(
 )
 }
 $probeName=if($Jump){'JumpProbe.cs'}else{'VcsPeerTest.cs'}
-$folder=if($Jump){'JumpProbe'}else{'Probe'}
-$tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot\$probeName"))
+$folder=if($Jump){'JumpProbe'}elseif($PersistentPing){'PingProbe'}else{'Probe'}
+$parse=[Microsoft.CodeAnalysis.CSharp.CSharpParseOptions]::Default
+if($PersistentPing){$parse=$parse.WithPreprocessorSymbols([string[]]@('PERSISTENT_PING'))}
+$tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot\$probeName"),$parse)
 $options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithDeterministic($true)
 $trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@($tree,[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/../../Source/AssemblyInfo.cs")))
+if($PersistentPing){
+    $trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@($trees + [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/PersistentPing.cs"),$parse))
+}
 $compile=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('VcsPeerTest',$trees,$refs,$options)
 $stream = [IO.MemoryStream]::new()
 try {

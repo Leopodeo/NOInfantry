@@ -51,7 +51,8 @@ namespace NOInfantry.Squads
                 state.LastCheck=Time.unscaledTime;
                 // A pilot can retry with the SAME native cargo selector after
                 // stopping on the ground or climbing into a safe airdrop zone.
-                if(!Transport.GroundSafe(state.Aircraft)&&!Transport.DropSafe(state.Aircraft,cargo.definition.unitPrefab.GetComponent<Squad>().Spec))continue;
+                if(!Transport.GroundSafe(state.Aircraft)&&!Transport.DropSafe(state.Aircraft,cargo.definition.unitPrefab.GetComponent<Squad>().Spec)&&
+                   !FastRope.Validate(state.Aircraft,out _))continue;
                 if(F.Get<bool>(cargo,"fired"))F.Set(cargo,"fired",false);
                 NotifyStation(cargo);
                 Plugin.Log.LogInfo("Infantry native cargo ready for another deployment attempt after rejected release.");

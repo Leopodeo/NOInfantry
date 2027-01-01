@@ -3,7 +3,7 @@ using UnityEngine;
 namespace NOInfantry.Squads
 {
     // One decision for fresh cargo, recovered squads and the explicit AUTO
-    // control. Equipment, rather than a minimum height, determines a jump.
+    // control. Ground and rope exits retain their own independent envelopes.
     internal static class AutomaticInsertion
     {
         internal static bool Choose(Aircraft aircraft, TeamSpec spec, bool parachutes, out Insertion method, out string reason)

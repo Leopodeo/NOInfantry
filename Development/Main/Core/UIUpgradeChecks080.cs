@@ -297,9 +297,9 @@ namespace NOInfantry.Squads
             NavigationPolicy.Hold(rifle);
             var rifleId=rifle.Vehicle.persistentID.Id;
             var artilleryId=artillery.Vehicle.persistentID.Id;
-            var visibleRows=F.Get<RectTransform>(f7,"rows");
-            visibleRows.GetComponentsInChildren<Button>(false).Single(b=>b.GetComponentInChildren<TMP_Text>(true).text.Contains("#"+artilleryId+"\n"))
-                .onClick.Invoke();
+            var artilleryRow=NativeInfantryRosterChecks.AvailableRow(f7,artillery.Vehicle,artillery.Spec.Name);
+            Check(artilleryRow.gameObject.activeInHierarchy,"Artillery roster entry is hidden.");
+            artilleryRow.onClick.Invoke();
             Check(selected.SetEquals(new[]{artilleryId}),"Plain roster click did not replace selection.");
             Check(!F.Get<TMP_Text>(f7,"mapReceipt").text.Contains("Move ordered"),
                 "A receipt for the previous unit remained in the new selection.");

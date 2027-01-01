@@ -246,11 +246,13 @@ namespace NOInfantry.Squads
 
         static bool Contact(Unit u,out Vector3 point)
         {
-            if(ArtilleryDesk&&u&&u.NetworkHQ!=mine.Unit.NetworkHQ)return Report(mine,u,out point);
+            if(u&&(u is Building||ArtilleryDesk&&u.NetworkHQ!=mine.Unit.NetworkHQ))return Report(mine,u,out point);
             point=default;
             var hq=mine.Unit.NetworkHQ;
             if(!hq||!u||u.disabled||u==mine.Unit||!u.definition||
-                !(u is GroundVehicle||u is Aircraft)||!hq.TryGetKnownPosition(u,out var p)||
+                !(u is GroundVehicle||u is Aircraft)||
+                u.NetworkHQ!=hq&&(hq.trackingDatabase==null||!NativeContacts.KnownEnemy(hq,u))||
+                !hq.TryGetKnownPosition(u,out var p)||
                 u.TryGetComponent<Squad>(out var s)&&s.Mode==SquadMode.Carried)return false;
             point=p.ToLocalPosition();
             return !VcsGrenades.Blocked(mine.Unit.transform.position+Vector3.up*2,point);
@@ -266,16 +268,19 @@ namespace NOInfantry.Squads
             if(RouteModifier){DrivePick(pixel);return;}
             if(operatorPage){OperatorClick(pixel);return;}
             float best=15*15;
-            Unit selected=null;Vector3 at=default;
+            Unit selected=null;
             foreach(var report in PlotReports())
             {
                 var u=report.Unit;
-                if(report.Friendly||!ArtilleryDesk&&!(u is GroundVehicle||u is Aircraft))continue;
+                // Do not steer toward a visible hostile just because this mount
+                // cannot engage it. RouteModifier above is the explicit override.
+                if(report.Friendly||report.LastKnown)continue;
                 var p=report.Point;
                 float cost=(ToChart(p)-pixel).sqrMagnitude;
                 if(cost>=best)continue;
-                best=cost;selected=u;at=p;
+                best=cost;selected=u;
             }
+            if(PickHistoricalPoint(pixel,best))return;
             if(selected)
             {
                 if(!mine.Weapons||!Report(mine,selected,out _))

@@ -8,8 +8,8 @@ using NOInfantry.Squads;
 using NuclearOption.Networking;
 using UnityEngine;
 
-// This fixture observes a saved AI airframe. It never writes a flight plan,
-// moves a pilot, spawns a soldier, advances a chute or commands a release.
+// The flight/peer cases observe a saved AI airframe. Only the solo floor
+// case briefly poses the uncrewed AI Ibis and probes a refused release.
 [BepInPlugin(Guid,"Private AI passenger paradrop","1.0.0")]
 [BepInDependency("leo.vcs.infantry")]
 [BepInDependency("com.baanish.nuclearoption.agenticframework")]
@@ -41,7 +41,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     {
         if(!Environment.GetCommandLineArgs().Contains("-agentic"))return;
         self=this;
-        step=Config.Bind("Probe","Step",0,"1 claim the mission cargo, 2 straight drop, 3 guided drop");
+        step=Config.Bind("Probe","Step",0,"1 claim the mission cargo, 2 straight drop, 3 guided drop, 4 solo jump floor");
         hooks=new Harmony(Guid);
         hooks.Patch(AccessTools.Method("NoAgenticFramework.Plugin:Hardpoints"),
             postfix:new HarmonyMethod(typeof(VcsPeerTest),nameof(CountOnly)));
@@ -86,7 +86,11 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {"errors",errors},{"reason",reason},{"trace",Trace()},
         {"animated",animated},{"firstETA",firstETA},{"countdown",countdown},{"marker",marker},
         {"suspension",suspension},{"releasedHarness",suspension&&landed&&(!rig||!rig.gameObject.activeInHierarchy)},
-        {"etaError",etaError},{"etaValid",etaError>=0&&etaError<=Mathf.Max(10f,firstETA*.35f)}
+        {"etaError",etaError},{"etaValid",etaError>=0&&etaError<=Mathf.Max(10f,firstETA*.35f)},
+        {"floorLow",floorLow},{"floorHigh",floorHigh},{"floorHover",floorHover},{"floorRefusal",floorRefusal},
+        {"floorStraight",floorStraight},{"floorGuidedHeld",floorGuidedHeld},{"floorRope",floorRope},
+        {"floorRefusalRetained",floorRefusalRetained},{"floorModesRetained",floorModesRetained},
+        {"floorHoverSite",floorHoverSite},{"floorRetained",floorRetained},{"floorFinished",floorFinished}
     };
 
     bool FindRide()
@@ -210,9 +214,132 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         canopyTravel=Mathf.Max(canopyTravel,Range(openedAt,pos));
         descending|=canopyLoss>8f&&Time.time-openedTime>.9f&&VcsView.Active&&!VcsView.Seated;
     }
+    float floorLow,floorHigh,floorHover;
+    string floorRefusal="",floorHoverSite="";
+    bool floorRefusalRetained,floorModesRetained;
+    bool floorStraight,floorGuidedHeld,floorRope,floorRetained,floorFinished;
+    void ProbeFloor()
+    {
+        stepSeen=4;
+        Check(ride&&ride.IsServer&&!ride.Player&&ride!=parked&&ride.LocalSim&&mount&&mount.ammo>0,
+            "Expected the original AI Ibis and loaded station");
+        Check(SelectSite(true,out var site),"No clear terrain for the low-hover check");
+        var spec=mount.definition.unitPrefab.GetComponent<Squad>().Spec;
+        Check(ParachutePlan.Capable(spec)&&TransportPolicy.IndividualAirdrop,"Need a steerable squad with individual jumps enabled");
+        var old=ParachutePlan.For(ride);
+        var count=mount.ammo;
+        int carried=Transport.Carried(ride).Length;
+        var tail=ride.transform;
+        var position=tail.position;
+        var rotation=tail.rotation;
+        var level=Quaternion.Euler(0,tail.eulerAngles.y,0);
+        var turn=level*Quaternion.Inverse(rotation);
+        var saved=ride.GetAllParts().Where(p=>p&&p.rb).Select(p=>p.rb).Concat(new[]{ride.rb}).Distinct()
+            .Select(b=>new{body=b,point=b.position,angle=b.rotation}).ToArray();
+        var velocity=ride.rb.linearVelocity;
+        void Pose(Vector3 center,bool restore)
+        {
+            tail.SetPositionAndRotation(center,restore?rotation:level);
+            foreach(var part in saved)
+            {
+                var p=restore?part.point:center+turn*(part.point-position);
+                var q=restore?part.angle:turn*part.angle;
+                // DoorRouting samples the ramp's Transform, while aircraft
+                // parts can have their own interpolated Rigidbody. Move both
+                // before trying any lanes within this one rendered frame.
+                part.body.transform.SetPositionAndRotation(p,q);
+                part.body.position=p;part.body.rotation=q;
+            }
+            if(!ride.rb.isKinematic)ride.rb.linearVelocity=restore?velocity:Vector3.zero;
+            Physics.SyncTransforms();
+            // Ask the native sensor to measure terrain, including the Ibis
+            // spawn offset, rather than assigning a synthetic radarAlt value.
+            ride.CheckRadarAlt();
+        }
+        float Height(float target)
+        {
+            var center=site.ToLocalPosition()+Vector3.up*(target+ride.definition.spawnOffset.y);
+            Pose(center,false);
+            if(Mathf.Abs(ride.radarAlt-target)>.025f)
+                Pose(center+Vector3.up*(target-ride.radarAlt),false);
+            Check(Mathf.Abs(ride.radarAlt-target)<.1f,$"Native AGL {ride.radarAlt:F3}, expected {target:F2}");
+            return ride.radarAlt;
+        }
+        bool Intact()=>mount&&mount.ammo==count&&Transport.Fresh(ride).SingleOrDefault()==mount&&
+            Transport.Carried(ride).Length==carried&&Transport.SeatsUsed(ride)==Size&&ParachuteKit.Available(mount);
+        try
+        {
+            ParachutePlan.Set(ride,0,false,default);
+            floorLow=Height(49.75f);
+            Check(!AirDrop.Validate(ride,out var low,spec)&&low.Contains("50 m AGL"),"Missing standard jump warning: "+low);
+            Check(!AutomaticInsertion.Choose(ride,mount,out _,out var blocked)&&blocked.Contains("50 m AGL"),
+                "AUTO below minimum: "+blocked);
+            // Never press the release control without first verifying its
+            // interlock. The fixture never needs to put anyone in freefall.
+            floorRefusal=InfantryManifest.ReleaseFresh(ride,mount,Insertion.Parachute);
+            floorRefusalRetained=Intact();
+            Check(floorRefusal.Contains("50 m AGL")&&floorRefusalRetained,"Low cargo attempt: "+floorRefusal);
+            floorHigh=Height(50.25f);
+            floorStraight=AirDrop.Validate(ride,out var high,spec)&&
+                AutomaticInsertion.Choose(ride,mount,out var choice,out _)&&choice==Insertion.Parachute;
+            Check(floorStraight,"Straight chute did not become eligible: "+high);
+            foreach(byte mode in new byte[]{1,2})
+            {
+                ParachutePlan.Set(ride,mode,false,default);
+                Check(!AirDrop.Validate(ride,out var why,spec)&&why.Contains(ParachutePlan.Name(mode))&&why.Contains("AGL"),
+                    "Higher minimum lost: "+ParachutePlan.Name(mode)+" "+why);
+                Check(AirDrop.Validate(ride,out _,spec,0),"Pilot mode displaced an explicit passenger straight jump");
+            }
+            floorGuidedHeld=true;
+            floorModesRetained=Intact();
+            Check(floorModesRetained,"Cargo changed during the upper threshold or passenger mode checks");
+            // A clear centre is insufficient for the Ibis. The rear line
+            // extends behind it, and every selected exit must be clear.
+            // Keep the full set of stock exits and search the surrounding
+            // open ground using the actual aircraft and native rope checks.
+            var search=site.ToLocalPosition();
+            bool lanes=false;
+            string rope="No acceptable surface";
+            for(int i=0;i<41&&!lanes;i++)
+            {
+                var test=search;
+                if(i!=0)test+=Quaternion.Euler(0,45*((i-1)%8),0)*Vector3.forward*(12+12*((i-1)/8));
+                if(!ParachutePlan.LandingZone(test.ToGlobalPosition(),out var landing))continue;
+                site=landing;
+                floorHover=Height(12f);
+                lanes=FastRope.Validate(ride,out rope);
+                if(lanes)
+                {
+                    foreach(var portal in FastRope.Portals(ride))
+                    {
+                        Check(FastRope.TryLane(ride,portal,out var lane,out var why),"Rope route changed: "+why);
+                        floorHoverSite+=$"door {portal} at {site.x:F0}/{site.z:F0}, cable {lane.Top.y-lane.Foot.y:F2} m ";
+                    }
+                }
+            }
+            Check(lanes,"No valid low-hover site with all selected lanes: "+rope);
+            floorRope=AutomaticInsertion.Choose(ride,mount,out var exit,out _)&&exit==Insertion.Rope&&
+                !AirDrop.Validate(ride,out _,spec,0);
+            Check(floorRope,"AUTO did not preserve the low-hover rope option");
+        }
+        finally
+        {
+            Pose(position,true);
+            ParachutePlan.Set(ride,old.Mode,old.HasLZ,old.LZ,true);
+        }
+        floorRetained=Intact()&&player.Aircraft==parked&&!ride.Player;
+        Check(floorRetained,"Cargo, parachutes or pilot changed");
+        Logger.LogInfo($"Jump floor AGL {floorLow:F3} refused, {floorHigh:F3} straight only, {floorHover:F3} rope, station retained");
+        done=true;
+    }
     void Frame()
     {
         if(!ready){ready=FindRide();return;}
+        if(step.Value==4)
+        {
+            try{ProbeFloor();}finally{floorFinished=true;}
+            return;
+        }
         if(!aboard){Claim();return;}
         retained&=team&&team.Vehicle&&team.Vehicle.persistentID.Id==teamId&&team.Members.SequenceEqual(original)&&
             VcsLink.Local==team&&VcsLink.Index==index&&team.Members[index]==rider&&VcsLink.Assignment(team)==token&&

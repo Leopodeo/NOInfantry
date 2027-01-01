@@ -1,4 +1,5 @@
 using UnityEngine;
+using NuclearOption.Networking;
 
 namespace NOInfantry.Squads
 {
@@ -17,7 +18,7 @@ namespace NOInfantry.Squads
             Track selected=default;
             foreach(var icon in symbols)
             {
-                if(icon.Friendly||icon.Missile)continue;
+                if(icon.Friendly||icon.Missile||icon.Source.LastKnown||ReconDroneAirframe.IsFpv(icon.Source.Unit))continue;
                 float score=(icon.Point-mid).sqrMagnitude;
                 // Keep a contact steady through small involuntary banks. A closer
                 // mark at the optical axis still takes over without a manual unlock.
@@ -35,7 +36,17 @@ namespace NOInfantry.Squads
         // A 4:3 instrument area inside the full video frame. The wide outer
         // image stays visible and useful on ultrawide monitors. All geometry
         // here is in HUD units, except contact points returned in scene pixels.
-        static uint kestrelContact,kestrelSerial;
+        static uint kestrelContact,kestrelSerial,kestrelNet;
+        static int highlightedFrame=-50;
+        // Input precedes rendering. Use the actual brackets shown by the last
+        // completed frame, never a new search at a different camera angle.
+        internal static bool Highlighted(VcsFpv.Flight f,out VcsFpv.Controls c)
+        {
+            c=default;
+            if(f==null||!f.Wing||!f.Active||f.FlightId!=kestrelSerial||kestrelContact==0||
+               Time.frameCount-highlightedFrame>2)return false;
+            c.Track=kestrelContact;c.TrackNet=kestrelNet;return true;
+        }
         static float kestrelSample;
         static string ksUnit,ksChannel,ksSpeed,ksHeight,ksClimb,ksEnergy,ksMotor,ksQuality,ksHome,ksReport;
         static readonly string[] ksMarks=KestrelMarkNames();
@@ -48,7 +59,7 @@ namespace NOInfantry.Squads
         }
         static void ResetKestrel()
         {
-            kestrelSerial=kestrelContact=0;kestrelSample=0;
+            kestrelSerial=kestrelContact=kestrelNet=0;highlightedFrame=-50;kestrelSample=0;
             ksChannel=ksReport=null;
         }
         static string KestrelDistance(float metres)=>metres<1000?
@@ -159,7 +170,20 @@ namespace NOInfantry.Squads
             var home=VcsLink.Feet-f.Position.ToLocalPosition();
             bool acquired=VcsDatalink.KestrelReport(f.Owner.Vehicle,kestrelSerial==f.FlightId?kestrelContact:0,
                 out var report,out var pixel,out float metres);
+            if(f.Track!=0)
+            {
+                acquired=false;report=null;
+                if(new PersistentID{Id=f.Track}.TryGetUnit(out var locked)&&locked&&locked.NetId==f.TrackNet)
+                {
+                    report=locked;metres=(f.TrackFix-f.Position).magnitude;
+                    var point=camera?camera.WorldToScreenPoint(f.TrackFix.ToLocalPosition()):Vector3.zero;
+                    acquired=point.z>0&&point.x>=0&&point.x<Screen.width&&point.y>=0&&point.y<Screen.height;
+                    pixel=new Vector2(point.x,Screen.height-point.y);
+                }
+            }
             KestrelLabels(f,home.magnitude,report,metres);
+            highlightedFrame=acquired&&f.Track==0?Time.frameCount:-50;
+            kestrelNet=report?report.NetId:0;
 
             KestrelCorners(x,y,a,b,24,1.5f);
             Osd(l,top,ksUnit,18,-1);
@@ -177,13 +201,15 @@ namespace NOInfantry.Squads
             KestrelReference(f,lens,x,y,focal);
             if(acquired)
             {
-                // Thin corners around a current faction report indicate identity,
-                // never a lock. All steering remains with the operator.
+                // Double corners indicate a host-confirmed track.
                 float half=Mathf.Clamp(focal*Mathf.Min(report.maxRadius,24f)/Mathf.Max(1f,metres),17,52);
                 KestrelCorners(pixel.x*w/Screen.width,pixel.y*h/Screen.height,half,Mathf.Max(15,half*.74f),
                     Mathf.Round(half*.43f),1.6f);
+                if(f.Track!=0)KestrelCorners(pixel.x*w/Screen.width,pixel.y*h/Screen.height,
+                    half+4,Mathf.Max(15,half*.74f)+4,Mathf.Round(half*.43f),1.1f);
                 Osd(x,y+h*.205f,ksReport,16);
             }
+            if(f.Track!=0||acquired)Osd(x,y+h*.23f,f.Track!=0?"LOCKED    /    E  RELEASE":"E  LOCK",15);
             Osd(l,lower-24,ksSpeed,21,-1);
             Osd(l+78,lower,ksMotor,15,-1);
             float power=Mathf.Clamp01(f.Motor/32f);

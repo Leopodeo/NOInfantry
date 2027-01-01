@@ -20,9 +20,15 @@ For an add-on rebuild after a core build omit `-Core`. Use a separate PowerShell
 ## Checks without opening the game
 
 ```powershell
+pwsh -NoProfile -File ./Tests/Test-RotorArrival.ps1
 pwsh -NoProfile -File ./Tests/Garrison/Check-WindowRockets.ps1
 pwsh -NoProfile -File ./Tests/Garrison/Check-Loaders.ps1
 pwsh -NoProfile -File ./Tests/Platoon/Check-Orders.ps1
+pwsh -NoProfile -File ./Tests/GroundConsent/Check-Handoff.ps1
+pwsh -NoProfile -File ./Tests/SupportDesk/CheckOrders.ps1
+pwsh -NoProfile -File ./Tests/Tactical/Check.ps1 -Dll ./Release/Command/NOInfantry.BattleSpace.dll
+pwsh -NoProfile -File ./Tests/Check-Smoke.ps1
+pwsh -NoProfile -File ./Tests/Check-Grenades.ps1 -Dll ./Release/Command/NOInfantry.BattleSpace.dll
 ```
 
 ## Optional isolated game tests
@@ -31,6 +37,13 @@ The game tests also require Blueprinter in BepInEx/plugins/com.nikkorap.blueprin
 
 ```powershell
 pwsh -NoProfile -File ./Prepare-Tests.ps1
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Arrival/ArrivalRope,Arrival/ArrivalHigh,Arrival/ArrivalLand,HeavyLift/Delivery,Inbound/OwnRope,Inbound/PlannedRope'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Care/CarePeers,Wing/KestrelLockPeers'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Care/Marksman,Operators/AirSymbols,Hangar/Chutes,Fpv/Fpv,Wing/KestrelLock,Transport/PilotRequests'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'GroundConsent/GroundConsent,NativePlatoon/NativePlatoon,NativePlatoon/Transfer'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'SupportDesk/Peers,SupportDesk/Tracks,SupportDesk/Mixed,StockPilot/Client'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'FieldRepair/Stock,FieldRepair/Peers,Music/InfantryMusic,SmokePeers/SmokePeers'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Transport/JumpFloor,Transport/PersistentPing,InputRoute/FactionFocus'
 pwsh -NoProfile -File ./Test-Command.ps1 -Case TwinLens/TwinLens -Resolution 1600x900 -Rebuild -Lint
 pwsh -NoProfile -File ./Test-Command.ps1 -Case TwinLens/TwinLens -Resolution 1600x900 -Rebuild
 pwsh -NoProfile -File ./Test-Command.ps1 -Case TrackPeers/ManualCrew -Resolution 1600x900 -Rebuild
@@ -38,7 +51,18 @@ pwsh -NoProfile -File ./Test-Command.ps1 -Case TrackPeers/ManualCrew -Resolution
 
 The verification report identifies the subset exercised for this revision. Earlier scenarios in the source tree document earlier behavior and may require a different test setup or inputs.
 
-## BattleSpace 0.16.0 and stock cargo checks
+## BattleSpace 0.17.0 checks
+
+Use an isolated NO Agentic Framework installation and two local game slots for peer scenarios. The build above must finish first. From Main, use a single case or a comma-separated series.
+
+```powershell
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'ContactPicture/Contacts,Fleet/AirLock,InputRoute/Actions,Kit/Plot'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'NativePlatoon/NativePlatoon,PersonalLift/PersonalLift,Reinforcements/FixedWingPeers,Reinforcements/IbisBayPeers,Reinforcements/TroopBayPeers'
+```
+
+These scenarios use the stock map, the local test mission, native AI and player state, plus probe input or controlled reports for repeatable test cases. The personal flight probe also checks delivery of an unrelated packet by replaying it locally. The platoon probe counts only soldiers in the aircraft’s manifest.
+
+## Earlier BattleSpace and stock cargo checks
 
 These examples run against the extracted candidate and the installed game assemblies. Use a new PowerShell 7 process for each script. Flight and input fixtures use isolated math and input shims. Multiplayer profiles use scripted players, the game simulation, Blueprinter and the compiled candidates. StockCargo, CargoPicker and StockDrones deliberately exclude BattleSpace.
 

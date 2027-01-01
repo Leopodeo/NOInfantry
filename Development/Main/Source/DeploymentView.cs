@@ -241,7 +241,9 @@ namespace NOInfantry.Squads
             if(OnMap)
             {
                 if(placing&&scratch.Set)VcsTransport.DeliveryPin(scratch.Site,"Current LZ");
-                else if(!Open&&!VcsCommand.Busy&&CurrentTicket is Ticket active)VcsTransport.DeliveryPin(active.Plan.Site,active.Support?"Air support":"Reinforce");
+                else if(!Open&&!VcsCommand.Busy&&CurrentTicket is Ticket active&&
+                    (!active.Joined||!VcsJourney.Tracking&&!VcsCommand.ChoosingInsertion))
+                    VcsTransport.DeliveryPin(active.Plan.Site,active.Support?"Air support":active.Joined?(active.Airborne?"Your LZ":"Destination"):"Reinforce");
             }
             if(Embedded||AtHangar&&!Open||!Open&&!Launcher)return;
             if(!GameManager.GetLocalPlayer<Player>(out var p)||!p||!p.HQ)return;
@@ -392,9 +394,11 @@ namespace NOInfantry.Squads
             {
                 float r=174+i*77;bool filled=i<cart.Count;
                 if(!input)Fill(R(800,r,290,70),Band);
-                T(813,r+4,201,labels[i]+(i==0&&join?"    /    PLAYER":filled?"    /    AI":""),filled?Sea:Faint,12,true);
+                T(813,r+4,100,labels[i]+(filled?i==0&&join?"  /  YOU":"  /  AI":""),filled?Sea:Faint,12,true);
                 if(!filled){T(813,r+30,245,"Available",Faint);continue;}
                 var entry=cart[i];
+                if(entry.Issued)T(919,r+3,132,"CHUTES ISSUED",Sea,11,true);
+                else if(entry.CanPack&&B(919,r,132,22,entry.Chutes?"CHUTES ½ AMMO":"+ CHUTES",entry.Chutes)){ToggleChutes(i);return;}
                 T(813,r+24,235,entry.Solo?Catalog.Specs[entry.Index].Name:entry.Name,Heading,14,true);
                 T(813,r+44,242,RideLabel(entry)+"    /    "+entry.Cost(player.PlayerRank)+" DP",Faint,12);
                 if(B(1054,r+12,26,40,"×")){RemoveAt(i);return;}

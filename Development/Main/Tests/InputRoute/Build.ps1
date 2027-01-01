@@ -1,5 +1,5 @@
 #Requires -Version 7.0
-param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option')
+param([string]$GamePath='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option',[switch]$FactionPing)
 $ErrorActionPreference='Stop'
 # The installed Blueprinter folder also contains optional aircraft plugins.
 # Select just the framework DLL to keep both profiles free of unrelated mods.
@@ -22,7 +22,9 @@ $refs=[Microsoft.CodeAnalysis.MetadataReference[]]@(
     New-InfantryReference $GamePath (Join-Path $PSScriptRoot "../../Build/Expansion/NOInfantry.dll")
     [Microsoft.CodeAnalysis.MetadataReference]::CreateFromFile($candidate)
 )
-$tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot\ActionProbe.cs"))
+$probe=if($FactionPing){'FactionPing'}else{'ActionProbe'}
+$folder=if($FactionPing){'FactionPingProbe'}else{'ActionProbe'}
+$tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot\$probe.cs"))
 $options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithDeterministic($true)
 $trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@($tree,[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/../../Source/AssemblyInfo.cs")))
 $compile=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('VcsPeerTest',$trees,$refs,$options)
@@ -31,7 +33,7 @@ try {
     $result=$compile.Emit($stream)
     $result.Diagnostics | Where-Object { $_.Severity -eq 'Error' } | ForEach-Object { $_.ToString() }
     if (!$result.Success) { throw 'VcsPeerTest compile failed.' }
-    [void][IO.Directory]::CreateDirectory("$PSScriptRoot\ActionProbe")
-    [IO.File]::WriteAllBytes("$PSScriptRoot\ActionProbe\VcsPeerTest.dll",$stream.ToArray())
-    Write-Output "Built $PSScriptRoot\ActionProbe\VcsPeerTest.dll"
+    [void][IO.Directory]::CreateDirectory("$PSScriptRoot\$folder")
+    [IO.File]::WriteAllBytes("$PSScriptRoot\$folder\VcsPeerTest.dll",$stream.ToArray())
+    Write-Output "Built $PSScriptRoot\$folder\VcsPeerTest.dll"
 } finally { $stream.Dispose() }

@@ -59,11 +59,11 @@ namespace NOInfantry.Squads
                 if(at600<0&&d<=600)at600=v;
                 if(at280<0&&d<=280)at280=y;
                 if(at10<0&&d<=10)at10=y;
-                if(side!=0&&hook==0&&d<=780)hook=d;
+                if(side!=0&&hook==0&&d<=905)hook=d;
                 lateral=Max(lateral,side==0?Abs(position.X):side*position.X);
                 var dir=Vector2.Normalize(-position);
                 var right=new Vector2(dir.Y,-dir.X);
-                float clearance=previous?ArrivalClearance(d,v,95,end):profile.Clearance(d,v,68,end);
+                float clearance=previous?ArrivalClearance(d,v,95,end):profile.Clearance(d,v,60,end);
                 float cap=previous?ArrivalSpeed(d,y-end,y-clearance,0):profile.Speed(d,v,y-end,y-clearance,0);
                 if(previous)
                     command=Max(Mathf.MoveTowards(command,clearance,(clearance>command?14f:3.45f)*dt),
@@ -91,14 +91,15 @@ namespace NOInfantry.Squads
                     vy+=(rate-vy)*4f*dt/mass;
                 }
                 y+=vy*dt;
-                Check(vy>-8.1f,"Excessive sink");
+                Check(vy>-(y>35f?13f:y>16f?11f:8.1f),"Excessive sink");
+                if(y<=contact+2f)Check(vy>-2.6f,"Excessive sink near touchdown");
                 if(rope?d<4&&v<1&&Abs(y-end)<1&&Abs(vy)<1:y<contact&&vy<0)
                 {
                     if(!previous)
                     {
                         Check(d<4&&v<1.6f&&Abs(vy)<1.7f,name+" missed the flare");
                         Check(at600>40&&at280<end+78&&at10<end+16,name+" slow or high");
-                        Check(side==0?lateral<.1f:lateral>45&&lateral<90,name+" unexpected turn");
+                        Check(side==0?lateral<.1f:lateral>85&&lateral<156,name+" unexpected turn");
                     }
                     Console.WriteLine($"{name,-18} {i*dt,5:F1}s  v600 {at600,4:F1}  h280 {at280,4:F1}  h10 {at10,4:F1}  side {lateral,4:F1}");
                     return i*dt;
@@ -116,7 +117,9 @@ namespace NOInfantry.Squads
             Check(new RotorArrival(false,90f,false,4.7f).Clearance(1,3,95,-.65f)>6f,"Tall airframe drift");
             Check(p.Speed(140,12,100,60,0)<p.Speed(140,12,30,0,0),"Late descent");
             Check(p.Speed(40,2,160,40,120)>=7.9f,"Stalled on a shelf");
-            Check(p.TrackHeight(0,0,100,80,8,-2,.02f)>96,"Slow flight sink");
+            float high=p.TrackHeight(0,0,100,80,8,-2,.02f);
+            Check(high>90&&high<94,"High and slow arrival should descend promptly");
+            Check(p.TrackHeight(0,0,100,5,8,-2,.02f)>97,"Slow flight sink near ground");
             Check(p.TrackHeight(0,0,100,9,38,-6,.02f)>99,"Ridge recovery");
             Check(RotorArrival.CollectiveTrim(-3.55f,-2)==0&&RotorArrival.CollectiveTrim(-6,-8)>0,"Flare trim");
             Check(RotorArrival.CollectiveTrim(-20,0)>=-.35f,"Unbounded collective");

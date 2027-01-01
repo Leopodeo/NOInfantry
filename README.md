@@ -6,7 +6,7 @@ Fly an infantry squad into a contested airfield, take the lead on foot, then cal
 
 ## Getting started
 
-**NOInfantry 0.9.39 + optional BattleSpace 0.16.0** runs on Nuclear Option 0.35.4 (build 27635720) for Windows x64 with BepInEx 5 and Blueprinter 2.2.2.
+**NOInfantry 0.9.41 + optional BattleSpace 0.18.0** runs on Nuclear Option 0.35.4 (build 27635720) for Windows x64 with BepInEx 5 and Blueprinter 2.2.2.
 
 Install the Complete package first (see [Installation](#installation)). Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
 
@@ -15,6 +15,8 @@ Install the Complete package first (see [Installation](#installation)). Choose *
 | Join a friendly squad or vehicle on the tactical map | **E** for a squad, **J** for a vehicle |
 | Give orders or find controls for your role | **Q** with sights lowered |
 | Change the controls strip | **Q → Controls → Interface → Available controls** |
+| See your squad on foot or move to the next soldier | **Tab** for the roster, **Ctrl+Tab** to switch |
+| Mark a position or share an enemy with friendlies | Tap **middle mouse** on terrain or a contact |
 | Return control to the AI | **F9** |
 
 | Infantry and optics | Artillery station |
@@ -27,11 +29,31 @@ Form a platoon in **Ground Forces → Armour** (open Ground Forces from the airc
 
 ## Download and guides
 
-**[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Quick start](START-HERE.md) · [Controls](CONTROLS.md) · [Release notes](PATCH-NOTES.md) · [Test status](TESTED.md) · [Documentation audit](DOCUMENTATION-AUDIT.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Quick start](START-HERE.md) · [Controls](CONTROLS.md) · [Release notes](PATCH-NOTES.md) · [Test status](TESTED.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+
+## From the landing zone to the objective
+
+**Plan the insertion.** Choose **+ Chutes** on an eligible squad in Ground Forces or **+ Parachutes** in Reinforcements. The optional kit trades half the squad’s ammunition for a standard parachute. For a helicopter insertion, choose landing or fast rope. An AI Ibis can turn into a clear landing zone as it slows. A heavy transport takes a straighter approach. [See the Ibis flight paths](images/ibis-approach.png).
+
+**Riding in your own Ibis.** With passenger autopilot active, choose **Fast rope** at the marked destination for automatic deployment. To stop nearby instead, press **Shift + E** in flight and wait for the crew signal before pressing **E**.
+
+| Ground Forces • optional parachutes | Aerosentry • tracking an Ibis |
+| --- | --- |
+| ![Ground Forces with Chutes enabled for Alpha](images/ground-forces-chutes.png) | ![Vehicle air defence display with a selected Ibis](images/aerosentry-track.png) |
+
+**Share a target.** A tap of **middle mouse** on a hostile unit puts a focus marker on the friendly network. In binoculars, press **N** to call air support. Pick the pilots and optionally a weapon, or press **N** again to send the request to AI. A player pilot can accept or decline. Use **Shift + left click** for a separate artillery mark.
+
+**Read the map.** The minimap and vehicle fire-control displays use Nuclear Option’s unit symbols. A live aircraft icon turns with its heading relative to the chart. A last known position carries no live heading. The map can report a contact even when the selected weapon cannot engage it.
+
+**On foot.** Use **Q → Equipment** to choose gray, red, green, purple or yellow smoke. The [7.62 marksman sight](images/marksman.png) has range marks through 2,500 m. In a firefight, **DOWNED** means a soldier can still be revived. A red cross and **KILL CONFIRMED** tell the shooter when a soldier dies, even if the rest of the squad is still active.
+
+**Keep the squad in the field.** Move a surviving member to friendly supplies. Each missing health point costs 0.1 kg, up to 10 kg for full health. With 1,000 kg available after treatment and a clear spot nearby, a dead squadmate can return. Engineers can spend construction supplies to repair damaged friendly equipment and structures.
 
 ## Aircraft, cargo and movement
 
 A pilot can load specialist squads through **INF CARGO**. The FPV and Kestrel teams each use three seats. In BattleSpace, select the numbered drone slot and left-click in a clear area to launch. Both teams also fly under AI control.
+
+The **FPV quad** is flown manually. In the **Kestrel**, put a target inside the bracket and press **E** when the lock prompt appears. Press **E** again to resume manual flight. The drone can still collide with terrain or lose a target. Guns can shoot down either drone, while infrared and radar missiles cannot lock them.
 
 On foot, hold **middle mouse** to request reinforcements or open **Support → Cargo Delivery**. Choose a compatible load and a destination. To send a purchased passenger transport home, empty it and open **Q → Missions → Purchased transports**. The buyer receives the refund when it parks at a friendly base.
 
@@ -233,7 +255,7 @@ Passengers spend their own ammunition. They use primary guns and can fire unguid
 
 ### Airborne deployment and landing zones (LZs)
 
-Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Soldiers push off from the aircraft, ease into freefall and reach for the controls as the parachute lines extend and the canopy inflates. Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
+Parachute exits require at least 50 metres above the surface. Steerable jumps can require more height. Ordinary squads equipped with **CHUTES** use round parachutes for standard drops. Dedicated airborne teams can steer their nine-cell canopies toward a landing zone (LZ). Soldiers push off from the aircraft, ease into freefall and reach for the controls as the parachute lines extend and the canopy inflates. Use a shared LZ for the whole aircraft or assign different destinations to individual teams.
 
 - From F6, choose a supported jump mode and **Mark LZ on map** to set the aircraft's default plan. Read the map prompt: Ctrl + left-click clear land to mark the new point, and the configurable LZ shortcut (middle mouse by default) can mark/remove a native marker.
 - From the INF tab, open Aircraft > Cargo and airdrop plan. Select the team(s), then **Pick team LZ**, use a saved active LZ, or **Use aircraft** to return them to the shared default.
@@ -325,6 +347,8 @@ Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 4
 
 ### Multiplayer
 
+Each infantry player commands their own squad. When several squads ride together, the first infantry player can lead the unclaimed squads after landing. Select another player’s deployed squad on the map to request command. The owner chooses whether to hand it over.
+
 The pilot flies the aircraft while another player controls an onboard squad. Passengers can set a destination with **L**, ping the pilot with **middle mouse**, or request a landing or fast rope. The pilot chooses where to put down. Other squads can request a seat or control while a destination is active.
 
 The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
@@ -336,14 +360,14 @@ The host sets passenger limits, deployment timing, pickup, fast-rope and parachu
 
 ## Source code
 
-[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.39/NOInfantry-0.9.39-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.41/NOInfantry-0.9.41-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Target environment:** Nuclear Option 0.35.4 (build 27635720), [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest) 2.2.2. Install BepInEx and Blueprinter separately first. Other game or dependency versions are not certified. Configuration Manager is optional and is needed for the F1 settings UI; BattleSpace does not require PlayableVehicles for its own direct control.
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.39 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.39/NOInfantry-0.9.39-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.41 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.41/NOInfantry-0.9.41-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Back up the old NOInfantry folder outside `BepInEx/plugins`, then extract the new folder into `BepInEx/plugins` (do not merge or nest it). Keep `BepInEx/config` and user missions. The DLL path should be `BepInEx/plugins/NOInfantry/NOInfantry.dll`. Move duplicate standalone AMMDD/MissionModChecker, legacy VCSInfantry.dll and Map Crew Orders add-ons outside the plugins directory; keep the bundled copy of AMMDD. Do not retain the old RestartNuclearOption.exe.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option. Activate BattleSpace in the startup gallery and follow the restart prompt if you want direct control; leave it inactive for AI infantry only. Select Population, Extraction or Operation Broomstick in Single Player, or a BattleSpace training mission once the expansion is enabled. Open **INF CARGO**, **INF** on the map, or **F6** / **F7** for core orders; use **E** / **J** on a selected friendly unit and **Q** for BattleSpace controls.

@@ -10,6 +10,7 @@ namespace NOInfantry.Squads
         internal const string NeedsObserver="120 mm indirect fire needs a friendly Field Spotter with sight of this target";
         internal const int MissileCount=4;
         [ThreadStatic] private static MissileLauncher firing;
+        [ThreadStatic] private static Unit playerMissileTarget;
 
         internal static bool IsGun(Weapon gun)=>gun&&gun.info&&gun.info.shortName=="120AT";
         internal static bool IsLauncher(Member m)=>m!=null&&m.Role==Role.Mortar&&m.Secondary is MissileLauncher&&IsGun(m.Weapon);
@@ -42,11 +43,16 @@ namespace NOInfantry.Squads
             return null;
         }
 
-        internal static bool Direct(Member m,Unit target)
+        internal static bool Direct(Member m,Unit target)=>DirectTarget(m,target,false);
+        private static bool DirectTarget(Member m,Unit target,bool playerMissile)
         {
-            if(!(target is GroundVehicle vehicle)||!vehicle||vehicle.disabled||!vehicle.definition||
-               Catalog.Is(vehicle.definition)||vehicle.IsSlung()||m==null||!m.Part||!m.Owner||
-               !m.Owner.Vehicle||vehicle.HQ.Value==null||vehicle.HQ.Value==m.Owner.Vehicle.HQ.Value)return false;
+            if(!target||target.disabled||!target.definition||m==null||!m.Part||!m.Owner||
+               !m.Owner.Vehicle||target.HQ.Value==null||target.HQ.Value==m.Owner.Vehicle.HQ.Value)return false;
+            if(target is GroundVehicle vehicle)
+            {
+                if(Catalog.Is(vehicle.definition)||vehicle.IsSlung())return false;
+            }
+            else if(!playerMissile||!(target is Aircraft))return false;
             var at=RocketFireControl.TargetPoint(target);
             var from=m.Part.transform.TransformPoint(new Vector3(0,.9f,.75f));
             var delta=at-from;
@@ -92,21 +98,29 @@ namespace NOInfantry.Squads
 
         // Do not hand autonomous control to the donor missile turret. It
         // would otherwise fire during transit and race the barrel controller.
-        internal static bool ReadyMissile(Member m,Unit target)
+        internal static bool ReadyMissile(Member m,Unit target)=>MissileReady(m,target,false);
+        internal static bool PlayerMissileReady(Member m,Unit target)=>MissileReady(m,target,true);
+        private static bool MissileReady(Member m,Unit target,bool player)
         {
             return IsLauncher(m)&&ShortAT.Remaining(m.Secondary)>0&&m.SecondaryTurret&&
-                   LauncherLoadout.InRange(m,target)&&Direct(m,target);
+                   LauncherLoadout.InRange(m,target)&&DirectTarget(m,target,player);
         }
 
         internal static bool TryMissile(Squad s,Member m,Unit target,int shells)
+            =>LaunchMissile(s,m,target,shells,false);
+        internal static bool TryPlayerMissile(Squad s,Member m,Unit target)
+            =>LaunchMissile(s,m,target,0,true);
+        private static bool LaunchMissile(Squad s,Member m,Unit target,int shells,bool player)
         {
             if(!s.Server||!s.DugIn||s.Mode!=SquadMode.Ground||s.HasDestination||s.HoldFire||
                s.WalkingSpeed>.02f||!target||!IsLauncher(m)||s.Vehicle.IsSlung()||
                Time.time<m.BreechReadyAt||IndirectFire.Owns(s)||MortarOrders.HasMission(s))return false;
             if(shells>0&&(m.Part.transform.position-target.transform.position).sqrMagnitude<600f*600f)return false;
             var launcher=(MissileLauncher)m.Secondary;
-            if(!ReadyMissile(m,target)||Time.timeSinceLevelLoad-F.Get<float>(launcher,"lastFired")<F.Get<float>(launcher,"fireInterval")||
-               !NativeContacts.KnownEnemy(s.Vehicle.HQ.Value,target)||!MortarFireControl.MotionReady(target))return false;
+            // The operator already held a continuous reported lock. Mortar
+            // motion sampling rejects fast aircraft as ground-unit teleports.
+            if(!MissileReady(m,target,player)||Time.timeSinceLevelLoad-F.Get<float>(launcher,"lastFired")<F.Get<float>(launcher,"fireInterval")||
+               !NativeContacts.KnownEnemy(s.Vehicle.HQ.Value,target)||!player&&!MortarFireControl.MotionReady(target))return false;
             var stations=F.Get<WeaponStation[]>(m.SecondaryTurret,"weaponStations");
             if(stations==null||stations.Length==0||stations[0]==null)return false;
             var barrel=(Gun)m.Weapon;
@@ -125,11 +139,13 @@ namespace NOInfantry.Squads
             try
             {
                 firing=launcher;
+                playerMissileTarget=player?target:null;
                 launcher.Fire(s.Vehicle,target,Vector3.zero,stations[0],target.transform.position.ToGlobalPosition());
             }
             finally
             {
                 firing=null;
+                playerMissileTarget=null;
                 F.Set(m.SecondaryTurret,"target",null);
             }
             if(ShortAT.Remaining(launcher)>=count)return false;
@@ -142,7 +158,7 @@ namespace NOInfantry.Squads
         internal static bool AuthorizeMissile(Squad s,Member m,Weapon w,Unit target)
         {
             return Issuing(w)&&s.Server&&s.Mode==SquadMode.Ground&&s.DugIn&&s.WalkingSpeed<=.02f&&
-                   !s.HasDestination&&ReadyMissile(m,target)&&LauncherLoadout.Clear(s,m,target);
+                   !s.HasDestination&&MissileReady(m,target,playerMissileTarget==target)&&LauncherLoadout.Clear(s,m,target);
         }
 
         internal static bool AllowedNow(Squad s,Member m)

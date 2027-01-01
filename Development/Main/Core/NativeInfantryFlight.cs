@@ -169,7 +169,8 @@ namespace NOInfantry.Squads
             Text(stabo,external==null?"STABO pickup":"STABO set down");
             Show(flightActions[14],unload);Show(flightActions[15],drop);Show(flightActions[16],fast);
             Text(flightActions[14],"Ground "+cabin.Squads);
-            Text(flightActions[15],"Airdrop "+cabin.Chutes);
+            var minimum=Transport.MinimumJumpHeight(plan?jump.Mode:(byte)0);
+            Text(flightActions[15],drop&&aircraft.radarAlt<minimum?"Min "+Mathf.CeilToInt(minimum)+" m AGL":"Airdrop "+cabin.Chutes);
             Text(flightActions[16],"Rope "+cabin.Foot);
             Show(flightActions[FieldCabin.UnloadAction],equipment);
             Show(flightActions[21],pilots>0);

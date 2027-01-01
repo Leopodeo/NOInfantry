@@ -1,0 +1,73 @@
+{
+  "mission": "../Fpv/FpvPeers.mission.json",
+  "timeout": 220,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "headless": false,
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "FactionPingProbe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": false,
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "FactionPingProbe"
+      ],
+      "config": {
+        "leo.vcs.infantry": {
+          "General": {
+            "BattleSpaceEnabled": true
+          }
+        }
+      }
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {"on":"host","wait":{"path":"net.players","eq":2},"timeout":60},
+    {"on":"client","label":"Client controls the grounded squad leader and aims at terrain","wait":{"path":"mods.leo.vcs.factionping.ready","eq":true},"timeout":65},
+    {"on":"host","label":"Host remains in the other aircraft with the same faction and receives the remote aim","wait":{"path":"mods.leo.vcs.factionping.ready","eq":true},"timeout":35},
+    {"on":"client","label":"Infantryman is the network client","check":{"path":"mods.leo.vcs.factionping.host","eq":false}},
+    {"on":"host","label":"Pilot is the server","check":{"path":"mods.leo.vcs.factionping.host","eq":true}},
+    {"on":"host","label":"Pilot starts without a pin","check":{"path":"mods.leo.vcs.factionping.count","eq":0}},
+    {"on":"client","label":"Infantryman starts without a pin","check":{"path":"mods.leo.vcs.factionping.count","eq":0}},
+    {"on":"client","config":{"guid":"leo.vcs.factionping","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Pilot draws the same infantry terrain mark on the map","wait":{"path":"mods.leo.vcs.factionping.visible","eq":true},"timeout":20},
+    {"on":"client","label":"Infantryman draws the same infantry terrain mark on the map","wait":{"path":"mods.leo.vcs.factionping.visible","eq":true},"timeout":20},
+    {"on":"host","label":"Pilot sees only the single faction marker","check":{"path":"mods.leo.vcs.factionping.count","eq":1}},
+    {"on":"client","label":"Infantryman sees only the single faction marker","check":{"path":"mods.leo.vcs.factionping.count","eq":1}},
+    {"on":"client","label":"Server accepted the 39-byte point-only tactical order","check":{"path":"mods.leo.vcs.factionping.accepted","eq":1}},
+    {"on":"client","config":{"guid":"leo.vcs.factionping","section":"Probe","key":"Step","value":2}},
+    {"on":"host","label":"Pilot sees the mark stay cleared after the owner removes it","wait":{"path":"mods.leo.vcs.factionping.cleared","eq":true},"timeout":18},
+    {"on":"client","label":"Infantryman sees the mark stay cleared after the owner removes it","wait":{"path":"mods.leo.vcs.factionping.cleared","eq":true},"timeout":18},
+    {"on":"host","label":"Pilot has no stale pin","check":{"path":"mods.leo.vcs.factionping.count","eq":0}},
+    {"on":"client","label":"Infantryman has no stale pin","check":{"path":"mods.leo.vcs.factionping.count","eq":0}},
+    {"on":"client","label":"Server accepted the owner's clear request","check":{"path":"mods.leo.vcs.factionping.accepted","eq":2}},
+    {"on":"host","label":"Pilot reports no errors","check":{"path":"mods.leo.vcs.factionping.errors","eq":0}},
+    {"on":"client","label":"Infantryman reports no errors","check":{"path":"mods.leo.vcs.factionping.errors","eq":0}},
+    {"on":"host","config":{"guid":"leo.vcs.factionping","section":"Probe","key":"Step","value":3}},
+    {"on":"client","config":{"guid":"leo.vcs.factionping","section":"Probe","key":"Step","value":3}},
+    {"on":"host","label":"Pilot confirms the final state before disconnect","wait":{"path":"mods.leo.vcs.factionping.complete","eq":true},"timeout":8},
+    {"on":"client","label":"Infantryman confirms the final state before disconnect","wait":{"path":"mods.leo.vcs.factionping.complete","eq":true},"timeout":8}
+  ]
+}

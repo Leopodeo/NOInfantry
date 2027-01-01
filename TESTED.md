@@ -1,8 +1,18 @@
 # BattleSpace release checks
 
+## BattleSpace 0.18.0 with NOInfantry 0.9.41
+
+[The test record](TEST-RESULTS.md) covers the helicopter approaches, local multiplayer, infantry damage and field care, drone control and map displays. [Build instructions](Development/BUILD.md) include the offline checks and private scenarios.
+
+![Flight paths and heights of the previous and revised Ibis fast-rope approaches](images/ibis-approach.png)
+
+## BattleSpace 0.17.0 with NOInfantry 0.9.40
+
+This intermediate development build was included in 0.18.0. Its [test record](Tests-0.17.0.md) covers the earlier multiplayer and support work. Those results are separate from the current release checks.
+
 ## BattleSpace 0.16.0 with NOInfantry 0.9.39
 
-All 51 scenarios passed on their latest runs during development. Of these, 43 used two local game instances and seven ran on the exact packaged pair. Those seven covered three passenger motion cases and four cargo flights. The source archive reproduced both DLLs byte for byte. [Full test record, candidate history and limits](TEST-RESULTS.md).
+All 51 scenarios passed on their latest runs during development. Of these, 43 used two local game instances and seven ran on the exact packaged pair. Those seven covered three passenger motion cases and four cargo flights. The source archive reproduced both DLLs byte for byte. [Full test record, candidate history and limits](https://github.com/Leopodeo/NOInfantry/blob/noinfantry-v0.9.39/TEST-RESULTS.md).
 
 ## BattleSpace 0.14.1 with NOInfantry 0.9.37
 

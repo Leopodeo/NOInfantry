@@ -47,13 +47,16 @@ namespace NOInfantry.Squads
         static float airRosterUntil;
         static int airSlotMask;
         static bool FootAvailable(Squad s,Player p,INetworkPlayer peer)=>
+            FreeOnFoot(s)&&SquadOwnership.CanCommand(s,p)&&(peer==null||SquadNet.VisibleTo(peer,s.Vehicle));
+        static bool FreeOnFoot(Squad s)=>
             s&&s.Initialized&&s.Server&&s.Mode==SquadMode.Ground&&s.AliveCount>0&&
-            s.Vehicle&&!s.Vehicle.disabled&&SquadOwnership.CanCommand(s,p)&&
-            (peer==null||SquadNet.VisibleTo(peer,s.Vehicle))&&!s.GroundPickupCarrier&&!s.F7PickupAircraft&&
+            s.Vehicle&&!s.Vehicle.disabled&&!s.GroundPickupCarrier&&!s.F7PickupAircraft&&
             !s.AfterShelterPickup&&!VcsTransport.Assigned(s)&&!VcsMedicalEvac.Waiting(s);
-        static bool EligibleFollower(FootGroup g,Squad s)
+        static bool EligibleFollower(FootGroup g,Squad s)=>
+            s!=g.Lead&&FootAvailable(s,g.Player,g.Peer)&&AvailableForFormation(s);
+        static bool AvailableForFormation(Squad s)
         {
-            if(s==g.Lead||!FootAvailable(s,g.Player,g.Peer)||VcsLink.Assignment(s)!=0||
+            if(VcsLink.Assignment(s)!=0||
                 !VcsFollow.TaskAvailable(s)||s.Vehicle.IsSlung()||s.ChargeOrder!=null||
                 MortarOrders.HasMission(s)||UrbanShelter.IsApproaching(s)||s.ShelterApproachFeet!=null||
                 s.TryGetComponent<EngineeringWork>(out var work)&&(work.ordered||EngineeringWork.Backing(s)))return false;
@@ -61,12 +64,13 @@ namespace NOInfantry.Squads
                 if(m!=null&&(FieldOperators.Detached(m)||VcsMedical.Treating(m)||VcsMedical.Dragging(m)))return false;
             return true;
         }
-        static bool StillFollowing(FootGroup g,FootSlot w)=>EligibleFollower(g,w.Squad)&&
+        static bool StillFollowing(FootGroup g,FootSlot w)=>EligibleFollower(g,w.Squad)&&UnchangedOrder(w);
+        static bool UnchangedOrder(FootSlot w)=>
             w.Squad.GroundOrderRevision==w.Revision&&!w.Squad.AutonomousObjectives&&
             !w.Squad.HasPendingManualOrder&&MapRoutes.Count(w.Squad)==0;
-        static bool AddFollower(FootGroup g,Squad s,int insert=-1)
+        static bool AddFollower(FootGroup g,Squad s,int insert=-1,bool native=false)
         {
-            if(g.Slots.Count>=Limit||!EligibleFollower(g,s))return false;
+            if(g.Slots.Count>=(native?WingLimit:Limit)||!EligibleFollower(g,s))return false;
             foreach(var other in patrols)foreach(var old in other.Slots)if(old.Squad==s)return false;
             NavigationPolicy.Hold(s);
             var slot=new FootSlot{Squad=s,Revision=s.GroundOrderRevision};
@@ -94,6 +98,28 @@ namespace NOInfantry.Squads
             if(StillFollowing(g,slot)&&slot.Squad.HasDestination)NavigationPolicy.Hold(slot.Squad,false);
             VcsFollow.StopPace(slot.Squad);
             g.Slots.RemoveAt(i);
+        }
+        // Called only after the server transfers command. The old player
+        // has already lost authority, so release just the matching formation
+        // order. A newer waypoint, fire mission or engineering job survives.
+        internal static void DetachTransferredWing(Squad s)
+        {
+            for(int j=patrols.Count-1;j>=0;j--)
+            {
+                var g=patrols[j];
+                for(int i=0;i<g.Slots.Count;i++)
+                {
+                    var slot=g.Slots[i];
+                    if(slot.Squad!=s)continue;
+                    if(s.HasDestination&&FreeOnFoot(s)&&UnchangedOrder(slot)&&AvailableForFormation(s))
+                        NavigationPolicy.Hold(s,false);
+                    VcsFollow.StopPace(s);
+                    g.Slots.RemoveAt(i);
+                    if(g.Slots.Count==0)patrols.Remove(g);
+                    SendPatrol(g);
+                    return;
+                }
+            }
         }
         static void EndPatrol(FootGroup g)
         {
@@ -152,7 +178,7 @@ namespace NOInfantry.Squads
                     var prior=g.Lead;
                     VcsFollow.StopPace(next);
                     g.Slots.RemoveAt(slot);g.Lead=next;g.Last=FootCenter(next);
-                    if(prior&&!prior.HasDestination&&MapRoutes.Count(prior)==0)AddFollower(g,prior,slot);
+                    if(prior&&!prior.HasDestination&&MapRoutes.Count(prior)==0)AddFollower(g,prior,slot,native:g.Slots.Count>=Limit);
                     g.Heartbeat=0;
                 }
                 if(g.Token!=VcsLink.Assignment(next)){g.Token=VcsLink.Assignment(next);g.Heartbeat=0;}

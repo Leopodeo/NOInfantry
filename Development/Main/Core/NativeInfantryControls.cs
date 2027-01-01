@@ -29,7 +29,7 @@ namespace NOInfantry.Squads
         private readonly HashSet<UnityEngine.Object> selectedCargo=new HashSet<UnityEngine.Object>();
         private readonly List<Button> cargoRows=new List<Button>(), rosterRows=new List<Button>();
         private Button rescue, handover, fireMode, clearFire, fieldHold, fieldFire, assignCrew, recallCrew,
-            buildProject, demolish, swarm, smallerSwarm, largerSwarm, policy, moveFields, fireContacts, demolitionContacts,
+            buildProject, repairProject, demolish, swarm, smallerSwarm, largerSwarm, policy, moveFields, fireContacts, demolitionContacts,
             tempo, flightDoors, jumpMode, formation, hotDrop, readyTroops;
         private readonly Button[] doorModes=new Button[4];
         private Button rosterNext, rosterPrev, rosterType, assignZone, clearTeamZone, deployPlan, cargoFire;
@@ -299,12 +299,18 @@ namespace NOInfantry.Squads
                 foreach(var field in SelectedFields().Where(field=>field.Mobility!=null))FieldEmplacements.Move(field,point);
                 Refresh();return true;
             }
-            if(chosen!=MapTool.BuildSite&&chosen!=MapTool.AssignCrew&&chosen!=MapTool.Demolition)return false;
+            if(chosen!=MapTool.BuildSite&&chosen!=MapTool.AssignCrew&&chosen!=MapTool.Demolition&&chosen!=MapTool.Repair)return false;
             var squads=Selection(DynamicMap.i);
             if(squads.Length!=1)
             {SetFeedback(MapOrderReceipt.State.Rejected,"Select one deployed squad.");return true;}
             var squad=squads[0];
-            if(chosen==MapTool.BuildSite)
+            if(chosen==MapTool.Repair)
+            {
+                uint selected=IndirectMapInput.IconAt(DynamicMap.i,screen,u=>EngineeringWork.RepairIcon(u,squad.Vehicle.NetworkHQ));
+                if(!EngineeringWork.PickRepair(squad,point,selected,out var error))
+                    SetFeedback(MapOrderReceipt.State.Rejected,error);
+            }
+            else if(chosen==MapTool.BuildSite)
             {
                 if(!SupportTeams.Engineer(squad.Spec)||!EngineerRecipes.Valid(recipe)||SupportTeams.Materials(squad)<EngineerRecipes.Costs[recipe])
                 {SetFeedback(MapOrderReceipt.State.Rejected,"Select an engineer team with enough supplies.");return true;}

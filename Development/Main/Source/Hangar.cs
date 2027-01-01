@@ -259,7 +259,7 @@ namespace NOInfantry.Squads
                 Mix((int)editor);Mix(editVersion);Mix((int)draft.Layout);Mix(draft.Gap);
                 Mix(directive.Set?1:0);Mix((int)directive.Post);Mix(join?1:0);Mix(single?1:0);Mix(status?.GetHashCode()??0);Mix((int)pending);
                 Mix(cart.Count);Mix(site.GetHashCode());Mix(VcsPad.Last?1:0);Mix(tone);
-                foreach(var e in cart){Mix(e.Team);Mix(e.Seat);Mix(e.Carrier);Mix(e.Type?e.Type.GetInstanceID():0);Mix(e.Solo?1:0);}
+                foreach(var e in cart){Mix(e.Team);Mix(e.Seat);Mix(e.Carrier);Mix(e.Type?e.Type.GetInstanceID():0);Mix(e.Solo?1:0);Mix(e.Chutes?1:0);Mix(e.Issued?1:0);}
                 if(k==revision)return;
                 revision=k;Rebuild(p);
             }
@@ -412,9 +412,13 @@ namespace NOInfantry.Squads
                     int n=i;float y=91+i*73;
                     bool filled=i<cart.Count;
                     Area("Element "+labels[i],971,y,296,69,filled?Tile:Wash(Band,158f/255));
-                    Label(labels[i]+(filled?i==0&&join?"    /    PLAYER":"    /    AI":""),980,y+1,231,20,filled?Sea:Faint,12,true);
+                    Label(labels[i]+(filled?i==0&&join?"  /  YOU":"  /  AI":""),980,y+1,106,20,filled?Sea:Faint,12,true);
                     if(!filled){Label("Available",980,y+24,244,28,Faint,14);continue;}
                     var entry=cart[i];
+                    if(entry.Issued)Label("CHUTES ISSUED",1090,y,134,21,Sea,11,true,Align.Middle);
+                    else if(entry.CanPack)Row("Chutes "+n,1090,y,134,21,
+                        entry.Chutes?"CHUTES  ½ AMMO":"+ CHUTES",entry.Chutes?Sea:Heading,12,true,Align.Middle,
+                        entry.Chutes?Lit:Tile,()=>ToggleChutes(n),true);
                     Label(entry.Solo?Catalog.Specs[entry.Index].Name:entry.Name,980,y+19,244,25,Heading,14,true);
                     string role=entry.Armor?entry.Group.Station:entry.Solo?"Solo":entry.Seat==0?"Lead":(entry.Seat+1).ToString("00");
                     Label(RideLabel(entry)+"   /   "+role+"   /   "+entry.Cost(rank)+" DP",980,y+43,278,22,Faint,12);

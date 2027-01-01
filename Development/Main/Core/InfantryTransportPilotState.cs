@@ -41,6 +41,9 @@ namespace NOInfantry.Squads
             Transport.Carried(aircraft).Any(s=>ParachuteKit.Available(s)&&!ParachutePlan.Capable(s.Spec));
 
         internal InfantryTransportPilotState(InfantrySortiePlan plan) => this.plan=plan;
+        // Opt in only within the local passenger autopilot override.
+        internal bool PassengerAutopilot;
+        private bool AssistedRotor => aircraft.Player==null||(PassengerAutopilot&&aircraft.LocalSim);
         internal Insertion Method => method;
         internal bool ReleaseStarted => releaseStarted;
         internal bool KeepAssignedTask => !finished;
@@ -53,7 +56,7 @@ namespace NOInfantry.Squads
             this.pilot=pilot;
             fixedWing=AIAircraftPolicy.FixedWing(aircraft);
             lightRotor=!fixedWing&&AIAircraftPolicy.LightRotor(aircraft);
-            if(!fixedWing&&aircraft.Player==null&&aircraft.autopilot!=null&&plan.Method!=Insertion.Parachute)
+            if(!fixedWing&&AssistedRotor&&aircraft.autopilot!=null&&plan.Method!=Insertion.Parachute)
             {
                 try
                 {
@@ -200,7 +203,7 @@ namespace NOInfantry.Squads
                 // Sample a moving pass frequently. Keep the existing retry interval for
                 // an actual release request so a refused exit cannot spam the station.
                 bool ready=Ready(position,distance);
-                nextAttempt=Time.time+(!ready&&method==Insertion.Parachute&&approach ? .1f : .75f);
+                nextAttempt=Time.time+(!ready&&approach&&(method==Insertion.Parachute||distance<35f) ? .1f : .75f);
                 if(ready) TryRelease();
             }
         }
@@ -443,6 +446,9 @@ namespace NOInfantry.Squads
             float target=height+Mathf.Max(upcoming,elevation-Mathf.Max(0f,horizontal-180f)*.13f);
             if(arrival.Enabled)
             {
+                // When crossing a valley do not dive into it only to
+                // have to climb back up to reach the final approach.
+                target=Mathf.Max(target,height+elevation);
                 float margin=above-Mathf.Max(upcoming,elevation);
                 hoverHeight=arrival.TrackHeight(hoverHeight,target,above,margin,speed,
                     aircraft.rb.linearVelocity.y,Time.fixedDeltaTime);
@@ -464,8 +470,8 @@ namespace NOInfantry.Squads
             var right=Vector3.Cross(Vector3.up,course);
             var velocity=Flat(aircraft.rb.linearVelocity);
             bool clear=lightRotor&&!CautiousApproach&&terrainPeak<28f;
-            if(distance<480f)hookChecked=true;
-            if(!hookChecked&&distance<=780f&&clear&&speed>=17f&&speed*speed<8.5f*distance&&
+            if(distance<540f)hookChecked=true;
+            if(!hookChecked&&distance<=905f&&clear&&speed>=17f&&speed*speed<8.5f*distance&&
                 Vector3.Dot(course,velocity)>.94f*speed&&aircraft.transform.up.y>.84f&&
                 aircraft.radarAlt>36f&&aboveSite>36f&&Mathf.Abs(aircraft.rb.linearVelocity.y)<10f)
             {
@@ -481,7 +487,7 @@ namespace NOInfantry.Squads
             }
             // Do not continue a turn after a new obstruction or overflight.
             // Aim remains continuous even when the path returns to direct.
-            if(hookRange>0f&&(!clear||distance>hookRange||speed*speed>8.5f*distance+32f))
+            if(hookRange>0f&&(!clear||distance>hookRange||Vector3.Dot(course,velocity)<-.5f||speed*speed>8.5f*distance+45f))
                 hookRange=0f;
             heading=hookRange>0f?Vector3.Lerp(hookExit,course,Mathf.InverseLerp(12f,65f,distance)):
                 distance>45f?delta:runDirection;
@@ -548,7 +554,7 @@ namespace NOInfantry.Squads
             // ProtectedArrival still surveys every flexible leg. Only a
             // threatened leg needs the extra kilometres of diversion reserve
             // and its own fixed brake point before the real approach starts.
-            bool rotor=!fixedWing&&aircraft.Player==null&&neutralCollective>=0f&&neutralCollective<=1f&&
+            bool rotor=!fixedWing&&AssistedRotor&&neutralCollective>=0f&&neutralCollective<=1f&&
                 (aircraft.autopilot is AutopilotHelo||aircraft.autopilot is AutopilotTiltwing);
             bool reserveLeg=plan.CanRelocate&&(!rotor||CautiousApproach||brakingLeg);
             float speed=Flat(aircraft.rb.linearVelocity).magnitude;
@@ -612,7 +618,7 @@ namespace NOInfantry.Squads
             approach=true;
             // Enter the turn low enough to absorb the rotor lift from
             // braking. This is a clearance over the surveyed terrain.
-            if(arrival.Enabled)approachHeight=Mathf.Min(approachHeight,68f);
+            if(arrival.Enabled)approachHeight=Mathf.Min(approachHeight,60f);
             float clearance=arrival.Enabled?arrival.Clearance(distance,speed,approachHeight,end):
                 AIAircraftPolicy.ArrivalClearance(distance,speed,approachHeight,end);
             if(arrival.Enabled)
@@ -812,9 +818,9 @@ namespace NOInfantry.Squads
                 case Insertion.Ground:
                     return settledFor>=.65f&&distance<28f&&Transport.GroundSafe(aircraft);
                 case Insertion.Rope:
-                    return distance<12f&&FastRope.Validate(aircraft,out _);
+                    return distance<12f&&Mathf.Abs(aircraft.rb.linearVelocity.y)<1.1f&&FastRope.Validate(aircraft,out _);
                 case Insertion.Parachute:
-                    if(climbBeforeIngress||!AirDrop.Validate(aircraft,out _))return false;
+                    if(climbBeforeIngress||!Transport.JumpHeightSafe(aircraft,jumpMode,out _)||!AirDrop.Validate(aircraft,out _))return false;
                     if(approach&&AIInsertionRelease.Ready(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan))return true;
                     if(!fixedWing&&!releaseStarted&&jumpMode!=0&&
                         AIInsertionRelease.TurningIntercept(dropPlan,jumpMode,position,aircraft.rb.velocity,aircraft.radarAlt,streamHalfSpan))

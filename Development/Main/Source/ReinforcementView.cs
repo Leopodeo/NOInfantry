@@ -37,7 +37,9 @@ namespace NOInfantry.Squads
         sealed class Ticket
         {
             internal uint Id;
-            internal bool Movable,Support;
+            internal uint Customer;
+            internal bool Movable,Support,Joined,Airborne;
+            internal string Title=>Support?"Air support":Joined?(Airborne?"Airborne deployment":"Ground Forces"):"Reinforcements";
             internal Directive Plan;
             internal string Summary,Detail,State;
             internal float Last;
@@ -65,15 +67,18 @@ namespace NOInfantry.Squads
             if(editor==Editor.Active)editVersion++;
             var current=CurrentTicket;
             if(current==null){MissionStrip.Remove("reinforce");return;}
-            string title=tickets.Count==1?"Reinforcements":"Reinforcements · "+tickets.Count;
+            string title=current.Title+(tickets.Count>1?" · "+tickets.Count:"");
             string guidance=current.Support?"Binoculars   /   N for priority support":
-                destinations[(int)current.Plan.Method]+"   /   "+instructions[(int)current.Plan.Post];
-            MissionStrip.Report("reinforce",title,current.State,current.Detail,6f,guidance,current.Id);
+                (current.Airborne?destinations[(int)current.Plan.Method]+"   /   ":"")+instructions[(int)current.Plan.Post];
+            // Personal insertions already have the passenger HUD and YOUR LZ marker.
+            // Keep the order under Missions for reroutes without a second HUD strip.
+            MissionStrip.Report("reinforce",title,current.State,current.Detail,6f,guidance,current.Id,deskOnly:current.Joined);
         }
         static void SendTicket(Sortie m,Reinforcement live,string state,bool done)
         {
             using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
-            w.Write(m.Id);w.Write((byte)0);w.Write((byte)0);w.Write(done);
+            byte flags=(byte)((m.Joined?2:0)|(m.Elements.Any(e=>e.Lift!=null)?4:0));
+            w.Write(m.Id);w.Write(flags);w.Write((byte)0);w.Write(done);
             w.Write(!done&&m.Elements.Any(e=>!e.Completed&&e.Transport&&e.Team&&e.Team.Mode==SquadMode.Carried));
             var u=live?.Transport;if(!u)u=live?.Unit;
             var active=live?.Order??m.Plan;
@@ -82,31 +87,39 @@ namespace NOInfantry.Squads
             if(u&&u.rb&&live.Transport)detail+="   "+Mathf.RoundToInt(u.rb.linearVelocity.magnitude*3.6f)+" km/h";
             w.Write(state.Length>85?state.Substring(0,85):state);
             w.Write(detail.Length>76?detail.Substring(0,76):detail);
+            w.Write(m.Customer.NetId);
             active.Write(w);
             if(m.Peer==null)MissionUpdate(stream.ToArray());else SquadNet.SendAuthenticated(m.Peer,Report,stream.ToArray());
         }
         static void MissionUpdate(byte[] b)
         {
-            if(b.Length<20||b.Length>800||b[4]>1)return;
+            // Order IDs are local to each buyer, not globally unique. Verify the
+            // recipient even for terminal messages and host-local delivery.
+            if(b.Length<24||b.Length>800||b[4]>6||(b[4]&1)!=0&&b[4]!=1)return;
+            uint customer=BitConverter.ToUInt32(b,b.Length-14);
+            if(!GameManager.GetLocalPlayer<Player>(out var buyer)||!buyer||buyer.NetId!=customer||
+                customer==0&&!NetworkManagerNuclearOption.i.Server.Active)return;
             using var r=new BinaryReader(new MemoryStream(b));
             uint id=r.ReadUInt32();r.ReadUInt16();
             bool done=r.ReadBoolean(),movable=r.ReadBoolean();
             string state=r.ReadString(),detail=r.ReadString();
-            if(r.BaseStream.Position!=b.Length-10)return;
+            if(r.BaseStream.Position!=b.Length-14)return;
             int k=b.Length-10;
             if(b[k]>4||b[k+1]>3)return;
             var plan=new Directive{Set=true,Method=(Delivery)b[k],Post=(OnArrival)b[k+1],
                 Site=new GlobalPosition(BitConverter.ToSingle(b,k+2),0,BitConverter.ToSingle(b,k+6))};
-            var card=tickets.Find(t=>t.Id==id);
+            var card=tickets.Find(t=>t.Id==id&&t.Customer==customer);
             if(done)
             {
                 if(card!=null)tickets.Remove(card);
-                Vcs.Notify("Reinforcements   /   "+state);
+                string origin=card?.Title??(b[4]==1?"Air support":(b[4]&2)!=0?"Ground Forces":"Reinforcements");
+                Vcs.Notify(origin+"   /   "+state);
                 RefreshTicket();
                 return;
             }
             bool added=card==null;
-            if(added){card=new Ticket{Id=id};tickets.Add(card);}
+            if(added){card=new Ticket{Id=id,Customer=customer};tickets.Add(card);}
+            card.Joined=(b[4]&2)!=0;card.Airborne=(b[4]&4)!=0;
             card.Support=b[4]==1;card.Detail=detail;card.State=state;card.Movable=!card.Support&&movable;
             card.Plan=plan;card.Summary=detail+"   /   "+state;card.Last=Time.time;
             if(added||card==CurrentTicket)RefreshTicket();
@@ -115,15 +128,17 @@ namespace NOInfantry.Squads
         static Ticket CurrentTicket=>tickets.Count==0?null:tickets[ticketIndex=Mathf.Clamp(ticketIndex,0,tickets.Count-1)];
         static void TicketTick()
         {
-            if(tickets.Count==0||Time.timeScale<=0)return;
+            if(tickets.Count==0)return;
+            bool valid=GameManager.GetLocalPlayer<Player>(out var buyer)&&buyer;
             int was=tickets.Count;
             for(int i=tickets.Count-1;i>=0;i--)
-                if(Time.time-tickets[i].Last>18)tickets.RemoveAt(i);
+                if(!valid||buyer.NetId!=tickets[i].Customer||Time.time-tickets[i].Last>18)tickets.RemoveAt(i);
             if(was!=tickets.Count)RefreshTicket();
         }
         static void ReinforcementClear()
         {
             supportFlights.Clear();sorties.Clear();tickets.Clear();aircraftList.Clear();stations.Clear();
+            departures.Clear();filter=FlightFilter.All;ResetBays();cargoPick=false;
             ticketIndex=blockUntil=0;dispatching=null;directive=scratch=default;
             draft=default;editRow=fitSlot=planSlot=0;trackerOnly=false;SetEditor(Editor.None);
             arms=null;nextSupport=0;utility=placing=flightTab=compact=false;redirect=0;
@@ -151,11 +166,16 @@ namespace NOInfantry.Squads
             else if(VcsVehicle.Local)site=bases.OrderBy(b=>(b.Center-VcsVehicle.Local.GlobalPosition()).sqrMagnitude).First();
             if(types.Count==0)CompactTab(p,6);
         }
+        static void PickCargoZone()
+        {
+            cargoPick=true;PickOrders(null);
+            if(!placing)cargoPick=false;
+        }
         static void PickOrders()=>PickOrders(null);
         static void PickOrders(Ticket reroute)
         {
             if(!DynamicMap.i||NativeInfantryPage.HasActiveTool){status="Close other map tools first";return;}
-            if(reroute==null&&cart.Count>0&&cart.All(e=>e.Position||e.Fly)&&!directive.Set)
+            if(!cargoPick&&reroute==null&&cart.Count>0&&cart.All(e=>e.Position||e.Fly)&&!directive.Set)
             {status="Only mobile AI units can receive LZ orders";return;}
             if(Embedded)
             {
@@ -178,13 +198,19 @@ namespace NOInfantry.Squads
         {
             if(restore&&DynamicMap.i&&DynamicMap.mapMaximized)DynamicMap.i.Minimize();
             if(shield)shield.SetActive(true);
-            placing=false;blockUntil=Time.frameCount+2;
+            placing=cargoPick=false;blockUntil=Time.frameCount+2;
         }
         static Rect PlanBar=>new Rect(Screen.width/VcsDismount.Scale*.5f-346,60,692,79);
         static void PlacementOverlay()
         {
             var bar=PlanBar;float x=bar.x,y=bar.y;
             Fill(bar,Wash(Glass,.96f));
+            if(cargoPick)
+            {
+                Caption(new Rect(x+14,y+3,660,29),status??"Select cargo zone    /    Click ground     Drag to pan     Wheel to zoom     RMB to cancel",status==null?Heading:Mark,14);
+                Caption(new Rect(x+14,y+36,490,30),(bayMethod??"Cargo delivery")+"    /    The crew selects a clear approach.",Sea,14);
+                Button(new Rect(x+521,y+36,158,32),"Cancel",false,false);return;
+            }
             Caption(new Rect(x+14,y+3,660,29),status??"Select a landing zone    /    Click ground     Drag to pan     Wheel to zoom     RMB to cancel",status==null?Heading:Mark,14);
             bool chooseMethod=redirect==0&&(cart.Count==0||cart.Any(i=>i.Air));
             Button(new Rect(x+12,y+36,170,32),chooseMethod?destinations[(int)scratch.Method]+"    ›":
@@ -205,6 +231,7 @@ namespace NOInfantry.Squads
                 if(Input.GetMouseButtonDown(0)&&at.y>=PlanBar.y+36)
                 {
                     float x=at.x-PlanBar.x;
+                    if(cargoPick){if(x>=521)EndPlacement();return;}
                     status=null;
                     if(x<189)
                     {
@@ -220,6 +247,12 @@ namespace NOInfantry.Squads
             if(NativeInfantryPage.BlocksScreenPoint(Input.mousePosition)||!DynamicMap.i.TryGetCursorCoordinates(out var pos)||
                 !SquadCommandUI.TryMapGround(pos,out var ground))
             {status="Choose clear ground on the map";return;}
+            if(cargoPick)
+            {
+                if(LaunchField==null||ParaFlight.Horizontal(ground-LaunchField.Center).sqrMagnitude>60000f*60000f)
+                {status="Choose a cargo zone within 60 km";return;}
+                cargoZone=new Directive{Set=true,Site=ground};EndPlacement();status=null;return;
+            }
             scratch.Set=true;scratch.Site=ground;
             if(redirect==0)
             {
@@ -251,8 +284,18 @@ namespace NOInfantry.Squads
                 Input.mouseScrollDelta.y<0||Input.GetKeyDown(KeyCode.DownArrow)||VcsPad.Down?1:0;
             if(flightTab)
             {
-                if(scroll!=0)storeRow=Mathf.Clamp(storeRow+scroll,0,Math.Max(0,stations.Count-7));
-                if(Input.GetKeyDown(KeyCode.Return)||VcsPad.FireDown){PurchaseFlight(p);return;}
+                if(scroll!=0)
+                {
+                    if(bayTab==BayTab.Stores)storeRow=Mathf.Clamp(storeRow+scroll,0,Math.Max(0,stations.Count-VisibleStores));
+                    else bayOffset=Mathf.Clamp(bayOffset+scroll,0,Math.Max(0,BayLineCount()-VisibleBayRows));
+                }
+                if(Input.GetKeyDown(KeyCode.Return)||VcsPad.FireDown)
+                {
+                    if(bayTab==BayTab.Cargo)PurchaseCargo();
+                    else if(bayTab==BayTab.Troops){if(HasBayTeam)Send();}
+                    else PurchaseFlight(p);
+                    return;
+                }
             }
             else if(types.Count>0)
             {
@@ -267,7 +310,7 @@ namespace NOInfantry.Squads
         static void CompactTab(Player p,int n)
         {
             status=null;flightTab=n==6;
-            if(flightTab)ListFlights(p);else SetTab(n);
+            if(flightTab){filter=FlightFilter.All;ListFlights(p);}else{ResetBays();SetTab(n);}
         }
         static void CompactLayout(Player p,bool input)
         {
@@ -283,7 +326,7 @@ namespace NOInfantry.Squads
                 Fill(R(12,46,661,1),Border);Fill(R(12,413,661,1),Border);
             }
             T(14,10,208,"Reinforcements",Heading,19,true);
-            T(222,11,143,flightTab?VcsTransport.CostLabel(p.Allocation):points+" / "+Capacity+" DP",Sea,14,true);
+            T(222,11,143,flightTab&&bayTab!=BayTab.Troops?VcsTransport.CostLabel(p.Allocation):points+" / "+Capacity+" DP",Sea,14,true);
             if(B(649,9,25,26,"×")){Close();return;}
             if(B(370,9,26,26,"‹")||B(610,9,26,26,"›"))
             {
@@ -292,8 +335,13 @@ namespace NOInfantry.Squads
             T(407,10,197,site.DisplayName??site.UniqueName,Heading);
             for(int i=0;i<quickTabs.Length;i++)
                 if(B(12+i*95,54,92,27,quickTabs[i],flightTab?i==6:tab==i)){CompactTab(p,i);return;}
-            if(B(12,497,174,31,flightTab?"Saved loadouts":"Planner & presets"))
-            {SetEditor(flightTab?Editor.Stores:Editor.Formation);return;}
+            if(flightTab&&bayTab==BayTab.Cargo)
+            {
+                if(B(12,497,174,31,"Clear manifest",false,bayManifest.Count>0))
+                {bayManifest.Clear();bayTotal=0;bayMethod=status=null;return;}
+            }
+            else if(B(12,497,174,31,flightTab&&bayTab==BayTab.Stores?"Saved loadouts":"Planner & presets"))
+            {SetEditor(flightTab&&bayTab==BayTab.Stores?Editor.Stores:Editor.Formation);return;}
             if(B(523,497,149,31,"Active   "+tickets.Count,tickets.Count>0,tickets.Count>0))
             {SetEditor(Editor.Active);return;}
             if(!flightTab)
@@ -301,34 +349,9 @@ namespace NOInfantry.Squads
                 if(B(193,497,158,31,"Mechanized")){QuickDraft(p,false);return;}
                 if(B(357,497,159,31,"Airborne")){QuickDraft(p,true);return;}
             }
-            else T(205,500,305,"Load a saved fit, then review and dispatch",Faint,13);
             if(flightTab)
             {
-                if(PilotChoice)
-                {
-                    if(B(12,92,30,31,"‹")||B(302,92,30,31,"›")){ChangePlane(p,VcsDismount.Cursor.x<x+200?-1:1);return;}
-                    T(50,95,246,PilotChoice.unitName,Heading,16,true);
-                    if(B(345,92,30,31,"‹")||B(641,92,30,31,"›")){SetLoad(p,VcsDismount.Cursor.x<x+500?-1:1);return;}
-                    T(382,95,255,fitName,Sea,15,true);
-                    var sets=PilotChoice.unitPrefab.GetComponent<Aircraft>().weaponManager.hardpointSets;
-                    if(stations.Count==0)T(16,144,631,"No selectable stores for this aircraft at this base",Faint);
-                    for(int line=storeRow;line<Math.Min(stations.Count,storeRow+7);line++)
-                    {
-                        int i=stations[line];var set=sets[i];float sy=132+33*(line-storeRow);
-                        T(16,sy,272,(i+1).ToString("00")+"    "+(set?.name??"Station"),Faint);
-                        var m=arms[i]==0?null:set.weaponOptions[arms[i]-1];
-                        if(B(304,sy,28,27,"‹")||B(641,sy,28,27,"›")){ChangeStore(p,i,VcsDismount.Cursor.x<x+475?-1:1);return;}
-                        T(343,sy,290,m?m.info.shortName:"Empty",m?Heading:Faint);
-                    }
-                    T(15,370,641,stations.Count>7?"Wheel   Stations "+(storeRow+1)+"–"+Math.Min(stations.Count,storeRow+7)+" of "+stations.Count+
-                        "    /    Full fuel    /    Priority binocular requests":"Full fuel    /    Prioritizes your binocular requests",Faint,13);
-                    T(13,417,642,status??(!acceptable?"Check station conflicts, stock and hangar availability":
-                        estimate>p.Allocation?"Insufficient personal funds":"AI pilot will launch and fly normal combat tasks"),status!=null||!acceptable||estimate>p.Allocation?Mark:Faint);
-                    if(B(420,452,250,33,pending!=0?"Requested":"Dispatch   "+VcsTransport.CostLabel(estimate),true,pending==0&&acceptable&&estimate<=p.Allocation))
-                        PurchaseFlight(p);
-                }
-                else T(15,112,640,"No available support aircraft at this base. Choose another airbase.",Mark);
-                T(15,457,360,"Air support   /   Aircraft and stores charged together",Faint,13);
+                FlightLayout(p,input,x,y);
                 return;
             }
             if(types.Count==0)

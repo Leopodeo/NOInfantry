@@ -45,9 +45,12 @@ namespace NOInfantry.Squads
             foreach(var turret in other.GetComponentsInChildren<Turret>(true))turret.enabled=false;
             Physics.SyncTransforms();string problem;
             Check(!ShotPath.MortarArc(start,shot,charge,gravity,flight,end,unit,null,out problem),"Point fire ignored an intervening same-name radar");
-            Record("Other same-name unit blocked: "+problem);Check(problem.Contains("#"+other.persistentID.Id),"Obstruction diagnostic lost other radar identity");
+            Record("Other same-name unit blocked: "+problem);
+            Check(problem.StartsWith("blocked by "+other.unitName+" at ")&&!problem.Contains("#"),"Unexpected obstruction label");
             Check(!ShotPath.MortarArc(start,shot,charge,gravity,flight,end,unit,building,out problem),"Named fire ignored another unit sharing target name");
             UnityEngine.Object.Destroy(other.gameObject);await UniTask.Yield();Physics.SyncTransforms();
+            Check(ShotPath.MortarArc(start,shot,charge,gravity,flight,end,unit,building,out problem),
+                "Removing the intervening radar did not clear the same shot: "+problem);
             building.HQ.Value=own;own.factionUnits.Add(building.persistentID);Physics.SyncTransforms();
             Check(!ShotPath.MortarArc(start,shot,charge,gravity,flight,end,unit,null,out problem),"Point contact waiver accepted friendly building");
             Check(!CombatSafety.FriendlyImpactClear(team,point),"Friendly impact safety accepted friendly radar");

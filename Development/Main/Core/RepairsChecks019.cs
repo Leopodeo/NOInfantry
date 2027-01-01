@@ -90,7 +90,7 @@ namespace NOInfantry.Squads
             var report=new TrackingInfo(target);hq.trackingDatabase[target.persistentID]=report;report.UpdateInfo(target.transform.position.ToGlobalPosition());report.lastSpottedTime=Time.timeSinceLevelLoad;NativeContacts.Reset();
             NavigationPolicy.SetSquad(mortar,true);Check(GroundMovement.SetDestination(mortar,(mortar.transform.position+Vector3.right*30).ToGlobalPosition(),false),"Mortar objective test route not staged");
             AccessTools.Method(typeof(SquadCommandUI),"OpenMortarTargetPicker").Invoke(ui,null);
-            var targetRow=rows.FirstOrDefault(b=>b.gameObject.activeSelf&&b.GetComponentInChildren<TMPro.TMP_Text>().text.Contains("#"+target.persistentID.Id+" "));Check(targetRow!=null,"Reported ground target missing from actual F7 picker");targetRow.onClick.Invoke();
+            var targetRow=rows.FirstOrDefault(b=>b.gameObject.activeSelf&&b.GetComponentInChildren<TMPro.TMP_Text>().text.Contains(target.unitName+"  ("));Check(targetRow!=null,"Reported ground target missing from actual F7 picker");targetRow.onClick.Invoke();
             Check(MortarOrders.Target(mortar)==target&&!mortar.HasDestination&&mortar.DugIn,"F7 contact click failed production fire command or retained marching objective");
             Record("PASS real F7 contact-picker click sent manual fire task, paused autonomous movement, and selected a reported target with zero squads selected.");
             UnityEngine.Object.Destroy(uiObject);visualPatch.UnpatchSelf();

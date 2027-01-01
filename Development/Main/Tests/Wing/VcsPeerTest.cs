@@ -151,11 +151,41 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     GlobalPosition site;
     int channelFrame=-1,gateFrame=-1,dayFrames,hotFrames;
     float approach,gateRange,gateOffset;
+    bool lockSeen,released,defence,manualImpact;
+    float closest=10000;
+    uint selectedId;
+    void InspectLock(VcsFpv.Flight f)
+    {
+        if(f==null||!team)return;
+        if(truck)closest=Mathf.Min(closest,(f.Position-truck.GlobalPosition()).magnitude);
+        if(f.Active&&f.Track!=0&&(f.Track==dayId||team.Server&&truck&&f.Track==truck.persistentID.Id)){lockSeen=true;selectedId=f.Track;}
+        if(f.Active&&lockSeen&&f.Track==0&&step==44)released=true;
+        if(f.Status==VcsFpv.Event.Impact&&lockSeen&&closest<10)manualImpact=true;
+        if(!defence&&f.AirframeId!=0&&new PersistentID{Id=f.AirframeId}.TryGetUnit(out var unit)&&unit is Aircraft a)
+        {
+            var man=team.Members.First(x=>x.Role==Role.Manpads);
+            var station=man.Secondary;
+            defence=FpvDefence.Blocked(station,a)&&!LauncherLoadout.Appropriate(man,a)&&
+                !FpvDefence.Blocked(team.Members[0].Weapon,a)&&a.RCS<=.00049f&&
+                a.definition.visibleRange<=540f&&!a.HasIRSignature();
+        }
+    }
     uint dayId,hotId;
     string gateLabel="";
     void SetUpSight(Player player)
     {
-        if(!Own||!team.Server||!VcsScout.Open||truck)throw new Exception("Sight requires a fresh local receiver");
+        if(!team.Server)
+        {
+            truck=FindObjectsOfType<GroundVehicle>().FirstOrDefault(t=>t&&t.definition&&t.definition.jsonKey=="Truck2-R"&&
+                t.NetworkHQ&&t.NetworkHQ!=team.Vehicle.NetworkHQ&&(t.GlobalPosition()-team.Vehicle.GlobalPosition()).sqrMagnitude<1000*1000);
+            if(!truck)throw new Exception("Sight fixture has no replicated truck");
+            site=truck.GlobalPosition();site.y+=1.2f;
+            Vector3 bearing=site-team.Vehicle.GlobalPosition();
+            approach=Mathf.Atan2(bearing.x,bearing.z)*Mathf.Rad2Deg;
+            hooks.Patch(AccessTools.Method(typeof(VcsHud),"Osd"),postfix:new HarmonyMethod(typeof(VcsPeerTest),nameof(SightLabel)));
+            return;
+        }
+        if(step!=50&&(!Own||!VcsScout.Open||truck))throw new Exception("Sight requires a fresh local receiver");
         // Keep the other two operators from firing at the truck during the
         // flight or spending the second drone when this pilot releases.
         SquadCommands.Execute(player,team.Vehicle.persistentID.Id,15,0);
@@ -171,7 +201,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         for(int i=0;i<32;i++)
         {
             float angle=-.02f*(i%8);
-            float distance=540+42*(i/8);
+            float distance=(step==50?680:540)+42*(i/8);
             var point=here+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*distance;
             if(!SquadCommandUI.TryMapGround(point.ToGlobalPosition(),out var ground))continue;
             if(!ShotPath.Segment(here+Vector3.up*9,ground.ToLocalPosition()+Vector3.up*2,team.Vehicle,null))continue;
@@ -221,10 +251,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(self.channelFrame!=Time.frameCount||self.gateFrame==Time.frameCount||string.IsNullOrEmpty(__2)||
            !__2.Contains("   /   ")||VcsScout.Infrared!=ir||ir&&VcsThermal.Frames<=self.heat+2)return;
         // A match requires the native report under the current optical axis
-        // (no hysteresis), an actual drawn OSD identifier and the same hull.
+        // (no hysteresis), a name-only caption and the same hull.
         if(!VcsDatalink.KestrelReport(self.team.Vehicle,0,out var report,out var pixel,out var metres)||
            report!=self.truck||report.disabled||report.NetworkHQ==self.team.Vehicle.NetworkHQ||
-           !report.persistentID.IsValid||!__2.StartsWith(VcsDatalink.Identifier(report)+"   /   ",StringComparison.Ordinal))return;
+           !report.persistentID.IsValid||!__2.StartsWith(report.definition.unitName.Trim().ToUpperInvariant()+"   /   ",StringComparison.Ordinal))return;
         float offset=Vector2.Distance(pixel,new Vector2(Screen.width*.5f,Screen.height*.5f))/Mathf.Min(Screen.width,Screen.height);
         self.gateOffset=offset;self.gateLabel=__2;self.gateRange=metres;
         if(offset>.045f||metres>(ir?175:245)||metres<65)return;
@@ -239,7 +269,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {"id",(int)(F?.FlightId??0)},{"alive",F?.Active==true},{"stock",VcsFpv.Stock(team)},
         {"observed",observed},{"duplicate",duplicate},{"leak",leak},{"native",live},{"retired",Retired},
         {"linked",linked},{"secondSeen",secondSeen},{"secondSteered",secondSteered},
-        {"sightReady",step==40&&truck&&truck.persistentID.IsValid&&Mathf.Abs(Mathf.DeltaAngle(Vcs.Yaw,approach))<.5f},
+        {"track",F?.Track??0},{"lock",lockSeen},{"release",released},{"defence",defence},
+        {"trackedImpact",manualImpact},{"closest",closest},{"status",F?.Status.ToString()??"none"},
+        {"created",truck&&truck.persistentID.IsValid},{"sightReady",step==40&&truck&&truck.persistentID.IsValid&&Mathf.Abs(Mathf.DeltaAngle(Vcs.Yaw,approach))<.5f},
         {"dayGate",step==41&&dayFrames>=5&&Time.frameCount-gateFrame<=2},
         {"hotGate",step==42&&hotFrames>=5&&Time.frameCount-gateFrame<=2},
         {"sameGate",dayId!=0&&dayId==hotId},{"gateLabel",gateLabel},{"gateMetres",gateRange},{"gateOffset",gateOffset},
@@ -334,8 +366,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 case 8:views=0;hiddenHands=false;ReceiverKey();break;
                 case 9:camera=false;ReceiverKey();break;
                 case 10:heat=VcsThermal.Frames;Key(KeyCode.N);break;
-                case 40:SetUpSight(player);break;
+                case 40:case 50:SetUpSight(player);break;
                 case 41:Key(KeyCode.Return);break;
+                case 43:case 44:case 45:Key(KeyCode.E);break;
                 case 42:heat=VcsThermal.Frames;Key(KeyCode.N);break;
             }
         }
@@ -346,6 +379,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             (step==3&&VcsFpv.Stock(team)>0||step==7&&F?.Status!=VcsFpv.Event.Out))PressLaunch();
         Observe();
         if(F?.Active==true)Inspect(F);
+        if(step>=41)InspectLock(F);
         if(Time.unscaledTime>=logAt)
         {
             logAt=Time.unscaledTime+1.5f;

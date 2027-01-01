@@ -232,7 +232,7 @@ namespace NOInfantry.Squads
             }
             foreach(var item in VcsDatalink.MonitorContacts(mine.Unit,eye.transform.position))
             {
-                if(item.Friendly||!item.Unit)continue;
+                if(item.Friendly||item.LastKnown||!item.Unit)continue;
                 var point=eye.WorldToViewportPoint(item.Point);
                 if(point.z<=0)continue;
                 float dx=(point.x-.5f)*eye.aspect,dy=point.y-.5f;

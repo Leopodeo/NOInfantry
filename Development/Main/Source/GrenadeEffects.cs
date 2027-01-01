@@ -13,6 +13,7 @@ namespace NOInfantry.Squads
         sealed class Bank
         {
             internal ParticleSystem System;
+            internal Color Tint;
             internal readonly ParticleSystem.Particle[] Puffs=new ParticleSystem.Particle[Count];
         }
         static readonly ConditionalWeakTable<GameObject,Bank> banks=new();
@@ -64,13 +65,22 @@ namespace NOInfantry.Squads
                 hideFlags=HideFlags.DontSave,renderQueue=(int)RenderQueue.Transparent};
         }
 
-        internal static GameObject Cloud(Vector3 ground)
+        // Per-cloud RGB only. Keep the shared material, puff density and alpha independent of dye.
+        static Color Dye(SmokeTint tint)=>tint switch
+        {
+            SmokeTint.Red=>new Color(1.30f,.24f,.20f),
+            SmokeTint.Green=>new Color(.25f,1.14f,.38f),
+            SmokeTint.Purple=>new Color(.85f,.36f,1.30f),
+            SmokeTint.Yellow=>new Color(1.34f,1.13f,.20f),
+            _=>new Color(.80f,.80f,.80f) // Neutral gray, including legacy and AI screens.
+        };
+        internal static GameObject Cloud(Vector3 ground,SmokeTint tint)
         {
             var root=new GameObject("VCS / concealment smoke");
             root.transform.position=ground;
             var ps=Particles(root,Count,Smoke());
             ps.Play(false);ps.Pause(false);
-            banks.Add(root,new Bank{System=ps});
+            banks.Add(root,new Bank{System=ps,Tint=Dye(tint)});
             return root;
         }
 
@@ -81,6 +91,7 @@ namespace NOInfantry.Squads
             if(!cloud||!banks.TryGetValue(cloud,out var bank)||!bank.System)return;
             cloud.transform.position=ground;
             var puffs=bank.Puffs;
+            var tint=bank.Tint;
             var sun=RenderSettings.sun;
             float light=sun&&sun.enabled?Mathf.Lerp(.48f,1f,
                 Mathf.Clamp01(-sun.transform.forward.y*2f*sun.intensity)):.91f;
@@ -106,7 +117,7 @@ namespace NOInfantry.Squads
                 p.position=new Vector3(r*Mathf.Cos(spin),lift+radius*height,r*Mathf.Sin(spin));
                 p.startSize=radius*(.75f+.09f*Mathf.Cos(seed)+.14f*swell);
                 p.rotation=seed*57.3f+age*7f*((i&1)==0?1f:-1f);
-                p.startColor=new Color(shade,shade*1.013f,shade*1.029f,alpha);
+                p.startColor=new Color(shade*tint.r,shade*tint.g,shade*tint.b,alpha);
                 p.startLifetime=p.remainingLifetime=30f;
             }
             bank.System.SetParticles(puffs,Count);
