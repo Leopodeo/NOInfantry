@@ -154,6 +154,42 @@
       "on": "client"
     },
     {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.native",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV native",
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.scouting",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV scouting",
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.tracked",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV tracked",
+      "on": "host"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.native",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV native",
+      "on": "host"
+    },
+    {
       "check": {
         "path": "mods.leo.vcs.fpvcheck.stock",
         "eq": 3
@@ -339,6 +375,24 @@
       "label": "34 impact eq True",
       "timeout": 16,
       "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.retired",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV retired",
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.retired",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV retired",
+      "on": "host"
     },
     {
       "wait": {
@@ -561,12 +615,28 @@
       "on": "client"
     },
     {
+      "label": "Native bullet damages FPV hull",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.damage",
+        "eq": true
+      },
+      "on": "host"
+    },
+    {
       "check": {
         "path": "mods.leo.vcs.fpvcheck.downed",
         "eq": true
       },
       "label": "60 downed eq True",
       "on": "host"
+    },
+    {
+      "label": "Operator receives the native interception outcome",
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.downed",
+        "eq": true
+      }
     },
     {
       "check": {

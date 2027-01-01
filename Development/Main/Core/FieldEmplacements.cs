@@ -210,7 +210,8 @@ namespace NOInfantry.Squads
                 case 0:
                 case 1:
                 case 4:
-                case 5: return 2;
+                case 5:
+                case FieldVariants.ExtensionKind: return 2;
                 case 3: return 3;
                 default: return 1;
             }

@@ -24,7 +24,7 @@ class DynamicMap:Live
     internal void Minimize()=>mapMaximized=false;
 }
 class INetworkPlayer { public Player Player; }
-static class GameManager
+static partial class GameManager
 {
     internal static Player Local;
     internal static bool IsHeadless;
@@ -65,6 +65,7 @@ class Unit:Live
     public PersistentID persistentID;
     public uint NetId;
     public bool disabled,IsServer=true,isActiveAndEnabled=true,Visible=true;
+    internal bool IsSlung()=>this is GroundVehicle v&&v.Slung;
     public FactionHQ NetworkHQ;
     public Holder HQ=>new Holder(NetworkHQ);
     public record Holder(FactionHQ Value);
@@ -81,6 +82,8 @@ class PathfindingAgent
 }
 static class F
 {
+    internal static void Set(GroundVehicle v,string key,GlobalPosition mark)
+    {if(key!="destination")throw new Exception("Fixture missing "+key);v.Destination=mark;}
     internal static T Get<T>(object instance,string key)=>key switch
     {
         "pathfinder"=>(T)(object)((GroundVehicle)instance).Path,
@@ -99,7 +102,7 @@ class UnitCommand:Live
     public float time;
     public UnitCommand GetCommandCached()=>this;
 }
-class GroundVehicle:Unit
+partial class GroundVehicle:Unit
 {
     public UnitCommand UnitCommand;
     public GroundVehicle(){UnitCommand=new UnitCommand{Vehicle=this};}
@@ -114,7 +117,6 @@ class GroundVehicle:Unit
     public GlobalPosition GetDestination()=>Destination;
     public bool GetHoldOrderedByPlayer()=>Held;
     public void SetHoldPosition(bool hold,bool manual)=>Held=hold;
-    public bool IsSlung()=>Slung;
 }
 static class NativeDestinationApi
 {
@@ -167,13 +169,16 @@ static class SquadNet
 }
 static class VcsTransport
 {
+    public static Squad Requested;
+    internal static void RequestMenu(Squad team)=>Requested=team;
     internal static int Recovery;
     public static bool Assigned(GroundVehicle v)=>v.Booked;
     public static bool Assigned(Squad s)=>s.Booked;
+    public static bool CanOrderPassengers(Squad s,Player p)=>s.Player==p;
     public static void RecoverRoute(GroundVehicle v,GlobalPosition pt,ref float next,ref int turns,float last)=>Recovery++;
 }
 enum VehicleSeat {Commander,Driver,Gunner}
-class Lease
+partial class Lease
 {
     internal Player Player;
     internal INetworkPlayer Peer;
@@ -236,8 +241,8 @@ static class VcsTransit
     internal static bool OnFoot(Squad s,int i)=>s&&(s.Mode==SquadMode.Ground||
         (s.Mode==SquadMode.Deploying||s.Mode==SquadMode.Paradropping)&&i>=0&&i==s.EarlyFeet);
 }
-class Member { public Member Model=>this;public bool Dead; }
-class Squad:Live
+class Member { public Member Model=>this;public bool Dead;internal VcsMotor.Drive Drive=new(); }
+partial class Squad:Live
 {
     internal GroundVehicle Vehicle;
     internal Transform transform=>Vehicle.transform;
@@ -247,7 +252,7 @@ class Squad:Live
     internal ulong CommandOwner;
     internal Player Player;
     internal SquadMode Mode;
-    internal bool Server=true,Initialized=true,HasDestination,HasPendingManualOrder,HasPendingObjective,
+    internal bool Server=true,Initialized=true,HoldFire,HasDestination,HasPendingManualOrder,HasPendingObjective,
         ManualDestination,AutonomousObjectives,EditorRoutePaused,EditorHold,AutoRescue,Booked;
     internal Live GroundPickupCarrier,F7PickupAircraft,Passage,ShelterSlots,Engagement,ChargeOrder,AfterShelterPickup,ShelterApproachFeet;
     internal float WalkingSpeed,BlockedRetryAt,SafeDropUntil;
@@ -258,13 +263,13 @@ class Squad:Live
     internal bool TryGetComponent<T>(out T component) where T:class { component=null;return false; }
 }
 class EngineeringWork {internal bool ordered;internal static bool Backing(Squad s)=>false;}
-static class UrbanShelter {internal static bool IsApproaching(Squad s)=>false;}
+static class UrbanShelter {internal static bool IsApproaching(Squad s)=>false;internal static GlobalPosition StreetOrder(Squad team,GlobalPosition mark)=>mark;}
 static class FieldOperators {internal static bool Detached(Member m)=>false;}
 static class Emplacements {internal static bool Deployed(Squad s,Member m,float speed)=>false;}
 static class VcsMedical {internal static bool Treating(Member m)=>false;internal static bool Dragging(Member m)=>false;}
 static class VcsMedicalEvac {internal static Squad Inbound;internal static bool Waiting(Squad s)=>s==Inbound;}
 static class MortarOrders {internal static bool HasMission(Squad s)=>false;}
-static class Motorbikes {internal static bool Riding(Squad s)=>false;}
+static class Motorbikes {internal static bool Riding(Squad s)=>false;internal static float Speed(Squad s)=>3.4f;}
 static class VcsMotorcycle {internal static bool Assigned(Squad s)=>false;}
 static class CombatProne {internal static void Apply(Squad s,ushort low){}}
 static class SFRescue {internal static bool Owns(Squad s)=>false;internal static void Set(Squad s,bool rescue)=>s.AutoRescue=rescue;}
@@ -279,6 +284,7 @@ internal static partial class VcsLink
     internal static bool Pending=false;
     internal static uint Assignment(Squad s)=>s?.Token??0;
     internal static int ControlledMember(Squad s)=>s.Index;
+    internal static Squad Controlled(INetworkPlayer peer)=>Local?.Player==(peer?.Player??GameManager.Local)?Local:null;
     internal static bool Controls(Player p,Squad s)=>s.Player==p&&s.Token!=0;
     internal static bool Active(Squad s,int i)=>i==s.Index&&s.Token!=0;
     internal static void CancelFollowOnMove(Squad s){}
@@ -286,7 +292,7 @@ internal static partial class VcsLink
 }
 internal static partial class VcsSquadTactics
 {
-    internal enum Form {Auto,Spread,Cover}
+    internal enum Form {Auto,Spread,Cover,File}
     internal class Team
     {
         public uint Revision;
@@ -318,8 +324,8 @@ static class NavigationPolicy
 }
 static class GroundMovement
 {
-    internal static void SetDestination(Squad s,GlobalPosition p,bool manual,bool boardingApproach)
-    {s.Destination=p;s.HasDestination=true;s.ManualDestination=manual;}
+    internal static bool SetDestination(Squad s,GlobalPosition p,bool manual,bool boardingApproach)
+    {s.Destination=p;s.HasDestination=true;s.ManualDestination=manual;return true;}
 }
 static class MapOrderReceipt
 {
@@ -848,7 +854,7 @@ public static partial class OrderChecks
         second=new Player{HQ=hq};
         peer=new INetworkPlayer{Player=second};SquadNet.peers.Add(peer);
         AssertDeploymentJoin();AssertMenus(local,null);AssertMenus(second,peer);AssertTerrainOrders();AssertLayouts(); AssertPickupReservations(); AssertFollow(); AssertProjectedRoutes(); AssertDelayedRoster(); AssertOrders();
-        Check(TacticalRules.WheelTask(8)==TacticalTask.HoldFire&&TacticalRules.WheelTask(9)==TacticalTask.Transport,"Wheel mapping");
+        AssertWheelAndFire();AssertAircraftBounce();
         foreach(var kind in new[]{TacticalTask.HoldFire,TacticalTask.Transport})
         {
             var packet=new byte[TacticalRules.OrderSize];

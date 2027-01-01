@@ -48,6 +48,7 @@ namespace NOInfantry.Squads
         static bool SelectStrike(Squad s)
         {
             Pick(s);
+            if(VcsRecon.UnlockArea(SurfaceTarget)){VcsRecon.CancelSupport();return true;}
             if(!SurfaceTarget||!NativeContacts.KnownEnemy(s.Vehicle.NetworkHQ,hover))
                 return Feedback("Aim at a reported surface contact   /   X clears selection");
             int i=strikeTracks.IndexOf(hover);
@@ -145,7 +146,11 @@ namespace NOInfantry.Squads
             if(s.Mode!=SquadMode.Ground)return Feedback("Wait for the rest of the squad to exit");
             if(kind==TacticalTask.Transport){VcsTransport.RequestMenu(s);return true;}
             if(kind==TacticalTask.Laser&&VcsRecon.Lasing(s))kind=TacticalTask.StopLaser;
-            if(kind==TacticalTask.Evacuate&&VcsMedicalEvac.CanCancel(s))kind=TacticalTask.CancelEvac;
+            if(kind==TacticalTask.Evacuate)
+            {
+                VcsMedicalEvac.DismissOffer();
+                if(VcsMedicalEvac.CanCancel(s))kind=TacticalTask.CancelEvac;
+            }
             if(kind==TacticalTask.Drag&&VcsMedical.Dragging(s.Members[VcsLink.Index]))kind=TacticalTask.Drop;
             if((kind==TacticalTask.Strike||kind==TacticalTask.Laser)&&!Optical)
                 return Feedback("Use binoculars or a spotting scope");
@@ -205,9 +210,12 @@ namespace NOInfantry.Squads
                     selected=next;
                 }
                 if(held)return true;
-                int chosen=Open?(selected<0?-1:(int)TacticalRules.WheelTask(selected)):(int)TacticalTask.Designate;
+                bool wheel=Open;
+                int chosen=selected;
                 command=false;selected=-1;
-                return chosen<0||Do(s,(TacticalTask)chosen);
+                if(!wheel)return Do(s,TacticalTask.Designate);
+                if(chosen>=0)VcsCommand.FromWheel(s,chosen);
+                return true;
             }
             if(s.Mode!=SquadMode.Ground)return false;
             // The release must remain reachable after the helper switches
@@ -231,15 +239,33 @@ namespace NOInfantry.Squads
                 return true;
             }
             if(helping){helping=false;Send(s,TacticalTask.StopAid);return true;}
-            if(Optical&&Input.GetKeyDown(KeyCode.E)){ValidateTracks(s);return SelectStrike(s);}
-            if(Optical&&StrikeCount>0&&Input.GetKeyDown(KeyCode.X))
-            {strikeTracks.Clear();Vcs.Notify("Air support selection cleared");return true;}
+            if(TacticalInput.ToggleStrikeTarget){ValidateTracks(s);return SelectStrike(s);}
+            if(Optical&&Input.GetKeyDown(KeyCode.X))
+            {
+                if(VcsRecon.SupportActive){VcsRecon.CancelSupport();return true;}
+                if(StrikeCount>0){strikeTracks.Clear();Vcs.Notify("Air support selection cleared");return true;}
+            }
             if(Input.GetKeyDown(KeyCode.K)||pad&&padDrag)return Do(s,TacticalTask.Drag);
             if(Input.GetKeyDown(KeyCode.L)||pad&&padLaser){Pick(s);return Do(s,TacticalTask.Laser);}
-            if(Input.GetKeyDown(KeyCode.N)||pad&&padStrike){Pick(s);return Do(s,TacticalTask.Strike);}
+            if(TacticalInput.StrikePressed||pad&&padStrike){Pick(s);return Do(s,TacticalTask.Strike);}
             return false;
         }
-        static void Send(Squad s,TacticalTask kind)
+        internal static void AbortStrike(Squad s,uint order)
+        {
+            if(!s||s!=VcsLink.Local||VcsLink.Pending||order==0)return;
+            strikeTracks.Clear();
+            SendPacket(s,TacticalTask.CancelStrike,order);
+        }
+        static void Send(Squad s,TacticalTask kind)=>SendPacket(s,kind,0);
+        internal static void BuyEvac(Squad s,uint quote)
+        {
+            if(!s||s!=VcsLink.Local||VcsLink.Pending||s.Mode!=SquadMode.Ground||
+               (uint)VcsLink.Index>=s.Members.Length||FieldOperators.Detached(s.Members[VcsLink.Index])||
+               !VcsMedicalEvac.ConsumeOffer(s,quote))
+            {Feedback("MEDEVAC offer expired. Request a new pickup.");return;}
+            SendPacket(s,TacticalTask.BuyEvac,quote);
+        }
+        static void SendPacket(Squad s,TacticalTask kind,uint reference)
         {
             using var stream=new MemoryStream(TacticalRules.OrderSize);
             using var w=new BinaryWriter(stream);
@@ -247,8 +273,15 @@ namespace NOInfantry.Squads
             w.Write(pending);w.Write(Action);w.Write(VcsLink.Assignment(s));
             w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
             w.Write((byte)VcsLink.Index);w.Write((byte)kind);
-            w.Write(hover?hover.persistentID.Id:0u);w.Write(hover?hover.NetId:0u);
-            w.Write(mark.x);w.Write(mark.y);w.Write(mark.z);
+            if(kind==TacticalTask.CancelStrike||kind==TacticalTask.BuyEvac)
+            {
+                w.Write(reference);w.Write(0u);w.Write(0f);w.Write(0f);w.Write(0f);
+            }
+            else
+            {
+                w.Write(hover?hover.persistentID.Id:0u);w.Write(hover?hover.NetId:0u);
+                w.Write(mark.x);w.Write(mark.y);w.Write(mark.z);
+            }
             if(kind==TacticalTask.Strike)
                 foreach(var u in strikeTracks){w.Write(u.persistentID.Id);w.Write(u.NetId);}
             MapOrderReceipt.Send(stream.ToArray());
@@ -289,6 +322,10 @@ namespace NOInfantry.Squads
                 r.Text=VcsMedical.Order(m,job,out ok);
             else if(job==TacticalTask.Evacuate||job==TacticalTask.CancelEvac)
                 r.Text=VcsMedicalEvac.Order(p,s,job==TacticalTask.CancelEvac,out ok);
+            else if(job==TacticalTask.BuyEvac)
+                r.Text=VcsMedicalEvac.Purchase(p,s,BitConverter.ToUInt32(data,19),out ok);
+            else if(job==TacticalTask.CancelStrike)
+                r.Text=VcsRecon.Recall(p,s,BitConverter.ToUInt32(data,19),out ok);
             else
             {
                 var point=new GlobalPosition(BitConverter.ToSingle(data,27),BitConverter.ToSingle(data,31),BitConverter.ToSingle(data,35));
@@ -319,6 +356,7 @@ namespace NOInfantry.Squads
             {
                 case MedicalReport:VcsMedical.Receive(data);return true;
                 case LaserReport:VcsRecon.Receive(data);return true;
+                case VcsRecon.Report:VcsRecon.ReceiveSupport(data);return true;
                 case SquadReport:VcsSquadTactics.Receive(data);return true;
                 default:return false;
             }

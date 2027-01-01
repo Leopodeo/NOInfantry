@@ -161,7 +161,7 @@ namespace NOInfantry.Squads
             bool left=Input.GetMouseButtonDown(0);
             bool Hit(int n)=>left&&Key(n).Contains(mouse);
             bool Press(KeyCode key)=>Input.GetKeyDown(key);
-            if(Press(KeyCode.Alpha3)||Press(KeyCode.Tab)||Press(KeyCode.Backspace)||Hit(7)||VcsPad.Back)
+            if(KitNumbers.Pressed(VcsKit.KeyNumber(operatorAt,2))||Press(KeyCode.Tab)||Press(KeyCode.Backspace)||Hit(7)||VcsPad.Back)
             {Close();return;}
             if(awaiting)return;
             if(Press(KeyCode.H))VcsOrders.Hold(s);
@@ -339,8 +339,56 @@ namespace NOInfantry.Squads
                     }
                 }
             }
-            if(small)return;
+            // The same chart transform keeps in-flight rounds attached to the map
+            // as it pans, zooms and projects onto the physical station display.
+            var flight=VcsShellTracks.Read(VcsShellTracks.Gun(m),VcsLink.Assignment(s));
             var mouse=VcsFirePanel.Pointer;
+            float hoverRange=12*12;
+            VcsShellTracks.Fix hover=default;
+            foreach(var t in flight)
+            {
+                var p=Pixel(VcsFirePanel.XZ(t.At));
+                if(!Inside(p))continue;
+                var trail=new Vector2(-t.Speed.x,t.Speed.z).normalized;
+                // Keep the white center exactly on the round. The amber tail
+                // remains distinct from even a directly overlapping map contact.
+                float length=small?10:19;
+                var tail=p+trail*length;
+                if(!Inside(tail))tail=p+trail*6;
+                if(trail.sqrMagnitude>.5f)
+                {
+                    Stroke(tail,p,small?4:5,Ink);
+                    Stroke(tail,p,small?2:3,Amber);
+                    if(!small)
+                    {
+                        var wing=new Vector2(-trail.y,trail.x)*6f;
+                        for(int side=-1;side<=1;side+=2)
+                        {
+                            var q=p+trail*8+wing*side;
+                            if(!Inside(q))continue;
+                            Stroke(q,p,4,Ink);Stroke(q,p,2,Amber);
+                        }
+                    }
+                }
+                Box(p.x-4,p.y-4,8,8,Ink);
+                Box(p.x-3,p.y-3,6,6,Amber);Box(p.x-2,p.y-2,4,4,Bright);
+                var d=(p-mouse).sqrMagnitude;
+                if(d<hoverRange){hoverRange=d;hover=t;}
+            }
+            if(small)return;
+            if(flight.Count>0)
+            {
+                Box(area.xMax-118,area.y+7,111,22,Ink);
+                Box(area.xMax-109,area.y+16,7,3,Amber);Box(area.xMax-102,area.y+15,5,5,Bright);
+                Text(area.xMax-88,area.y+18,79,flight.Count+" IN FLIGHT",Bright,12,TextAnchor.MiddleCenter,true);
+            }
+            if(hoverRange<12*12)
+            {
+                float tx=Mathf.Clamp(mouse.x+12,area.x+4,area.xMax-180);
+                float ty=Mathf.Clamp(mouse.y-28,area.y+31,area.yMax-54);
+                Box(tx,ty,176,22,Ink);
+                Text(tx+4,ty+11,168,$"Round    {hover.Speed.magnitude:0} m/s    {(hover.Speed.y<0?"↓":"↑")}",Amber,12,TextAnchor.MiddleCenter,true);
+            }
             if(area.Contains(mouse))
             {
                 var hair=Bright;hair.a=.58f;
@@ -445,7 +493,7 @@ namespace NOInfantry.Squads
             FireKey(3,"Grid",on:VcsFirePanel.Grid);FireKey(4,"Contacts",on:VcsFirePanel.Contacts);
             FireKey(5,"Center on gun","Home");
             FireKey(6,"Cease fire","X",active,active);
-            FireKey(7,"Stow display",pad?"B":"3");
+            FireKey(7,"Stow display",pad?"B":VcsKit.KeyLabel(m,2));
         }
         static void LoadingBar(Member m)
         {
@@ -498,8 +546,8 @@ namespace NOInfantry.Squads
                     Box(0,103,240,25,Ink);
                     bool loading=VcsIndirect.Loading(m);
                     int flying=VcsIndirect.InFlight(m);
-                    string info=cannon?(VcsCannonLoad.Ready?"3   INDIRECT":"R   BREECH"):loading?"LOADING":VcsIndirect.Loaded(m)?"STAGED":VcsIndirect.Active(m)?
-                        VcsIndirect.Remaining(m)+" LEFT":flying==0?"3   FIRE CONTROL":"";
+                    string info=cannon?(VcsCannonLoad.Ready?VcsKit.KeyLabel(m,2)+"   INDIRECT":"R   BREECH"):loading?"LOADING":VcsIndirect.Loaded(m)?"STAGED":VcsIndirect.Active(m)?
+                        VcsIndirect.Remaining(m)+" LEFT":flying==0?VcsKit.KeyLabel(m,2)+"   FIRE CONTROL":"";
                     if(flying>0)info=info==""?flying+" IN FLIGHT":info+"  /  "+flying+" AIR";
                     int stock=cannon?VcsLink.Ammo+VcsLink.Reserve:VcsIndirect.Available(m);
                     Text(8,115,155,info,Mint,13,TextAnchor.MiddleLeft,true);
@@ -516,7 +564,7 @@ namespace NOInfantry.Squads
             UI.Edge(new Rect(rect.x-4,rect.y-4,rect.width+8,rect.height+8),UI.P.Rule);
             GunMap(s,m,rect,true);
             Box(rect.x,rect.yMax-20,rect.width,20,Ink);
-            Text(rect.x,rect.yMax-10,rect.width,VcsIndirect.Loaded(m)?"3   MAP   /   READY":"3   MAP   /   R   LOAD",Mint,11,TextAnchor.MiddleCenter,true);
+            Text(rect.x,rect.yMax-10,rect.width,VcsIndirect.Loaded(m)?VcsKit.KeyLabel(m,2)+"   MAP   /   READY":VcsKit.KeyLabel(m,2)+"   MAP   /   R   LOAD",Mint,11,TextAnchor.MiddleCenter,true);
         }
     }
 }

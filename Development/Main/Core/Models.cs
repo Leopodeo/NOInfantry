@@ -105,6 +105,7 @@ namespace NOInfantry.Squads
                 case Crockett.Key:return 101;
                 case "GREEN_LIGHT":return 102;
                 case FpvSquad.Key:return 103;
+                case FpvSquad.WingKey:return 104;
             }
             var members=Catalog.Specs[kind].Members;
             return members.Length==1?~(int)members[0]:kind;
@@ -151,6 +152,9 @@ namespace NOInfantry.Squads
                            Line(x,y,14,7,3,-8,1.6f)||Line(x,y,-14,7,-3,-8,1.6f)||(Mathf.Abs(x)<6&&y< -7&&y> -18);
                 case 103:
                     return Ring(Mathf.Abs(x),Mathf.Abs(y),11,11,7,4)||Line(x,y,-9,-9,9,9,2)||Line(x,y,-9,9,9,-9,2);
+                case 104: // Fixed-wing drone, viewed from above.
+                    return Line(x,y,0,18,0,-16,3.2f)||Line(Mathf.Abs(x),y,0,9,19,1,2.7f)||
+                        Line(Mathf.Abs(x),y,0,-8,12,-14,2.1f);
                 case 0: // rifle: two crossed carbines + three infantry heads
                     return Line(x,y,-15,-16,15,13,2.1f)||Line(x,y,15,-16,-15,13,2.1f)||
                            Disk(x,y,-10,18,2.9f)||Disk(x,y,0,18,2.9f)||Disk(x,y,10,18,2.9f);

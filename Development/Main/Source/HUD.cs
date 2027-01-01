@@ -145,7 +145,7 @@ namespace NOInfantry.Squads
                 Text(x+310,mid,70,status,!live?Danger:wound!=null?Amber:here?Mint:Soft,12,TextAnchor.MiddleRight,here);
             }
             Box(x+10,y+1,wid-20,1,Line);
-            string hint=map?"E   Join leader       Tab   Close":VcsPad.Last?"D-pad   Select      A   Switch       View   Close":
+            string hint=map?(VcsManifest.Current==null?"E   Join leader":ManifestKey())+"       Tab   Close":VcsPad.Last?"D-pad   Select      A   Switch       View   Close":
                 "Click or Enter   Switch       Tab   Close       "+VcsInterface.KeyText+"   Orders";
             Text(x+12,y+14,wid-24,hint,Soft,12);
         }
@@ -218,6 +218,7 @@ namespace NOInfantry.Squads
                 VcsJourney.Alert||VcsJourney.StandBy||VcsJourney.Direct);
             float edge=w-Edge,y=h-Edge-10;
             string heading=airborne?title+"     "+state:state;
+            if(!airborne&&detailed&&!string.IsNullOrEmpty(note))extra=true;
             float width=TypeWidth(value,18);
             if(detailed)width=Mathf.Max(width,TypeWidth(heading,13)+16+TypeWidth(detail,13,false));
             if(extra)width=Mathf.Max(width,TypeWidth(note,12));
@@ -236,8 +237,10 @@ namespace NOInfantry.Squads
         }
         static void Journey(Squad s,string range)
         {
-            if(Vcs.Roster||VcsPassengerTerminal.Visible||VcsTransport.Menu)return;
+            if(Vcs.Roster||VcsTransport.Menu)return;
             int index=VcsLink.Index;
+            LandingZoneMarker(s,index);
+            if(VcsPassengerTerminal.Visible)return;
             if(seatVehicle!=s.CarrierId){seatVehicle=s.CarrierId;seatReminder=Time.unscaledTime;}
             if(s.Mode==SquadMode.Paradropping&&s.Flight?.Members!=null&&(uint)index<s.Flight.Members.Length)
             {
@@ -278,15 +281,24 @@ namespace NOInfantry.Squads
                 string fix=VcsJourney.Transit?"WP":a?"LZ":"Stop";
                 string state=fix+(delta.x*delta.x+delta.z*delta.z<4?"   Here":$"   {bearing:000}°");
                 bool attention=VcsJourney.Alert||VcsJourney.StandBy&&!VcsJourney.Ready;
-                TransportPanel(null,state,range,motion,TripHint(),attention?Amber:Mint);
+                var crew=VcsManifest.CrewName(u);
+                float x=w-Edge-285,y=h-Edge-10;
+                var color=attention?Amber:Mint;
+                ShadeUnder(x-24,y-73,333,91,.79f);
+                RideCaption(x,y-59,285,VcsManifest.VehicleName(u),Bright,13,TextAnchor.MiddleRight);
+                RideCaption(x,y-41,164,crew,Soft,12,TextAnchor.MiddleLeft,false);
+                RideCaption(x+168,y-41,117,VcsJourney.Phase,color,12,TextAnchor.MiddleRight);
+                RideCaption(x,y-22,95,state,color,13);
+                RideCaption(x+100,y-22,185,motion,Soft,13,TextAnchor.MiddleRight,false);
+                RideCaption(x,y,285,range,Bright,17,TextAnchor.MiddleRight);
                 return;
             }
             string stage=s.Mode==SquadMode.Boarding?"Boarding":s.Mode==SquadMode.Deploying?"Exit":
                 s.Mode==SquadMode.Paradropping?"Staging":VcsJourney.AtRest?"Parked":"Aboard";
-            string note=s.Mode==SquadMode.Carried?VcsJourney.OtherPilot?"Player crew":null:
+            string note=s.Mode==SquadMode.Carried?VcsManifest.CrewName(u):
                 s.Mode==SquadMode.Boarding?"Boarding in progress":
                 s.Mode==SquadMode.Paradropping?"Wait for release":"Squad disembarking";
-            TransportPanel(null,stage,motion,u.definition.unitName,note,Mint);
+            TransportPanel(null,stage,motion,VcsManifest.VehicleName(u),note,Mint);
         }
         static void SeatActions()
         {
@@ -304,6 +316,8 @@ namespace NOInfantry.Squads
                 string walk=VcsTransit.Supported?(a.Pad?"X":"F")+(VcsTransit.Cabin(VcsLink.Local,VcsLink.Index)?"  Sit     ":"  Stand     "):"";
                 help=walk+(a.Pad?"Y  Seats":VcsSettings.SeatLabel+"  Seats     Alt  Handset     U  Transport");
             }
+            if(!a.Pad&&!VcsJourney.Direct&&DynamicMap.i&&!keys.Contains("Set LZ"))keys+=(keys.Length>0?"      ":"")+"L   Set LZ";
+            if(!a.Pad&&VcsJourney.OtherPilot)help+="     MMB  Ping pilot";
             if(!a.Pad&&VcsJourney.JumpOption)
                 help+=(help.Length>0?"     ":"")+"P  Drop";
             bool both=keys.Length>0&&help.Length>0;
@@ -316,8 +330,9 @@ namespace NOInfantry.Squads
         }
 
         static string ManifestKey()=>VcsManifest.Pending?Vcs.ReturnKey+"   Cancel request":
-            VcsPad.Last?"A   Join squad":VcsManifest.Carrier is Aircraft flight&&flight.Player&&!GameManager.IsLocalAircraft(flight)?
-                "E   Request squad":"E   Join squad";
+            VcsLink.Pending?"Joining squad":VcsManifest.Current==null?"Select a squad":
+            !VcsManifest.Current.Takeable?VcsManifest.Current.Status:
+            (VcsPad.Last?"A":"E")+(VcsManifest.Current.State==VcsManifest.Access.Ask?"   Request squad":"   Join squad");
         static void ManifestPanel(VcsManifest.Row row)
         {
             var cargo=row.Cargo;
@@ -350,10 +365,11 @@ namespace NOInfantry.Squads
             y+=rows*step;
             Box(x+12,y+2,width-24,1,VcsInterface.P.Rule);
             RideCaption(x+12,y+18,width-24,ManifestKey()+(VcsPad.Last?"       View   Close":"       Tab   Close")+
-                (VcsManifest.Count>1?"       [   ]   Cycle":""),Mint,12);
+                (VcsManifest.Count>1?"       ←  →   Cycle":""),Mint,12);
         }
         static void MapCard()
         {
+            if(VcsManifest.ShowList){PassengerMap();return;}
             var row=VcsManifest.Current;
             bool ride=VcsJourney.Aboard,tracking=VcsJourney.Tracking;
             bool join=row!=null&&(!row.Live||row.Live!=VcsLink.Local);
@@ -365,23 +381,23 @@ namespace NOInfantry.Squads
                 if(!VcsManifest.Carrier||!VcsManifest.Carrier.definition)return;
                 string count=VcsManifest.Count>1?$"     {VcsManifest.Number} of {VcsManifest.Count}":"";
                 title=VcsManifest.Carrier.definition.unitName+"     "+row.Name+"     "+row.Count+" aboard"+count;
-                keys=ManifestKey()+(VcsPad.Last?"       View   Details":"       Tab   Details")+
-                    (VcsManifest.Count>1?"       [   ]   Cycle squads":"");
+                keys=ManifestKey()+(VcsPad.Last?"       View   Details":"       Q   Details")+
+                    (VcsManifest.Count>1?"       ←  →   Cycle squads":"");
             }
             else
             {
                 title=tracking?(VcsJourney.Transit?"Route":VcsJourney.AircraftSeat?"LZ":"Stop")+"     "+VcsJourney.Phase+"     "+VcsJourney.Relative():
                     human?"Aboard with player crew":"Select a drop-off";
                 keys=VcsPad.Last?(VcsJourney.Direct?"View   Squad":"D-pad up   Destination      View   Squad"):
-                    VcsJourney.Direct?"Tab   Squad":VcsInterface.KeyText+"   Orders   ›   "+(human?"Request drop-off":"Destination")+"       Tab    Squad";
+                    VcsJourney.Direct?"Ctrl+Tab   Switch":VcsInterface.KeyText+"   Orders   ›   "+(human?"Request drop-off":"Destination")+"       Ctrl+Tab    Switch";
                 if(VcsJourney.PlannedDrop!=0)
                 {
                     title=VcsJourney.PlannedDrop==VcsJourney.Straight?
                         "Straight drop     Mark open ground":"Guided drop     Mark landing area";
                     keys=VcsPad.Last?"D-pad up   Send order      Close map   Cancel":"Click to place      Right-click to cancel";
                 }
-                else if(VcsJourney.JumpOption&&!VcsPad.Last)keys=VcsJourney.ZoneHint+"     Tab   Squad";
-                else if(VcsManifest.Count>1)keys+="       [   ]   Cycle";
+                else if(VcsJourney.JumpOption&&!VcsPad.Last)keys=VcsJourney.ZoneHint+"     Ctrl+Tab   Switch";
+                else if(VcsManifest.Count>1)keys+="       ←  →   Cycle";
             }
             float width=Mathf.Min(536,Mathf.Max(TypeWidth(title,14),TypeWidth(keys,13,false)));
             float x=(w-width)*.5f,pad=width*.112f+7;
@@ -461,16 +477,22 @@ namespace NOInfantry.Squads
                         if(!Vcs.Roster){CombatOverlay(s);Tactical(s);VcsPad.Draw();MotorcycleHint(s);}
                     }
                 }
+                if(map&&s&&VcsScout.Open&&!VcsView.InMenu)ScoutMapHud(s);
+                if(s&&!VcsView.InMenu)AirSupportMark(s,map);
+                if(!map&&s&&!VcsTransport.Menu&&!VcsRosterBlocked()&&!VcsView.InMenu&&!VcsScout.Open&&!VcsFirePanel.Open&&!VcsVehicle.Active&&!VcsTactical.Open)MissionStrip.Draw(w,h);
                 var target=selected?selected:s;
                 if(VcsCommand.Marking){if(toast)Center(w*.5f,66,Vcs.Notice,Amber,15);return;}
                 if(map&&Vcs.Roster&&VcsManifest.Current?.Cargo&&!VcsView.InMenu)ManifestPanel(VcsManifest.Current);
                 else if(target&&Vcs.Roster&&!VcsView.InMenu)Panel(target,map);
                 else if(map&&(VcsManifest.Current!=null||VcsJourney.Aboard&&!selected))MapCard();
                 else if(map&&selected&&!toast)
-                {Box(w/2-210,h-83,420,32,Ink);Center(w/2,h-67,"E    Take lead      Tab    Squad      "+VcsInterface.KeyText+"    Commands",Mint);}
+                {Box(w/2-210,h-83,420,32,Ink);Center(w/2,h-67,"E    Take lead      "+VcsInterface.KeyText+"    Commands",Mint);}
                 if((map||Vcs.Roster)&&!VcsView.InMenu&&!VcsCommand.Open)VcsDeployment.GroupCard(w,h,map);
-                if(toast&&(map||Vcs.Roster||!VcsVehicle.Active||VcsVehicle.Door))
-                    Prompt(Vcs.Notice,w*.5f,58,Mathf.Min(725,w-120));
+                bool feed=!map&&s&&VcsScout.Open&&VcsFpv.Team(s);
+                // Keep the receiver's channel and link bar clear. Only the old
+                // soldier handover hint is irrelevant here, never a new alert.
+                if(toast&&(!feed||!Vcs.RoleNotice)&&(map||Vcs.Roster||!VcsVehicle.Active||VcsVehicle.Door))
+                    Prompt(Vcs.Notice,w*.5f,feed?Mathf.Max(102,h*.155f):58,Mathf.Min(725,w-120));
             }
             finally{GUI.color=tint;GUI.matrix=old;GUI.depth=depth;}
         }

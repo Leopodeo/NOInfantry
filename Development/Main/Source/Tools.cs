@@ -9,7 +9,7 @@ namespace NOInfantry.Squads
     internal static partial class VcsTools
     {
         internal const byte Action=40;
-        enum Kind:byte { Crew, Point, End, Charge, Works, Report, Load, Support, Throw, TrackOne, TrackTwo, TrackThree, TrackFour, TrackFive, TrackSix, Prepare, TrackMany, RemotePlant, RemoteFire }
+        enum Kind:byte { Crew, Point, End, Charge, Works, Report, Load, Support, Throw, TrackOne, TrackTwo, TrackThree, TrackFour, TrackFive, TrackSix, Prepare, TrackMany, RemotePlant, RemoteFire, Port1, Port2, Port3 }
         static Squad observer;
         static uint pending;
         static bool pendingPrepare;
@@ -89,6 +89,11 @@ namespace NOInfantry.Squads
                 (point-requested).sqrMagnitude<1f)point=requested;
             Send(s,Kind.Works,(uint)recipe,point);
         }
+        internal static void SelectPort(Squad s,FieldWeapon field,int index)
+        {
+            if((uint)index<3&&VcsFortification.Is(field))
+                Send(s,(Kind)((int)Kind.Port1+index),field.Vehicle.persistentID.Id);
+        }
         internal static void Station(Squad s,Member member,FieldWeapon nearby)
         {
             var gun=FieldOperators.For(member)?.Field??nearby;
@@ -132,6 +137,11 @@ namespace NOInfantry.Squads
             if(d==null||!VcsKit.Available(m,d.Slot))return r;
             var kind=(Kind)b[18];
             uint arg=BitConverter.ToUInt32(b,19);
+            if(kind==Kind.Port1||kind==Kind.Port2||kind==Kind.Port3)
+            {
+                r.Text=VcsFortification.Choose(d,arg,(int)kind-(int)Kind.Port1,out bool selected);
+                r.Accepted=selected?1:0;return r;
+            }
             if(kind==Kind.Crew)
             {
                 r.Text=VcsStation.Assign(p,s,m,arg,out bool done);r.Accepted=done?1:0;return r;

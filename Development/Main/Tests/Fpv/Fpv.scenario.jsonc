@@ -110,6 +110,30 @@
       "timeout": 16
     },
     {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.native",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV native"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.scouting",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV scouting"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.tracked",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV tracked"
+    },
+    {
       "check": {
         "path": "mods.leo.vcs.fpvcheck.stock",
         "eq": 3
@@ -311,6 +335,14 @@
     },
     {
       "wait": {
+        "path": "mods.leo.vcs.fpvcheck.retired",
+        "eq": true
+      },
+      "timeout": 12,
+      "label": "FPV retired"
+    },
+    {
+      "wait": {
         "path": "mods.leo.vcs.fpvcheck.reverse",
         "eq": true
       },
@@ -496,6 +528,13 @@
       },
       "label": "62 alive eq False",
       "timeout": 16
+    },
+    {
+      "label": "Native bullet damages FPV hull",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.damage",
+        "eq": true
+      }
     },
     {
       "check": {

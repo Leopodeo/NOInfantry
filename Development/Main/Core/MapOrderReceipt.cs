@@ -160,9 +160,12 @@ namespace NOInfantry.Squads
             var ids=new System.Collections.Generic.HashSet<uint>();
             for(int offset=6;offset<bytes.Length;offset+=4)ids.Add(BitConverter.ToUInt32(bytes,offset));
             result.Requested=ids.Count;
+            bool engagement=action==15||action==16;
             foreach(var squad in Squad.Live)
             {
-                if(squad==null||!squad.Initialized||!squad.Server||squad.Mode!=SquadMode.Ground||
+                // A reliable fire order can cross the same tick as boarding or
+                // dismount. Only stance updates travel with a moving squad.
+                if(squad==null||!squad.Initialized||!squad.Server||!engagement&&squad.Mode!=SquadMode.Ground||
                     squad.Vehicle.disabled||!SquadOwnership.CanCommand(squad,player)||squad.AliveCount==0||
                     !ids.Contains(squad.Vehicle.persistentID.Id))continue;
                 if((action==6||action==7||action==ClearFire)&&!IndirectFire.Eligible(squad))continue;
@@ -173,7 +176,13 @@ namespace NOInfantry.Squads
                     CombatSafety.ReleaseTriggers(squad);
                     MortarFireControl.OnDesignated(squad);
                 }
-                else SquadCommands.Execute(player,squad.Vehicle.persistentID.Id,action,0);
+                else
+                {
+                    var reply=SquadCommands.Execute(player,squad.Vehicle.persistentID.Id,action,0);
+                    // A second player can request an already-active stance.
+                    // Matching flags alone cannot prove the command was authorized.
+                    if(engagement&&(reply==SquadCommands.Unavailable||squad.HoldFire!=(action==15)))continue;
+                }
                 result.Accepted++;
             }
             foreach(var field in FieldEmplacements.Live)

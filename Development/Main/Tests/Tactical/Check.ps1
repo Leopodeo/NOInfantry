@@ -18,8 +18,8 @@ function Test-Rule($Method,$Expected,[object[]]$Values,$Description) {
     $script:passed++
     "PASS  $Description ($actual)"
 }
-foreach($index in 0..9) {
-    $angle=$index*[Math]::PI/5
+foreach($index in 0..7) {
+    $angle=$index*[Math]::PI/4
     Test-Rule Sector $index @([single][Math]::Sin($angle),[single](-[Math]::Cos($angle))) "Wheel direction $index"
 }
 Test-Rule Sector -1 @([single].05,[single].05) 'Neutral release cancels'

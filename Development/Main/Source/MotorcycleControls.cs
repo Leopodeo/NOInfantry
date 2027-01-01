@@ -30,7 +30,7 @@ namespace NOInfantry.Squads
         internal static bool Commands(Squad s)
         {
             if(!Manual(s)||VcsTactical.Blocked||VcsPad.Wheel)return false;
-            bool use=Input.GetKeyDown(KeyCode.E)||VcsPad.InteractDown;
+            bool use=TacticalInput.BikePressed||VcsPad.InteractDown;
             if(!s.BikeRiding)
             {
                 if(!use||VcsKit.Optical||!Near(s)||VcsGrenades.Charging||Vcs.Current.Aim||Vcs.Aim>.1f||
@@ -47,7 +47,7 @@ namespace NOInfantry.Squads
                 if(r!=null&&r.Phase!=Ignition.Starting)
                     Request(r.Phase==Ignition.Running?Key.Stop:Key.Start);
             }
-            else if(Input.GetKeyDown(KeyCode.G)||VcsPad.FollowDown)VcsFollow.Toggle(s);
+            else if(TacticalInput.FollowPressed||VcsPad.FollowDown)VcsFollow.Toggle(s);
             else if(Input.GetKeyDown(KeyCode.H)||VcsPad.HoldDown)VcsOrders.Hold(s);
             else if(VcsPad.PointDown)VcsOrders.Point(s);
             return true;

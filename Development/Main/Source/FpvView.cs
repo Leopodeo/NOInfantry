@@ -1,12 +1,14 @@
 namespace NOInfantry.Squads
 {
-    // Both stock and player flights use the same airframe, sound and rotor animation.
     internal static partial class VcsFpv
     {
-        static void Present(Flight f,bool riding)
+        // Native replication draws exactly one model on each observing peer.
+        // Only the pilot inside this specific airframe sees through its lens.
+        static bool IsRiding(uint id)
         {
-            f.Model??=new FpvSquad.View();
-            f.Model.Update(f.Position,f.Rotation,f.Motor,riding);
+            if(!VcsScout.Open||id==0)return false;
+            var f=Find(VcsLink.Local);
+            return f!=null&&f.Active&&f.AirframeId==id;
         }
     }
 }

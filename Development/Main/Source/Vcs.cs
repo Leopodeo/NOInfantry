@@ -55,9 +55,9 @@ namespace NOInfantry.Squads
         }
     }
 
-    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.14.1")]
+    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.16.0")]
     [BepInProcess("NuclearOption.exe")]
-    [BepInDependency("leo.no.infantry","0.9.22")]
+    [BepInDependency("leo.no.infantry","0.9.39")]
     public sealed class Vcs : BaseUnityPlugin
     {
         static ConfigEntry<float> sensitivity,volume;
@@ -66,13 +66,25 @@ namespace NOInfantry.Squads
         internal static float Gain=>VcsFoley.Radio?volume.Value:0;
         internal static float LookScale=>Mathf.Clamp(sensitivity.Value,.05f,15f);
         internal static bool LookInverted=>inverted.Value;
-        internal static string ReturnKey=>returnKey.Value.ToString().ToUpperInvariant();
+        internal static KeyCode ReleaseKey
+        {
+            get
+            {
+                var key=returnKey?.Value??KeyCode.F9;
+                if(key==KeyCode.None)return key;
+                if(TacticalInput.Reserved(key)||key==VcsInterface.Key||key==VcsSettings.SeatKey||
+                    key==VcsInterface.SightKey)return KeyCode.F9;
+                return key;
+            }
+        }
+        internal static string ReturnKey=>ReleaseKey.ToString().ToUpperInvariant();
         internal static float Yaw,Pitch,Aim,Stride,Kick,Travel,Restore;
         internal static Vector2 Sway;
         internal static VcsInput Current;
         internal static bool Roster;
         internal static int CursorIndex;
         internal static string Notice;
+        internal static bool RoleNotice;
         internal static float Until,StartTime;
         static Squad selected,previous;
         static int member=-1,shots;
@@ -128,7 +140,7 @@ namespace NOInfantry.Squads
                 ready=true;
                 if(!Application.isBatchMode && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
                     VcsAtlasPixels.Warm();
-                Logger.LogInfo("NOInfantry: BattleSpace 0.14.1 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
+                Logger.LogInfo("NOInfantry: BattleSpace 0.16.0 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
             }
             catch(Exception e)
             {
@@ -143,6 +155,7 @@ namespace NOInfantry.Squads
         }
         internal static void Notify(string message)
         {
+            RoleNotice=false;
             Notice=message;
             Until=Time.unscaledTime+3f;
         }
@@ -182,7 +195,8 @@ namespace NOInfantry.Squads
                 VcsAudio.Cue(0);
                 if(DynamicMap.mapMaximized&&DynamicMap.i)DynamicMap.i.Minimize();
                 string role=VcsHud.RoleName(m)+(i==VcsRules.Leader(s)?"   ·   Lead":"");
-                Notify(VcsInterface.Tips&&previous!=s&&!VcsPad.Last?role+"      "+VcsInterface.KeyText+"  Orders    Tab  Squad":role);
+                Notify(VcsInterface.Tips&&previous!=s&&!VcsPad.Last?role+"      "+VcsInterface.KeyText+"  Orders    Ctrl+Tab  Switch":role);
+                RoleNotice=true;
             }
             else if(member>=0)
             {
@@ -200,7 +214,7 @@ namespace NOInfantry.Squads
         {
             bool held=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
             if(held&&!pressing){pressing=true;shiftStart=Time.unscaledTime;modified=false;}
-            if(pressing&&(Input.GetMouseButtonDown(0)||map&&Input.GetMouseButtonDown(1)||
+            if(pressing&&(TacticalInput.CycleAttempt||TacticalInput.Reversing||Input.GetMouseButtonDown(0)||map&&Input.GetMouseButtonDown(1)||
                 Down(KeyCode.E)))modified=true;
             if(pressing&&!held)
             {
@@ -216,29 +230,49 @@ namespace NOInfantry.Squads
             if(member!=index)VcsLink.Take(s,index);
             Roster=false; safe=true;
         }
+        internal static void SwitchMember()
+        {
+            var squad=VcsLink.Local;
+            if(!squad||VcsLink.Pending||VcsVehicle.Active||VcsMotorcycle.Active)return;
+            int next=VcsRules.Cycle(squad,VcsLink.Index,TacticalInput.Reverse?-1:1);
+            if(next>=0&&next!=VcsLink.Index)Choose(squad,next);
+            else Notify("No other available squad member");
+            safe=true;
+        }
         static void Commands()
         {
+            if(TacticalInput.CycleAttempt)
+            {
+                if(TacticalInput.SwitchMember)SwitchMember();
+                safe=true;modified=true;return;
+            }
             if(VcsCommand.Handle()){safe=true;return;}
-            if(!Down(returnKey.Value)&&!VcsPad.ReleaseDown&&VcsTransport.Commands()){safe=true;return;}
+            var returnButton=ReleaseKey;
+            bool release=returnButton!=KeyCode.None&&Down(returnButton)||VcsPad.ReleaseDown;
+            // A drone on the chart owns A/Y and both sticks. A vehicle or
+            // airbase under the cursor cannot intercept a receiver command.
+            if(!release&&VcsScout.Open&&VcsScout.MapCommands(VcsLink.Local)){safe=true;return;}
+            if(!release&&VcsTransport.Commands()){safe=true;return;}
             if(VcsDeployment.Commands())return;
-            if(VcsVehicle.Commands(Down(returnKey.Value)||VcsPad.ReleaseDown))return;
+            if(VcsVehicle.Commands(release))return;
             var s=VcsLink.Local;
-            if((s||VcsLink.Pending||VcsManifest.Pending)&&(Down(returnKey.Value)||VcsPad.ReleaseDown))
+            if((s||VcsLink.Pending||VcsManifest.Pending)&&release)
             {VcsManifest.Cancel();VcsLink.Release();return;}
             if(VcsView.InMenu||NativeInfantryPage.TextEntryFocused||NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField)return;
             if(DynamicMap.mapMaximized)
             {
+                if(TacticalInput.PilotPing){VcsJourney.Ping(true);return;}
                 if(Time.unscaledTime>=nextMap||Down(KeyCode.E)||Down(KeyCode.Tab)||VcsPad.RosterDown){selected=Selected();nextMap=Time.unscaledTime+.15f;}
                 if(VcsDeployment.GroupInput(selected,true))return;
                 if(VcsManifest.Count>1)
                 {
-                    if(Down(KeyCode.LeftBracket))VcsManifest.Cycle(-1);
-                    if(Down(KeyCode.RightBracket))VcsManifest.Cycle(1);
+                    if(!TacticalInput.Alt&&Down(KeyCode.LeftArrow))VcsManifest.Cycle(-1);
+                    if(!TacticalInput.Alt&&Down(KeyCode.RightArrow))VcsManifest.Cycle(1);
                     selected=VcsManifest.Current?.Live;
                 }
                 if(VcsPad.PointDown&&VcsJourney.Aboard){VcsJourney.MarkAtCursor();return;}
                 if((Down(KeyCode.E)||VcsPad.Confirm)&&(selected||VcsManifest.Current!=null))TakeSelected();
-                if(Down(KeyCode.Tab)||VcsPad.RosterDown){Roster=!Roster;CursorIndex=VcsRules.Leader(selected?selected:s);}
+                if(Roster&&Down(KeyCode.Tab)||VcsPad.RosterDown){Roster=!Roster;CursorIndex=VcsRules.Leader(selected?selected:s);}
                 return;
             }
             selected=null;VcsManifest.ClearSelection();
@@ -246,7 +280,7 @@ namespace NOInfantry.Squads
             if(VcsCannonLoad.Active||VcsHowitzer.Active||VcsDirectLoad.Active){safe=true;return;}
             if(VcsFirePanel.Open){VcsFirePanel.Inputs(s);safe=true;return;}
             if(!Roster&&s.Mode==SquadMode.Ground&&VcsScout.Commands(s)){safe=true;return;}
-            if(Down(KeyCode.Tab)||VcsPad.RosterDown){Roster=!Roster;CursorIndex=member;safe=true;VcsAudio.Cue(2);}
+            if(Roster&&Down(KeyCode.Tab)||VcsPad.RosterDown){Roster=!Roster;CursorIndex=member;safe=true;VcsAudio.Cue(2);}
             if(Roster)
             {
                 if(VcsCommand.RosterClick(s,out int slot)){if(slot>=0)Choose(s,slot);safe=true;return;}
@@ -255,7 +289,7 @@ namespace NOInfantry.Squads
                 // navigation, MMB or number keys to the weapon handler.
                 if(s.Mode==SquadMode.Ground)
                 {
-                    if(Down(KeyCode.G)){VcsFollow.Toggle(s);return;}
+                    if(TacticalInput.FollowPressed){VcsFollow.Toggle(s);return;}
                     if(Down(KeyCode.H)){VcsOrders.Hold(s);return;}
                 }
                 if(Down(KeyCode.DownArrow)||VcsPad.Down||Input.mouseScrollDelta.y<0)CursorIndex=VcsRules.Cycle(s,CursorIndex,1);
@@ -267,6 +301,8 @@ namespace NOInfantry.Squads
             }
             if(GlideOrders.Active&&(Input.GetMouseButtonDown(2)||VcsPad.PointDown))
             {GlideOrders.Look();return;}
+            if(TacticalInput.PilotPing){VcsJourney.Ping(false);return;}
+            if(TacticalInput.SetLz){VcsJourney.OpenDropMap(0);safe=true;return;}
             if(VcsTransit.OnFoot(s,member))
             {
                 if(VcsMotorcycle.Commands(s)){safe=true;return;}
@@ -274,7 +310,7 @@ namespace NOInfantry.Squads
                 if(VcsMedical.Assisting(s.Members[member])){safe=true;return;}
                 if(!Roster&&VcsPad.Loadout(s)){safe=true;return;}
                 if(!Roster&&VcsKit.Commands(s))safe=true;
-                if(!Roster&&(Down(KeyCode.G)||VcsPad.FollowDown))VcsFollow.Toggle(s);
+                if(!Roster&&(TacticalInput.FollowPressed||VcsPad.FollowDown))VcsFollow.Toggle(s);
                 else if(Down(KeyCode.H)||VcsPad.HoldDown)VcsOrders.Hold(s);
                 else if(VcsPad.PointDown)VcsOrders.Point(s);
             }
@@ -289,7 +325,13 @@ namespace NOInfantry.Squads
                 VcsDismount.Inputs();
                 return;
             }
-            if((Down(KeyCode.E)&&VcsOrders.Nearby&&!Current.Aim||VcsPad.InteractDown&&!VcsKit.Nearby)&&!Roster&&s.Mode==SquadMode.Ground)VcsOrders.Use(s);
+            if((TacticalInput.InteractPressed&&VcsOrders.Nearby||VcsPad.InteractDown&&!VcsKit.Nearby)&&!Roster&&s.Mode==SquadMode.Ground)VcsOrders.Use(s);
+        }
+        static void ReadMoveAxes(ref VcsInput x)
+        {
+            float Key(KeyCode k)=>Input.GetKey(k)?1:0;
+            x.X=Key(KeyCode.D)-Key(KeyCode.A);x.Y=Key(KeyCode.W)-Key(KeyCode.S);
+            if(VcsPad.Move.sqrMagnitude>.001f){x.X=VcsPad.Move.x;x.Y=VcsPad.Move.y;}
         }
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static VcsInput ReadInput()
@@ -300,7 +342,16 @@ namespace NOInfantry.Squads
             var x=new VcsInput{Yaw=Yaw,Pitch=Pitch,Slot=VcsKit.Slot,Crouch=stance>0,Prone=stance==2};
             bool map=DynamicMap.mapMaximized;
             if(VcsCommand.Busy){safe=true;pressing=false;if(VcsMotorcycle.Active)x.Sprint=true;return x;}
-            if(VcsScout.Open){safe=true;ResetSprint();return x;}
+            if(VcsScout.Open)
+            {
+                safe=true;ResetSprint();
+                if(VcsFpvHands.CanWalk(team))
+                {
+                    ReadMoveAxes(ref x);
+                    x.Crouch|=Input.GetKey(KeyCode.LeftControl)&&!TacticalInput.Cycling;
+                }
+                return x;
+            }
             if(team&&VcsCannonLoad.Active)
             {
                 VcsCannonLoad.Filter(ref x);safe=true;pressing=false;return x;
@@ -313,7 +364,7 @@ namespace NOInfantry.Squads
             {
                 VcsHowitzer.Filter(ref x);safe=true;pressing=false;return x;
             }
-            if(!team||GameManager.IsHeadless||!Application.isFocused||VcsView.InMenu||VcsDismount.Pointer||
+            if(!team||GameManager.IsHeadless||!Application.isFocused||VcsView.InMenu||VcsDismount.Pointer||TacticalInput.LeavingOverlay||
                 VcsFirePanel.Open||VcsTransport.Menu||Roster||Time.timeScale<=0||VcsVehicle.Active||VcsPad.Wheel||VcsTactical.Blocked||VcsDeployment.Open||VcsTube.Locked)
             {safe=true;pressing=false;if(VcsMotorcycle.Active)x.Sprint=true;return x;}
             if(VcsMotorcycle.Active){stance=0;safe=true;ResetSprint();return VcsMotorcycle.ReadInput(map);}
@@ -326,9 +377,7 @@ namespace NOInfantry.Squads
             Sway=Vector2.Lerp(Sway,Vector2.ClampMagnitude(delta,4),1-Mathf.Exp(-16*Time.deltaTime));
             x.Yaw=Yaw=Mathf.Repeat(Yaw+delta.x,360);
             x.Pitch=Pitch=Mathf.Clamp(Pitch+(inverted.Value?1:-1)*delta.y,-84,84);
-            float Key(KeyCode k)=>Input.GetKey(k)?1:0;
-            x.X=Key(KeyCode.D)-Key(KeyCode.A);x.Y=Key(KeyCode.W)-Key(KeyCode.S);
-            if(VcsPad.Move.sqrMagnitude>.001f){x.X=VcsPad.Move.x;x.Y=VcsPad.Move.y;}
+            ReadMoveAxes(ref x);
             if(!foot)
             {
                 ResetSprint();
@@ -346,7 +395,7 @@ namespace NOInfantry.Squads
                 else if(Down(KeyCode.Y)||Down(KeyCode.Z)||VcsPad.RiseDown)stance=Mathf.Max(0,stance-1);
             }
             x.Prone=stance==2;
-            x.Crouch=stance>0||Input.GetKey(KeyCode.LeftControl);
+            x.Crouch=stance>0||Input.GetKey(KeyCode.LeftControl)&&!TacticalInput.Cycling;
             if(VcsPad.SprintDown)latched=!latched;
             bool run=SprintKey(map);
             if(x.Crouch)latched=false;
@@ -370,7 +419,7 @@ namespace NOInfantry.Squads
                 VcsDeath.Tick();
                 SetMember();
                 if(VcsView.LostAircraftContext)VcsLink.Release();
-                VcsPad.Tick();VcsCommand.BeforeInput();VcsTube.Tick();VcsCannonLoad.Tick();VcsDirectLoad.Tick();
+                VcsPad.Tick();TacticalInput.Sample();VcsCommand.BeforeInput();VcsTube.Tick();VcsCannonLoad.Tick();VcsDirectLoad.Tick();
                 VcsDismount.UpdatePointer();VcsThermal.Cursor();
                 VcsFirePanel.Validate();
                 if(!VcsDeath.Blocked)Commands();
@@ -431,7 +480,7 @@ namespace NOInfantry.Squads
         }
         static void ResetAll()
         {
-            VcsCommand.Clear();VcsInterface.Clear();VcsDeath.Clear();VcsMotorcycle.Clear();
+            MissionStrip.Clear();TacticalInput.Clear();VcsCommand.Clear();VcsInterface.Clear();VcsDeath.Clear();VcsMotorcycle.Clear();
             VcsDeployment.Clear();VcsVehicle.Clear();VcsTactical.Clear();VcsPad.Reset();VcsTube.Clear();VcsLanyard.Clear();VcsCannonLoad.Clear();VcsDirectLoad.Clear();VcsLean.Clear();VcsFeedback.Clear();
             VcsFirePanel.Close();VcsIndirect.Clear();VcsGrenades.Clear();ResetSprint();VcsDismount.Close();VcsScout.Clear();VcsFollow.Clear();VcsLink.Clear();VcsJourney.Clear();VcsManifest.ClearSelection();VcsManifest.Cancel();
             VcsTools.ClearPreview();VcsKit.Clear();VcsDatalink.Clear();VcsShotFX.Clear();

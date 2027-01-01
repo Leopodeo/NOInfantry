@@ -21,6 +21,7 @@ namespace NOInfantry.Squads
             "BikeKey","BikeStarter","Shoulder","Sling","ShiftGrip","KitSweep","OpticStep","Action","BoltSnap","Lanyard",
             "BreechEnter","BreechExit","BreechGrip","BreechSlide","BreechOpen","CaseDrop","RoundTake","RoundAlign","RoundSeat","BreechShut",
             "FeedOpen","FeedLift","FeedEngage","FeedClose",
+            "JumpWind","HarnessTension","HarnessRelease","DeploymentHandle",
             "VehicleKey","VehicleOrder","VehicleDenied","VehicleKnob","VehicleLever","VehicleCamera"};
         static Dictionary<string,AudioClip> bank=new(StringComparer.OrdinalIgnoreCase);
         static readonly AudioSource[] channels=new AudioSource[8];
@@ -28,6 +29,8 @@ namespace NOInfantry.Squads
         static Vcs owner;
         static ConfigEntry<float> mix;
         static ConfigEntry<bool> overrides;
+        internal static float JumpMix=>mix?.Value??0f;
+        internal static AudioClip WindOverride=>overrides?.Value==true&&bank.TryGetValue("JumpWind",out var wind)?wind:null;
         static bool reading;
         internal static string DirectoryPath=>Path.Combine(Paths.ConfigPath,"BattleSpace","Audio");
         internal static void Init(Vcs plugin,ConfigFile config)

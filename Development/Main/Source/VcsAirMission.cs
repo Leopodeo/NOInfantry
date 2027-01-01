@@ -43,7 +43,7 @@ namespace NOInfantry.Squads
         {
             accepted=false;
             if(p?.HQ==null||!s||!s.Server||!s.Initialized||s.AliveCount==0||
-                !SquadOwnership.CanCommand(s,p)||!VcsLink.Controls(p,s)||
+                !SquadOwnership.CanCommand(s,p)||!VcsLink.Controls(p,s)&&!VcsDeployment.LiftPermit(p,s,a)||
                 !a||!a.IsServer||a.disabled||a.HQ.Value!=p.HQ||a.NetworkHQ!=p.HQ||
                 s.Mode!=SquadMode.Carried||s.CarrierId!=a.persistentID.Id)
                 return "This passenger assignment ended.";
@@ -63,7 +63,7 @@ namespace NOInfantry.Squads
         {
             accepted=false;
             if(player?.HQ==null||!s||!s.Server||!s.Initialized||s.AliveCount==0||
-                !SquadOwnership.CanCommand(s,player)||!VcsLink.Controls(player,s)||
+                !SquadOwnership.CanCommand(s,player)||!VcsLink.Controls(player,s)&&!VcsDeployment.LiftPermit(player,s,a)||
                 !a||!a.IsServer||a.disabled||a.HQ.Value!=player.HQ||a.NetworkHQ!=player.HQ||
                 s.Mode!=SquadMode.Carried||s.CarrierId!=a.persistentID.Id)
                 return "Take control of a friendly passenger first.";

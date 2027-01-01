@@ -40,7 +40,7 @@ namespace NOInfantry.Squads
             return "ETA "+eta+"   /   "+(distance<1000?$"{distance:0} m":$"{distance/1000f:0.0} km");
         }
         static string FollowKey(Squad s)=>s&&s==VcsLink.Local?
-            VcsFollow.Active(s)?"G   Resume     ":"G   Follow     ":"";
+            TacticalInput.FollowLabel==""?"":TacticalInput.FollowLabel+(VcsFollow.Active(s)?"   Resume     ":"   Follow     "):"";
         internal static string RangeLabel()
         {
             VcsKit.ReadLens();
@@ -125,11 +125,9 @@ namespace NOInfantry.Squads
             int rows=0;
             if(kit)
             {
-                int available=0;
-                for(byte j=0;j<VcsKit.Count;j++)if(VcsKit.Available(m,j)){rows++;available|=1<<j;}
-                bool recon=VcsScout.Enabled(s);
-                if(recon)rows++;
-                Stores(s,m,available,rows,recon,slot,h-96);
+                var issued=VcsKit.Numbers(m);
+                rows=issued.Count;
+                Stores(s,m,issued,slot,h-96);
             }
             if(building&&slot!=5)
             {
@@ -203,6 +201,9 @@ namespace NOInfantry.Squads
                 {
                     state=a.Returning?"LEAVING":!a.Ready?"JOINING":a.Slot!=0?"ASSISTING":a.Field.CanFire?"GUNNER":"WAITING";
                     detail=$"{a.Field.ReadyCrew}/{a.Field.RequiredCrew}   CREW";
+                    if(a.Ready&&!a.Returning&&VcsFortification.Is(a.Field))
+                        state=s.HoldFire||a.Field.HoldFire?"HOLD FIRE":!a.Field.CanFire?"WAITING":
+                            !VcsFortification.Selected(m)?"ASSISTING":reload?"RELOADING":VcsLink.Ammo==0?"EMPTY":"GUNNER";
                 }
                 else if(m.Role==Role.MachineGun&&(s.Spec.Key=="MG_TEAM"||VcsRecoilless.Is(s)))
                 {
@@ -252,14 +253,14 @@ namespace NOInfantry.Squads
             }
             var weapon=slot==1&&m.Role==Role.Grenadier?m.Secondary as Gun:
                 (slot==0||slot==2)?m.Weapon as Gun:null;
-            if(slot==2&&a!=null&&a.Field)weapon=a.Field.Gun;
+            if(slot==2&&a!=null&&a.Field)weapon=VcsFortification.Is(a.Field)?VcsFortification.Selected(m):a.Field.Gun;
             int capacity=weapon?F.Get<int>(weapon,"magazineCapacity"):0;
             if(slot==1&&m.Secondary is DemolitionWeapon demo)capacity=demo.GetFullAmmo();
             float fraction=capacity>0?Mathf.Clamp01((float)VcsLink.Ammo/capacity):1f;
             if(slot>=6){capacity=0;fraction=VcsGrenades.Charging?VcsGrenades.Power:warn?0:1;}
             if(slot==5&&building)fraction=completed;
             else if(VcsKit.DrawTime>0)fraction=1-VcsKit.DrawTime;
-            else if(reload&&weapon)fraction=Mathf.Clamp01(weapon.GetReloadProgress());
+            else if(reload&&weapon)fraction=VcsFortification.Is(a?.Field)?VcsFortification.Progress(m,weapon):Mathf.Clamp01(weapon.GetReloadProgress());
             if(slot==2&&VcsDirectLoad.Station&&VcsDirect.For(m) is VcsDirect.Feed service&&service.Open)
             {
                 capacity=0;fraction=(service.Stage+service.Progress/255f)*.25f;
@@ -282,6 +283,10 @@ namespace NOInfantry.Squads
             if(VcsTube.Preparing)return VcsPad.Last?"Deploying    B   Cancel":"Deploying    X   Cancel";
             if(!FieldOperators.Detached(m)&&VcsDirect.CanInput(m,VcsKit.Slot)&&VcsTube.NeedsHold(s))
                 return VcsPad.Last?"RT   Deploy weapon":"LMB   Deploy weapon";
+            if(a!=null&&VcsFortification.Is(a.Field))return VcsFortification.Hint(m,a);
+            if(a!=null&&!a.Returning&&a.Field&&a.Ready&&a.Slot==0&&!a.Field.Operating)
+                return (s.HoldFire?"Squad holding fire":$"Waiting for crew  {a.Field.ReadyCrew}/{a.Field.RequiredCrew}")+
+                    (VcsPad.Last?"    Hold X   Leave":"    F   Leave");
             if(VcsKit.Slot==2&&VcsDirectLoad.Station&&VcsDirect.For(m) is VcsDirect.Feed feed)
             {
                 if(feed.Exhausted)return "Out of ammunition";
@@ -305,8 +310,9 @@ namespace NOInfantry.Squads
                 if(b.Spent)return "Breech cycling";
                 if(b.Recovery>0)return $"Loaded    /    Next shot in {b.Recovery:0.0} s";
                 if(VcsPad.Last)return VcsKit.Slot==1?"LT   Track    RT   Launch":"LT   Sight    RT   Fire    Y   Plot";
-                return VcsKit.Slot==1?"RMB   Track      LMB   Launch      3   Cannon":
-                    "3   Indirect fire     RMB   Sight     2   ATGM";
+                return VcsKit.Slot==1?"RMB   Track      LMB   Launch      "+VcsKit.KeyLabel(m,2)+"   Cannon":
+                    VcsKit.KeyLabel(m,2)+"   Indirect fire     RMB   Sight"+
+                    (VcsKit.Available(m,1)?"     "+VcsKit.KeyLabel(m,1)+"   ATGM":"");
             }
             if(VcsKit.Slot==1&&m.Secondary is DemolitionWeapon)
             {
@@ -330,16 +336,16 @@ namespace NOInfantry.Squads
             {
                 if(a.Returning)return "Rejoining squad";
                 if(!a.Ready||a.Slot!=0)return "F   Return crew to squad";
-                if(a.Field&&a.Field.Kind==3)return "3   Gun display     R   Load     F   Leave";
+                if(a.Field&&a.Field.Kind==3)return VcsKit.KeyLabel(m,2)+"   Gun display     R   Load     F   Leave";
                 return "F   Leave station";
             }
             if(VcsKit.Slot==3)return "LMB   3 rounds     Shift + LMB   Mark     RMB   Zoom";
             if(VcsKit.Optical)return "RMB   Zoom     LMB   Mark     X   Clear";
-            if(VcsKit.Slot==2&&VcsKit.Indirect(m))return VcsTube.NeedsHold(s)?"3   Deploy and open fire control":
+            if(VcsKit.Slot==2&&VcsKit.Indirect(m))return VcsTube.NeedsHold(s)?VcsKit.KeyLabel(m,2)+"   Deploy and open fire control":
                 VcsKit.FireScreen(m)?VcsIndirect.Loading(m)?"Clear of tube     X   Cancel":
                 VcsIndirect.Loaded(m)?"Round staged    /    Waiting for clearance    X   Cancel":
                 VcsIndirect.Active(m)?$"R   Load and fire     {VcsIndirect.Remaining(m)} remaining     X   Cancel":
-                "3   Fire control     LMB   Open display":"LMB   Fire mission     X   Cancel";
+                VcsKit.KeyLabel(m,2)+"   Fire control     LMB   Open display":"LMB   Fire mission     X   Cancel";
             if(VcsKit.Slot>=6)return "Hold LMB   Throw     RMB   Short toss     X   Cancel";
             if(VcsKit.Slot==5)return "";
             if(VcsKit.Nearby)return "F   Crew emplacement";

@@ -52,6 +52,7 @@ namespace NOInfantry.Squads
             if (definition == null) return false;
             if (Catalog.Is(definition) || definition == FieldEmplacements.Definition) return true;
             foreach (var item in FieldStructures.Definitions) if (definition == item) return true;
+            if (FieldVariants.Extension && definition == FieldVariants.Extension) return true;
             foreach (var item in FieldVariants.Definitions) if (definition == item) return true;
             return false;
         }

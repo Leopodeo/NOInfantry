@@ -163,7 +163,7 @@ namespace NOInfantry.Squads
         }
         internal static bool Visual(Member m,int shot,out Vector3 tip,out Vector3 direction)
         {
-            tip=direction=default;
+            if(VcsFortification.Visual(m,out tip,out direction))return true;
             var d=VcsMotor.Driver(m);
             if(d==null)return false;
             var s=d.Bore;

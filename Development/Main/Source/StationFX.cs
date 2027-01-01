@@ -19,7 +19,7 @@ namespace NOInfantry.Squads
             static void Prefix(Gun ___gun,ref bool __4,ref float __5,ref Color __6)
             {
                 if(!___gun)return;
-                int kind=VcsBore.Kind(___gun);
+                int kind=VcsFortification.Driver(___gun)!=null?4:VcsBore.Kind(___gun);
                 if(kind<0&&VcsDirectLoad.Station&&VcsLink.Local)
                 {
                     var s=VcsLink.Local;int i=VcsLink.Index;
@@ -103,7 +103,8 @@ namespace NOInfantry.Squads
         }
         static bool StationFX(Squad s,int index,int fired,Camera camera)
         {
-            bool rapid=VcsDirectLoad.Station&&VcsDirectLoad.Kind!=2;
+            bool fort=s&&s.Members!=null&&(uint)index<s.Members.Length&&VcsFortification.Selected(s.Members[index]);
+            bool rapid=fort||VcsDirectLoad.Station&&VcsDirectLoad.Kind!=2;
             bool tube=VcsHowitzer.Station||VcsCannonLoad.Station&&VcsKit.Slot==2;
             if(!rapid&&!tube)
             {
@@ -117,7 +118,7 @@ namespace NOInfantry.Squads
                     if(flames[i]?.origin){flames[i].life=0;flames[i].origin.gameObject.SetActive(false);}
                 return true;
             }
-            float now=Time.time;int kind=tube?-1:VcsDirectLoad.Kind;
+            float now=Time.time;int kind=fort?4:tube?-1:VcsDirectLoad.Kind;
             var member=s.Members[index];
             if(fired>0)
             {

@@ -44,7 +44,6 @@ namespace NOInfantry.Squads
         {
             bool infantryShot=owner!=null&&(Catalog.Is(owner.definition)||owner.GetComponent<FieldWeapon>()!=null);
             bool struck=infantryShot?ShotPath.Linecast(from,to,out hit,layers):Physics.Linecast(from,to,out hit,layers);
-            if(!visualOnly&&owner!=null&&owner.IsServer&&FpvSquad.Airborne)FpvSquad.Intercept(from,struck?hit.point:to);
             if(struck&&!visualOnly&&Squad.Live.Count>0&&Plugin.CombatReactions.Value&&
                owner!=null&&owner.IsServer&&owner.HQ.Value is FactionHQ hostile)
                 Observe(hit,hostile);

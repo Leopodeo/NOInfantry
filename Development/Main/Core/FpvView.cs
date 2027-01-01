@@ -7,12 +7,15 @@ namespace NOInfantry.Squads
     {
         internal sealed class View
         {
-            static AudioClip whine;
+            static AudioClip whine,pusher;
             readonly GameObject root;
-            readonly Transform[] blades=new Transform[4];
+            readonly Transform[] blades;
             readonly Transform frame;
+            readonly Renderer nearQuad;
             readonly AudioSource motor;
-            float spin;
+            readonly FpvWingArt wing;
+            float spin,running,checkDistance;
+            bool audible=true;
             static AudioClip Sound()
             {
                 if(whine)return whine;
@@ -34,72 +37,103 @@ namespace NOInfantry.Squads
                 return whine;
             }
             static readonly int[] harmonics={213,218,222,229};
-            internal View()
+            // Separate single-motor sound. Integer periods keep the two-blade
+            // pulse and the higher winding tone phase continuous at the loop.
+            static AudioClip PusherSound()
             {
-                root=new GameObject("NOInfantry / FPV");
-                frame=DroneModel.Part("Airframe",root.transform,Vector3.zero,"VCS FPV body",Body);
-                for(int i=0;i<4;i++)
-                    blades[i]=DroneModel.Part("Tri-blade",frame,Hub(i)+Vector3.up*.03f,"VCS FPV rotor",Rotor);
+                if(pusher)return pusher;
+                const int hz=24000;
+                var samples=new float[hz];
+                var rng=new System.Random(8231);
+                float slow=0,fast=0;
+                for(int i=0;i<samples.Length;i++)
+                {
+                    float t=i*(2*Mathf.PI/hz);
+                    float phase=91*t+.16f*Mathf.Sin(3*t)+.065f*Mathf.Sin(11*t);
+                    float blade=phase*2;
+                    float noise=(float)rng.NextDouble()*2-1;
+                    slow+=.08f*(noise-slow);
+                    fast+=.52f*(noise-fast);
+                    float air=(fast-slow)*(.078f+.044f*Mathf.Sin(blade));
+                    float motor=.063f*Mathf.Sin(phase)+.187f*Mathf.Sin(blade)+.071f*Mathf.Sin(blade*2)+
+                        .044f*Mathf.Sin(blade*3+.4f)+.030f*Mathf.Sin(blade*5)+.028f*Mathf.Sin(13*phase);
+                    samples[i]=motor+air*Mathf.Clamp01(Mathf.Min(i,hz-i)/256f);
+                }
+                pusher=AudioClip.Create("Kestrel / pusher and prop wash",hz,1,hz,false);
+                pusher.SetData(samples,0);
+                return pusher;
+            }
+            internal static void Preview(Transform parent,bool fixedWing=false)
+            {
+                if(fixedWing){new FpvWingArt(parent,true);return;}
+                var body=FpvQuadArt.Create(parent);
+                body.name=ReconDroneAirframe.PreviewName;
+            }
+            internal View(bool fixedWing=false)
+            {
+                root=new GameObject(fixedWing?"NOInfantry / Kestrel":"NOInfantry / FPV");
+                if(fixedWing)
+                {
+                    wing=new FpvWingArt(root.transform,false);
+                    frame=wing.Frame;
+                }
+                else
+                {
+                    blades=new Transform[4];
+                    frame=FpvQuadArt.Create(root.transform,true);
+                    for(int i=0;i<4;i++)blades[i]=frame.Find("Rotor "+i);
+                    nearQuad=blades[0].GetComponent<MeshRenderer>();
+                }
                 motor=root.AddComponent<AudioSource>();motor.loop=true;motor.playOnAwake=false;
-                motor.clip=Sound();motor.spatialBlend=1;motor.minDistance=2;motor.maxDistance=85;
-                motor.dopplerLevel=.55f;motor.volume=0;
-            }
-            static Vector3 Hub(int i)=>new Vector3((i%2==0?1:-1)*.178f,.022f,(i<2?1:-1)*.151f);
-            static void Body(MeshBuild m)
-            {
-                void Box(float x,float y,float z,float a,float b,float c,int paint)=>m.Box(new Vector3(x,y,z),new Vector3(a,b,c),paint);
-                Box(0,-.025f,0,.096f,.009f,.235f,4);Box(0,.026f,0,.094f,.008f,.213f,10);
-                Box(0,0,0,.077f,.042f,.151f,2);
-                for(int i=0;i<4;i++)
-                {
-                    Vector3 hub=Hub(i),foot=hub-Vector3.up*.043f;
-                    var post=new Vector3(hub.x*.225f,-.023f,hub.z*.55f);
-                    m.Cylinder(post,post+Vector3.up*.054f,.005f,5,8);
-                    m.Box(foot*.5f-Vector3.up*.009f,new Vector3(.024f,.014f,.25f),4,
-                        Quaternion.LookRotation(new Vector3(hub.x,0,hub.z)));
-                    m.Cylinder(foot,hub,.023f,10,12);
-                    m.Cylinder(hub-Vector3.up*.012f,hub-Vector3.up*.004f,.024f,i<2?6:1,12);
-                    m.Cylinder(hub,hub+Vector3.up*.04f,.007f,5,8);
-                }
-                Box(0,.055f,-.016f,.078f,.051f,.146f,3);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    Box(0,.056f,side*.039f-.015f,.081f,.056f,.016f,4);
-                    var tip=new Vector3(.078f*side,.106f,-.172f);
-                    m.Cylinder(new Vector3(.034f*side,0,-.086f),tip,.003f,4,7);
-                    m.Cylinder(tip,tip+Vector3.up*.027f,.009f,10,9);
-                    var lens=new Vector3(.021f*side,0,.092f);
-                    m.Cylinder(lens,lens+Vector3.forward*.039f,.019f,4,14);
-                    m.Cylinder(lens+Vector3.forward*.039f,lens+Vector3.forward*.041f,.014f,side==1?7:12,14);
-                }
-                m.Cylinder(new Vector3(0,-.072f,-.13f),new Vector3(0,-.072f,.104f),.048f,2,16);
-                m.Cylinder(new Vector3(0,-.072f,.076f),new Vector3(0,-.072f,.089f),.049f,6,16);
-                Box(0,-.073f,0,.099f,.097f,.026f,4);
-            }
-            static void Rotor(MeshBuild m)
-            {
-                for(int i=0;i<3;i++)
-                {
-                    var q=Quaternion.Euler(0,i*120,0);
-                    m.Box(q*new Vector3(.061f,0,0),new Vector3(.126f,.003f,.019f),4,q*Quaternion.Euler(12,0,0));
-                    m.Box(q*new Vector3(.119f,0,0),new Vector3(.008f,.004f,.019f),1,q*Quaternion.Euler(12,0,0));
-                }
+                motor.spatialBlend=1;motor.minDistance=fixedWing?5:2;motor.maxDistance=fixedWing?220:85;
+                motor.dopplerLevel=fixedWing?.80f:.55f;motor.volume=0;
+                motor.velocityUpdateMode=AudioVelocityUpdateMode.Dynamic;
             }
             internal void Update(GlobalPosition position,Quaternion rotation,float motorLevel,bool riding)
             {
                 if(!root)return;
-                root.transform.SetPositionAndRotation(position.ToLocalPosition(),rotation);
+                var local=position.ToLocalPosition();
+                root.transform.SetPositionAndRotation(local,rotation);
                 if(frame.gameObject.activeSelf==riding)frame.gameObject.SetActive(!riding);
                 float load=Mathf.Clamp01(Mathf.Abs(motorLevel)/32);
-                spin=(spin+(1230+load*1940)*Time.deltaTime)%360;
+                float dt=Time.deltaTime;
+                running=wing==null?load:Mathf.Lerp(running,load,1-Mathf.Exp(-11*dt));
+                spin=(spin+(wing==null?1230+load*1940:530+running*2350)*dt)%360;
                 if(!riding)
-                    for(int i=0;i<4;i++)blades[i].localRotation=Quaternion.Euler(0,(i==0||i==3?spin:-spin)+i*24,0);
-                motor.pitch=.84f+load*.85f;
-                motor.spatialBlend=riding?0:1;motor.volume=(riding?.092f:.44f)*Mathf.Clamp01(load*5+.05f);
-                if(!motor.isPlaying&&Time.timeScale>0)motor.Play();
+                {
+                    if(wing!=null)wing.Animate(rotation,spin,dt);
+                    else if(nearQuad.isVisible)
+                        for(int i=0;i<4;i++)blades[i].localRotation=Quaternion.Euler(0,(i==0||i==3?spin:-spin)+i*24,0);
+                }
+                // Log rolloff never reaches silence on its own. Don't let
+                // distant drone loops consume voices across the whole map.
+                if(!riding&&Time.unscaledTime>=checkDistance)
+                {
+                    checkDistance=Time.unscaledTime+.15f;
+                    var camera=CameraStateManager.i;
+                    float range=motor.maxDistance+(audible?15:0);
+                    audible=!camera||!camera.mainCamera||(camera.mainCamera.transform.position-local).sqrMagnitude<range*range;
+                }
+                if(!riding&&!audible||Time.timeScale<=0)
+                {
+                    if(motor.isPlaying)motor.Stop();
+                    motor.volume=0;
+                    return;
+                }
+                if(!motor.clip)motor.clip=wing==null?Sound():PusherSound();
+                motor.pitch=wing==null?.84f+load*.85f:.72f+running*.77f;
+                motor.spatialBlend=riding?0:1;
+                float volume=wing==null?(riding?.092f:.44f)*Mathf.Clamp01(load*5+.05f):
+                    (riding?.125f:.74f)*(.18f+.82f*running);
+                motor.volume=Mathf.MoveTowards(motor.volume,volume,dt*4);
+                if(!motor.isPlaying)motor.Play();
             }
             internal void Dispose(){if(root)Object.Destroy(root);}
-            internal static void Clear(){if(whine)Object.Destroy(whine);whine=null;}
+            internal static void Clear()
+            {
+                if(whine)Object.Destroy(whine);whine=null;
+                if(pusher)Object.Destroy(pusher);pusher=null;
+            }
         }
     }
 }

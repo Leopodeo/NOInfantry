@@ -14,7 +14,7 @@
     {"input":{"key":"F8","press":"tap","frames":2}},
     {"label":"Move from the pilot to the drone team leader","wait":{"path":"mods.leo.vcs.relay.operator","eq":true},"timeout":14},
     {"label":"Ready for receiver keys","wait":{"path":"mods.leo.vcs.relay.blocked","eq":false},"timeout":14},
-    {"input":{"key":"9","press":"tap","frames":2}},
+    {"input":{"key":"6","press":"tap","frames":2}},
     {"label":"Open the drone receiver","wait":{"path":"mods.leo.vcs.relay.receiver","eq":true},"timeout":14},
     {"screenshot":{"name":"Receiver","hide_chat":true}},
     {"input":{"key":"Return","press":"tap","frames":2}},

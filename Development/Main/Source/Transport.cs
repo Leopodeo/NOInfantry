@@ -9,14 +9,15 @@ using Result=NOInfantry.Squads.MapOrderReceipt.Result;
 
 namespace NOInfantry.Squads
 {
-    // One host ticket reserves the crew, vehicle and squad. It is not a second
-    // passenger manifest. NOInfantry owns every boarding, release and casualty.
+    // AI sorties, single-squad ground pickups and medical jobs own a vehicle.
+    // A human flight can serve independent teams. Each ticket reserves only
+    // its own squad, cargo rail or accepted seats, never the pilot's controls.
     internal static partial class VcsTransport
     {
         internal const byte Action=130,Report=131;
-        enum Op:byte { Query, Request, Purchase, Cancel, Accept, Decline, Claim, Join, Refund, BoardHere, SupplyList, SupplyLoad, SupplyBuy }
-        enum Wire:byte { Options, Mission, Closed, Joined, Notice, Supplies }
-        enum Task:byte { Pickup, Medical, Handoff, Landing, Rope, Destination }
+        enum Op:byte { Query, Request, Purchase, Cancel, Accept, Decline, Claim, Join, Refund, BoardHere, SupplyList, SupplyLoad, SupplyBuy, SendHome }
+        enum Wire:byte { Options, Mission, Closed, Joined, Notice, Supplies, Ping, Driver, PurchaseStatus }
+        enum Task:byte { Pickup, Medical, Handoff, Landing, Rope, Destination, Halo, Haho, Straight }
         enum Phase:byte { Offered, Accepted, Starting, Inbound, Waiting, Boarding, Returning, Opening, Ready, Blocked, Reserved }
 
         sealed class Job
@@ -33,20 +34,32 @@ namespace NOInfantry.Squads
             internal int Count;
             internal string Name,Status,Sender,Captain;
             internal float Deadline,ReportAt,CheckAt,BoardAt,StillSince,LastMotion;
-            internal bool UserPilot,GroundRoute;
+            internal bool UserPilot,GroundRoute,Departed,UseRamp;
+            internal bool FlightDesk=>UserPilot&&Kind!=Task.Medical&&(Kind!=Task.Pickup||Vehicle is Aircraft);
+            internal bool Jump=>Kind==Task.Halo||Kind==Task.Haho||Kind==Task.Straight;
             internal float TurnAt,FitAt;
             internal int Turns;
             internal InfantrySortiePlan Plan;
             internal Purchase Sale;
+            internal Action ResumeFollow;
             // A parked, shared AI needs only the existing door phase. The
             // authenticated journey report addresses that phase to one team.
             internal bool DoorOnly=>Kind==Task.Landing&&!UserPilot;
             internal bool Running=>State==Phase.Reserved?
                 Customer&&preparing.TryGetValue(Customer,out var hold)&&hold==this:
+                FlightDesk?crewRequests.TryGetValue(Id,out var ticket)&&ticket==this:
                 Vehicle&&jobs.TryGetValue(Vehicle,out var job)&&job==this;
         }
 
         static readonly Dictionary<Unit,Job> jobs=new();
+        static readonly Dictionary<uint,Job> crewRequests=new();
+        static bool CrewExclusive(Unit u)=>Returning(u)||jobs.ContainsKey(u)||u is Aircraft flight&&
+            (StartingLift(flight)||supplyJobs.ContainsKey(flight)||VcsMedicalEvac.Assigned(flight));
+        static bool CrewBusy(Unit u)
+        {
+            foreach(var j in crewRequests.Values)if(j.Vehicle==u)return true;
+            return false;
+        }
         // Keep real unit identities out of purchase confirmations until the
         // four-second reservation is over. No hull can be taken or duplicated
         // during the undo window. The same ticket then follows the actual unit.
@@ -59,7 +72,7 @@ namespace NOInfantry.Squads
         static float nextServer,nextSweep;
         static uint Serial(){if(++serial==0)++serial;return serial;}
         static bool Server=>MissionManager.IsRunning&&NetworkManagerNuclearOption.IsLoaded&&NetworkManagerNuclearOption.i.Server.Active;
-        internal static bool Assigned(Unit u)=>u&&(jobs.ContainsKey(u)||u is Aircraft a&&(StartingLift(a)||supplyJobs.ContainsKey(a)));
+        internal static bool Assigned(Unit u)=>u&&(Returning(u)||jobs.ContainsKey(u)||CrewBusy(u)||u is Aircraft a&&(StartingLift(a)||supplyJobs.ContainsKey(a)));
         internal static bool Assigned(Squad s)=>s&&(bookings.ContainsKey(s)||WaitingForRamp(s));
 
         static bool Local(Player p)=>p&&GameManager.GetLocalPlayer<Player>(out var me)&&p==me;
@@ -85,11 +98,13 @@ namespace NOInfantry.Squads
             if(!p)return false;
             if(preparing.ContainsKey(p))return true;
             foreach(var j in jobs.Values)if(j.Crew==p||j.Customer==p)return true;
+            foreach(var j in crewRequests.Values)if(j.Customer==p)return true;
             return false;
         }
         static Job Find(Player p,uint id)
         {
             if(p&&id!=0&&preparing.TryGetValue(p,out var draft)&&draft.Id==id)return draft;
+            if(p&&id!=0&&crewRequests.TryGetValue(id,out var ticket)&&(ticket.Crew==p||ticket.Customer==p))return ticket;
             if(p&&id!=0)foreach(var j in jobs.Values)
                 if(j.Id==id&&(j.Crew==p||j.Customer==p))return j;
             return null;
@@ -146,7 +161,7 @@ namespace NOInfantry.Squads
         }
         static string Callsign(Player p)
         {
-            string who=p.GetDisplayName(PlayerNameContext.Other)??"";
+            string who=(p.GetDisplayName(PlayerNameContext.Other)??"").Replace('\r',' ').Replace('\n',' ').Trim();
             if(string.IsNullOrWhiteSpace(who))return "Player";
             return who.Length<=32?who:who.Substring(0,char.IsHighSurrogate(who[31])?31:32);
         }
@@ -162,7 +177,8 @@ namespace NOInfantry.Squads
                 j.Side=j.Vehicle.NetworkHQ;
                 j.UserPilot=j.Crew;
                 j.Name??=j.Vehicle.definition.unitName;
-                jobs.Add(j.Vehicle,j);
+                if(j.FlightDesk)crewRequests.Add(j.Id,j);
+                else jobs.Add(j.Vehicle,j);
             }
             if(j.Customer&&j.Crew)
             {
@@ -182,6 +198,11 @@ namespace NOInfantry.Squads
                 if(ReferenceEquals(j.Customer,null)||!preparing.TryGetValue(j.Customer,out var draft)||draft!=j)return;
                 preparing.Remove(j.Customer);
             }
+            else if(j.FlightDesk)
+            {
+                if(!crewRequests.TryGetValue(j.Id,out var ticket)||ticket!=j)return;
+                crewRequests.Remove(j.Id);
+            }
             else
             {
                 if(ReferenceEquals(j.Vehicle,null)||!jobs.TryGetValue(j.Vehicle,out var active)||active!=j)return;
@@ -198,6 +219,11 @@ namespace NOInfantry.Squads
             {
                 if(cancel)Recall(j);
                 if(j.Sale!=null)reason+=Rollback(j);
+                // Failed, withdrawn or diverted pickups must not strand the
+                // covering team in the temporary hold. A completed boarding
+                // gets a fresh follow order from the normal dismount path.
+                var resume=j.ResumeFollow;j.ResumeFollow=null;
+                if(j.Team&&j.Team.Mode==SquadMode.Ground&&j.State!=Phase.Boarding)resume?.Invoke();
             }
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream);
@@ -263,7 +289,9 @@ namespace NOInfantry.Squads
             if(!Server||b==null||b.Length<6||b[4]!=Action||r.Id==0||r.Id!=Id(b,0)||!p||!p.HQ||
                (peer==null?!Local(p):SquadNet.ResolvePlayer(peer)!=p||!SquadNet.peers.Contains(peer)))return r;
             var op=(Op)b[5];
+            if(op==Op.SupplyBuy&&b.Length==10)return CancelCargo(p,Id(b,6),r);
             if(op==Op.Claim)return OfferClaim(p,b,r);
+            if(op==Op.SendHome)return b.Length==10?ReturnPurchase(p,Id(b,6),r):r;
             if(op==Op.Cancel||op==Op.Refund||op==Op.Accept||op==Op.Decline||op==Op.Join)
             {
                 if(b.Length!=10)return r;
@@ -272,12 +300,12 @@ namespace NOInfantry.Squads
                 if(op==Op.Join)return AcceptClaim(p,peer,j,r);
                 if(op==Op.Cancel||op==Op.Refund)
                 {
-                    // A late refund request must never silently cancel a
-                    // dispatched vehicle that can no longer be refunded.
+                    // A late undo is not permission to change a dispatched
+                    // vehicle's destination. Only SendHome requests a return.
                     if(op==Op.Refund&&(j.Kind!=Task.Pickup||j.Sale==null||
                         j.State!=Phase.Reserved&&j.State!=Phase.Starting))
-                        return Reject(r,"Already dispatched   /   Pickup remains active");
-                    if(j.Customer!=p||j.State==Phase.Boarding||j.Kind==Task.Medical||
+                        return Reject(r,"Dispatched   /   Confirm return to base for a refund");
+                    if(j.Customer!=p||j.State==Phase.Boarding||j.Kind==Task.Medical||Committed(j)||
                         j.Team&&(j.Team.Mode==SquadMode.Boarding||j.Team.GroundPickupCarrier))
                         return Reject(r,"Boarding under way   /   keep the exit clear");
                     End(j,"Request cancelled",true);
@@ -287,7 +315,7 @@ namespace NOInfantry.Squads
                     j.Vehicle.HQ.Value!=p.HQ||Operator(j.Vehicle)!=p||!Visible(p,j.Vehicle))
                     return Reject(r,"This crew no longer operates the transport");
                 bool accept=op==Op.Accept;
-                if(j.State!=Phase.Offered&&(accept||j.State==Phase.Boarding||j.Kind==Task.Medical||
+                if(j.State!=Phase.Offered&&(accept||j.State==Phase.Boarding||j.Kind==Task.Medical||Committed(j)||
                    j.Team&&(j.Team.Mode==SquadMode.Boarding||j.Team.GroundPickupCarrier)))
                     return Reject(r,"Crew response no longer needed");
                 if(j.Kind==Task.Medical)
@@ -318,18 +346,19 @@ namespace NOInfantry.Squads
                         string conflict=PickupConflict(j);
                         if(conflict!=null){End(j,conflict);return Reject(r,conflict);}
                         j.FitAt=Time.time+1.25f;
-                        VcsFollow.HoldForTask(j.Team);
+                        HoldForTransport(j);
                     }
                     j.Deadline=Time.time+Mathf.Max(240f,VcsFerry.Range(j.Vehicle,j.Point)/(j.Vehicle is Aircraft?22f:5f)+150f);
-                    Status(j,Phase.Inbound,j.Kind==Task.Pickup?"CREW EN ROUTE":"ROUTE ACCEPTED");
+                    if(j.Vehicle is Aircraft flight)j.Departed|=!flight.IsLanded();
+                    Status(j,Phase.Inbound,j.Kind==Task.Pickup?"CREW EN ROUTE":j.Jump?JumpName(j.Kind)+" ACCEPTED":"ROUTE ACCEPTED");
                 }
                 return OK(r,"Request accepted");
             }
-            if(b.Length!=(op==Op.Query||op==Op.SupplyList?18:op==Op.BoardHere?26:23)||!Resolve(Id(b,10),Id(b,14),out var unit)||
+            if((op==Op.SupplyLoad?b.Length<24||b.Length>1024:b.Length!=(op==Op.Query||op==Op.SupplyList?18:op==Op.BoardHere?26:23))||!Resolve(Id(b,10),Id(b,14),out var unit)||
                 !unit.TryGetComponent<Squad>(out var s)||!VcsLink.Controls(p,s)||
                 VcsLink.Assignment(s)!=Id(b,6)||!Visible(p,unit))return r;
-            if(!ReadyTeam(s,p,out string reason))return Reject(r,reason);
             if(op==Op.SupplyList||op==Op.SupplyLoad||op==Op.SupplyBuy)return SupplyOrder(p,s,b,op,r);
+            if(!ReadyTeam(s,p,out string reason))return Reject(r,reason);
             if(op==Op.BoardHere)return BoardHere(p,s,b,r);
             if(op==Op.Query)return Catalogue(p,s,r);
             if(op!=Op.Request&&op!=Op.Purchase)return r;
@@ -393,6 +422,10 @@ namespace NOInfantry.Squads
             {End(j,"Squad deploying");return;}
             if(j.State==Phase.Offered||j.Kind==Task.Handoff)
             {
+                // A pilot can touch down while deciding on an airborne request.
+                // Keep the departure witness when the accept packet arrives.
+                if(j.FlightDesk&&!j.Departed&&j.Kind!=Task.Handoff&&j.Vehicle is Aircraft flight)
+                    j.Departed=!flight.IsLanded();
                 if(Time.time>=j.Deadline){End(j,"Request expired",true);return;}
             }
             else if(j.Kind==Task.Pickup)AdvancePickup(j);
@@ -406,11 +439,14 @@ namespace NOInfantry.Squads
             nextServer=Time.unscaledTime+.2f;
             AdvanceLifts();
             AdvanceSupplies();
-            if(jobs.Count>0||preparing.Count>0)
+            AdvanceReturns();
+            UpdateDrivers();
+            if(jobs.Count>0||preparing.Count>0||crewRequests.Count>0)
             {
-                work.Clear();work.AddRange(jobs.Values);work.AddRange(preparing.Values);
+                work.Clear();work.AddRange(jobs.Values);work.AddRange(preparing.Values);work.AddRange(crewRequests.Values);
                 foreach(var j in work)
                 {
+                    if(j.FlightDesk&&!j.Running)continue;
                     try{Advance(j);}
                     catch(Exception error)
                     {
@@ -429,19 +465,22 @@ namespace NOInfantry.Squads
                     if(!item.Key||item.Value.Until<Time.unscaledTime)expired.Add(item.Key);
                 foreach(var p in expired)quotes.Remove(p);
             }
-            SweepHandoffs();ReturnFlights();
+            SweepHandoffs();ReturnFlights();SweepPings();
         }
 
         internal static void Tick()
         {
             if(Server)ServerStep();
+            if(!GameManager.IsHeadless)VcsCommand.ResumeCargoPicker();
             if(Menu||card!=null||pending!=0)InterfaceStep();
+            ExpireReturns();
         }
         internal static void Clear()
         {
             ClearSupplies();
+            ClearReturns();
             ResetInterface();startingLifts.Clear();
-            jobs.Clear();preparing.Clear();bookings.Clear();work.Clear();quotes.Clear();expired.Clear();ClearHandoffs();waitingFlights.Clear();
+            jobs.Clear();crewRequests.Clear();ClearPings();ClearDrivers();preparing.Clear();bookings.Clear();work.Clear();quotes.Clear();expired.Clear();ClearHandoffs();waitingFlights.Clear();
             nextServer=nextSweep=0;
         }
     }
@@ -463,6 +502,7 @@ namespace NOInfantry.Squads
         {
             if(!v)return false;
             if(v.IsServer)return TransportCrew(v);
+            if(VcsTransport.HasDriverName(v))return true;
             foreach(var l in observers.Values)
                 if(l.Ground==v&&Time.unscaledTime-l.Last<=.6f)return true;
             return false;

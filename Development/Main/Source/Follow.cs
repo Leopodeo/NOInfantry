@@ -107,27 +107,36 @@ namespace NOInfantry.Squads
             if(i>=0){Send(orders[i],true);r.Accepted=1;r.Text="Squad following you";return r;}
             if(Exiting(s,lead))
             {
-                // Leave the transport's saved route intact. Only released
-                // soldiers move until the rest physically clear their exits.
-                orders.Add(new Order
-                {
-                    Squad=s,Player=p,Peer=peer,Token=VcsLink.Assignment(s),Revision=s.GroundOrderRevision,
-                    Leader=lead,Faction=s.Vehicle.NetworkHQ,Owner=s.CommandOwner,Exiting=true,
-                    HasManual=s.HasPendingManualOrder,ManualPoint=s.PendingManualDestination
-                });
-                Send(orders[orders.Count-1],true);
+                if(!StartExit(p,peer,s,lead))return r;
                 r.Accepted=1;r.Text="Following as they exit";
                 return r;
             }
             if(!CanFollow(s))
             {r.Text=VcsMedicalEvac.Waiting(s)?"Recall MEDEVAC before calling follow.":"Finish the current task before calling follow.";return r;}
             Begin(p,peer,s,lead);
-            r.Accepted=1;r.Text="Squad following you   /   G to resume";
+            r.Accepted=1;r.Text="Squad following you   /   Follow again to resume";
             return r;
         }
 
         static bool Exiting(Squad s,int lead)=>s&&s.Server&&s.Mode!=SquadMode.Ground&&s.Vehicle&&
             !s.Vehicle.disabled&&s.AliveCount>0&&!VcsMedicalEvac.Waiting(s)&&VcsTransit.OnFoot(s,lead);
+
+        internal static bool StartExit(Player p,INetworkPlayer peer,Squad s,int lead)
+        {
+            if(!Exiting(s,lead)||Find(s)>=0||!VcsLink.Controls(p,s)||!VcsLink.Active(s,lead)||
+               !VcsRules.Eligible(s,lead))return false;
+            VcsLink.CancelFollowOnMove(s);
+            // Keep the native dismount and its saved orders intact until the
+            // last passenger exits. Only feet already on the ground follow.
+            orders.Add(new Order
+            {
+                Squad=s,Player=p,Peer=peer,Token=VcsLink.Assignment(s),Revision=s.GroundOrderRevision,
+                Leader=lead,Faction=s.Vehicle.NetworkHQ,Owner=s.CommandOwner,Exiting=true,
+                HasManual=s.HasPendingManualOrder,ManualPoint=s.PendingManualDestination
+            });
+            Send(orders[orders.Count-1],true);
+            return true;
+        }
 
         // A final route change can arrive after the last Follow tick.
         internal static void BeforeHandoff(Squad s)
@@ -160,22 +169,25 @@ namespace NOInfantry.Squads
             s.ChargeOrder==null&&!s.AfterShelterPickup&&!MortarOrders.HasMission(s)&&
             !(s.TryGetComponent<EngineeringWork>(out var work)&&(work.ordered||EngineeringWork.Backing(s)));
 
-        // Called only for a host-granted lease. Do not retry on a timer or
-        // after a transport, treatment or other task has finished.
+        // Called only for a host-granted lease, its dismount, or deliberate
+        // movement after a temporary assignment or spawn lock has cleared.
         internal static bool Acquired(Player p,INetworkPlayer peer,Squad s,int lead,bool walking=false)
         {
-            if(!CanFollow(s)||!VcsLink.Controls(p,s)||!VcsLink.Active(s,lead)||
+            if(!Ground(s)||!VcsLink.Controls(p,s)||!VcsLink.Active(s,lead)||
                !VcsRules.Eligible(s,lead)||Find(s)>=0||peer!=null&&!SquadNet.VisibleTo(peer,s.Vehicle)||
-               s.Engagement!=null||UrbanShelter.IsApproaching(s)||s.ShelterApproachFeet!=null||
-               Time.time<s.SafeDropUntil||VcsTransport.Assigned(s))return false;
+               s.Engagement!=null||UrbanShelter.IsApproaching(s)||s.ShelterApproachFeet!=null)return false;
+            if(Time.time<s.SafeDropUntil||VcsTransport.Assigned(s)||s.Passage!=null)return true;
+            if(!CanFollow(s))return false;
             var t=VcsSquadTactics.Find(s);
-            if(t!=null&&t.Revision==s.GroundOrderRevision&&(t.Active||t.Suppressing||t.Disperse||
-                t.Posts!=null||t.Posture!=VcsSquadTactics.Form.Auto))return false;
+            // Target designations and spacing changes do not own navigation.
+            if(t!=null&&t.Revision==s.GroundOrderRevision&&(t.Suppressing||
+                t.Posture!=VcsSquadTactics.Form.Auto))return false;
             bool emplaced=false;
             foreach(var m in s.Members)
             {
                 if(m==null||m.Model==null||m.Model.Dead)continue;
-                if(FieldOperators.Detached(m)||VcsMedical.Treating(m)||VcsMedical.Dragging(m))return false;
+                if(FieldOperators.Detached(m))return false;
+                if(VcsMedical.Treating(m)||VcsMedical.Dragging(m))return true;
                 emplaced|=Emplacements.Deployed(s,m,s.WalkingSpeed);
             }
             // Leave a stationary gun ready for the first trigger press. Only
@@ -278,6 +290,7 @@ namespace NOInfantry.Squads
         {
             var o=orders[i];
             orders.RemoveAt(i);
+            StopPace(o.Squad);
             Send(o,false);
             if(!restore||o.Exiting)return false;
             var s=o.Squad;
@@ -305,9 +318,10 @@ namespace NOInfantry.Squads
                     !VcsLink.Active(s,o.Leader)||!VcsRules.Eligible(s,o.Leader))
                 {End(i,true);continue;}
                 if(o.Exiting||Time.time<o.Next)continue;
-                o.Next=Time.time+.28f;
+                o.Next=Time.time+.22f;
                 Vector3 target=VcsLink.MemberFeet(s,o.Leader);
                 var gap=ParaFlight.Horizontal(target-s.transform.position);
+                SetPace(s,s,o.Leader,gap.magnitude);
                 // Keep a small gap. Use hysteresis and only retarget after real
                 // movement so local obstacle detours get time to complete.
                 if(gap.sqrMagnitude<2.1f*2.1f)
@@ -320,14 +334,14 @@ namespace NOInfantry.Squads
                    ParaFlight.Horizontal(target-s.Destination.ToLocalPosition()).sqrMagnitude<2.4f*2.4f)continue;
                 // The native temporary approach flag preserves the editor route
                 // and order revision, unlike a new permanent player waypoint.
-                GroundMovement.SetDestination(s,target.ToGlobalPosition(),true,boardingApproach:true);
+                Approach(s,target.ToGlobalPosition());
             }
         }
         internal static void Clear()
         {
             if(MissionManager.IsRunning&&NetworkManagerNuclearOption.IsLoaded)
                 for(int i=orders.Count-1;i>=0;--i)End(i,Current(orders[i]));
-            orders.Clear();mirror=0;
+            orders.Clear();mirror=0;tempo.Clear();
         }
     }
 

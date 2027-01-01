@@ -167,6 +167,42 @@ namespace NOInfantry.Squads
             return p.x>0&&p.x<width&&p.y>0&&p.y<height;
         }
 
+        // The goggles use the camera's full viewport, including the telemetry
+        // strips. Never apply the rifle-glass warp or any forward-cone test.
+        static bool DronePixel(Camera camera,Vector3 position,float near,float width,float height,out Vector2 pixel)
+        {
+            var point=camera.WorldToViewportPoint(position);
+            pixel=new Vector2(point.x*width,(1f-point.y)*height);
+            return point.z>near&&point.x>=0&&point.x<=1&&point.y>=0&&point.y<=1;
+        }
+        // Keep close contacts distinct in the chart thumbnail without changing
+        // hover state or claiming main-sight focus. Only reported threats appear.
+        static readonly bool[] chartCells=new bool[44*30];
+        internal static void ChartMarks(Unit own,Camera camera,Rect image,Unit selected)
+        {
+            if(!own||!camera)return;
+            Array.Clear(chartCells,0,chartCells.Length);
+            float near=camera.nearClipPlane;
+            Color was=GUI.color;
+            try
+            {
+                foreach(var c in MonitorContacts(own,camera.transform.position))
+                {
+                    if(c.Friendly||!DronePixel(camera,c.Point,near,image.width,image.height,out var p))continue;
+                    bool locked=selected&&c.Unit==selected;
+                    int slot=Mathf.Clamp((int)(p.x/8),0,43)+44*Mathf.Clamp((int)(p.y/9),0,29);
+                    if(!locked&&chartCells[slot])continue;
+                    chartCells[slot]=true;
+                    float radius=locked?6:4;
+                    float x=image.x+Mathf.Clamp(p.x,radius,image.width-radius);
+                    float y=image.y+Mathf.Clamp(p.y,radius,image.height-radius);
+                    GUI.color=locked?new Color(1,.9f,.32f):new Color(1,.31f,.18f,.95f);
+                    GUI.DrawTexture(new Rect(x-radius,y-radius,radius*2,radius*2),ContactMark(c.Air,false,c.Missile));
+                }
+            }
+            finally{GUI.color=was;}
+        }
+
         // Local optics readout only. A request to affect a unit must always be
         // independently validated by its authoritative server-side system.
         internal static bool Hover(out Unit unit,out GlobalPosition point)
@@ -299,7 +335,9 @@ namespace NOInfantry.Squads
                 bool primary=hasLock&&u==locked;
                 if(!track.Friendly)VcsBearing.Hostile(point-eye,primary&&vehicle&&optic,contact.Urgent);
                 if(infantry)Reports.Add(new Report(point-origin,contact));
-                bool onscreen=Project(point,camera,near,widthPx,heightPx,out var pixel);
+                Vector2 pixel;
+                bool onscreen=fpv?DronePixel(camera,point,near,widthPx,heightPx,out pixel):
+                    Project(point,camera,near,widthPx,heightPx,out pixel);
                 // Only an existing fresh report in front of us may continue
                 // outside the rectangle while leading a moving target.
                 if(infantry&&!track.Friendly&&(onscreen||VcsBearing.Following(u)&&pixel!=default))
@@ -322,9 +360,13 @@ namespace NOInfantry.Squads
                 float size=MarkSize(contact,sizeScale,minimal,fade,apparent,focusFactor,selected);
                 if(fpv)
                 {
-                    // Preserve the telemetry bands and keep the crosshair clear.
-                    size*=.82f;
-                    if(pixel.y<heightPx*.12f+size*.5f||pixel.y>heightPx*.84f-size*.5f)continue;
+                    // The OSD is painted last. Reduce symbol footprint behind
+                    // its readouts instead of losing the upper/lower 28% of the feed.
+                    bool band=pixel.y<heightPx*.12f||pixel.y>heightPx*.84f;
+                    size=Mathf.Max(Mathf.Max(10f,13f*sizeScale),size*(band?.65f:.82f));
+                    float half=size*.5f;
+                    pixel.x=Mathf.Clamp(pixel.x,half,widthPx-half);
+                    pixel.y=Mathf.Clamp(pixel.y,half,heightPx-half);
                 }
                 else if(optic&&!doorScope)
                 {
@@ -335,14 +377,19 @@ namespace NOInfantry.Squads
                     float clip=(optical?VcsRifleGlass.Radius:heightPx*VcsOpticalGlass.Radius)-size*.72f;
                     if(offset.sqrMagnitude>clip*clip)continue;
                 }
-                if(pixel.x<size*.5f||pixel.x>widthPx-size*.5f||
-                   pixel.y<size*.5f||pixel.y>heightPx-size*.5f)continue;
+                if(!fpv&&(pixel.x<size*.5f||pixel.x>widthPx-size*.5f||
+                   pixel.y<size*.5f||pixel.y>heightPx-size*.5f))continue;
                 if(infantry&&radius<closest){closest=radius;focus=track;}
                 // Screen coordinates always stay on the report. Dimming the
                 // symbol over the aim point must never displace its hit area.
                 float centerFade=Mathf.SmoothStep(0f,1f,radial/25f);
                 float alpha=Mathf.Lerp(track.Friendly?.86f:1f,track.Friendly?.25f:.54f,fade);
                 if(!contact.Urgent)alpha*=Mathf.Lerp(selected?.72f:track.Friendly?.48f:.80f,1f,centerFade);
+                if(fpv)
+                {
+                    float edge=Mathf.Max(Mathf.Abs(offset.x)/center.x,Mathf.Abs(offset.y)/center.y);
+                    alpha=Mathf.Max(.81f,alpha)*(1f-.18f*Mathf.SmoothStep(0f,1f,(edge-.74f)/.26f));
+                }
                 // Keep near-axis friendlies registered without covering the bore or range ticks.
                 if(track.Friendly&&vehicle)
                     alpha*=Mathf.Lerp(.48f,1f,Mathf.SmoothStep(0f,1f,radial/76f));
@@ -374,7 +421,15 @@ namespace NOInfantry.Squads
                 {
                     float width=icon.Size;
                     var bounds=new Rect(Mathf.Round(icon.Point.x-width*.5f),Mathf.Round(icon.Point.y-width*.5f),width,width);
-                    if(Occupied(bounds,cell))continue;
+                    if(Occupied(bounds,cell))
+                    {
+                        if(!fpv||width<=10f)continue;
+                        // Distant formations can overlap the outer ring of a nearby
+                        // contact. Keep a smaller symbol at its actual point if it fits.
+                        width=9f;
+                        bounds=new Rect(icon.Point.x-width*.5f,icon.Point.y-width*.5f,width,width);
+                        if(Occupied(bounds,cell))continue;
+                    }
                     taken[count++]=bounds;
                     if(bounds.Contains(center))hover=icon.Source;
                     var texture=AircraftMarks.Get(styling.SpriteFor(icon),icon.Minimal&&icon.Friendly);

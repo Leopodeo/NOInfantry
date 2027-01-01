@@ -13,13 +13,14 @@ namespace NOInfantry.Squads
     {
         internal const byte Destination=33,Prepare=35,Rope=36,Confirm=37,Cancel=38,Report=85;
         internal static bool IsExit(byte action)=>action>=Prepare&&action<=Cancel;
-        internal static bool Ready=>Tracking&&(Phase=="READY TO EXIT"||Phase=="READY TO ROPE");
+        internal static bool Ready=>Tracking&&(Phase=="READY TO EXIT"||Phase=="READY TO ROPE"||Phase=="READY TO JUMP");
+        internal static string ExitLabel=>Phase=="READY TO ROPE"?"Fast rope":Phase=="READY TO JUMP"?"Jump":"Dismount";
+        internal static string PilotName=>Vehicle(VcsLink.Local,out var u)?VcsTransport.PilotName(u):"";
         internal static bool Direct=>Tracking&&(Ready||Phase=="BRAKING"||Phase=="LANDING HERE"||
-            Phase=="MOVING TO HOVER"||Phase=="OPENING DOORS"||Phase=="EXIT BLOCKED");
+            Phase=="MOVING TO HOVER"||Phase=="OPENING DOORS"||Phase=="OPENING RAMP"||Phase=="EXIT BLOCKED");
         internal static bool AircraftSeat=>Vehicle(VcsLink.Local,out var carrier)&&carrier is Aircraft;
         internal static bool RopeOption=>Vehicle(VcsLink.Local,out var carrier)&&carrier is Aircraft a&&
-            !a.IsLanded()&&Plugin.FastRopeEnabled.Value&&!Motorbikes.Is(VcsLink.Local.Spec)&&
-            DoorRouting.Mask(a,DoorOperation.Rope)!=0;
+            !a.IsLanded()&&InsertionBlock(Fast)==null;
         internal static GlobalPosition Point {get; private set;}
         internal static string Phase {get; private set;}
         internal static Squad Passenger {get; private set;}
@@ -45,7 +46,32 @@ namespace NOInfantry.Squads
         // Keep the 37-byte ground order unchanged. An airborne order carries an
         // explicit trailing mode. Older hosts reject its length rather than
         // silently substituting a landing. The host resolves the actual kit.
-        internal const byte Ground=0,Guided=1,Straight=2,Halo=3,Fast=4;
+        internal const byte Ground=0,Guided=1,Straight=2,Halo=3,Fast=4,PilotPing=5;
+        static float nextPing;
+        internal static void Ping(bool map)
+        {
+            if(!OtherPilot||!Vehicle(VcsLink.Local,out var u)||Time.unscaledTime<nextPing)return;
+            GlobalPosition mark;
+            if(map)
+            {
+                if(!DynamicMap.mapMaximized||!DynamicMap.i||NativeInfantryPage.HasActiveTool||
+                   NativeInfantryPage.BlocksScreenPoint(Input.mousePosition)||
+                   !DynamicMap.i.TryGetCursorCoordinates(out mark))return;
+            }
+            else
+            {
+                var cam=VcsView.Camera;
+                if(!cam||!Physics.Raycast(cam.transform.position,cam.transform.forward,out var hit,60000,
+                    PhysicsLayers.StaticsMask|PhysicsLayers.WaterMask,QueryTriggerInteraction.Ignore))
+                {Vcs.Notify("Look at the ground or ping on the map");return;}
+                mark=hit.point.ToGlobalPosition();
+            }
+            if(!Finite(mark))return;
+            var data=Packet(VcsLink.Local,u,mark);
+            Array.Resize(ref data,38);data[37]=PilotPing;
+            nextPing=Time.unscaledTime+1f;
+            VcsOrders.Send(data,"Ping crew");
+        }
         static byte planned;
         static uint planningToken,planningAircraft;
         internal static bool JumpOption
@@ -53,7 +79,7 @@ namespace NOInfantry.Squads
             get
             {
                 var s=VcsLink.Local;
-                return !Direct&&Vehicle(s,out var carrier)&&carrier is Aircraft a&&!a.Player&&
+                return !Direct&&Vehicle(s,out var carrier)&&carrier is Aircraft a&&(!a.Player||OtherPilot)&&
                     Plugin.IndividualAirdrop.Value&&ParachuteKit.Available(s)&&!VcsMedicalEvac.Assigned(s);
             }
         }
@@ -65,8 +91,7 @@ namespace NOInfantry.Squads
         internal static void OpenDropMap(byte kind)
         {
             if(!DynamicMap.i||!Aboard||VcsCommand.Marking)return;
-            if(kind!=0&&(!JumpOption||kind==Guided&&!GuidedOption))
-            { Vcs.Notify("No compatible parachute kit for this insertion.");return; }
+            if(kind!=0&&InsertionBlock(kind) is string issue){Vcs.Notify(issue);return;}
             planned=kind;planningToken=VcsLink.Assignment(VcsLink.Local);planningAircraft=VcsLink.Local.CarrierId;
             bool closeAfter=!DynamicMap.mapMaximized;
             if(closeAfter)DynamicMap.i.Maximize();
@@ -84,10 +109,10 @@ namespace NOInfantry.Squads
             if(Reserved(s,a))return "Medical flight";
             if(kind==Ground)return AIAircraftPolicy.FixedWing(a)&&!a.Player?"Requires a landing aircraft":
                 DoorRouting.Mask(a,DoorOperation.Ground)==0?"No ground exit":null;
-            if(a.Player)return "Pilot controls airborne release";
+            if(a.Player&&!OtherPilot)return "Use the aircraft cargo controls";
             if(kind==Fast)
             {
-                if(AIAircraftPolicy.FixedWing(a)||KarTransport.Is(a.definition))return "Helicopter only";
+                if(AIAircraftPolicy.FixedWing(a)||KarTransport.Is(a.definition)||DoorRouting.RearRampOnly(a.definition)||PrimroseCompatibility.Is(a.definition))return "Helicopter only";
                 if(!TransportPolicy.FastRopeEnabled)return "Fast rope disabled";
                 if(Motorbikes.Is(s.Spec))return "Motorbikes need a ramp";
                 return DoorRouting.Mask(a,DoorOperation.Rope)==0?"No rope exit":null;
@@ -142,13 +167,21 @@ namespace NOInfantry.Squads
         internal static void Clear()
         {
             ClearMirror();
-            planned=0;planningToken=planningAircraft=0;next=expires=requestAfter=0;Passenger=null;Carrier=null;Phase=null;warned=false;
+            planned=0;planningToken=planningAircraft=0;next=expires=requestAfter=nextPing=0;Passenger=null;Carrier=null;Phase=null;warned=false;
             VcsFerry.Clear();VcsTransport.Clear();
         }
         static void ClearMirror()
         {
             if(mirrored)VcsGroundTransport.MirrorExit(mirrored,false);
             mirrored=null;
+        }
+        // The separate, reliable closed ticket can arrive before the next
+        // periodic route snapshot. Never leave a stale exit hot in that gap.
+        internal static void PassengerRequestEnded(uint team,uint unit,uint net,GlobalPosition mark)
+        {
+            if(!Tracking||!Passenger.Vehicle||Passenger.Vehicle.persistentID.Id!=team||
+               Carrier.persistentID.Id!=unit||Carrier.NetId!=net||(mark-Point).sqrMagnitude>1f)return;
+            ClearMirror();Passenger=null;Carrier=null;Phase=null;warned=false;next=0;
         }
         internal static void Cancelled()
         {
@@ -188,6 +221,16 @@ namespace NOInfantry.Squads
                 has=a.Player==null?VcsAirMission.Plan(a,out point,out status):
                     VcsFerry.Plan(p,a,s,out point,out status,out steer);
                 rope=steer&&VcsFerry.Roping(a);
+                // Pilot-designated team points take precedence over the aircraft plan.
+                if(!has&&a.Player&&a.Player!=p&&ParachuteKit.Available(s))
+                {
+                    var plan=TeamLandingZones.For(s,a);
+                    if(plan.HasLZ)
+                    {
+                        has=true;point=plan.LZ;
+                        status=ParachutePlan.Capable(s.Spec)&&plan.Mode!=0?ParachutePlan.Name(plan.Mode):"PILOT LZ";
+                    }
+                }
             }
             if(!has||!Finite(point)||string.IsNullOrEmpty(status))return;
             if(peer==null){Display(s,u,point,status,steer,rope);return;}
@@ -223,9 +266,10 @@ namespace NOInfantry.Squads
             }
             else ClearMirror();
             if(carrier is Aircraft heli&&!heli.IsServer&&Transport.IsIbis(heli.definition)&&
-                (Ready||Phase=="OPENING DOORS"))
+                (Ready||Phase=="OPENING DOORS"||Phase=="OPENING RAMP"))
             {
-                var operation=heli.IsLanded()?DoorOperation.Ground:DoorOperation.Rope;
+                var operation=heli.IsLanded()?DoorOperation.Ground:
+                    Phase=="READY TO JUMP"||Phase=="OPENING RAMP"?DoorOperation.Air:DoorOperation.Rope;
                 foreach(int portal in DoorRouting.Options(heli,operation))
                     if(portal!=0)IbisDoors.Hold(heli,portal);
             }
@@ -299,7 +343,7 @@ namespace NOInfantry.Squads
         {
             r.Requested=1;
             r.Text="Transport unavailable. Select your passenger again.";
-            bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast);
+            bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast||b[37]==PilotPing);
             if(b==null||b.Length<5||!drop&&b.Length!=(IsExit(b[4])?25:37)||p?.HQ==null||
                 !new PersistentID{Id=BitConverter.ToUInt32(b,9)}.TryGetUnit(out var unit)||!unit||
                 unit.NetId!=BitConverter.ToUInt32(b,13)||!unit.TryGetComponent<Squad>(out var s)||
@@ -307,6 +351,7 @@ namespace NOInfantry.Squads
                 !Vehicle(s,out var carrier)||carrier.persistentID.Id!=BitConverter.ToUInt32(b,17)||
                 carrier.NetId!=BitConverter.ToUInt32(b,21)||carrier.HQ.Value!=p.HQ||
                 peer!=null&&(!SquadNet.VisibleTo(peer,unit)||!SquadNet.VisibleTo(peer,carrier)))return r;
+            if(drop&&b[37]==PilotPing)return VcsTransport.PingPilot(p,s,carrier,b,r);
             if(carrier is Aircraft heli&&Reserved(s,heli))
             {r.Text=MedicalNotice(s);return r;}
             if(IsExit(b[4]))
@@ -338,7 +383,9 @@ namespace NOInfantry.Squads
             if(drop)
             {
                 if(!(carrier is Aircraft aircraft))return r;
-                r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true):
+                if(aircraft.Player&&aircraft.Player!=p)
+                    r.Text=VcsTransport.CrewOrder(p,s,aircraft,Destination,mark,out accepted,b[37]);
+                else r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true):
                     VcsAirMission.AssignJump(p,s,aircraft,mark,b[37]==Straight?(byte)0:b[37]==Halo?(byte)1:(byte)2,out accepted);
             }
             else if(carrier is Aircraft crewed&&crewed.Player!=null&&crewed.Player!=p||

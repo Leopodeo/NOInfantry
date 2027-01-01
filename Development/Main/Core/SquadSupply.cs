@@ -27,7 +27,26 @@ internal static bool Reachable(Squad s,Rearmer rearmer)
     return false;
 }
 internal static void Tick(Squad s){if(s==null||!s.Server||s.Vehicle.disabled||s.Mode!=SquadMode.Ground)return;float at;if(polls.TryGetValue(s,out at)&&Time.time<at)return;polls[s]=Time.time+2;
- bool missing=false;foreach(var m in s.Members){bool alive=!m.Model.Dead&&m.Part.hitPoints>0;foreach(var w in new[]{m.Weapon,m.Secondary}){if(w==null)continue;w.Rearmable=alive;if(!alive)continue;var gun=w as Gun;if(gun!=null)gun.ammo=GunAmmo(gun);if(w.GetAmmoTotal()<w.GetFullAmmo())missing=true;}}
+ var stock=s.Fpv?.Stock??s.DroneTeam?.Stock;
+ bool missing=false;
+ if(stock){stock.Refresh();missing=stock.GetAmmoTotal()<stock.GetFullAmmo();}
+ foreach(var m in s.Members)
+ {
+     bool alive=!m.Model.Dead&&m.Part.hitPoints>0;
+     for(int slot=0;slot<2;slot++)
+     {
+         var w=slot==0?m.Weapon:m.Secondary;
+         if(w==null)continue;
+         // The Davy and Green Light payloads are issued once at spawn.
+         // A drone restock or a rifle refill must never re-enable them.
+         bool oneUse=slot==0?m.Role==Role.Mortar&&s.Spec.Key==Crockett.Key:
+             m.Role==Role.Demolition&&s.Spec.Key=="GREEN_LIGHT";
+         w.Rearmable=alive&&!oneUse;
+         if(!w.Rearmable)continue;
+         if(w is Gun gun)gun.ammo=GunAmmo(gun);
+         if(w.GetAmmoTotal()<w.GetFullAmmo())missing=true;
+     }
+ }
  foreach(var station in s.Vehicle.weaponStations){station.AssessAmmo();station.AccountAmmo();}
  var hq=s.Vehicle.HQ.Value as FactionHQ;
  if(missing&&hq!=null&&hq.RearmMissionController!=null)

@@ -41,7 +41,9 @@ namespace NOInfantry.Squads
         {
             internal Squad Squad;
             internal int Index;
-            internal bool FollowOnMove;
+            internal bool FollowOnMove,FollowAfterExit;
+            internal SquadMode FollowMode;
+            internal float FollowCheck;
             internal uint FollowRevision;
             internal uint Token, Sequence, Frame;
             internal INetworkPlayer Peer;
@@ -232,7 +234,7 @@ namespace NOInfantry.Squads
         }
         internal static void CancelFollowOnMove(Squad s)
         {
-            if (leases.TryGetValue(s, out var l)) l.FollowOnMove = false;
+            if (leases.TryGetValue(s, out var l)) l.FollowAfterExit = l.FollowOnMove = false;
         }
         static void Remove(Lease l)
         {
@@ -245,6 +247,14 @@ namespace NOInfantry.Squads
                 VcsMotor.Stop(l.Squad, l.Index);
             VcsFollow.Released(l.Squad, l.Token);
             VcsMotorcycle.Release(l.Squad,l.Token);
+            // A player can be holding a trigger when a new soldier receives
+            // the lease. Flush queued pulls before the AI can take over, and
+            // include the unchanged stance in the next normal squad snapshot.
+            if(l.Squad&&l.Squad.Server&&l.Squad.Initialized&&l.Squad.HoldFire&&l.Squad.Members!=null)
+            {
+                CombatSafety.ReleaseTriggers(l.Squad);
+                SquadNet.Dirty=true;
+            }
         }
         internal static void Forget(INetworkPlayer peer)
         {
@@ -259,6 +269,7 @@ namespace NOInfantry.Squads
             waiting = 0;
             mine = null;
             requests.Clear();
+            VcsShellTracks.Clear();
             reservations.Clear();
             if (leases.Count == 0) return;
             ticking.Clear();
@@ -295,7 +306,7 @@ namespace NOInfantry.Squads
                 (s.Mode == SquadMode.Carried && player.Aircraft.persistentID.Id == s.CarrierId &&
                  VcsFerry.Assigned(player.Aircraft) || VcsFerry.Covering(player, s, player.Aircraft))))
             { Reply(peer, request, Result.Unavailable); return; }
-            bool inheritFollow = old == null || old.Squad != s || old.FollowOnMove || VcsFollow.Active(s);
+            bool inheritFollow = old == null || old.Squad != s || old.FollowOnMove || old.FollowAfterExit || VcsFollow.Active(s);
             if (old != null) Remove(old);
             VcsVehicle.Handback(peer);
             var l = new Lease { Squad = s, Index = index, Token = Next(), Peer = peer, Player = player, Parked = player.Aircraft,
@@ -308,7 +319,9 @@ namespace NOInfantry.Squads
             // The assignment receipt must precede its token-bound follow report.
             Reply(peer, request, Result.Granted, l);
             VcsMotorcycle.SendPark(peer,s,index,l.Token);
-            l.FollowOnMove = inheritFollow && VcsFollow.Acquired(player, peer, s, index);
+            l.FollowMode = s.Mode;
+            l.FollowAfterExit = inheritFollow && s.Mode != SquadMode.Ground;
+            l.FollowOnMove = inheritFollow && !l.FollowAfterExit && VcsFollow.Acquired(player, peer, s, index);
             l.FollowRevision = s.GroundOrderRevision;
         }
 
@@ -422,7 +435,7 @@ namespace NOInfantry.Squads
             l.Next = Time.unscaledTime + Interval;
             var s = l.Squad;
             var feet = s.Members[l.Index].Part.transform.position.ToGlobalPosition();
-            using var stream = new MemoryStream(VcsTransit.Walking(s,l.Index)?86:s.BikeRiding ? 76 : 69);
+            using var stream = new MemoryStream(VcsTransit.Walking(s,l.Index)?86:s.BikeRiding?76:l.Intent.Slot==2?84:69);
             using var w = new BinaryWriter(stream);
             w.Write(l.Token); w.Write(++l.Frame); w.Write(s.Vehicle.persistentID.Id); w.Write(s.Vehicle.NetId);
             w.Write((byte)l.Index);
@@ -436,10 +449,12 @@ namespace NOInfantry.Squads
             w.Write(remaining);w.Write(phase);
             w.Write((byte)VcsGrenades.Count(s.Members[l.Index],6));w.Write((byte)VcsGrenades.Count(s.Members[l.Index],7));
             var gunner=s.Members[l.Index];
+            if(l.Peer!=null&&l.Intent.Slot==2)
+                VcsShellTracks.Send(l.Peer,l.Token,l.Frame,VcsShellTracks.Gun(gunner));
             var direct=VcsDirect.For(gunner);
             var howitzer=VcsIndirect.FieldCycle(gunner);
             bool artillery=howitzer==null&&VcsCannon.Is(gunner)&&VcsCannon.For(gunner)!=null;
-            if(!VcsTransit.Write(s,l.Index,w)&&!VcsMotorcycle.Write(s,l.Index,l.Token,w))
+            if(!VcsTransit.Write(s,l.Index,w)&&!VcsMotorcycle.Write(s,l.Index,l.Token,w)&&!VcsFortification.Write(w,gunner))
             {
                 if(direct!=null||howitzer!=null||artillery||Mathf.Abs(l.Intent.Lean)>.001f)w.Write((sbyte)Mathf.RoundToInt(Mathf.Clamp(l.Intent.Lean,-1,1)*127));
                 if(howitzer!=null)howitzer.Write(w);
@@ -493,7 +508,7 @@ namespace NOInfantry.Squads
                 mine = leases[s] = new Lease { Squad = s, Index = b[17], Token = token, Last = Time.unscaledTime };
                 VcsMotor.Read(s, mine.Index, out mine.Ammo, out mine.Reserve, out mine.Reloading, out _);
             }
-            if (packet.Kind == Pose && (b.Length == 69 || b.Length == 70 || b.Length == 75 || b.Length == 76 || b.Length == 77 || b.Length == 79 || b.Length == 86)) ReceivePose(b);
+            if (packet.Kind == Pose && (b.Length == 69 || b.Length == 70 || b.Length == 75 || b.Length == 76 || b.Length == 77 || b.Length == 79 || b.Length == 84 || b.Length == 86)) ReceivePose(b);
             return true;
         }
 
@@ -532,6 +547,7 @@ namespace NOInfantry.Squads
             if(b.Length==75)VcsIndirect.SyncHowitzer(s.Members[l.Index],b);
             if(b.Length==77)VcsCannon.Sync(s.Members[l.Index],b);
             if(b.Length==79)VcsDirect.Sync(s.Members[l.Index],b);
+            VcsFortification.Sync(s.Members[l.Index],token,b);
             if(l==mine)VcsGrenades.Sync(s.Members[l.Index],b[67],b[68]);
         }
 
@@ -617,16 +633,45 @@ namespace NOInfantry.Squads
                 l.Tap = l.ChangeMag = false;
                 VcsTransit.Step(s,l.Index,ref controls,Time.deltaTime);
                 VcsMotor.Step(s, l.Index, controls, Time.deltaTime);
+                // A passenger lease can start in a cabin and never be reissued
+                // at touchdown. Arm one handoff per embarkation. Explicit new
+                // orders and an intentional follow toggle always supersede it.
+                if (l.FollowMode != s.Mode)
+                {
+                    if (s.Mode == SquadMode.Carried || s.Mode == SquadMode.Airborne ||
+                        s.Mode == SquadMode.Paradropping && l.FollowMode == SquadMode.Ground ||
+                        s.Mode == SquadMode.Deploying && l.FollowMode == SquadMode.Ground)
+                    {
+                        l.FollowAfterExit = true;
+                        l.FollowOnMove = false;
+                        l.FollowRevision = s.GroundOrderRevision;
+                    }
+                    l.FollowMode = s.Mode;
+                    l.FollowCheck = 0;
+                }
+                if (l.FollowAfterExit && Time.time >= l.FollowCheck)
+                {
+                    l.FollowCheck = Time.time + .2f;
+                    if (s.GroundOrderRevision != l.FollowRevision || s.HasPendingManualOrder ||
+                        VcsFollow.Active(s)) l.FollowAfterExit = false;
+                    else if (s.Mode == SquadMode.Ground)
+                    {
+                        l.FollowAfterExit = false;
+                        l.FollowOnMove = VcsFollow.Acquired(l.Player, l.Peer, s, l.Index);
+                    }
+                    else if (VcsFollow.StartExit(l.Player, l.Peer, s, l.Index)) l.FollowAfterExit = false;
+                }
                 if (l.FollowOnMove)
                 {
                     if (s.GroundOrderRevision != l.FollowRevision || s.Mode != SquadMode.Ground ||
                         s.GroundPickupCarrier || s.F7PickupAircraft || s.HasDestination || s.HasPendingManualOrder ||
                         MortarOrders.HasMission(s)) l.FollowOnMove = false;
-                    else if (controls.X * controls.X + controls.Y * controls.Y > .04f &&
+                    else if (Time.time >= l.FollowCheck && Time.time >= s.SafeDropUntil &&
+                        controls.X * controls.X + controls.Y * controls.Y > .04f &&
                         VcsMotor.Driver(s.Members[l.Index]) is VcsMotor.Drive drive && drive.Velocity.sqrMagnitude > .015f)
                     {
-                        l.FollowOnMove = false;
-                        VcsFollow.Acquired(l.Player, l.Peer, s, l.Index, walking: true);
+                        l.FollowCheck = Time.time + .25f;
+                        l.FollowOnMove = VcsFollow.Acquired(l.Player, l.Peer, s, l.Index, walking: true);
                     }
                 }
             }

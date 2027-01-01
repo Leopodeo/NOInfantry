@@ -72,7 +72,8 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     static float Range(GlobalPosition a,GlobalPosition b)=>ParaFlight.Horizontal(a-b).magnitude;
     string Trace()=>$"step={stepSeen} team={teamId} aircraft={carrier} mode={team?.Mode} pilot={state} "+
         $"phase={phase} lease={token} command={requestId} reply={reply} notice={Vcs.Notice} "+
-        $"distance={distance:F0} flight={elapsed:F1}s chuteLoss={canopyLoss:F1} chutes={seenChutes}";
+        $"distance={distance:F0} flight={elapsed:F1}s chuteLoss={canopyLoss:F1} chutes={seenChutes} "+
+        $"LZ={guidedAim} animated={animated} marker={marker} lastETA={lastETA} error={etaError:F1}";
     public Dictionary<string,object> AgenticState()=>new(){
         {"ready",ready},{"aboard",aboard},{"step",stepSeen},{"carrier",carrier},{"teamId",teamId},{"token",token},
         {"orders",orders},{"acks",acks},{"accepted",accepted},{"reply",reply},{"route",route},{"pilot",pilot},
@@ -82,7 +83,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {"dropTime",dropTime},{"opened",opened},{"descending",descending},{"canopyLoss",canopyLoss},{"canopyTravel",canopyTravel},
         {"peakOpen",peakOpen},{"chutes",seenChutes},{"guidedAim",guidedAim},{"landed",landed},{"landedRange",landedRange},
         {"alive",team?team.AliveCount:0},{"retained",retained},{"elapsed",elapsed},{"done",done},
-        {"errors",errors},{"reason",reason},{"trace",Trace()}
+        {"errors",errors},{"reason",reason},{"trace",Trace()},
+        {"animated",animated},{"firstETA",firstETA},{"countdown",countdown},{"marker",marker},
+        {"suspension",suspension},{"releasedHarness",suspension&&landed&&(!rig||!rig.gameObject.activeInHierarchy)},
+        {"etaError",etaError},{"etaValid",etaError>=0&&etaError<=Mathf.Max(10f,firstETA*.35f)}
     };
 
     bool FindRide()
@@ -193,6 +197,12 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         peakOpen=Math.Max(peakOpen,now);
         var leader=f.Members[index];
         phase=leader.Phase.ToString();
+        if(requestedMode!=0)
+        {
+            if(leader.Phase==FlightPhase.Chute)ObserveView();
+            else if(firstETA>0&&etaError<0&&leader.Phase!=FlightPhase.Falling&&leader.Phase!=FlightPhase.Waiting)
+                etaError=Mathf.Abs(Time.time-prediction);
+        }
         if(leader.Phase!=FlightPhase.Chute)return;
         var pos=team.transform.TransformPoint(leader.Position).ToGlobalPosition();
         if(!opened){opened=true;openedAt=pos;openedTime=Time.time;}
@@ -217,31 +227,121 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {
             Check(release&&descending&&team.CarrierId==0,"Passenger returned to ground without an observed parachute descent");
             landed=true;phase="Ground";
+            if(firstETA>0&&etaError<0)etaError=Mathf.Abs(Time.time-prediction);
             landedRange=Range(rider.Part.transform.position.ToGlobalPosition(),mark);
             bool feet=team.AliveCount==Size&&team.Members.All(m=>m.Part&&m.Part.hitPoints>0&&m.Hitbox.enabled)&&
                 VcsMotor.Driver(rider)!=null&&VcsView.Active&&!VcsView.Seated;
             if(!feet)settleAt=0;
             else if(settleAt==0)settleAt=Time.time;
-            else if(Time.time-settleAt>2f)done=true;
+            else if(Time.time-settleAt>2f)Finish();
         }
     }
-    bool peerCommand;
+    bool peerCommand,peerInit,animated,countdown,suspension;
+    readonly List<Vector3> bands=new List<Vector3>(1200);
+    void Finish()
+    {
+        if(suspension)Check(!rig||!rig.gameObject.activeInHierarchy,"The personal parachute rig survived the return to ground");
+        done=true;
+    }
+    bool HarnessInView(Camera camera)
+    {
+        var belt=rig.Find("Shoulder harness");
+        if(!belt||!belt.gameObject.activeInHierarchy||!belt.GetComponent<MeshRenderer>().enabled)return false;
+        var mesh=belt.GetComponent<MeshFilter>().sharedMesh;
+        if(!mesh||mesh.subMeshCount==0||mesh.GetIndexCount(0)==0)return false;
+        mesh.GetVertices(bands);
+        bool above=false,side=false;
+        for(int i=0;i<bands.Count;i++)
+        {
+            var p=bands[i];
+            above|=p.y>2;
+            if(!side&&p.z>.12f&&p.z<.31f&&Mathf.Abs(p.x)>.17f&&Mathf.Abs(p.y)<.16f)
+            {
+                var v=camera.WorldToViewportPoint(belt.TransformPoint(p));
+                side=v.z>0&&v.x>.005f&&v.x<.995f&&v.y>.01f&&v.y<.99f;
+            }
+            if(above&&side)return true;
+        }
+        return false;
+    }
+    int firstETA=-1,lastETA=-1;
+    float prediction,etaError=-1,gripTime;
+    Vector3 leftStart,rightStart;
+    string marker="";
+    Transform rig;
+    // Sample the active rendered grips and the HUD's formatted output, not the
+    // physics calculator. A passenger ETA cached before exit must not pass.
+    static readonly System.Reflection.FieldInfo hudPhase=AccessTools.Field(typeof(VcsHud),"jumpPhase"),
+        hudPoint=AccessTools.Field(typeof(VcsHud),"jumpPoint"),hudText=AccessTools.Field(typeof(VcsHud),"jumpText"),
+        hudAssigned=AccessTools.Field(typeof(VcsHud),"realJumpPoint"),hudId=AccessTools.Field(typeof(VcsHud),"jumpId");
+    void ObserveView()
+    {
+        var manager=CameraStateManager.i;
+        if(!manager||!VcsView.Active||VcsView.Seated)return;
+        if(!rig)
+            foreach(Transform child in manager.transform)
+                if(child.name=="BattleSpace / personal rig"&&child.gameObject.activeInHierarchy){rig=child;break;}
+        if(rig&&!animated)
+        {
+            var left=rig.Find("Left brake");var right=rig.Find("Right brake");
+            if(left&&right&&left.gameObject.activeInHierarchy&&right.gameObject.activeInHierarchy&&
+                left.GetComponent<MeshRenderer>().enabled&&right.GetComponent<MeshRenderer>().enabled)
+            {
+                if(gripTime==0){gripTime=Time.time;leftStart=left.localPosition;rightStart=right.localPosition;}
+                else if(Time.time-gripTime>.12f&&(leftStart-left.localPosition).sqrMagnitude>1e-6f&&
+                    (rightStart-right.localPosition).sqrMagnitude>1e-6f)
+                {
+                    bool Projected(Transform handle)
+                    {
+                        var v=manager.mainCamera.WorldToViewportPoint(handle.position);
+                        return v.z>0&&v.x>.025f&&v.x<.975f&&v.y>.025f&&v.y<.975f;
+                    }
+                    suspension|=HarnessInView(manager.mainCamera);
+                    animated=suspension&&Projected(left)&&Projected(right);
+                }
+            }
+        }
+        if(!guidedAim||(FlightPhase)hudPhase.GetValue(null)!=FlightPhase.Chute||
+            (uint)hudId.GetValue(null)!=teamId||!(bool)hudAssigned.GetValue(null)||
+            Range((GlobalPosition)hudPoint.GetValue(null),mark)>=8f)return;
+        string text=hudText.GetValue(null) as string;
+        if(string.IsNullOrEmpty(text)||!text.StartsWith("LZ",StringComparison.Ordinal))return;
+        int cut=text.IndexOf("ETA ",StringComparison.Ordinal);
+        if(cut<0||text==marker)return;
+        marker=text;
+        var parts=text.Substring(cut+4).Split(':');
+        if(parts.Length!=2||!int.TryParse(parts[0],out int minutes)||!int.TryParse(parts[1],out int seconds))return;
+        lastETA=minutes*60+seconds;
+        if(firstETA<0&&lastETA>2){firstETA=lastETA;prediction=Time.time+lastETA;}
+        countdown|=firstETA>2&&lastETA<firstETA;
+    }
     Player passenger;
     // The client claims the manifest and orders the drop. The host can only
     // observe the normal authoritative assignment and the existing pilot.
+    // Headless clients have a live control lease but do not render a seat.
+    // The rendered pass checks the camera and grip transforms separately.
+    static bool Graphics=>SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null;
     void PeerFrame()
     {
         bool server=NetworkManagerNuclearOption.i.Server.Active;
+        // A host can spend a minute in the saved mission before the remote
+        // peer finishes loading. Do a fresh manifest lookup on both ends.
+        if(!peerInit){peerInit=true;ready=false;ride=null;mount=null;carrier=0;requestedMode=2;}
         stepSeen=step.Value;
         if(!ready)
         {
+            state="Waiting for local aircraft";
             if(!GameManager.GetLocalPlayer<Player>(out player)||!player||!player.HQ||!player.Aircraft)return;
             parked=player.Aircraft;
+            state="Waiting for replicated Ibis manifest";
             if(!ride)ride=FindObjectsOfType<Aircraft>().FirstOrDefault(a=>a&&a!=parked&&!a.Player&&
-                a.HQ.Value==player.HQ&&Transport.IsIbis(a.definition)&&a.GlobalPosition().y>200&&Transport.Fresh(a).Length==1);
+                a.HQ.Value==player.HQ&&Transport.IsIbis(a.definition)&&Transport.Fresh(a).Length==1);
             if(!ride)return;
             mount=Transport.Fresh(ride).SingleOrDefault();
-            if(!mount||!VcsCabin.Eligible(ride,mount)||!ParachuteKit.Available(mount))return;
+            if(!mount||!VcsCabin.Inspect(player,ride,mount,out _,out state))return;
+            state="Waiting for airborne squad";
+            if(!ParachuteKit.Available(mount)||mount.definition.unitPrefab.GetComponent<Squad>().Spec.Key!="PARATROOPER")return;
+            state="Manifest ready";
             carrier=ride.persistentID.Id;
             ready=true;return;
         }
@@ -265,7 +365,11 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             else
             {
                 team=VcsLink.Local;
-                if(!team||team.CarrierId!=carrier||!VcsView.Seated||!VcsJourney.Tracking)return;
+                if(!team||team.CarrierId!=carrier||!VcsJourney.GuidedOption||Graphics&&!VcsView.Seated)
+                {
+                    if(joining)state=$"Client claim {team!=null} match={team&&team.CarrierId==carrier} guided={VcsJourney.GuidedOption} seat={VcsView.Seated} rendered={Graphics}";
+                    return;
+                }
                 Check(!team.Server&&VcsLink.Index==VcsRules.Leader(team),"Remote leader not granted");
                 index=VcsLink.Index;
             }
@@ -277,13 +381,13 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             player.Aircraft==parked&&team.Members[index]==rider&&(server?
               VcsLink.Assignment(team)==token&&VcsLink.Controls(passenger,team)&&VcsLink.Local!=team:
               VcsLink.Local==team&&VcsLink.Index==index);
-        Check(retained,"Passenger assignment or carrier changed");
+        Check(retained,$"Passenger or carrier changed. Token {VcsLink.Assignment(team)} current {VcsLink.Index} parked {player.Aircraft==parked} owner {VcsLink.Controller(team)==passenger}");
         if(!server&&!peerCommand&&step.Value==12)
         {
             peerCommand=true;
-            Check(SelectSite(true,out mark),"No clear landing area");
+            Check(SelectSite(false,out mark),"No clear landing area");
             ordering=true;
-            try{VcsJourney.OrderJump(mark.ToLocalPosition(),true);}
+            try{VcsJourney.OrderJump(mark.ToLocalPosition(),false);}
             finally{ordering=false;}
             Check(orders==1&&requestId!=0,"Expected a single order");
         }
@@ -291,7 +395,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(team.Mode==SquadMode.Carried)
         {
             if(server&&VcsAirPolicy.Trip(ride,out var plan,out _,out _)&&plan.Method==Insertion.Parachute&&
-                plan.Authored&&plan.AuthoredJumpMode==0)route=true;
+                plan.Authored&&plan.AuthoredJumpMode==requestedMode){mark=plan.Site;route=true;}
             return;
         }
         if(team.Mode==SquadMode.Paradropping)
@@ -300,6 +404,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             var f=team.Flight;
             if(f?.Members==null||f.Members.Length!=Size)return;
             observedMode=f.JumpMode;
+            guidedAim|=f.HasLZ&&Range(f.LZ,mark)<8f;
             int open=0;
             for(int i=0;i<Size;i++)
             {
@@ -314,15 +419,21 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 var world=team.transform.TransformPoint(f.Members[index].Position).ToGlobalPosition();
                 if(!opened){openedAt=world;opened=true;}
                 canopyLoss=Mathf.Max(canopyLoss,openedAt.y-world.y);
-                descending|=canopyLoss>15f&&(server||VcsView.Active&&!VcsView.Seated);
+                descending|=canopyLoss>15f&&(server||!Graphics||VcsView.Active&&!VcsView.Seated);
+                if(!server)ObserveView();
             }
+            else if(!server&&firstETA>0&&etaError<0&&
+                (f.Members[index]?.Phase==FlightPhase.Landing||f.Members[index]?.Phase==FlightPhase.Assembling))
+                etaError=Mathf.Abs(Time.time-prediction);
         }
         if(release&&team.Mode==SquadMode.Ground&&team.CarrierId==0&&team.AliveCount==Size&&
-            (server||VcsView.Active&&!VcsView.Seated))
+            (server||!Graphics||VcsView.Active&&!VcsView.Seated))
         {
             landed=true;phase="Ground";
+            if(!server&&firstETA>0&&etaError<0)etaError=Mathf.Abs(Time.time-prediction);
+            landedRange=Range(rider.Part.transform.position.ToGlobalPosition(),mark);
             if(settleAt==0)settleAt=Time.time;
-            if(Time.time-settleAt>1.5f)done=true;
+            if(Time.time-settleAt>1.5f)Finish();
         }
     }
     void LateUpdate()
@@ -330,7 +441,8 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(!self||done||errors>0||!MissionManager.IsRunning||!NetworkManagerNuclearOption.IsLoaded)return;
         try
         {
-            if(step.Value>=10)PeerFrame();else Frame();
+            if(step.Value>=10)PeerFrame();
+            else if(NetworkManagerNuclearOption.i.Server.Active)Frame();
             if(Time.unscaledTime>=lastLog)
             {lastLog=Time.unscaledTime+4f;Logger.LogInfo(Trace());}
         }

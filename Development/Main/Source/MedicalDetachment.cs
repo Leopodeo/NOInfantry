@@ -20,11 +20,12 @@ namespace NOInfantry.Squads
         // at the receiving door and only if fit members are staying behind.
         // Using original slot numbers keeps the native role, steering, weapon
         // definition, formation and replication layout for each patient.
+        enum PickupState:byte { Inbound, PilotRequest, Starting }
         sealed class Roll
         {
             internal Squad Team;
             internal uint Sent,Empty;
-            internal bool Offered;
+            internal PickupState State;
             internal GlobalPosition? Pickup;
             internal byte[] Snapshot;
         }
@@ -48,7 +49,15 @@ namespace NOInfantry.Squads
             uint bit=1u<<m.RuntimeIndex;
             return (r.Sent&bit)!=0?"EVAC":(r.Empty&bit)!=0?"-":"KIA";
         }
-        internal static string Approach(Squad s)=>s&&rolls.TryGetValue(s,out var r)&&r.Offered?"PILOT REQUEST":"INBOUND";
+        internal static string Approach(Squad s)
+        {
+            if(s&&rolls.TryGetValue(s,out var r))
+            {
+                if(r.State==PickupState.PilotRequest)return "PILOT REQUEST";
+                if(r.State==PickupState.Starting)return "STARTING";
+            }
+            return "INBOUND";
+        }
         internal static bool Mark(Squad s,out GlobalPosition pickup)
         {
             pickup=default;
@@ -56,12 +65,13 @@ namespace NOInfantry.Squads
             pickup=r.Pickup.Value;
             return true;
         }
-        static void SetOffer(Squad s,bool pending,GlobalPosition? pickup=null)
+        static void SetOffer(Squad s,bool pending,GlobalPosition? pickup=null,bool starting=false)
         {
             if(!s||(!pending&&!pickup.HasValue&&!rolls.TryGetValue(s,out _)))return;
             var r=Roster(s);
-            if(!pickup.HasValue&&!r.Pickup.HasValue&&pending==r.Offered)return;
-            r.Offered=pending;r.Pickup=pickup;r.Snapshot=null;Send(r);
+            var state=starting?PickupState.Starting:pending?PickupState.PilotRequest:PickupState.Inbound;
+            if(!pickup.HasValue&&!r.Pickup.HasValue&&state==r.State)return;
+            r.State=state;r.Pickup=pickup;r.Snapshot=null;Send(r);
         }
         static void Send(Roll r)
         {
@@ -74,11 +84,11 @@ namespace NOInfantry.Squads
             uint id=s.Vehicle.persistentID.Id,net=s.Vehicle.NetId;
             if(data==null||BitConverter.ToUInt32(data,0)!=id||BitConverter.ToUInt32(data,4)!=net||
                BitConverter.ToUInt32(data,8)!=r.Sent||BitConverter.ToUInt32(data,12)!=r.Empty||
-               (data[16]!=0)!=r.Offered)
+               data[16]!=(byte)r.State)
             {
                 data=new byte[r.Pickup.HasValue?29:17];
                 Put(data,0,id);Put(data,4,net);Put(data,8,r.Sent);Put(data,12,r.Empty);
-                data[16]=(byte)(r.Offered?1:0);
+                data[16]=(byte)r.State;
                 if(r.Pickup.HasValue)
                 {
                     var p=r.Pickup.Value;
@@ -103,7 +113,7 @@ namespace NOInfantry.Squads
             for(int i=retained.Count-1;i>=0;i--)
             {
                 var r=retained[i];var s=r.Team;
-                if(!s||!s.Vehicle||s.Vehicle.disabled||!r.Offered&&!r.Pickup.HasValue&&(r.Empty|r.Sent)==0)
+                if(!s||!s.Vehicle||s.Vehicle.disabled||!r.Pickup.HasValue&&(r.Empty|r.Sent)==0)
                 {rolls.Remove(s);retained.RemoveAt(i);continue;}
                 Send(r);
             }
@@ -111,13 +121,15 @@ namespace NOInfantry.Squads
         internal static void Receive(byte[] data)
         {
             if(data==null)return;
+            if(data.Length>29){ReceiveOffer(data);return;}
             if(data.Length==6&&data[0]>0&&data[0]<=32&&data[1]<=data[0])
             {
                 float paid=BitConverter.ToSingle(data,2);
                 if(paid>=0&&paid<=RescueValue*data[1]+.01f)DeliveryNotice(data[0],paid);
                 return;
             }
-            if(data.Length!=17&&data.Length!=29||data[16]>1||!VcsTactical.Team(data,out var s))return;
+            if(data.Length!=17&&data.Length!=29||data[16]>(byte)PickupState.Starting||
+               data.Length==17&&data[16]!=0||!VcsTactical.Team(data,out var s))return;
             GlobalPosition? point=null;
             if(data.Length==29)
             {
@@ -129,7 +141,7 @@ namespace NOInfantry.Squads
             if((sent&empty)!=0||s.Members.Length<32&&((sent|empty)>>s.Members.Length)!=0)return;
             var r=Roster(s);
             if(empty!=0&&r.Empty==0)KeepFieldStores(s);
-            r.Sent=sent;r.Empty=empty;r.Offered=data[16]!=0;r.Pickup=point;
+            r.Sent=sent;r.Empty=empty;r.State=(PickupState)data[16];r.Pickup=point;
         }
         static void ClearRolls()
         {

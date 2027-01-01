@@ -21,7 +21,7 @@ function Read-VcsWaypointSyntax([string]$relative){
     $source=[IO.File]::ReadAllText($path)
     [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText($source).GetRoot()
 }
-foreach($file in 'Follow','FollowWaypoints') {
+foreach($file in 'Follow','FollowTempo','FollowWaypoints') {
     foreach($member in (Read-VcsWaypointSyntax "../../Source/$file.cs").Members[0].Members){
         $code+=$member.ToFullString()
     }
@@ -31,7 +31,7 @@ foreach($file in 'Follow','FollowWaypoints') {
 $fixtures=@(
     'Live','FactionHQ','INetworkPlayer','GameManager','NetworkManagerNuclearOption',
     'MissionManager','LevelInfo','Time','GlobalPosition','Coordinates','ParaFlight','PersistentID',
-    'Transform','Unit','VehicleWaypoint','PathfindingAgent','UnitCommand','GroundVehicle',
+    'Transform','Unit','VehicleWaypoint','PathfindingAgent','UnitCommand','GroundVehicle','F',
     'SquadCommandUI','Vcs','VcsAudio','SquadNet','SquadMode','Member','Squad',
     'EngineeringWork','UrbanShelter','FieldOperators','Emplacements','VcsMedical','VcsMedicalEvac',
     'MortarOrders','Motorbikes','VcsMotorcycle','CombatProne','SFRescue','VcsRules','VcsLink','VcsSquadTactics','VcsTransit'
@@ -40,10 +40,6 @@ foreach($type in (Read-VcsWaypointSyntax '../Platoon/OrderChecks.cs').Members){
     $name=$type.Identifier.ValueText
     if($name -notin $fixtures){continue}
     $body=$type.ToFullString()
-    if($name -eq 'UrbanShelter'){
-        # The waypoint course contains no streets or building entrances.
-        $body=$body.Replace('static class UrbanShelter {','static class UrbanShelter {internal static GlobalPosition StreetOrder(Squad team,GlobalPosition mark)=>mark;')
-    }
     if($name -eq 'SquadNet'){
         # This fixture has no vehicle deployment endpoint. Reject unexpected
         # deployment messages instead of depending on the platoon simulator.
@@ -72,6 +68,7 @@ foreach($node in (Read-VcsWaypointSyntax '../../Core/MapRoutes.cs').Members[0].M
     }
 }
 $code+='static void Publish(Squad s){} }'
+$code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'PaceFixtures.cs'))
 $code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'WaypointChecks.cs'))+'}'
 $refs=@($scene)+@(Get-ChildItem "$PSHOME/ref" -Filter '*.dll'|ForEach-Object {$_.FullName})
 $types=Add-Type -TypeDefinition $code -ReferencedAssemblies $refs -PassThru -IgnoreWarnings -WarningAction SilentlyContinue

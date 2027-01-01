@@ -92,6 +92,7 @@ namespace NOInfantry.Squads
         {
             var slot=g.Slots[i];
             if(StillFollowing(g,slot)&&slot.Squad.HasDestination)NavigationPolicy.Hold(slot.Squad,false);
+            VcsFollow.StopPace(slot.Squad);
             g.Slots.RemoveAt(i);
         }
         static void EndPatrol(FootGroup g)
@@ -149,6 +150,7 @@ namespace NOInfantry.Squads
                     for(int j=0;j<g.Slots.Count;j++)if(g.Slots[j].Squad==next){slot=j;break;}
                     if(slot<0){EndPatrol(g);continue;}
                     var prior=g.Lead;
+                    VcsFollow.StopPace(next);
                     g.Slots.RemoveAt(slot);g.Lead=next;g.Last=FootCenter(next);
                     if(prior&&!prior.HasDestination&&MapRoutes.Count(prior)==0)AddFollower(g,prior,slot);
                     g.Heartbeat=0;
@@ -162,7 +164,7 @@ namespace NOInfantry.Squads
                 for(int j=0;j<g.Slots.Count;j++)
                 {
                     var w=g.Slots[j];var s=w.Squad;
-                    if(!StillFollowing(g,w)){g.Slots.RemoveAt(j--);g.Heartbeat=0;continue;}
+                    if(!StillFollowing(g,w)){VcsFollow.StopPace(s);g.Slots.RemoveAt(j--);g.Heartbeat=0;continue;}
                     if(Time.time<w.Next)continue;
                     w.Next=Time.time+.56f+.04f*j;
                     var old=w.State;
@@ -177,6 +179,7 @@ namespace NOInfantry.Squads
                         if(w.Found)w.Point=UrbanShelter.StreetOrder(s,w.Point);
                     }
                     var mark=w.Point;
+                    if(w.Found)VcsFollow.SetPace(s,g.Lead,VcsLink.ControlledMember(g.Lead),ParaFlight.Horizontal(mark.ToLocalPosition()-s.transform.position).magnitude);
                     if(!w.Found){w.State=3;w.Next+=1;}
                     else if(ParaFlight.Horizontal(mark.ToLocalPosition()-s.transform.position).sqrMagnitude<16f)
                     {
@@ -186,7 +189,7 @@ namespace NOInfantry.Squads
                     else if((s.HasDestination||s.BlockedRetryAt>0)&&
                         ParaFlight.Horizontal(mark.ToLocalPosition()-s.Destination.ToLocalPosition()).sqrMagnitude<25f)
                         w.State=s.HasDestination?(byte)1:(byte)3;
-                    else w.State=GroundMovement.SetDestination(s,mark,true,boardingApproach:true)?(byte)1:(byte)3;
+                    else w.State=VcsFollow.Approach(s,mark)?(byte)1:(byte)3;
                     if(w.State!=old)g.Heartbeat=0;
                 }
                 if(g.Slots.Count==0){EndPatrol(g);continue;}

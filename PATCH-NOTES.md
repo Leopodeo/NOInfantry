@@ -1,3 +1,58 @@
+# NOInfantry 0.9.39 • BattleSpace 0.16.0
+
+Changes since the public 0.9.37 / 0.14.1 release, including 0.9.38 / 0.15.0.
+
+## Kestrel & FPV
+- Added the three-person Kestrel team with two fixed-wing drones, a MANPADS and a handheld flight controller.
+- Kestrel has a matte airframe, animated propeller, custom motor audio and three levels of detail. Its day and thermal display shows flight path, airspeed, altitude, climb, home direction and reported contacts.
+- FPV teams carry four quadcopters and a MANPADS in place of the RPG. The carbon-frame quad appears in your hands. Walk to a clear spot and click to launch.
+- Both teams operate under AI in stock NOInfantry. BattleSpace lets you fly using the same inventory. Hold Fire stops new AI launches.
+- Restored missing aircraft cargo choices for FPV, Kestrel, Green Light and Davy Crockett teams on compatible aircraft.
+
+## Flight & detection
+- Reworked motor response, momentum and drag. Quads hold their bank without auto-leveling. The Kestrel banks to turn, glides at low power and loses lift at low speed.
+- Mouse controls pitch and roll. A/D yaw around the drone’s own axis. W adds power. S reverses the quad or cuts Kestrel power.
+- AI pilots vary altitude, speed and bank between flights. Improved multiplayer handling of short inputs and smoothed video between simulation steps.
+- FPVs scout at two thirds of the Cricket’s optical range and magnification. Native sensors can detect them, share map contacts and support interception.
+- Enemy markers cover the drone’s field of view. N switches thermal without activating night vision.
+- Keep flying with the map open. Hold Alt to use the map pointer. General supplies replenish quadcopters, Kestrels and recon drones.
+
+## Command & reinforcements
+- Hold middle mouse for eight command groups. Transport and Reinforcements have separate sections. Support includes cargo, air support and casualty actions.
+- Dispatch troops, armor or an airlift without leaving your current unit. Set or redirect the LZ from Reinforcements or Ground Forces.
+- Buy an AI support aircraft and choose its stores. Binocular calls prioritize your flight. It resumes normal duties afterward.
+- Area support leaves a visible target mark. Clear it with X or toggle it with E to cancel the task.
+- Track transport, MEDEVAC, cargo, reinforcement and air support orders in Q → Missions. Reopen saved formations and aircraft loads, edit them and check availability before dispatch.
+
+## Cargo Delivery
+- Replaced Supplies with mixed manifests using Custom Cargo. Choose the aircraft, departure offer, load and destination. Save loads for future flights.
+- Pay 20% of the aircraft price plus the full cargo cost. Track the flight or recall it before completion. Dispatch fees are final.
+- Deliver to the squad or mark a point. Pallets and compatible vehicles parachute down. Heavier loads get more altitude. VTOLs land for cargo without chutes. Fixed-wing flights reject incompatible loads before charging.
+- Helicopters compensate for ramp movement and parachute drift. On-me drops aim slightly to one side. Multiple loads are staggered.
+- All ordered Grasshoppers release separately. Drone Pallets deploy recon drones. Ordinary supply pallets replenish from a shared pool based on tonnage.
+- Manual MLRS fire now triggers native rearming. Remaining rockets distribute across launcher banks.
+
+## Multiplayer & transport
+- Fixed seated soldiers jumping around inside fast player-flown helicopters, including when another player stands in the aisle.
+- Pilot and passenger requests show player names. An active landing order no longer blocks another squad’s boarding or control request.
+- Select squads by mouse, wheel or arrows. Press L to set an LZ, drag to pan, click to mark and choose an insertion. Middle mouse pings the pilot.
+- Request landing, fast rope or supported parachute drops from a human pilot. Another safe landing or hover point works too.
+- Passenger and jump displays show LZ, distance and ETA. Without a mark, jumpers see an estimated landing point.
+- Added deployment, harness, riser, steering and touchdown animations.
+- Return an empty purchased transport via Q → Missions → Purchased transports. The buyer receives the refund when it parks at a friendly base.
+- If no free MEDEVAC helicopter is available, retry or buy one. Failed startup refunds the purchase. Healthy squadmates stay behind and retain orders.
+
+## Infantry & crews
+- Follow recovers after soldier changes, pickups and dismounts. Stragglers sprint to close formation.
+- Set Hold Fire for a platoon or one element. Individual holds survive switching operators, AI handover and platoon Weapons Free.
+- Operate bunker and pillbox guns in first person. Switch ports, reload and release the station.
+- Deploy the VR-96 recoilless rifle through Ground Forces, aircraft cargo or engineer construction.
+- Mortar, field gun and artillery plots show rounds in flight.
+- Ctrl+Tab changes soldier. G selects frag, then smoke. Q/E lean while aiming. N no longer activates night vision during air support calls.
+- Closed gaps in loadout numbering, moved the selected 120 mm gun’s display to 1 and removed the steady-up popup.
+
+[Controls](CONTROLS.md) · [Verification](TEST-RESULTS.md)
+
 # NOInfantry 0.9.37 and BattleSpace 0.14.1
 
 ## BattleSpace 0.14.1

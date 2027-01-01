@@ -18,15 +18,22 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Result=$namespace.MapOrderReceipt.Result;
+using D=$namespace.VcsDeployment;
 namespace $namespace {
 "@
-foreach($name in 'Platoon','PlatoonCommands','FormationDrive','Follow','TacticalRules','Formation','Orders','Deployment','Link') {
+foreach($name in 'Platoon','PlatoonCommands','PlatoonFire','InfantryPlatoon','FormationDrive','Follow','FollowTempo','TacticalRules','Formation','Orders','Deployment','Link','CommandOrders','View') {
     $file=Join-Path $source "$name.cs"
     $tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText($file))
     $members=$tree.GetRoot().Members[0].Members
     if(!$members.Count){throw "No production declarations found in $file"}
-    if($name -in 'Formation','Orders','Deployment','Link'){
-        if($name -eq 'Deployment'){
+    if($name -in 'Formation','Orders','Deployment','Link','CommandOrders','View'){
+        if($name -eq 'View'){
+            $code+="internal static partial class VcsView {"
+            $keys='LostAircraftContext'
+        }elseif($name -eq 'CommandOrders'){
+            $code+="internal static partial class VcsCommand {"
+            $keys='FromWheel'
+        }elseif($name -eq 'Deployment'){
             $code+="internal static partial class VcsDeployment {"
             $keys='CanBuy','Receive','Tick'
         }elseif($name -eq 'Link'){
@@ -54,6 +61,8 @@ foreach($name in 'Platoon','PlatoonCommands','FormationDrive','Follow','Tactical
         foreach($member in $members){$code+=$member.ToFullString()}
     }
 }
+$code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../Follow/PaceFixtures.cs'))
+$code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'FireChecks.cs'))
 $code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'OrderChecks.cs'))
 $code+=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'CommandChecks.cs'))+'}'
 $refs=@($core)+@(Get-ChildItem "$PSHOME/ref" -Filter '*.dll'|ForEach-Object {$_.FullName})

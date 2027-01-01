@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
 {
     // The native aircraft owns detection, damage, kill credit and replication.
     // It uses the existing mod flight controller and our compact visual model.
-    internal sealed class ReconDroneAirframe:MonoBehaviour
+    internal sealed partial class ReconDroneAirframe:MonoBehaviour
     {
         internal const string Key="LEO_RECON_DRONE_AIRFRAME",PreviewName="Recon drone display model";
         internal static AircraftDefinition Definition;
@@ -28,7 +28,8 @@ namespace NOInfantry.Squads
         internal Vector3 WeaponVelocity { get; private set; }
         private static readonly Loadout EmptyStores=LoadoutWeaponSlots.Create(new List<WeaponMount>());
 
-        internal static bool Is(Unit unit)=>unit!=null&&unit.definition!=null&&unit.definition.jsonKey==Key;
+        internal static bool Is(Unit unit)=>unit!=null&&unit.definition!=null&&IsFrame(unit.definition.jsonKey);
+        static bool IsFrame(string key)=>key==Key||key==FpvKey||key==WingKey;
         internal bool HasHull=>Aircraft!=null&&!Aircraft.disabled&&Aircraft.rb!=null&&Aircraft.cockpit!=null;
 
         internal static void Install(Encyclopedia encyclopedia)
@@ -38,9 +39,14 @@ namespace NOInfantry.Squads
                 if(!encyclopedia.aircraft.Contains(Definition))encyclopedia.aircraft.Add(Definition);
                 return;
             }
+            Definition=Build(encyclopedia,false);
+        }
+
+        private static AircraftDefinition Build(Encyclopedia encyclopedia,bool fpv,bool fixedWing=false)
+        {
             var donor=encyclopedia.aircraft.First(d=>d!=null&&d.jsonKey=="COIN");
             var source=Object.Instantiate(donor);
-            source.name=source.jsonKey=Key;
+            source.name=source.jsonKey=fixedWing?WingKey:fpv?FpvKey:Key;
             source.unitName=source.bogeyName="Recon Drone";
             source.code="UAV";
             source.description="A pod-launched uncrewed reconnaissance aircraft, directed from the infantry command map.";
@@ -62,6 +68,32 @@ namespace NOInfantry.Squads
             source.dontAutomaticallyAddToEncyclopedia=false;
             source.spawnOffset=Vector3.up*.35f;
             source.restRotation=Vector3.zero;
+            if(fpv)
+            {
+                source.unitName=source.bogeyName="FPV Drone";
+                source.code="FPV";
+                source.description="Squad-launched quadcopter with datalink optics.";
+                source.mass=2f;
+                source.length=.58f;source.width=.63f;source.height=.24f;
+                source.damageTolerance=2f;
+                source.visibleRange=FpvOpticalSignature;
+                source.iconRange=950f;
+                source.radarSize=.024f;
+                source.value=Economy.Dollars(2100);
+                if(fixedWing)
+                {
+                    source.unitName=source.bogeyName="Kestrel";
+                    source.code="LCT";
+                    source.description="Squad-operated fixed-wing FPV aircraft. Twin crossed wings, rear propeller and a day and thermal sight.";
+                    source.friendlyIcon=source.hostileIcon=source.mapIcon=FpvWingArt.Icon;
+                    source.mass=7f;
+                    source.length=1.6f;source.width=source.height=.99f;
+                    source.radarSize=.048f;
+                    source.damageTolerance=4f;
+                    source.value=Economy.Dollars(7200);
+                    source.spawnOffset=Vector3.up*.55f;
+                }
+            }
             source.aircraftParameters=Object.Instantiate(donor.aircraftParameters);
             source.aircraftParameters.aircraftName=source.unitName;
             source.aircraftParameters.rankRequired=int.MaxValue;
@@ -72,10 +104,10 @@ namespace NOInfantry.Squads
 
             var prefab=Object.Instantiate(donor.unitPrefab,Catalog.Templates.transform,false);
             source.unitPrefab=prefab;
-            prefab.name=Key;
+            prefab.name=source.jsonKey;
             var aircraft=prefab.GetComponent<Aircraft>();
             ((Unit)aircraft).definition=source;
-            prefab.GetComponent<NetworkIdentity>().PrefabHash=1280298282;
+            prefab.GetComponent<NetworkIdentity>().PrefabHash=fixedWing?1280298284:fpv?1280298283:1280298282;
             aircraft.weaponManager.hardpointSets=Array.Empty<HardpointSet>();
             foreach(var lod in prefab.GetComponentsInChildren<LODGroup>(true))Object.DestroyImmediate(lod);
             foreach(var renderer in prefab.GetComponentsInChildren<Renderer>(true))renderer.enabled=false;
@@ -109,8 +141,8 @@ namespace NOInfantry.Squads
                     component.enabled=false;
             foreach(var part in prefab.GetComponentsInChildren<UnitPart>(true))
             {
-                part.mass=part==body?8f:0f;
-                Catalog.CleanPart(part,part==body?.15f:10000f);
+                part.mass=part==body?source.mass:0f;
+                Catalog.CleanPart(part,part==body?(fpv?.055f:.15f):10000f);
                 F.Set(part,"integrityThreshold",0f);
                 F.Set(part,"criticalPart",part==body);
             }
@@ -120,21 +152,33 @@ namespace NOInfantry.Squads
             body.transform.SetPositionAndRotation(prefab.transform.position,prefab.transform.rotation);
             body.gameObject.layer=PhysicsLayers.Default;
             var hit=body.gameObject.AddComponent<BoxCollider>();
-            hit.size=Vector3.Scale(new Vector3(.56f,.44f,1.45f),colliderSizeCompensation);
+            hit.size=Vector3.Scale(fixedWing?new Vector3(.18f,.18f,1.51f):
+                fpv?new Vector3(.18f,.18f,.35f):new Vector3(.56f,.44f,1.45f),colliderSizeCompensation);
             hit.sharedMaterial=hitMaterial;
-            var wing=body.gameObject.AddComponent<BoxCollider>();
-            wing.size=Vector3.Scale(new Vector3(1.7f,.24f,.62f),colliderSizeCompensation);
-            wing.sharedMaterial=hitMaterial;
             // Scripted flight performs its own impact sweeps. Keep these
             // hitboxes visible to native weapon queries without rigidbody contacts.
-            hit.excludeLayers=wing.excludeLayers=PhysicsLayers.Everything;
-            hit.layerOverridePriority=wing.layerOverridePriority=int.MaxValue;
+            hit.excludeLayers=PhysicsLayers.Everything;
+            hit.layerOverridePriority=int.MaxValue;
+            if(fixedWing)FpvWingArt.FitPanels(hit,colliderSizeCompensation);
+            else
+            {
+                var wing=body.gameObject.AddComponent<BoxCollider>();
+                wing.size=Vector3.Scale(fpv?new Vector3(.475f,.08f,.32f):new Vector3(1.7f,.24f,.62f),colliderSizeCompensation);
+                wing.sharedMaterial=hitMaterial;
+                wing.excludeLayers=PhysicsLayers.Everything;
+                wing.layerOverridePriority=int.MaxValue;
+            }
             var frame=prefab.AddComponent<ReconDroneAirframe>();
             frame.Aircraft=aircraft;
-            new DronePresentation(0,prefab.transform,true);
+            if(fpv)
+            {
+                ConfigureFpvOptics(prefab,aircraft);
+                FpvSquad.View.Preview(prefab.transform,fixedWing);
+            }
+            else new DronePresentation(0,prefab.transform,true);
             prefab.SetActive(true);
-            Definition=source;
             encyclopedia.aircraft.Add(source);
+            return source;
         }
 
         internal static ReconDroneAirframe Spawn(Vector3 at,float yaw,FactionHQ faction)
@@ -167,8 +211,8 @@ namespace NOInfantry.Squads
             Aircraft.rb.useGravity=false;
             Aircraft.rb.detectCollisions=true;
             Aircraft.rb.interpolation=RigidbodyInterpolation.None;
-            Aircraft.RCS=Definition.radarSize;
-            F.Set(Aircraft,"visibility",Definition.visibleRange);
+            Aircraft.RCS=Aircraft.definition.radarSize;
+            F.Set(Aircraft,"visibility",Aircraft.definition.visibleRange);
             foreach(var part in Aircraft.GetAllParts())
                 if(part!=null&&part.rb!=null&&part.rb!=Aircraft.rb)
                 {
@@ -182,13 +226,16 @@ namespace NOInfantry.Squads
             DroneWeaponVelocity.Register(weaponBody,this);
             if(weaponHull!=weaponBody)DroneWeaponVelocity.Register(weaponHull,this);
             // The scripted electric motor replaces the donor's disabled engine and IR source.
-            Aircraft.AddIRSource(new IRSource(Aircraft.transform,.3f,false));
+            Aircraft.AddIRSource(new IRSource(Aircraft.transform,IsFpv(Aircraft)?.12f:.3f,false));
             if(MissionManager.IsRunning)
             {
                 var display=transform.Find(PreviewName);
                 if(display!=null)display.gameObject.SetActive(false);
-                if(View==null&&SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
-                    View=new DronePresentation(Aircraft.persistentID.Id,Aircraft.transform);
+                if(!GameManager.IsHeadless&&SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
+                {
+                    if(IsFpv(Aircraft))fpvView??=new FpvSquad.View(IsWing(Aircraft));
+                    else View??=new DronePresentation(Aircraft.persistentID.Id,Aircraft.transform);
+                }
             }
             configured=true;
         }
@@ -218,8 +265,16 @@ namespace NOInfantry.Squads
 
         private void LateUpdate()
         {
-            if(encyclopediaPreview||!HasHull)return;
+            if(encyclopediaPreview)return;
+            if(!HasHull)
+            {
+                // The native destruction and peer despawn can land on
+                // different frames. Don't leave a separate model or loop.
+                fpvView?.Dispose();fpvView=null;
+                return;
+            }
             if(!configured)Configure();
+            if(fpvView!=null)UpdateFpvModel();
             if(!Aircraft.IsServer)
             {
                 PositionHull();
@@ -239,6 +294,7 @@ namespace NOInfantry.Squads
                 }
                 previousRemotePosition=position;
                 remotePositionKnown=true;
+                if(IsFpv(Aircraft))return;
                 float age=Time.time-born,pitch=0;
                 bool powered=false,assembled=false;
                 if(Aircraft.HQ.Value is FactionHQ hq&&ReconDrones.TryGet(Aircraft.persistentID.Id,hq,out var drone))
@@ -274,6 +330,7 @@ namespace NOInfantry.Squads
         {
             DroneWeaponVelocity.Unregister(weaponBody);
             DroneWeaponVelocity.Unregister(weaponHull);
+            fpvView?.Dispose();fpvView=null;
             View?.Clean();
         }
 
@@ -284,7 +341,7 @@ namespace NOInfantry.Squads
         {
             private static void Postfix(EncyclopediaBrowser __instance,UnitDefinition __0)
             {
-                if(__0==null||__0.jsonKey!=Key)return;
+                if(__0==null||!IsFrame(__0.jsonKey))return;
                 var unit=__instance.GetSpawnedUnit();
                 if(unit==null)return;
                 var frame=unit.GetComponent<ReconDroneAirframe>();
@@ -301,6 +358,16 @@ namespace NOInfantry.Squads
                 if(display!=null)display.gameObject.SetActive(true);
             }
         }
+        // UnitPart.TakeDamage has already recorded the attacker, reported a
+        // lethal hit and replicated HP before BreakPart. Our single-body drones
+        // retire as a whole. Never broadcast a donor part detachment: the
+        // Cricket's wheel callbacks require colliders these prefabs don't have.
+        [HarmonyPatch(typeof(Unit),"BreakPart")]
+        private static class KeepDroneHull
+        {
+            private static bool Prefix(Unit __instance)=>!Is(__instance);
+        }
+
         [HarmonyPatch(typeof(Aircraft),"FixedUpdate")]
         private static class FlightPhysics
         {

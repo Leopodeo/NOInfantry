@@ -137,6 +137,7 @@ namespace NOInfantry.Squads
         }
         static void PlotMark()
         {
+            PlotRounds();
             for(int i=1;i<targets.Count;i++)
             {
                 if(!Report(mine,targets[i],out var at))continue;

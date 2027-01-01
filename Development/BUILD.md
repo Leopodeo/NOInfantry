@@ -36,13 +36,44 @@ pwsh -NoProfile -File ./Test-Command.ps1 -Case TwinLens/TwinLens -Resolution 160
 pwsh -NoProfile -File ./Test-Command.ps1 -Case TrackPeers/ManualCrew -Resolution 1600x900 -Rebuild
 ```
 
-A matching game version and the same selected mods on both peers matter for multiplayer. The verification report identifies the subset exercised for this revision. Earlier scenarios in the source tree document earlier behavior and may require a different test setup or inputs.
+The verification report identifies the subset exercised for this revision. Earlier scenarios in the source tree document earlier behavior and may require a different test setup or inputs.
 
-## BattleSpace 0.12.0 FPV checks
+## BattleSpace 0.16.0 and stock cargo checks
 
-Use the same preparation commands above. Run these cases in order, waiting for the game to close between runs. The first captures day and thermal frames. The private pair uses a graphical host and a headless client, with simulated control input on the client. The private probe injects a clipped bullet trace for the third drone. It does not go in the installed mod directory.
+These examples run against the extracted candidate and the installed game assemblies. Use a new PowerShell 7 process for each script. Flight and input fixtures use isolated math and input shims. Multiplayer profiles use scripted players, the game simulation, Blueprinter and the compiled candidates. StockCargo, CargoPicker and StockDrones deliberately exclude BattleSpace.
 
 ```powershell
-pwsh -NoProfile -File ./Test-Command.ps1 -Case Fpv/Fpv -Resolution 1600x900 -Rebuild
-pwsh -NoProfile -File ./Test-Command.ps1 -Case Fpv/FpvPeers -Resolution 1280x720 -Rebuild
+pwsh -NoProfile -File ./Tests/Fpv/Flight.ps1
+pwsh -NoProfile -File ./Tests/Wing/Inputs.ps1
+pwsh -NoProfile -File ./Tests/Fpv/HeldModel.ps1
+pwsh -NoProfile -File ./Tests/Fpv/RateNetwork.ps1
+pwsh -NoProfile -File ./Tests/Fpv/RatePrediction.ps1
+pwsh -NoProfile -File ./Tests/KitNumbers/Check.ps1
+pwsh -NoProfile -File ./Tests/Simulation/Run.ps1
+pwsh -NoProfile -File ./Tests/MP/Check-Link.ps1
+pwsh -NoProfile -File ./Tests/StockCargo/Offline.ps1
+pwsh -NoProfile -File ./Tests/PilotMotion/Check.ps1
 ```
+
+For game checks, first run Prepare-Tests.ps1 and close any other game sessions. The NO Agentic Framework uses temporary profiles. Test-Candidate rebuilds the indicated probe and runs the scenario in real time. The add-on uses the historical filename VCSInfantry.dll in the private test profile. Keep probes out of the game installation.
+
+```powershell
+pwsh -NoProfile -File ./Test-Candidate.ps1 -Case StockCargo/StockCargo -Rebuild
+pwsh -NoProfile -File ./Test-Candidate.ps1 -Case StockDrones/Drones -Rebuild
+pwsh -NoProfile -File ./Test-Candidate.ps1 -Case CargoPicker/Picker -Rebuild -Resolution 1600x900
+pwsh -NoProfile -File ./Test-Candidate.ps1 -Case Wing/Wing -Rebuild -Resolution 1280x720
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Fpv/FpvAcroPeers,Fpv/FpvClientView'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'SeatMotion/SeatMotion,SeatMotion/SeatReturn,SeatMotion/FastSeats,SeatMotion/FastAisle,SeatMotion/PeerPilot'
+python ./Tests/SeatMotion/Compare.py
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'CargoDelivery/CargoAuto,CargoDelivery/CargoMark,CargoVehicle/CargoArmor'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Wing/WingPeers,Reinforcements/HoldFirePeers,Fpv/WingAiPeers'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Wing/KestrelSight,Fortifications/PortSurvey,Fortifications/PortView'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'MedPurchase/MedPurchase,Transport/ReturnAir,Transport/ClientBuy'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Concurrent/Concurrent,Concurrent/ConcurrentReverse,Fortifications/PortView'
+```
+
+**SeatMotion** compares the passenger with the helicopter at render time. **SeatReturn** repeats that check after changing seats and using the aisle. **FastSeats** and **FastAisle** use a two-squad Ibis and log both peers during a scripted high-speed bank. Their pilot remains under native multiplayer ownership. The passenger records the game frames in the run’s peer outputs folder. **PeerPilot** reverses the roles for a client pilot with a standing host passenger.
+
+**PilotMotion** writes a comparison chart and two CSV files to Tests/PilotMotion. The earlier series represents the periodic pilot in an early 0.16 development build. Both use the same gravity, motor response, speed limits, simulated time and seed. Baseline.cs is only used by this comparison script.
+
+These are runnable examples. See Main/Notes/TEST-RESULTS.md for completed checks, revisions, and known limits.

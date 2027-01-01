@@ -49,7 +49,7 @@ namespace NOInfantry.Squads
                 t.Vehicle=t.Journey=t.Rate=t.Direction=t.Arrival="--";
                 t.Label="VEHICLE   /   NO LINK";
                 t.Caption="Awaiting vehicle telemetry";
-                t.Summary=t.Caption;t.Reading=Short(c.Name,20);
+                t.Summary=t.Caption;t.Reading=Short(string.IsNullOrEmpty(c.Sender)?c.Name:c.Sender,20);
                 return t;
             }
             var p=carrier.transform.position.ToGlobalPosition();
@@ -101,7 +101,7 @@ namespace NOInfantry.Squads
             t.Label=Short(c.Name,18)+"    "+t.Vehicle;
             t.Reference="HDG  "+t.Direction;
             t.Summary=t.Motion+"     "+t.Rate+(t.HasEta?"     ETA "+t.Arrival:"");
-            t.Reading=Short(c.Name,20);
+            t.Reading=Short(string.IsNullOrEmpty(c.Sender)?c.Name:c.Sender,20);
             return t;
         }
 
@@ -249,6 +249,9 @@ namespace NOInfantry.Squads
             }
             if(!DynamicMap.mapMaximized)
             {
+                // Keep physical markers and the map view. The shared mission
+                // strip owns only the matching requester's on-foot readout.
+                if(MissionStrip.HandlesPickup(c.Kind==Task.Medical))return;
                 bool immediate=boarding||c.State==Phase.Waiting||c.State==Phase.Offered||c.Kind==Task.Medical;
                 if(!immediate&&VcsKit.Zoomed)return;
                 float px=w-292,py=76;
@@ -267,7 +270,7 @@ namespace NOInfantry.Squads
             }
             float x=w-292,y=105;
             Backing(new Rect(x,y,268,85));
-            Text(new Rect(x,y,177,20),c.Name,White,14,true);
+            Text(new Rect(x,y,177,20),string.IsNullOrEmpty(c.Sender)?c.Name:Short(c.Name,13)+"   /   "+Short(c.Sender,14),White,14,true);
             Text(new Rect(x+181,y,87,20),c.Kind==Task.Medical?"MEDEVAC":c.State==Phase.Offered?"REQUESTED":
                 boarding?"BOARDING":c.State==Phase.Waiting?"WAITING":
                 c.State==Phase.Starting?"STAGING":c.Status,c.State==Phase.Waiting?Gold:Sea,12,true,TextAnchor.MiddleRight);

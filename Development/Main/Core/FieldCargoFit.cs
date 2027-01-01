@@ -106,8 +106,10 @@ namespace NOInfantry.Squads
             slots = Array.Empty<Slot>();
             reserve = CargoBayOccupancy.Bays.None;
             reason = "";
-            var kinds = Enumerable.Range(0, 4).Where(kind => (internalMask & 1 << kind) != 0)
-                .SelectMany(kind => Enumerable.Repeat(kind, counts[kind])).ToArray();
+            if(counts==null||(counts.Length!=4&&counts.Length!=FieldVariants.CargoRows)||counts.Any(n=>n<0||n>4))
+            {reason="Invalid field weapon manifest.";return false;}
+            var kinds = Enumerable.Range(0, counts.Length).Where(kind => (internalMask & 1 << kind) != 0)
+                .SelectMany(kind => Enumerable.Repeat(FieldVariants.CargoKind(kind), counts[kind])).ToArray();
             if (kinds.Length == 0) return true;
             if (SharedCargo.Shared(native))
             {reason="Internal emplacements need a clear cargo hold. Use sling load or remove the vehicle.";return false;}
@@ -127,10 +129,10 @@ namespace NOInfantry.Squads
             {
                 var shape = Shape(kind);
                 if (shape.HalfWidth > width || shape.Height > height)
-                { reason = FieldVariants.Names[kind] + " is too wide or tall for this ramp."; return false; }
+                { reason = FieldVariants.Name(kind) + " is too wide or tall for this ramp."; return false; }
                 float center = next - shape.Back;
                 if (center + shape.Front > limit)
-                { reason = FieldVariants.Names[kind] + " needs more clear cabin length."; return false; }
+                { reason = FieldVariants.Name(kind) + " needs more clear cabin length."; return false; }
                 result.Add(new Slot(kind, center));
                 next = center + shape.Front + .40f;
             }

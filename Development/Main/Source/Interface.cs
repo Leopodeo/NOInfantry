@@ -67,7 +67,7 @@ namespace NOInfantry.Squads
         internal static void CycleTone()=>selected.Value=(InstrumentStyle)((Tone+1)%Palettes.Length);
         internal static void ToggleTips()=>tips.Value=!tips.Value;
         internal static void TogglePlot()=>keepPlot.Value=!keepPlot.Value;
-        internal static KeyCode Key=>menu==null||menu.Value==KeyCode.None||menu.Value==KeyCode.T?KeyCode.Q:menu.Value;
+        internal static KeyCode Key=>menu==null||TacticalInput.Reserved(menu.Value)?KeyCode.Q:menu.Value;
         internal static string KeyText
         {
             get
@@ -76,14 +76,17 @@ namespace NOInfantry.Squads
                 return keyText;
             }
         }
-        internal static KeyCode SightKey=>sight==null||sight.Value==KeyCode.None||sight.Value==KeyCode.T||
-            sight.Value==KeyCode.Mouse0||sight.Value==KeyCode.Mouse1||sight.Value==Key?KeyCode.Mouse3:sight.Value;
+        internal static KeyCode SightKey=>sight==null||TacticalInput.Reserved(sight.Value)||
+            sight.Value==KeyCode.Mouse0||sight.Value==KeyCode.Mouse1||sight.Value==Key?
+                (Key==KeyCode.Mouse3?KeyCode.Mouse4:KeyCode.Mouse3):sight.Value;
         internal static string SightLabel=>SightKey==KeyCode.Mouse3?"Mouse 4":SightKey==KeyCode.Mouse4?"Mouse 5":SightKey.ToString();
         internal static bool LeanLeft=>Held(left);
         internal static bool LeanRight=>Held(right);
-        static bool Held(ConfigEntry<KeyCode> entry)=>entry!=null&&entry.Value!=KeyCode.None&&entry.Value!=Key&&entry.Value!=KeyCode.T&&Input.GetKey(entry.Value)&&!(entry.Value==SightKey&&VcsKit.SightKeyHeld);
+        static bool Held(ConfigEntry<KeyCode> entry)=>entry!=null&&!TacticalInput.Reserved(entry.Value)&&entry.Value!=Key&&
+            Input.GetKey(entry.Value)&&!(entry.Value==SightKey&&VcsKit.SightKeyHeld);
         internal static void Bind(ConfigFile cfg)
         {
+            TacticalInput.Bind(cfg);
             layout=cfg.Bind("View","HUD layout",FieldLayout.Field,"Field, Minimal or Section. Change at any time under Controls in the command menu.");
             keepPlot=cfg.Bind("View","Map in minimal layout",false,"Keep the map in the Minimal layout, subject to your normal map settings.");
             liveControls=cfg.Bind("View","Show available controls",true,"Show a compact control reference for the current infantry or crew role. Turn off to keep only contextual prompts.");
@@ -93,7 +96,9 @@ namespace NOInfantry.Squads
             menu=cfg.Bind("Controls","Command menu",KeyCode.Q,"Open the command tablet, platoon and controls. T stays available for chat.");
             sight=cfg.Bind("Controls","Piggyback sight",KeyCode.Mouse3,"Toggle the 4-8x prism and its 1x red dot while aiming. Also available in Equipment under the command menu.");
             left=cfg.Bind("Controls","Lean left",KeyCode.Mouse3,"Lean left on foot. You can also use the arrow keys.");
-            right=cfg.Bind("Controls","Lean right",KeyCode.Mouse4,"Lean right on foot. You can also use the arrow keys.");
+            right=cfg.Bind("Controls","Lean right",KeyCode.None,"Optional additional right lean. E leans while aiming, right arrow also works.");
+            // Only retire the previous factory binding, keeping explicit keyboard overrides.
+            if(right.Value==KeyCode.Mouse4)right.Value=KeyCode.None;
         }
         internal static Font Family=>Face(Tone);
         internal static Font ListFace=>Face(1);

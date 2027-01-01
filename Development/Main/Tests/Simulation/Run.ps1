@@ -16,7 +16,17 @@ function Get-SimulationSection([string]$code,[string]$first,[string]$after='') {
 $link=Read-SimulationSource 'Source/Link.cs'
 $core=Read-SimulationSource 'Source/Vcs.cs'
 $kit=Read-SimulationSource 'Source/Kit.cs'
-$owner=Read-SimulationSource 'Base/SquadOwnership.cs'
+$owner=if(Test-Path (Join-Path $root 'Core/SquadOwnership.cs')) {
+    Read-SimulationSource 'Core/SquadOwnership.cs'
+} else { Read-SimulationSource 'Base/SquadOwnership.cs' }
+$commands=Read-SimulationSource 'Core/SquadCommands.cs'
+$stance=Get-SimulationSection $commands 'internal const string Unavailable=' 'if(action==9)'
+$guards=Read-SimulationSource 'Source/TransportGuards.cs'
+$passengerGuard=Get-SimulationSection $guards 'internal static bool CanOrderPassengers(' 'static bool CrewPickup('
+$guardClass=Get-SimulationSection $guards 'static bool PilotCommand(' '[HarmonyPatch(typeof(AircraftBoardingOrder)'
+$stanceGuard=$guardClass.Substring(0,$guardClass.LastIndexOf('}')).Replace('static bool PilotCommand(', 'internal static bool PilotCommand(')
+# Reproduce the exact permission substitution installed by SelectedCargo.
+$stance=$stance.Replace('SquadOwnership.CanCommand(s,player)','VcsTransport.PilotCommand(s,player,action)')
 $formation=Read-SimulationSource 'Source/Formation.cs'
 $passengers=Read-SimulationSource 'Source/TransportPassengers.cs'
 $transport=Read-SimulationSource 'Source/Transport.cs'
@@ -55,7 +65,9 @@ $endpoints=foreach($endpoint in 'Host','Client','Rival'){
     $stateMachine.Replace($ns,"namespace $endpoint")
     "namespace $endpoint { internal static class VcsTransit { $rideGuard $rideWire $rideAdapter } }"
     # Tick is the last method and includes both closing braces.
-    "namespace $endpoint { $rules internal static partial class VcsManifest { $waiting $handoff $cancel $receipt $manifestTick"
+    # The simulation has no map selection. Keep the requested-row identity
+    # separate on each endpoint just as it is in the running client.
+    "namespace $endpoint { $rules internal static partial class VcsManifest { sealed class Row {} static Row Current=>null; $waiting $handoff $cancel $receipt $manifestTick"
 }
 $code=@"
 using NOInfantry.Squads;
@@ -63,17 +75,25 @@ using H=Host.VcsLink;
 using C=Client.VcsLink;
 using R=Rival.VcsLink;
 using Manifest=Client.VcsManifest;
+using System.Linq;
 $headers
 $ownership
 namespace NOInfantry.Squads {
     using VcsLink=Host.VcsLink;
     using VcsRules=Host.VcsRules;
     $inputType
+    internal static class SquadCommands {
+        $stance
+            throw new InvalidOperationException("The simulation only exposes stance commands.");
+        }
+    }
     internal static class VcsKit { $slots }
     internal static partial class VcsTransport {
         $operators
         $allowed
         $grants
+        $passengerGuard
+        $stanceGuard
         $invite
         $wire
         $join
@@ -92,6 +112,6 @@ $(Read-SimulationSource 'Tests/Simulation/Scenarios.cs')
 Add-Type -TypeDefinition $code -CompilerOptions '/warn:0'
 "OFFLINE host and two client endpoints with a virtual clock and in-memory queues."
 "Source Link.cs SHA256 $((Get-FileHash -LiteralPath "$root/Source/Link.cs").Hash)"
-"Production Link, VcsRules, control codecs, command checks, passenger invitations, transit authority and cabin pose codecs, manifest wait logic."
+"Production Link, VcsRules, control codecs, stance orders and handback, command checks, passenger invitations, transit authority and cabin pose codecs, manifest wait logic."
 "Simulated engine, peer identity, replication, vehicle systems, medical state, cabin geometry, movement and inventory."
 [VcsSimulation]::Run()

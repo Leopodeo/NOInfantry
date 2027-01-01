@@ -75,6 +75,8 @@ namespace NOInfantry.Squads
         }
         internal static void Initialize(Squad s)
         {
+            if(s.Fpv!=null||s.Spec.Key==GroundDroneLauncher.TeamKey)
+                DroneReserve.Attach(s.Vehicle,s,s.DroneTeam?s.DroneTeam:s.GetComponent<GroundDroneLauncher>());
             if(!Engineer(s.Spec))return;
             var items=s.Members.Select(m=>m.Secondary).OfType<ConstructionSupplies>().Cast<Weapon>().ToList();
             var station=new WeaponStation(s.Vehicle,false,false,false,false){Weapons=items,Turrets=new List<Turret>(),WeaponInfo=items[0].info};

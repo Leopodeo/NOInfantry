@@ -1,0 +1,217 @@
+{
+  "mission": "FpvPeers.mission.json",
+  "timeout": 220,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55,
+      "on": "host"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "1 ready eq True",
+      "timeout": 60,
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "2 ready eq True",
+      "timeout": 60,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      },
+      "on": "client"
+    },
+    {
+      "label": "Activate AI interception probe",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 30
+      },
+      "timeout": 8,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      },
+      "on": "host"
+    },
+    {
+      "label": "Activate AI interception probe",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 30
+      },
+      "timeout": 8,
+      "on": "host"
+    },
+    {
+      "label": "Stock AI dispatches one FPV",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ai",
+        "eq": true
+      },
+      "timeout": 28,
+      "on": "host"
+    },
+    {
+      "label": "Peer sees the native AI drone and three remaining rounds",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ai",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Friendly tactical map adds the AI drone",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.tracked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Sensor reads scripted aircraft velocity",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.velocity",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Drone optics share a native contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.reports",
+        "eq": true
+      },
+      "timeout": 28,
+      "on": "host"
+    },
+    {
+      "label": "Hostile sensors discover the incoming drone",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.locked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "C-RAM expends ammunition",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.fired",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "A native air-defense projectile damages the drone",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.hitByBattery",
+        "eq": true
+      },
+      "timeout": 32,
+      "on": "host"
+    },
+    {
+      "label": "Native airframe retires without a ghost contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Interception consumed a single drone",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 3
+      },
+      "on": "host"
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "label": "Native airframe retires without a ghost contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Interception consumed a single drone",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 3
+      },
+      "on": "client"
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      },
+      "on": "client"
+    }
+  ]
+}

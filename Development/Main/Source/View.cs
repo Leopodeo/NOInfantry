@@ -16,9 +16,21 @@ namespace NOInfantry.Squads
         internal static Camera Camera => state?.Manager ? state.Manager.mainCamera : null;
         internal static bool Seated => state?.Seated == true;
         internal static bool RopeGripVisible => state?.Grip.Shown == true;
-        internal static bool LostAircraftContext => Active && GameManager.GetLocalAircraft(out var local) &&
-            local && !local.disabled && !local.HasEjected() &&
-            (local != state.Parked || !local.IsLanded() && !VcsFerry.Steering(local));
+        internal static bool LostAircraftContext
+        {
+            get
+            {
+                if(!Active||!GameManager.GetLocalAircraft(out var local)||!local||local.disabled||local.HasEjected())return false;
+                if(local!=state.Parked)return true;
+                if(local.IsLanded()||VcsFerry.Steering(local)){state.WheelsOffAt=-1f;return false;}
+                // Match RetainSeat's half-second allowance only for a parked
+                // aircraft settling on its suspension. Hand flight back
+                // immediately if the aircraft is climbing or moving away.
+                if(!local.rb||local.rb.linearVelocity.y>1.5f||local.rb.linearVelocity.sqrMagnitude>6.25f)return true;
+                if(state.WheelsOffAt<0)state.WheelsOffAt=Time.unscaledTime;
+                return Time.unscaledTime-state.WheelsOffAt>=.5f;
+            }
+        }
         internal static bool InMenu => (CursorManager.GetFlags() & ~(CursorFlags.Map|VcsCommand.Flag|VcsDismount.Flag|VcsFirePanel.Flag|VcsVehicle.Flag|VcsDeployment.Flag|VcsCannonLoad.Flag|VcsThermal.Flag|VcsTransport.Flag)) != 0 ||
             GameplayUI.GameIsPaused || InputFieldChecker.InsideInputField || NativeInfantryPage.TextEntryFocused ||
             TransportUI.IsOpen || SquadCommandUI.IsOpen || InfantryCargoPanel.IsOpen ||
@@ -88,6 +100,7 @@ namespace NOInfantry.Squads
             private readonly Quaternion previousRotation;
             private readonly float oldNear, oldFov, oldTarget;
             internal Aircraft Parked { get; private set; }
+            internal float WheelsOffAt=-1f;
             private float brake;
             private Member member;
             private Squad squad;
@@ -98,6 +111,7 @@ namespace NOInfantry.Squads
             private GlobalPosition feet;
             private Bay bay;
             internal readonly VcsRopeGrip Grip = new VcsRopeGrip();
+            readonly VcsCanopyView Chute = new VcsCanopyView();
             private readonly List<Renderer> body = new List<Renderer>(48);
             private readonly List<ShadowCastingMode> shadows = new List<ShadowCastingMode>(48);
             private bool masked;
@@ -141,7 +155,7 @@ namespace NOInfantry.Squads
                 {
                     RestoreBody();
                     DropBay();
-                    Grip.Release();
+                    Grip.Release();Chute.Release();
                     member = null;
                     squad = null;
                     Seated = false;
@@ -159,7 +173,7 @@ namespace NOInfantry.Squads
                 if (member != soldier)
                 {
                     DropBay();
-                    Grip.Release();
+                    Grip.Release();Chute.Release();
                     member = soldier;
                     squad = team;
                     index = slot;
@@ -191,7 +205,8 @@ namespace NOInfantry.Squads
             public override void LeaveState(CameraStateManager manager)
             {
                 RestoreBody();
-                Grip.Hide();
+                VcsFpvHands.Hide();
+                Grip.Hide();Chute.Hide();
                 if (!manager.mainCamera) return;
                 manager.mainCamera.nearClipPlane = oldNear;
                 manager.SetDesiredFoV(oldTarget, oldFov);
@@ -203,7 +218,7 @@ namespace NOInfantry.Squads
                 if (VcsScout.Camera(manager)||VcsVehicle.UpdateCamera(manager))
                 {
                     Seated = false;
-                    Grip.Hide();
+                    Grip.Hide();Chute.Hide();
                     DropBay();
                     return;
                 }
@@ -225,7 +240,7 @@ namespace NOInfantry.Squads
                 if (Seated && new PersistentID { Id = squad.CarrierId }.TryGetUnit(out var unit) &&
                     unit && !unit.disabled)
                 {
-                    Grip.Hide();
+                    Grip.Hide();Chute.Hide();
                     Seat(unit, out var point, out var facing);
                     // Preserve the heading at the instant we stand, sit or cross
                     // the sill. Afterwards the deck carries our frame of reference.
@@ -260,7 +275,9 @@ namespace NOInfantry.Squads
                 }
                 if(!seat&&foot&&VcsStation.Eye(member,out var mount))
                     manager.transform.position=mount;
-                float fov = !seat&&foot?VcsKit.Fov(aim):67f;
+                // A stowed optic must not magnify the operator's held quad.
+                float fov = !seat&&foot&&!VcsScout.Open?VcsKit.Fov(aim):67f;
+                if(!seat&&foot&&FieldOperators.Detached(member))VcsFortification.Camera(member,manager.transform,ref fov,aim);
                 if(!seat&&foot&&!FieldOperators.Detached(member))
                 {
                     VcsVisualMotion.Camera(manager.transform,member);
@@ -274,6 +291,7 @@ namespace NOInfantry.Squads
                     VcsHowitzer.Camera(manager.transform,member,ref fov);
                 VcsMotorcycle.Camera(manager.transform,member,ref fov);
                 VcsLanyard.Tick(manager.transform,member);
+                Chute.Tick(manager.transform, squad, index, member, ref fov);
                 manager.SetDesiredFoV(fov, fov);
             }
             private bool AtSeat()
@@ -343,6 +361,7 @@ namespace NOInfantry.Squads
                 {
                     var renderer=body[i];
                     if(!renderer||!renderer.enabled||renderer.forceRenderingOff)continue;
+                    if(Chute.Visible(renderer))continue;
                     if(rider&&VcsMotorcycle.Visible(member,renderer)||StationDetail.Visible(renderer)||VcsVisualMotion.VisibleStation(member,renderer)||VcsCannonLoad.Visible(member,renderer)||VcsDirectLoad.Visible(member,renderer))continue;
                     var mode=renderer.shadowCastingMode;
                     if(mode==ShadowCastingMode.ShadowsOnly)continue;
@@ -361,6 +380,7 @@ namespace NOInfantry.Squads
             }
             private void RestoreBody()
             {
+                Chute.RestoreLines();
                 bay?.Restore();
                 clearance.Restore();
                 VcsVehicle.UnmaskCab();
@@ -378,7 +398,7 @@ namespace NOInfantry.Squads
                 RenderPipelineManager.beginCameraRendering -= Mask;
                 RenderPipelineManager.endCameraRendering -= Unmask;
                 RestoreBody();
-                Grip.Release();
+                Grip.Release();Chute.Release();
                 DropBay();
                 if (Parked && GameManager.IsLocalAircraft(Parked) && Parked.GetInputs() != null)
                 {

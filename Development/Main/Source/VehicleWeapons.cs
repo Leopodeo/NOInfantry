@@ -19,6 +19,7 @@ namespace NOInfantry.Squads
             // Each station builds its own mount list. A range belongs to this
             // operator's selected weapon and expires with the seat lease.
             internal int ZeroMetres;
+            internal float NextServiceCheck;
             internal float ZeroAzimuth,ZeroElevation;
             internal string Label;
             internal bool Missile=>Weapon is MissileLauncher;
@@ -326,6 +327,7 @@ namespace NOInfantry.Squads
         static void Operate(Station l)
         {
             l.Selected=l.Input.Weapon<l.Mounts.Length?l.Mounts[l.Input.Weapon]:null;
+            ServiceManualWeapons(l);
             if(!l.Weapons||l.Input.AutoGun){CancelOrder(l);Unarm(l);}
             else Arm(l,l.Selected,false);
             var w=l.Selected?.Weapon;
@@ -373,6 +375,7 @@ namespace NOInfantry.Squads
                 if(launcher.GetAmmoTotal()<before)
                 {
                     l.Shots++;l.SafeUntil=Time.time+.7f;l.LockStart=Time.time;
+                    ServiceManualWeapons(l,l.Operated);
                     if(op!=null)op.Acquired=Time.time;
                 }
                 return;

@@ -292,8 +292,44 @@ namespace NOInfantry.Squads
             try{await Capture(canvas,filename,width,height);}
             finally{view.Root.transform.SetParent(parent,false);UnityEngine.Object.Destroy(obj);}
         }
+        // Exercise the same category, button listeners, hidden selectors and
+        // final Fly commit as a player. Only the inactive test menu is changed.
+        private static void CheckSpecialistCargo(NativeCargoView view,InfantryCargoPanel panel,string name,string output)
+        {
+            var tabs=F.Get<Button[]>(view,"filters");
+            var loadout=F.Get<LoadoutSelector>(panel,"selector");
+            var generate=AccessTools.Method(typeof(LoadoutSelector),"GenerateLoadoutFromDropdowns");
+            foreach(var key in new[]{FpvSquad.Key,FpvSquad.WingKey,Crockett.Key,"GREEN_LIGHT"})
+            {
+                int id=Array.FindIndex(Catalog.Specs,s=>s.Key==key);
+                int category=key==Crockett.Key?2:key=="GREEN_LIGHT"?5:4;
+                string label=name+" "+key;
+                tabs[category].onClick.Invoke();
+                var button=view.PlusButtons[id];
+                Check(button&&button.interactable&&button.gameObject.activeSelf&&button.transform.parent.gameObject.activeSelf,
+                    label+" missing from the appropriate category");
+                button.onClick.Invoke();
+                bool optional=key==FpvSquad.Key;
+                if(optional)view.ChuteButtons[id].onClick.Invoke();
+                tabs[6].onClick.Invoke();
+                Check(button.transform.parent.gameObject.activeSelf&&view.Quantities[id].text=="1",label+" missing under Loaded");
+                panel.CommitPendingForSpawn();
+                var request=(Loadout)generate.Invoke(loadout,null);
+                Check(request.WeaponSlots().Count(m=>m==Catalog.MountFor(id,optional))==1,label+" mount not committed");
+                panel.SyncLoadedManifest();
+                Check(F.Get<int[]>(panel,"counts")[id]==1&&F.Get<int[]>(panel,"chuteCounts")[id]==(optional?1:0),
+                    label+" failed to reopen with the chosen equipment");
+                view.MinusButtons[id].onClick.Invoke();
+                panel.CommitPendingForSpawn();
+                panel.SyncLoadedManifest();
+                Check(F.Get<int[]>(panel,"counts")[id]==0,label+" could not be removed");
+            }
+            tabs[0].onClick.Invoke();
+            File.AppendAllText(output,"PASS: "+name+" four specialist cargo types via native selectors, commit, reopen and remove.\n");
+        }
         private static async UniTask CheckFitting(NativeCargoView v,InfantryCargoPanel panel,string name,string output)
         {
+            CheckSpecialistCargo(v,panel,name,output);
             foreach(int i in CargoRosterOrder.Indices)
             {
                 var spec=Catalog.Specs[i];

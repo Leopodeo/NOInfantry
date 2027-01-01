@@ -57,8 +57,9 @@ namespace NOInfantry.Squads
             new TeamSpec(GroundDroneLauncher.TeamKey,"Recon Drone Team","Six scouts carry one drone and a folding rail. Stop on open ground to investigate lost contacts within 15 km. Hold fire prevents launch.",Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon,Role.Recon),
             new TeamSpec("MOTORBIKE_2","Motorbike Patrol (2)","Two riders with rifles and an RPG. Uses all eight Super Ibis spaces. Select the rear ramp for ground pickup and unloading.",Role.Rifle,Role.AntiTank),
             new TeamSpec("DAVY_CROCKETT","Davy Crockett Launcher Team","Three-person special fire support team. One nuclear round. Requires escalation and an explicit fire mission.",Role.Mortar,Role.Recon,Role.Rifle),
-            new TeamSpec("FPV_TEAM","FPV Drone Team","Three operators share four drones. AI can dispatch within 7 km. Hold fire prevents dispatch. BattleSpace adds manual piloting.",Role.Recon,Role.Rifle,Role.Recon),
-            new TeamSpec("GREEN_LIGHT","Green Light Team","Four HAHO / HALO specialists with one nuclear demolition pack (SADM). Requires strategic escalation. Use Demolish on hostile structures.",Role.Demolition,Role.Recon,Role.Recon,Role.Rifle)
+            new TeamSpec("FPV_TEAM","FPV Drone Team","Three operators share four drones and one MANPADS. FPVs scout for the faction. AI can dispatch within 7 km. Hold fire prevents dispatch. BattleSpace adds manual piloting.",Role.Recon,Role.Rifle,Role.Manpads),
+            new TeamSpec("GREEN_LIGHT","Green Light Team","Four HAHO / HALO specialists with one nuclear demolition pack (SADM). Requires strategic escalation. Use Demolish on hostile structures.",Role.Demolition,Role.Recon,Role.Recon,Role.Rifle),
+            new TeamSpec(FpvSquad.WingKey,"Kestrel Team","Three operators share two fixed-wing drones and one MANPADS. Hold fire prevents dispatch. BattleSpace adds manual piloting.",Role.Recon,Role.Rifle,Role.Manpads)
         };
         internal static readonly List<VehicleDefinition> Definitions = new List<VehicleDefinition>();
         internal static readonly List<WeaponMount> CargoMounts = new List<WeaponMount>();
@@ -113,7 +114,10 @@ namespace NOInfantry.Squads
                 if (Category < 0) { Category = e.vehicleTypes.Count; e.vehicleTypes.Add(new Encyclopedia.UnitType { typeName = "Infantry", typeSprite = ModelAssets.Icon }); }
                 for (int i = 0; i < Specs.Length; i++)
                     created.Add(BuildTeam(chassis, rifleTurret, atTurret, aaTurret, Specs[i], i));
-                var cargoSeed = e.weaponMounts.First(x => x.prefab != null && x.prefab.GetComponentInChildren<MountedUnit>(true) != null);
+                // Select an ordinary cargo donor even when a mod registers an
+                // event or disabled vehicle mount before the stock aircraft.
+                var cargoSeed = e.weaponMounts.First(x => x && x.IsAllowed(false) && x.info &&
+                    !x.info.nuclear && !x.info.strategic && x.prefab && x.prefab.GetComponentInChildren<MountedUnit>(true));
                 for (int i = 0; i < created.Count; i++)
                 {
                     CargoMounts.Add(BuildCargo(cargoSeed,created[i],Specs[i]));
@@ -179,7 +183,9 @@ namespace NOInfantry.Squads
             var prefab = Object.Instantiate(chassis.unitPrefab, Templates.transform, false);
             prefab.name = d.name; prefab.SetActive(true); d.unitPrefab = prefab;
             var v = prefab.GetComponent<GroundVehicle>(); v.definition = d; v.MapUniqueName = ""; v.MapHQ = null; v.MapAirbase = null;
-            prefab.GetComponent<NetworkIdentity>().PrefabHash = spec.Key=="FPV_TEAM"?1280399604:1280198240 + index;
+            // Drone teams have independent, stable identities on both peers.
+            // Keep the index-based IDs of the original squad catalogue intact.
+            prefab.GetComponent<NetworkIdentity>().PrefabHash = SquadHash(spec.Key,index);
             foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
             foreach (var lod in prefab.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
             foreach (var collider in prefab.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(collider);
@@ -377,6 +383,13 @@ namespace NOInfantry.Squads
             }
         }
 
+        internal static int SquadHash(string key,int index)
+        {
+            if(key==FpvSquad.Key)return 1280399604;
+            if(key==FpvSquad.WingKey)return 1280399605;
+            return 1280198240+index;
+        }
+
         private static WeaponMount BuildCargo(WeaponMount seed, VehicleDefinition definition, TeamSpec spec,bool chutes=false)
         {
             var mount = Object.Instantiate(seed);
@@ -399,6 +412,7 @@ namespace NOInfantry.Squads
             component.info.name = component.info.weaponName = component.info.shortName = mount.mountName;
             component.info.description=spec.Description+" Equipment: "+CombatBalance.Equipment(definition.unitPrefab.GetComponent<Squad>())+". Additional quantities/types are selectable through Infantry Cargo Configuration.";
             if(chutes)component.info.description+=" Equipped with standard parachutes and half the usual ammunition.";
+            mount.description=component.info.description;
             component.info.weaponIcon = ModelAssets.CargoFor(Array.IndexOf(Specs,spec));
             // Cargo price must use the SAME millions-based value as the squad definition.
             component.info.fireInterval = Mathf.Max(.1f,component.info.fireInterval);
@@ -431,6 +445,8 @@ namespace NOInfantry.Squads
             catch(Exception error) { Plugin.Log.LogError("MSV drone launchers unavailable: "+error); }
             try { DroneImpact.Install(__instance);ReconDroneAirframe.Install(__instance);ReconDroneRack.Install(__instance); }
             catch(Exception error) { Plugin.Log.LogError("Recon drone pod unavailable: "+error); }
+            try { ReconDroneAirframe.InstallFpv(__instance); }
+            catch(Exception error) { Plugin.Log.LogError("FPV drone airframe unavailable: "+error); }
             try
             {
                 if(FieldStructures.Definitions[0]!=null)

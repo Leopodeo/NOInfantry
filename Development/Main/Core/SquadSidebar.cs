@@ -209,7 +209,8 @@ namespace NOInfantry.Squads
                     (squad.Mode==SquadMode.Ground?NavigationStatus(squad):ModeName(squad));
                 if(aboard&&ParachutePlan.Capable(squad.Spec))
                     detail=TeamLandingZones.TryGet(squad,out var point)?CommandLandingZones.NameFor(point)+" · Assigned":detail;
-                if(squad.Fpv!=null)detail+="  ·  FPV "+squad.Fpv.Left+"/4"+(squad.Fpv.InFlight?" flying":"");
+                if(squad.Fpv!=null)detail+=(squad.Fpv.Wing?"  ·  Kestrel ":"  ·  FPV ")+
+                    squad.Fpv.Left+"/"+squad.Fpv.Maximum+(squad.Fpv.InFlight?" flying":"");
                 if(SFRescue.Capable(squad)&&squad.AutoRescue)detail+="  ·  Rescue";
                 if(squad.CommandOwner!=0)detail+=SquadOwnership.CanCommand(squad,commander)?"  |  Yours":"  |  Teammate's squad";
                 Add(aboard,ModelAssets.IconFor(squad.SpecIndex),squad.Spec.Name+" #"+id,detail,selected.Contains(id),

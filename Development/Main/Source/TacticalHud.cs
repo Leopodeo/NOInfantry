@@ -4,12 +4,12 @@ namespace NOInfantry.Squads
 {
     internal static partial class VcsHud
     {
-        static readonly string[] wheelTitle={"Suppress","Assault","Defend","Spread","Cover","Medevac","Air support","Laser","Hold fire","Transport"};
-        static readonly string[] wheelDetail={"Concentrate fire","Push to mark","Hold a position","Increase spacing",
-            "Hold in cover","Request extraction","Call AI aircraft","Share a track","Silence squad","Request transport"};
+        static readonly string[] wheelTitle={"Movement","Formation","Combat","Transport","Support","Medical","Reinforcements","Platoon"};
+        static readonly string[] wheelDetail={"Follow or move","Shape and spacing","Squad fire orders","Request a ride","Cargo and air","Aid and MEDEVAC","Troops or aircraft","Units and orders"};
+        static readonly int[] categoryGlyph={10,3,7,9,11,5,6,12};
         // Orders, equipment and rider commands each keep their own sector
         // count and input thresholds. Only the plate and lettering are shared.
-        static readonly Texture2D[] wheelMasks=new Texture2D[TacticalRules.WheelSize+1];
+        static readonly Texture2D[] wheelMasks=new Texture2D[17];
         internal static void ClearTactical()
         {
             for(int i=0;i<wheelMasks.Length;i++)
@@ -72,7 +72,7 @@ namespace NOInfantry.Squads
                 Text(x-span*.5f,y+r+17,span,keys,Bright,13,TextAnchor.MiddleCenter);
             }
         }
-        static string OrderKeys(bool pad)=>pad?"Release LB   Issue order       B   Cancel":"Release MMB   Issue order       RMB   Cancel";
+        static string OrderKeys(bool pad)=>pad?"Release LB   Open       B   Cancel":"Release MMB   Open       RMB   Cancel";
         static void Segment(float x0,float y0,float x1,float y1,float thickness,Color c)
         {
             var a=new Vector2(x0,y0);var diff=new Vector2(x1-x0,y1-y0);
@@ -109,6 +109,12 @@ namespace NOInfantry.Squads
                     L(-10,4,10,4);L(-10,4,-10,-6);L(-10,-6,2,-6);L(2,-6,2,4);
                     L(2,-3,6,-3);L(6,-3,10,1);L(10,1,10,4);
                     Box(x-8,y+5,4,3,tint);Box(x+4,y+5,4,3,tint);break;
+                case 11:
+                    L(-9,-5,0,-10);L(0,-10,9,-5);L(9,-5,0,0);L(0,0,-9,-5);
+                    L(-9,-5,-9,5);L(-9,5,0,10);L(0,10,9,5);L(9,5,9,-5);L(0,0,0,10);break;
+                case 12:
+                    L(-8,4,-8,0);L(8,4,8,0);L(-8,0,8,0);L(0,0,0,-5);
+                    Box(x-3,y-10,6,6,tint);Box(x-11,y+4,6,6,tint);Box(x+5,y+4,6,6,tint);break;
                 case 10:
                     L(-9,-7,-2,0);L(-2,0,-9,7);L(1,-7,8,0);L(8,0,1,7);break;
             }
@@ -117,34 +123,17 @@ namespace NOInfantry.Squads
         {
             float r=Mathf.Min(226,Mathf.Min(w,h)*.38f);
             int selection=VcsTactical.Selected;
-            bool optical=VcsKit.Optical,laser=VcsRecon.Lasing(s),evac=VcsMedicalEvac.CanCancel(s);
-            string detail="Center to cancel",title="Orders";
-            var accent=Bright;
+            string title="Orders",detail="Center to cancel";
             for(int i=0;i<TacticalRules.WheelSize;i++)
             {
                 bool on=i==selection;
-                bool can=i switch
-                {
-                    0=>VcsTactical.HasMark&&!s.HoldFire,
-                    1=>VcsTactical.HasMark&&(!VcsTactical.AimingTarget||VcsTactical.SurfaceTarget),
-                    5=>evac||VcsMedical.NeedsEvac(s),6=>optical&&(VcsTactical.StrikeCount>0||VcsTactical.HasMark&&(!VcsTactical.AimingTarget||VcsTactical.SurfaceTarget)),
-                    7=>laser||optical&&VcsTactical.AimingTarget,_=>true
-                };
-                var color=WheelSector(TacticalRules.WheelSize,i,r,on,can,out var pos);
-                string label=i==9?VcsTransport.CommandLabel(s) switch
-                    {"MY RIDE"=>"My ride","TRACK RIDE"=>"Track ride",_=>wheelTitle[i]}:
-                    i==8&&s.HoldFire?"Weapons free":i==7&&laser?"Laser off":i==5&&evac?"Recall":
-                    i==3&&VcsSquadTactics.Find(s)?.Disperse==true?"Auto":wheelTitle[i];
-                Glyph(i,pos.x,pos.y-10,color);
-                Text(pos.x-54,pos.y+13,108,label,color,r<183?11:label.Length>=12?12:13,TextAnchor.MiddleCenter,on);
-                if(!on)continue;
-                title=label;accent=color;
-                detail=i==8&&s.HoldFire?"Resume fire":i==9&&label!=wheelTitle[9]?"Manage pickup":
-                    i==7&&laser?"Stop marking":i==5&&evac?"End pickup":i==3&&label=="Auto"?"Adapt to terrain":
-                    i==0&&can?(VcsTactical.AimingTarget?"Contact   /   16 s":"Watch area   /   16 s"):
-                    i==6&&can?(VcsTactical.StrikeCount>0?"Selected only":VcsTactical.SurfaceTarget?"Call on target":"Search area"):can?wheelDetail[i]:i>=6&&!optical?"Equip optics":i==5?"No casualty":i==0&&s.HoldFire?"Holding fire":
-                    (i==1||i==6)&&VcsTactical.AimingTarget?"Surface only":i==1||i==0?"Aim at ground":"Aim at target";
+                var color=WheelSector(TacticalRules.WheelSize,i,r,on,true,out var pos);
+                var label=wheelTitle[i];
+                Glyph(categoryGlyph[i],pos.x,pos.y-10,color);
+                Text(pos.x-61,pos.y+13,122,label,color,r<183||label.Length>=12?11:13,TextAnchor.MiddleCenter,on);
+                if(on){title=label;detail=wheelDetail[i];}
             }
+            var accent=selection<0?Bright:Mint;
             WheelHub(r,title,detail,accent,VcsTactical.Cursor,OrderKeys(VcsPad.Last));
         }
         static void WoundedMarker(Member m,VcsMedical.Wound wound,Camera camera)
@@ -202,7 +191,7 @@ namespace NOInfantry.Squads
             if(t!=null)
             {
                 // The live transport readout already owns a marked approach.
-                if(t.Evac>0&&(t.Evac!=(byte)VcsMedicalEvac.Stage.Inbound||!VcsMedicalEvac.Mark(s,out _)))
+                if(t.Evac>0&&!MissionStrip.HandlesMedical&&(t.Evac!=(byte)VcsMedicalEvac.Stage.Inbound||!VcsMedicalEvac.Mark(s,out _)))
                 {
                     var stage=(VcsMedicalEvac.Stage)t.Evac;
                     string msg=stage switch

@@ -32,6 +32,10 @@ namespace NOInfantry.Squads
             internal Stage Phase;
             internal float Deadline,NextCheck,Settled,NextBoard,RemoveAt,NextSite,OfferUntil;
             internal bool WaitingForSite,Diverting,Human,Offered,Loading,Departed,Delivered;
+            // Present only until the native AI pilot accepts the first leg.
+            internal MedicalOffer Starting;
+            internal uint StartupNet;
+            internal Action ResumeFollow;
             internal int Count,Attempts;
             internal readonly HashSet<Aircraft> Tried=new();
         }
@@ -66,12 +70,14 @@ namespace NOInfantry.Squads
         static bool Seats(Aircraft a,Squad s,int count)=>count>0&&a&&s&&
             Transport.SeatsUsed(a)+AircraftBoardingOrder.PendingSeats(a,s)+count*Motorbikes.Stride(s.Spec)<=
                 CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a));
-        static bool Ready(Aircraft a,Squad s,int patients)
+        static bool Ready(Aircraft a,Squad s,int patients)=>ReadyFor(a,s,patients,null);
+        static bool ReadyFor(Aircraft a,Squad s,int patients,Flight reserved)
         {
             if(!a||!a.IsServer||a.disabled||!a.isActiveAndEnabled||a.HasEjected()||
                a.NetworkHQ!=s.Vehicle.NetworkHQ||!VcsAirPolicy.LiftPilot(a)||!a.rb||!a.definition||
                !Transport.Supported(a.definition)||KarTransport.Is(a.definition)||PrimroseCompatibility.Is(a.definition)||
-               a.GetFuelLevel()<.12f||a.pilots==null||Assigned(a)||VcsTransport.Assigned(a)||
+               a.GetFuelLevel()<.12f||a.pilots==null||(flights.TryGetValue(a,out var otherFlight)&&otherFlight!=reserved)||
+               VcsTransport.Assigned(a)||
                VcsRecon.Assigned(a)||VcsFerry.Assigned(a)||VcsAirPolicy.Pending(a)!=null||
                VcsAirPolicy.Trip(a,out _,out _,out _)||!CompactAirTransport.Usable(a,s.Spec)||
                FieldCabin.BlocksTroopRamp(a)||DoorRouting.Mask(a,DoorOperation.Pickup)==0||
@@ -93,11 +99,11 @@ namespace NOInfantry.Squads
         internal static bool OccupiedPad(Aircraft a,Vector3 point)
         {
             if(SiteReserved(a,point))return true;
-            // Human pilots have no AI plan in the native reservation list.
+            // Human pilots and aircraft still starting have no AI plan yet.
             // Respect the same 100 m spacing when assigning their markers.
             foreach(var flight in flights.Values)
             {
-                if(!flight.Human||flight.Aircraft==a||flight.Side!=a.NetworkHQ)continue;
+                if((!flight.Human&&flight.Starting==null)||flight.Aircraft==a||flight.Side!=a.NetworkHQ)continue;
                 var marker=flight.Phase==Stage.Returning?flight.Home:flight.Pickup;
                 if(ParaFlight.Horizontal(marker.ToLocalPosition()-point).sqrMagnitude<100f*100f)return true;
             }
@@ -193,7 +199,7 @@ namespace NOInfantry.Squads
         // nearest first, then fall back to a suitable AI aircraft.
         static bool Dispatch(Flight t,out string message)
         {
-            message="No available helicopter with room for the wounded";
+            message=NoLift;
             var s=t.Squad;var at=s.transform.position;
             int patients=VcsMedical.CountForEvac(s);
             if(patients==0){message="No serious casualties remain";return false;}
@@ -213,9 +219,9 @@ namespace NOInfantry.Squads
             foreach(var a in choices)
             {
                 if(!FindSite(a,at,19f,34f,out var lz))
-                {message="No safe pickup site   /   Move to open ground";continue;}
+                {message=NoPickup;continue;}
                 if(!ChooseHome(a,at,home,lz,out var receiving,out var destination))
-                {message="No friendly base with a clear landing area";continue;}
+                {message=NoBase;continue;}
                 bool human=a.Player!=null;
                 InfantrySortiePlan plan=null;
                 if(human)
@@ -243,11 +249,14 @@ namespace NOInfantry.Squads
         {
             ok=false;
             if(!s||!s.Server||!p||!SquadOwnership.CanCommand(s,p))return "Squad unavailable";
+            Revoke(p);
             if(byTeam.TryGetValue(s,out var prior))
             {
                 if(cancel&&prior.Phase==Stage.Inbound&&s.Mode==SquadMode.Ground)
                 {
-                    End(prior,false,true,"Pickup cancelled");ok=true;return "Medical flight recalled";
+                    bool starting=prior.Starting!=null;
+                    End(prior,false,true,"Pickup cancelled");ok=true;
+                    return starting?"Medical flight cancelled  /  Refunded":"Medical flight recalled";
                 }
                 if(Active(prior))return "Medical flight already assigned";
                 byTeam.Remove(s);
@@ -257,12 +266,21 @@ namespace NOInfantry.Squads
             if(!Available(s)||Assigned(s)||VcsTransport.Assigned(s))
                 return "Squad unavailable during transport, field duty or another task";
             var t=new Flight{Squad=s,Requester=p,Side=s.Vehicle.NetworkHQ,Owner=s.CommandOwner};
-            if(!Dispatch(t,out string result))return result;
-            VcsFollow.EndForTask(s);
-            NavigationPolicy.Hold(s);
-            t.Revision=s.GroundOrderRevision;
-            byTeam.Add(s,t);ok=true;
+            if(!Dispatch(t,out string result))return OfferFallback(t,result);
+            HoldForPickup(t);ok=true;
             return result;
+        }
+        static void HoldForPickup(Flight t)
+        {
+            var s=t.Squad;
+            t.ResumeFollow=VcsFollow.PauseForPickup(s);
+            t.Revision=s.GroundOrderRevision;
+            byTeam.Add(s,t);
+        }
+        static void ResumeFieldTeam(Flight t)
+        {
+            var resume=t.ResumeFollow;t.ResumeFollow=null;
+            if(t.Lift!=t.Squad)resume?.Invoke();
         }
         internal static void Answer(Player p,Aircraft a,bool accept)
         {
@@ -283,8 +301,11 @@ namespace NOInfantry.Squads
             if(t.Human)VcsTransport.EndMedical(a,reason);
             t.Aircraft=null;t.Human=t.Offered=false;t.Pilot=null;
             SetOffer(t.Squad,false);
-            if(PickupReady(t)&&Dispatch(t,out string text))
-            {VcsSquadTactics.Report(t.Squad,text);return;}
+            if(PickupReady(t))
+            {
+                if(Dispatch(t,out string text)){VcsSquadTactics.Report(t.Squad,text);return;}
+                End(t,false,false,OfferFallback(t,text));return;
+            }
             End(t,false,false,"No replacement aircraft");
         }
         [HarmonyPostfix,HarmonyPatch(typeof(AircraftLandingZones),"Compatible")]
@@ -303,9 +324,11 @@ namespace NOInfantry.Squads
             var a=t.Aircraft;
             if(!ReferenceEquals(a,null))flights.Remove(a);
             t.Phase=delivered?Stage.Complete:Stage.Aborted;t.RemoveAt=Time.time+6;
+            if(t.Starting!=null)text+=RollbackStart(t);
             SetOffer(t.Squad,false);
+            if(t.Human)VcsTransport.EndMedical(a,text);
+            ResumeFieldTeam(t);
             VcsSquadTactics.Report(t.Squad,"MEDEVAC   /   "+text);
-            if(t.Human){VcsTransport.EndMedical(a,text);return;}
             if(!recall||!Owns(t))return;
             foreach(var p in a.pilots)
                 if(p!=null&&p.currentState is InfantryTransportPilotState state&&state.plan==t.Plan&&!state.finished)
@@ -360,8 +383,11 @@ namespace NOInfantry.Squads
         static void Inbound(Flight t)
         {
             var s=t.Squad;var a=t.Aircraft;
+            if(t.Starting!=null&&Time.time>=t.Deadline)
+            {End(t,false,false,"Unable to depart");return;}
             if(Time.time>=t.Deadline||!PickupReady(t))
             {End(t,false,true,"Pickup cancelled");return;}
+            if(t.Starting!=null){StartMedical(t);return;}
             if(t.Human)
             {
                 if(!Crew(t)||t.Offered&&Time.time>t.OfferUntil)
@@ -406,6 +432,8 @@ namespace NOInfantry.Squads
                 return;
             }
             if(t.Human)VcsTransport.MedicalStatus(a,t.Lift.AliveCount,t.Pickup,false,t.Lift);
+            // The pilot's booking now belongs only to the patient manifest.
+            ResumeFieldTeam(t);
         }
         static void QueueDiversion(Flight t)
         {
@@ -659,7 +687,7 @@ namespace NOInfantry.Squads
         }
         internal static void Clear()
         {
-            flights.Clear();byTeam.Clear();expired.Clear();ClearRolls();returnPermits=new();nextTick=0;
+            flights.Clear();byTeam.Clear();expired.Clear();ClearRolls();ClearOffers();returnPermits=new();nextTick=0;
         }
     }
 

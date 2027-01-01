@@ -36,6 +36,7 @@ namespace NOInfantry.Squads
         static float start,release=-10,lockout;
         internal static bool Charging{get;private set;}
         internal static float Power=>Mathf.Clamp01((Time.time-start)/.9f);
+        internal static bool ReturnAfterThrow=>release>=0f&&Time.time-release>=.58f;
         internal static float Thrown=>Mathf.Clamp01((Time.time-release)/.56f);
         static bool Render=>!GameManager.IsHeadless&&SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null;
         static Pouch Issue(Member m)

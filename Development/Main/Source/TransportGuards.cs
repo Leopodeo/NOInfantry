@@ -79,8 +79,14 @@ namespace NOInfantry.Squads
             {
                 bool release=action>=3&&action<=5||action==20;
                 if(SquadOwnership.CanCommand(s,p))
+                {
+                    // Public AI teams may change operators without changing
+                    // ownership. Only the current holder can change their
+                    // stance, even on foot after leaving the carrier.
+                    if(action==15||action==16)return CanOrderPassengers(s,p);
                     return release||s.Mode!=SquadMode.Carried&&s.Mode!=SquadMode.Boarding&&!s.GroundPickupCarrier||
                         CanOrderPassengers(s,p);
+                }
                 if(!release||!p||!s||!s.Server||!s.Vehicle||s.Vehicle.disabled||
                     s.Mode!=SquadMode.Carried||s.Vehicle.NetworkHQ!=p.HQ||VcsMedicalEvac.Assigned(s))return false;
                 var a=p.Aircraft;

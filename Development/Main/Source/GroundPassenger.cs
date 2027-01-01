@@ -267,7 +267,7 @@ namespace NOInfantry.Squads
         {
             accepted = false;
             if (!CurrentPassenger(squad, out var order) || !carrier || order.Vehicle != carrier ||
-                !VcsLink.Controls(player, squad) || !SquadOwnership.CanCommand(squad, player) ||
+                !VcsLink.Controls(player, squad) && !VcsDeployment.LiftPermit(player,squad,carrier) || !SquadOwnership.CanCommand(squad, player) ||
                 carrier.HQ.Value != player.HQ || carrier.persistentID.Id != squad.CarrierId)
                 return "Take control of a soldier aboard this vehicle first.";
             if (!carrier.isActiveAndEnabled || ModCompatibility.PlayerDriving(carrier) ||

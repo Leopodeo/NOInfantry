@@ -26,6 +26,10 @@ namespace NOInfantry.Squads
                 if(!field||!field.Vehicle||field.Vehicle.disabled||field.Vehicle.HQ.Value!=s.Vehicle.HQ.Value||
                    field.AssignedCrew>=field.RequiredCrew||field.Vehicle.IsSlung()||field.Mobility?.Carried==true)continue;
                 float distance=(field.transform.position-here).sqrMagnitude;
+                // The bunker hatch can be more than twelve metres aft of
+                // the building's pivot. Use the actual door as an access point.
+                if(VcsFortification.Is(field)&&distance<48f*48)
+                    distance=Mathf.Min(distance,(FieldDefenseAccess.Entrance(field)-here).sqrMagnitude);
                 if(distance>=best)continue;
                 best=distance;choice=field;
             }
@@ -87,6 +91,7 @@ namespace NOInfantry.Squads
         }
         internal static void Release(VcsMotor.Drive d)
         {
+            VcsFortification.Release(d);
             var field=d.Mount;
             d.Mount=null;
             if(ReferenceEquals(field,null))return;
@@ -101,12 +106,17 @@ namespace NOInfantry.Squads
         [HarmonyPrefix,HarmonyPatch(typeof(FieldWeapon),"Update")]
         static void Reserve(FieldWeapon __instance)
         {
-            if(manual.Count!=0&&__instance.Turret&&manual.ContainsKey(__instance.Turret))
+            if(VcsFortification.Owned(__instance.Turret)||manual.Count!=0&&__instance.Turret&&manual.ContainsKey(__instance.Turret))
                 __instance.nextAcquire=Time.time+.2f;
         }
         [HarmonyPrefix,HarmonyPatch(typeof(Turret),"FixedUpdate")]
         static bool StationAim(Turret __instance)
         {
+            if(VcsFortification.Manual(__instance,out var direction))
+            {
+                if(direction.sqrMagnitude>.5f)aim(__instance,direction*1000f);
+                return false;
+            }
             if(manual.Count==0||!manual.TryGetValue(__instance,out var d))return true;
             if(!d.Mount||!d.Mount.CanFire)return true;
             aim(__instance,Direction(d)*1000f);
@@ -118,6 +128,8 @@ namespace NOInfantry.Squads
         {
             var a=FieldOperators.For(m);
             var field=a?.Field;
+            if(VcsFortification.Is(field)){VcsFortification.Tick(m,d,a);return;}
+            if(d.Fort!=null)VcsFortification.Release(d);
             if(d.Mount!=field||a==null||!field||!field.Turret||!a.Ready||a.Slot!=0||
                a.Returning||field.Kind==3||field.Vehicle.HQ.Value!=m.Owner.Vehicle.HQ.Value||
                !field.Vehicle.IsServer||!field.CanFire||m.Owner.HoldFire)
@@ -160,6 +172,12 @@ namespace NOInfantry.Squads
             static void Prefix(Gun __instance,out float? __state)
             {
                 __state=null;
+                if(VcsFortification.Driver(__instance) is VcsMotor.Drive op)
+                {
+                    __state=F.Get<float>(__instance,"bulletSpread");
+                    F.Set(__instance,"bulletSpread",__state.Value*VcsMotor.PlayerSpread(op));
+                    return;
+                }
                 if(manual.Count==0)return;
                 var field=FieldWeapon.ForStation(__instance.attachedUnit);
                 if(!field||field.Gun!=__instance||!field.Turret||
@@ -175,6 +193,8 @@ namespace NOInfantry.Squads
         [HarmonyPostfix,HarmonyPatch(typeof(Gun),"SpawnBullet")]
         static void Discharged(Gun __instance)
         {
+            if(VcsFortification.Driver(__instance) is VcsMotor.Drive op)
+            {op.Shots++;op.PressUntil=0;return;}
             if(manual.Count==0)return;
             var f=FieldWeapon.ForStation(__instance.attachedUnit);
             if(f&&f.Gun==__instance&&f.Turret&&manual.TryGetValue(f.Turret,out var d))d.Shots++;

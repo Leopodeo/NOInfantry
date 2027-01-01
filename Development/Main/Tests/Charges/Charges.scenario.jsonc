@@ -74,7 +74,7 @@
     {"sleep":0.7},
     {"label":"Extra trigger cannot duplicate damage","check":{"path":"mods.leo.vcs.charges.rounds","eq":2}},
     {"config":{"guid":"leo.vcs.charges","section":"Probe","key":"Step","value":24}},
-    {"input":{"key":"7","press":"tap","frames":2}},
+    {"input":{"key":"4","press":"tap","frames":2}},
     {"label":"Equipped frag","wait":{"path":"mods.leo.vcs.charges.fragReady","eq":true},"timeout":12},
     {"input":{"button":"left","press":"down"}},
     {"label":"Grenade primed","wait":{"path":"mods.leo.vcs.charges.primed","eq":true},"timeout":12},

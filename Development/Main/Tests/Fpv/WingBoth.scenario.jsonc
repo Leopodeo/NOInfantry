@@ -1,0 +1,269 @@
+{
+  "mission": "WingAiPeers.mission.json",
+  "timeout": 220,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55,
+      "on": "host"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "1 ready eq True",
+      "timeout": 60,
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "2 ready eq True",
+      "timeout": 60,
+      "on": "host"
+    },
+    {
+      "label": "Three crew with a two-round fixed-wing store",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.wingTeam",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Full store before AI launch",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 2
+      },
+      "timeout": 8,
+      "on": "client"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      },
+      "on": "client"
+    },
+    {
+      "label": "Prepare AI wing check",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 30
+      },
+      "timeout": 8,
+      "on": "client"
+    },
+    {
+      "label": "Three crew with a two-round fixed-wing store",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.wingTeam",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Full store before AI launch",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 2
+      },
+      "timeout": 8,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 30
+      },
+      "on": "host"
+    },
+    {
+      "label": "Prepare AI wing check",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 30
+      },
+      "timeout": 8,
+      "on": "host"
+    },
+    {
+      "label": "Stock AI dispatches one FPV",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ai",
+        "eq": true
+      },
+      "timeout": 28,
+      "on": "host"
+    },
+    {
+      "label": "Peer receives the native AI drone and store state",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ai",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Moving fixed-wing aircraft on host",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.wingModel",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Moving fixed-wing aircraft on client",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.wingModel",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Friendly tactical map adds the AI drone",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.tracked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Client adds AI wing to the friendly tactical map",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.tracked",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Sensor reads scripted aircraft velocity",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.velocity",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Drone optics share a native contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.reports",
+        "eq": true
+      },
+      "timeout": 28,
+      "on": "host"
+    },
+    {
+      "label": "Stock AI flight completes one native impact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.blasts",
+        "eq": 1
+      },
+      "timeout": 30,
+      "on": "host"
+    },
+    {
+      "label": "Native airframe retires without a ghost contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "host"
+    },
+    {
+      "label": "Stock consumed a single drone",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 1
+      },
+      "on": "host"
+    },
+    {
+      "label": "Single impact",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.blasts",
+        "eq": 1
+      },
+      "on": "host"
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      },
+      "on": "host"
+    },
+    {
+      "label": "Native airframe retires without a ghost contact",
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18,
+      "on": "client"
+    },
+    {
+      "label": "Stock consumed a single drone",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "No probe exceptions",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      },
+      "on": "client"
+    }
+  ]
+}

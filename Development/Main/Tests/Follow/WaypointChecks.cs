@@ -1,7 +1,6 @@
 // In-memory fixture for Check-Waypoints.ps1. These declarations model Harmony's
 // instruction shape and Unity's outside-world state. The policy test executes
 // the injected calls on a dynamic method with the same argument positions.
-class HarmonyPatch : Attribute {public HarmonyPatch(){}public HarmonyPatch(Type t,string n){}}
 class CodeInstruction
 {
     internal OpCode opcode;
@@ -205,6 +204,27 @@ public static class FollowChecks
         Check(All(q).Contains(waiting),"Expired grant still blocking public team");
         waiting.GroundPickupCarrier=null;
         Check(All(q).Contains(waiting),"Disembarked public team still blocked");
-        return "PASS "+checks+" checks for Follow Me, native waypoints, pickup permissions and group policy";
+        var chase=Team(10,p);
+        chase.SafeDropUntil=Time.time+1.6f;
+        Check(VcsFollow.Acquired(p,null,chase,chase.Index)&&!VcsFollow.Active(chase),"Lost deferred follow on a protected spawn");
+        Time.time+=2;
+        chase.Members[chase.Index].Drive.Velocity=Vector3.forward*5.8f;
+        VcsFollow.Acquired(p,null,chase,chase.Index,walking:true);
+        VcsFollow.Tick();
+        Check(VcsFollow.Active(chase)&&chase.HasDestination,"Failed to engage delayed follow");
+        Check(VcsFollow.PaceForTest(chase)>5.8f&&VcsFollow.PaceForTest(chase)<=6.65f,"No paced sprint catch-up");
+        var goal=chase.Destination;
+        chase.LastProgressDistance=goal.ToLocalPosition().magnitude;
+        chase.NoProgressSeconds=1.1f;
+        Check(VcsFollow.Approach(chase,goal+Vector3.forward*4f)&&chase.Destination==goal,"Rebuilt a distant route unnecessarily");
+        var shifted=goal+Vector3.forward*10f;
+        Check(VcsFollow.Approach(chase,shifted)&&chase.Vehicle.Destination==shifted&&chase.NoProgressSeconds==1.1f&&
+            Math.Abs(chase.LastProgressDistance-shifted.ToLocalPosition().magnitude)<.05f,"Moving leader reset obstruction timer");
+        chase.LocalPath=new object();chase.LocalPathGoal=shifted;
+        var detour=chase.LocalPath;
+        Check(VcsFollow.Approach(chase,shifted+Vector3.forward*10f)&&chase.LocalPath==detour,"Cancelled a valid pending detour");
+        NavigationPolicy.Hold(chase);VcsFollow.Tick();
+        Check(!VcsFollow.Active(chase)&&VcsFollow.PaceForTest(chase)==0,"Explicit hold lost to sprint recovery");
+        return "PASS "+checks+" checks for Follow Me, sprint recovery, native waypoints, pickup permissions and group policy";
     }
 }

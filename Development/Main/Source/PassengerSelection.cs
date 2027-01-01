@@ -9,8 +9,8 @@ using UnityEngine;
 namespace NOInfantry.Squads
 {
     // Hidden passenger icons stay hidden. A single selected carrier opens a
-    // read-only manifest. Only the explicit takeover action opens a fresh mount.
-    internal static class VcsManifest
+    // passenger manifest. Only the explicit takeover action opens a fresh mount.
+    internal static partial class VcsManifest
     {
         internal const byte Activation=34;
         internal sealed class Row
@@ -19,12 +19,27 @@ namespace NOInfantry.Squads
             public MountedUnit Cargo;
             public string Name;
             public int Seat,Count;
+            internal Access State;
+            internal string Holder;
+            internal bool Takeable=>State==Access.Join||State==Access.Ask;
+            internal bool Matches(Row other)=>other!=null&&
+                (Live&&Live==other.Live||Cargo&&Cargo==other.Cargo);
+            internal string Status=>Pending&&Carrier==source&&Matches(requested)?
+                (waiting!=0?"Joining":shared?"Awaiting pilot":"Joining"):State switch
+                {
+                    Access.Join=>"Join",Access.Ask=>"Ask pilot",Access.Own=>"You",
+                    Access.Occupied=>string.IsNullOrEmpty(Holder)?"Occupied":Holder,
+                    Access.Reserved=>"Reserved",Access.Requested=>"Requested",Access.NoLeader=>"No survivor",
+                    Access.Park=>"Park first",Access.Medical=>"MEDEVAC",Access.Private=>"Assigned",
+                    _=>"Unavailable"
+                };
         }
         static readonly List<Row> rows=new List<Row>();
         static int selected;
         static uint request,waiting,net;
         static float expires;
         static Aircraft source;
+        static Row requested;
         static bool shared;
         internal static Unit Carrier {get; private set;}
         internal static Row Current=>Carrier&&selected<rows.Count?rows[selected]:null;
@@ -34,6 +49,7 @@ namespace NOInfantry.Squads
         internal static bool WaitingFor(uint number)=>number!=0&&request==number&&waiting==0;
         internal static void BeginPeer(Aircraft a,uint number)
         {
+            requested=Current;
             source=a;request=number;shared=true;expires=Time.unscaledTime+39f;
             Vcs.Notify("Requesting squad control from pilot");
         }
@@ -44,8 +60,8 @@ namespace NOInfantry.Squads
             waiting=team;net=identity;expires=Time.unscaledTime+VcsLink.BoardingWindow;
         }
 
-        internal static void ClearSelection(){rows.Clear();selected=0;Carrier=null;}
-        static void ResetRequest(){source=null;shared=false;request=waiting=net=0;}
+        internal static void ClearSelection(){rows.Clear();selected=0;Carrier=null;ClearInspection();}
+        static void ResetRequest(){source=null;requested=null;shared=false;request=waiting=net=0;}
         internal static void Cancel()
         {
             if(waiting==0)VcsTransport.WithdrawClaim(request);
@@ -65,41 +81,25 @@ namespace NOInfantry.Squads
                 icon.unit.disabled||!GameManager.GetLocalPlayer<Player>(out var player)||player?.HQ==null||
                 icon.unit.HQ.Value!=player.HQ){ClearSelection();return;}
             var unit=icon.unit;
+            if(!unit.definition||!unit.persistentID.IsValid){ClearSelection();return;}
             if(unit!=Carrier)ClearSelection();
             Carrier=unit;
             var old=Current;
-            rows.Clear();
-            void Add(Squad s)
-            {
-                if(!s||s.Mode!=SquadMode.Carried||s.CarrierId!=unit.persistentID.Id||
-                    (!SquadOwnership.CanCommand(s,player)&&!(unit is Aircraft crew&&VcsTransport.PilotOwns(crew,s,player)))||
-                    VcsRules.Leader(s)<0)return;
-                rows.Add(new Row{Live=s,Seat=s.SeatOffset,Name=s.Spec.Name,Count=s.AliveCount});
-            }
-            if(unit is Aircraft a&&Transport.Supported(a.definition))
-            {
-                foreach(var team in Transport.Carried(a))Add(team);
-                foreach(var cargo in Transport.Fresh(a))
-                {
-                    if(!VcsCabin.Eligible(a,cargo))continue;
-                    var prefab=cargo.definition.unitPrefab.GetComponent<Squad>();
-                    rows.Add(new Row{Cargo=cargo,Seat=Transport.RailSeat(a,cargo),
-                        Name=prefab.Spec.Name,Count=prefab.Members.Length});
-                }
-                rows.Sort((first,second)=>first.Seat.CompareTo(second.Seat));
-            }
-            else if(unit is GroundVehicle v)Add(GroundTransport.Passenger(v));
+            Collect(rows,unit,player,null);
             if(rows.Count==0){ClearSelection();return;}
-            if(old==null||selected>=rows.Count)selected=0;
-            else
-            {
-                int same=rows.FindIndex(row=>row.Live&&row.Live==old.Live||row.Cargo&&row.Cargo==old.Cargo);
-                if(same>=0)selected=same;
-            }
+            RefreshInspection();
+            int same=old==null?-1:rows.FindIndex(row=>row.Matches(old));
+            selected=same>=0?same:Mathf.Max(0,rows.FindIndex(row=>row.Takeable));
         }
         internal static void Take()
         {
             if(Pending||VcsLink.Pending||VcsVehicle.Pending||Current==null)return;
+            if(!Current.Takeable)
+            {
+                if(Current.State==Access.Own){if(DynamicMap.mapMaximized)DynamicMap.i.Minimize();return;}
+                Vcs.Notify(Current.State==Access.Park?"Park your aircraft or enter spectator view first.":Current.Name+"   /   "+Current.Status);
+                VcsAudio.Cue(3);return;
+            }
             if(Current.Live)
             {
                 if(Carrier is Aircraft flight&&GameManager.GetLocalPlayer<Player>(out var p)&&
@@ -118,7 +118,7 @@ namespace NOInfantry.Squads
             {Vcs.Notify("The selected squad is no longer aboard.");return;}
             var key=Encoding.UTF8.GetBytes(c.definition.jsonKey);
             if(key.Length<1||key.Length>128)return;
-            source=a;request=MapOrderReceipt.NextId();expires=Time.unscaledTime+VcsLink.BoardingWindow;
+            requested=Current;source=a;request=MapOrderReceipt.NextId();expires=Time.unscaledTime+VcsLink.BoardingWindow;
             VcsCabin.TrackLandingZone(a,c,request);
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);

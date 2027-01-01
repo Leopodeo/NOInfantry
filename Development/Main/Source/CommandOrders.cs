@@ -6,6 +6,18 @@ namespace NOInfantry.Squads
 {
     internal static partial class VcsCommand
     {
+        internal static void FromWheel(Squad squad,int item)
+        {
+            if(!squad||squad!=VcsLink.Local||squad.Mode!=SquadMode.Ground)
+            {Vcs.Notify("Orders available once the squad is on the ground");return;}
+            if(item==3){VcsTransport.RequestMenu(squad);return;}
+            if(item==6){D.Reinforce();return;}
+            bool platoon=item==1||item==7;
+            Show(platoon?Sheet.Platoon:Sheet.Actions);
+            if(!Open)return;
+            int group=item switch {1=>rosterCount+1,2=>1,4=>2,5=>5,_=>0};
+            SelectGroup(group);ignoreHover=true;expanded=true;leftFocus=false;
+        }
         static void Map()
         {
             if(DynamicMap.i&&!DynamicMap.mapMaximized)DynamicMap.i.Maximize();
@@ -129,6 +141,8 @@ namespace NOInfantry.Squads
             FormationButton(D.PlatoonMove,"Move to point","Click a destination on the tactical map. Each unit takes its formation slot.");
             FormationButton(D.PlatoonMove,"Add waypoint","Append a point to the existing route.",true);
             FormationButton(D.PlatoonHold,"Hold position","Stop at the current position.");
+            FormationButton(D.PlatoonHoldFire,"Hold fire","Suspend automatic fire without stopping movement.");
+            FormationButton(D.PlatoonWeaponsFree,"Weapons free",goal==0?"Restore individual fire rules.":"Release this unit’s fire restriction.");
             if(goal==0&&D.Linked)FormationButton(D.PlatoonStop,"Break formation","End the follow order for the formation.");
             if(goal!=0)FormationButton(D.PlatoonDetach,"Stop following","Release the follower but keep it on this roster.");
             FormationButton(D.PlatoonAI,"Return to AI","Return the selected element to its own AI control.");
@@ -156,7 +170,7 @@ namespace NOInfantry.Squads
                     if(v&&v!=vehicle)Add("Operate   /   "+v.definition.unitName,"J","Request an available crew station.",()=>VcsVehicle.TakeSelected());
                     Unit element=selected?selected.Vehicle:v;
                     if(element)Add(D.ContainsUnit(element)?"Remove from platoon":"Add to platoon","","Only compatible friendly elements can join.",ToggleGroup);
-                    if(team||selected||VcsManifest.Current!=null)Add("Squad roster","Tab","Inspect the selected squad.",()=>Vcs.Roster=true);
+                    if(team||selected||VcsManifest.Current!=null)Add("Squad roster","","Inspect the selected squad.",()=>Vcs.Roster=true);
                     if(!vehicle)Add("Ground forces","I","Deploy squads or vehicles at a friendly base.",()=>D.Show(user));
                     advice="Select a friendly map icon to see its available actions.";
                     return;
@@ -225,6 +239,7 @@ namespace NOInfantry.Squads
             }
             else Group("Motorcycle","","Manage the engine and dismount.");
             Group("Squad","","Change soldier or return to spectator view.");
+            if(!riding)Group("Medical","","Care for a casualty or call for evacuation.");
             if(section==0)Movement();
             else if(riding&&section==1)
             {
@@ -235,6 +250,12 @@ namespace NOInfantry.Squads
                 Add("Dismount","E","Stop first, then step off the motorcycle.",()=>VcsMotorcycle.Request(VcsMotorcycle.Key.Dismount));
             }
             else if(riding||section==4)TeamActions();
+            else if(section==5)
+            {
+                MedicalFlight();
+                Task(VcsMedical.Dragging(team.Members[member])?"Release casualty":"Drag casualty",TacticalTask.Drag,"Move a nearby casualty to cover.","K");
+                Key("Hold J","Treat a nearby casualty","Stay beside the casualty until treatment is complete.");
+            }
             else if(section==1)
             {
                 advice="Aim before opening this menu. Hold middle mouse for quick orders.";
@@ -250,9 +271,13 @@ namespace NOInfantry.Squads
             {
                 if(SupplyMenu())return;
                 advice="Aim binoculars at terrain for area support. E selects individual targets. X clears them.";
-                Add("Supplies","","Choose an aircraft and its cargo for delivery to your position.",OpenSupplies,keep:true);
+                Add("Cargo Delivery","","Choose aircraft, cargo and delivery location.",OpenSupplies,keep:true);
+                Add("Reinforcements","","Request troops or a dedicated support aircraft.",D.Reinforce);
+                if(VcsRecon.SupportActive)Add("Cancel air support","X","Recall the aircraft from this task.",VcsRecon.CancelSupport);
                 Add(VcsTransport.CommandLabel(team) switch {"MY RIDE"=>"Transport status","TRACK RIDE"=>"Track transport",_=>"Request transport"},"U","Request a ride or check an active dispatch.",VcsTransport.Open);
-                Task(VcsMedicalEvac.CanCancel(team)?"Cancel MEDEVAC":"Request MEDEVAC",TacticalTask.Evacuate,"Request pickup for wounded squad members only.");
+                if(VcsTransport.ReturnCount>0)Add("Purchased transports",VcsTransport.ReturnCount.ToString(),
+                    "Return an empty vehicle to base for a refund.",VcsTransport.OpenReturns,keep:true);
+                MedicalFlight();
                 Task(VcsMedical.Dragging(team.Members[member])?"Release casualty":"Drag casualty",TacticalTask.Drag,"Move a nearby casualty to cover.","K");
                 Key("Hold J","Treat a nearby casualty","Stay beside the casualty until treatment is complete.");
                 if(VcsKit.Optical||VcsRecon.Lasing(team))
@@ -272,20 +297,22 @@ namespace NOInfantry.Squads
                 var m=team.Members[member];
                 if(VcsKit.Dual)Add(VcsKit.TopDot?"Use "+VcsKit.PrismPower+"× prism":"Use 1× top dot",VcsInterface.SightLabel,
                     "Swap while aiming. Scroll to adjust the prism from 4× to 8×.",VcsKit.ChangeSight);
-                for(byte i=0;i<VcsKit.Count;i++)
+                var issued=VcsKit.Numbers(m);
+                for(int i=1;i<=issued.Count;i++)
                 {
-                    byte n=i;if(!VcsKit.Available(m,n))continue;
+                    byte n=issued.SlotAt(i);
+                    if(n==VcsKit.Count)break;
                     if(n==2&&VcsKit.PanelCapable(m))
                     {
-                        Add("Fire control   /   "+VcsKit.Name(m,n),"3","Use the emplacement screen to choose a target.",()=>
+                        Add("Fire control   /   "+VcsKit.Name(m,n),issued.Label(n),"Use the emplacement screen to choose a target.",()=>
                         {
                             if(VcsKit.Slot!=2)VcsKit.Equip(2);
                             if(VcsKit.Slot==2)VcsTube.Open(team,m);
                         },VcsKit.Slot==2);
                     }
-                    else Add(VcsKit.Name(m,n),(i+1).ToString(),"Switch to this item.",()=>VcsKit.Equip(n),n==VcsKit.Slot);
+                    else Add(VcsKit.Name(m,n),issued.Label(n),"Switch to this item.",()=>VcsKit.Equip(n),n==VcsKit.Slot);
                 }
-                if(VcsScout.Enabled(team))Add(VcsFpv.Team(team)?"FPV goggles   /   "+VcsFpv.Stock(team)+" left":"Recon drone","9","Open the team’s drone receiver.",()=>VcsScout.OpenReceiver(team));
+                if(issued.Number(VcsKit.Count)>0)Add(VcsFpv.Team(team)?(VcsFpv.WingTeam(team)?"Kestrel":"FPV")+" goggles   /   "+VcsFpv.Stock(team)+" left":"Recon drone",issued.Label(VcsKit.Count),"Open the team’s drone receiver.",()=>VcsScout.OpenReceiver(team));
                 if(VcsMotorcycle.Near(team))Add("Mount motorcycle","E","Take the motorcycle beside you.",()=>VcsMotorcycle.Request(VcsMotorcycle.Key.Mount));
             }
         }
@@ -294,7 +321,7 @@ namespace NOInfantry.Squads
         {
             advice="Set a waypoint on the map or give an order where you are looking.";
             bool following=VcsFollow.Active(team);
-            Add(following?"Resume previous orders":"Follow me","G","Toggle follow and preserve the previous route.",()=>VcsFollow.Toggle(team));
+            Add(following?"Resume previous orders":"Follow me",TacticalInput.FollowLabel,"Toggle follow and preserve the previous route.",()=>VcsFollow.Toggle(team));
             Add("Hold position","H","Stop the squad.",()=>VcsOrders.Hold(team));
             Add("Regroup on me","","Gather the squad around this soldier.",()=>VcsOrders.Regroup(team));
             if(!DynamicMap.mapMaximized)Add("Move where I’m looking","","Use the ground in front of you, up to 850 m.",()=>VcsOrders.Point(team));
@@ -306,17 +333,19 @@ namespace NOInfantry.Squads
             advice="Pin a destination, then select an insertion. The pilot retains control.";
             if(!VcsJourney.Direct)
             {
-                Add(VcsJourney.OtherPilot?"Request drop-off":"Set destination","Map",
+                Add("Set LZ","L",
                     "Pin the destination, then choose how to deploy.",()=>VcsJourney.OpenDropMap(0));
                 if(CommandLandingZones.Active!=null)Add("Use saved landing zone","","Choose how to deploy at your saved marker.",UseSavedZone);
             }
             else Add("Cancel current stop","Backspace","Cancel before setting another destination.",()=>VcsJourney.Door(cancel:true));
+            if(VcsJourney.OtherPilot)Add("Ping pilot","MMB","Mark a location for the pilot without changing the route.",()=>VcsJourney.Ping(DynamicMap.mapMaximized));
             if(!DynamicMap.mapMaximized&&!vehicle)Add("Transport status","U","Contact the crew or review the trip.",VcsTransport.Open);
         }
         static void TeamActions()
         {
             advice="Choose a soldier in the roster. Other players keep their assignments.";
-            Add("Squad roster",VcsDismount.InSeat?"":"Tab","Inspect squad health and switch members.",()=>{Vcs.Roster=true;Vcs.CursorIndex=VcsLink.Index;});
+            Add("Squad roster","","Inspect squad health and switch members.",()=>{Vcs.Roster=true;Vcs.CursorIndex=VcsLink.Index;});
+            Add("Next soldier","Ctrl+Tab","Switch directly to the next surviving squad member.",Vcs.SwitchMember);
             Add("Tactical map","","Select units and give orders.",Map);
         }
     }

@@ -8,7 +8,14 @@ namespace NOInfantry.Squads
     {
         static ConfigEntry<bool> irons,pad,ff,compact,inset,prism;
         static ConfigEntry<KeyCode> seat;
-        internal static KeyCode SeatKey=>seat?.Value??KeyCode.Tab;
+        internal static KeyCode SeatKey
+        {
+            get
+            {
+                var key=seat?.Value??KeyCode.Tab;
+                return key!=KeyCode.None&&(TacticalInput.Reserved(key)||key==VcsInterface.Key)?KeyCode.Tab:key;
+            }
+        }
         static KeyCode cachedSeat;
         static string seatLabel;
         internal static string SeatLabel
@@ -77,7 +84,7 @@ namespace NOInfantry.Squads
             prism=config.Bind("View","Prismatic sight",true,"Fit a variable 4-8x prism with a top red dot to rifles and carbines. Disable for a holographic sight. Iron sights override this option.");
             irons=config.Bind("View","Iron sights",false,"Align to physical rifle and machine-gun sights when aiming. Precision scopes retain magnification.");
             ff=config.Bind("Host rules","Friendly fire",true,"Allow direct player rounds to damage friendly units. The host sets this for everyone. AI safety remains active.");
-            pad=config.Bind("Controller","Enable gamepad",true,"Use the current gamepad while playing NOInfantry: BattleSpace. Left bumper commands, right bumper equipment.");
+            pad=config.Bind("Controller","Enable gamepad",true,"Left bumper commands, right bumper equipment. View opens the squad roster, LT + View switches soldiers, RB + View releases control.");
             scale=config.Bind("Controller","Turn speed",185f,new ConfigDescription("Maximum degrees per second at the hip.",new AcceptableValueRange<float>(45,420)));
             dead=config.Bind("Controller","Stick deadzone",.17f,new ConfigDescription("Radial deadzone.",new AcceptableValueRange<float>(.04f,.4f)));
             effects=config.Bind("View","Suppression intensity",.7f,new ConfigDescription("Near-miss vignette and camera response. Zero keeps audio.",new AcceptableValueRange<float>(0,1)));
@@ -91,13 +98,15 @@ namespace NOInfantry.Squads
     internal static class VcsLean
     {
         internal static bool AdsQ=>!VcsVehicle.Active&&!Vcs.Roster&&!DynamicMap.mapMaximized&&!VcsScout.Open&&
-            VcsLink.Local&&VcsTransit.OnFoot(VcsLink.Local,VcsLink.Index)&&VcsKit.Slot<6&&(Input.GetMouseButton(1)||VcsPad.Aim);
+            VcsLink.Local&&VcsTransit.OnFoot(VcsLink.Local,VcsLink.Index)&&VcsKit.Slot<6&&!VcsKit.Optical&&
+            (Input.GetMouseButton(1)||VcsPad.Aim);
         internal static float Amount{get;private set;}
         internal static void Clear()=>Amount=0;
         internal static float Tick(Member m,VcsInput i,bool map)
         {
             bool allowed=!map&&!i.Sprint&&!i.Prone&&!VcsKit.Crew(m)&&!VcsPad.Wheel&&!VcsTactical.Blocked;
-            float target=(i.Aim&&Input.GetKey(KeyCode.Q))||VcsInterface.LeanLeft||Input.GetKey(KeyCode.LeftArrow)?-1:VcsInterface.LeanRight||Input.GetKey(KeyCode.RightArrow)?1:VcsPad.Lean;
+            float target=TacticalInput.LeanLeft||VcsInterface.LeanLeft||Input.GetKey(KeyCode.LeftArrow)?-1:
+                TacticalInput.LeanRight||VcsInterface.LeanRight||Input.GetKey(KeyCode.RightArrow)?1:VcsPad.Lean;
             if(Mathf.Abs(Amount)<.01f&&allowed&&Mathf.Abs(target)>.5f)VcsSoundPack.Play("Lean",Recording.Cloth,.19f,target*.27f);
             Amount=Mathf.MoveTowards(Amount,allowed?target:0,Time.deltaTime*6);
             return Amount;
@@ -153,6 +162,34 @@ namespace NOInfantry.Squads
         internal static bool CabDown=>pad!=null&&pad.rightStickButton.wasPressedThisFrame;
         internal static bool SprintDown=>pad!=null&&pad.leftStickButton.wasPressedThisFrame;
         internal static bool RosterDown=>pad!=null&&pad.selectButton.wasPressedThisFrame&&!pad.rightShoulder.isPressed;
+        // Rewired can ask for button ownership before our Update runs.
+        // Read this one physical chord directly, without advancing pad state.
+        internal static bool SwitchChord
+        {
+            get
+            {
+                var p=VcsSettings.Pad?Gamepad.current:null;
+                return p!=null&&p.added&&p.selectButton.wasPressedThisFrame&&
+                    p.leftTrigger.isPressed&&!p.rightShoulder.isPressed;
+            }
+        }
+        // A Rewired joystick may be a flight stick rather than a gamepad.
+        // Require an actual pad edge and leave Start and all stick axes alone.
+        internal static bool Uses(TacticalInput.Edge edge)
+        {
+            var p=VcsSettings.Pad?Gamepad.current:null;
+            if(p==null||!p.added)return false;
+            bool Active(UnityEngine.InputSystem.Controls.ButtonControl button)=>edge switch
+            {
+                TacticalInput.Edge.Down=>button.wasPressedThisFrame,
+                TacticalInput.Edge.Up=>button.wasReleasedThisFrame,
+                _=>button.isPressed
+            };
+            return Active(p.leftShoulder)||Active(p.rightShoulder)||Active(p.buttonEast)||Active(p.buttonWest)||
+                Active(p.buttonSouth)||Active(p.buttonNorth)||Active(p.selectButton)||Active(p.leftStickButton)||
+                Active(p.rightStickButton)||Active(p.leftTrigger)||Active(p.rightTrigger)||
+                Active(p.dpad.up)||Active(p.dpad.down)||Active(p.dpad.left)||Active(p.dpad.right);
+        }
         internal static bool ReleaseDown=>pad!=null&&pad.selectButton.wasPressedThisFrame&&pad.rightShoulder.isPressed;
         internal static bool FollowDown=>!Aim&&Left;
         internal static bool HoldDown=>!Aim&&Down;
@@ -187,7 +224,9 @@ namespace NOInfantry.Squads
             ReloadDown=holdX&&!doneX&&pad.buttonWest.wasReleasedThisFrame;
             if(!pad.buttonWest.isPressed)holdX=false;
             bool available=VcsLink.Local&&VcsLink.Local.Mode==SquadMode.Ground&&!Vcs.Roster&&!DynamicMap.mapMaximized&&
-                !VcsFirePanel.Open&&!VcsTransport.Menu&&!VcsCommand.Busy&&!VcsDeath.Blocked&&!VcsVehicle.Active&&!VcsDeployment.Open;
+                !VcsFirePanel.Open&&!VcsTransport.Menu&&!VcsCommand.Busy&&!VcsDeath.Blocked&&!VcsVehicle.Active&&
+                !VcsDeployment.Open&&!VcsScout.Open&&!VcsMotorcycle.Active&&!VcsCannonLoad.Active&&
+                !VcsDirectLoad.Active&&!VcsHowitzer.Active;
             if(!available){Wheel=loadoutPressed=false;selected=-1;}
             VcsTactical.Pad(available&&pad.leftShoulder.isPressed,Stick,available&&pad.rightStickButton.isPressed,
                 available&&pad.dpad.right.wasPressedThisFrame&&!VcsKit.Optical&&!Aim,
@@ -197,20 +236,28 @@ namespace NOInfantry.Squads
         {
             if(pad==null)return false;
             var m=s.Members[VcsLink.Index];
+            if(VcsFortification.Is(FieldOperators.For(m)?.Field))
+            {
+                Wheel=loadoutPressed=false;selected=-1;
+                return false; // Y cycles the physical guns in VcsKit.Commands.
+            }
             // A shoulder button released after leaving a vehicle did
             // not start a soldier loadout gesture.
             if(pad.rightShoulder.wasPressedThisFrame){loadoutPressed=true;timeRB=Time.unscaledTime;selected=-1;}
             if(loadoutPressed&&pad.rightShoulder.isPressed)
             {
                 if(Time.unscaledTime-timeRB>.15f)Wheel=true;
-                if(Stick.sqrMagnitude>.25f)selected=(Mathf.RoundToInt(Mathf.Atan2(Stick.x,Stick.y)*4/Mathf.PI)+8)%8;
+                if(Wheel&&Stick.sqrMagnitude>.25f)selected=(Mathf.RoundToInt(Mathf.Atan2(Stick.x,Stick.y)*4/Mathf.PI)+8)%8;
                 return true;
             }
             if(loadoutPressed&&pad.rightShoulder.wasReleasedThisFrame)
             {
+                bool tap=!Wheel;
                 Wheel=loadoutPressed=false;
-                int pick=selected<0?(VcsKit.Slot==6?7:6):selected;
+                int pick=selected;
                 selected=-1;
+                if(tap){VcsKit.QuickGrenade();return true;}
+                if(pick<0)return true;
                 return VcsKit.Equip((byte)(pick==0?VcsKit.Default(m):pick));
             }
             if(NextDown&&!VcsKit.Optical)

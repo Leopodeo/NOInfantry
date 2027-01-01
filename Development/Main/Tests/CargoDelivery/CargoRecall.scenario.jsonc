@@ -1,0 +1,310 @@
+{
+  "mission": "CargoDelivery.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 302,
+  "steps": [
+    {
+      "label": "Both private players connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote player and squad loaded",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.ready",
+        "eq": true
+      },
+      "timeout": 48
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote infantry leader lease",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.owner",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Initial authenticated aircraft catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.aircraft",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "sleep": 1.1
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargodelivery.inventory"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargodelivery.reply"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargodelivery.cargo"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Ibis supports two or more guided supplies",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.loads",
+        "gt": 1
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Native supply pallet in cargo choices",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.pallet",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Host approved a custom cargo supply pallet",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.palletQuote",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "client",
+      "label": "Host approved multi-glider manifest",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote player charged once",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.paid",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Remote requester sees cargo telemetry",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.tracked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Single host dispatch",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.peak",
+        "eq": 1
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Host loaded full manifest",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.total",
+        "gt": 1
+      },
+      "timeout": 25
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargodelivery.detail"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargodelivery.detail"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargodelivery",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host closed the flight after remote cancel",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.finished",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Client flight tracker closed",
+      "wait": {
+        "path": "mods.leo.vcs.cargodelivery.finished",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Client probe exception count",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host probe exception count",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote quote approved",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.approved",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Native supply pallets available for purchase",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.palletQuote",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "A delivery was tracked",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.tracked",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Exactly one aircraft dispatched",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.peak",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Cancelled before any release",
+      "check": {
+        "path": "mods.leo.vcs.cargodelivery.released",
+        "eq": 0
+      }
+    }
+  ]
+}

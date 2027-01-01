@@ -214,11 +214,11 @@ namespace NOInfantry.Squads
             }
             if(!OpticActive&&!SeatDrag)
             {
-                if(inside&&ManualStation&&Down(KeyCode.N))
+                if(inside&&ManualStation&&TacticalInput.CrewThermal(Down(KeyCode.N)))
                 {SensorKey(6);monitor?.SelectBore();return true;}
                 return false;
             }
-            if(Down(KeyCode.N)||VcsPad.SprintDown)SensorKey(6); // wheel zoom stays local to the active lens
+            if(TacticalInput.CrewThermal(Down(KeyCode.N))||VcsPad.SprintDown)SensorKey(6); // wheel zoom stays local to the active lens
             else if(Down(KeyCode.P))SensorKey(2);
             else if(Down(KeyCode.Equals))SensorKey(3);
             else if(Down(KeyCode.Minus))SensorKey(4);

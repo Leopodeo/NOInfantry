@@ -1,0 +1,243 @@
+{
+  "mission": "Peers.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 70,
+    "drop": 0.01
+  },
+  "timeout": 270,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees both crew teams, bunker and pillbox",
+      "wait": {
+        "path": "mods.leo.vcs.ports.ready",
+        "eq": true
+      },
+      "timeout": 70
+    },
+    {
+      "on": "client",
+      "label": "client sees both crew teams, bunker and pillbox",
+      "wait": {
+        "path": "mods.leo.vcs.ports.ready",
+        "eq": true
+      },
+      "timeout": 70
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.ports",
+        "section": "Probe",
+        "key": "Start",
+        "value": true
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.ports",
+        "section": "Probe",
+        "key": "Start",
+        "value": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host gunner and assistant enter via rear hatch",
+      "wait": {
+        "path": "mods.leo.vcs.ports.working",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "client",
+      "label": "client gunner and assistant enter via rear hatch",
+      "wait": {
+        "path": "mods.leo.vcs.ports.working",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "host",
+      "label": "host fired first gun and cycled stores",
+      "wait": {
+        "path": "mods.leo.vcs.ports.switched",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "client fired first gun and cycled stores",
+      "wait": {
+        "path": "mods.leo.vcs.ports.switched",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host all requested ports fired",
+      "wait": {
+        "path": "mods.leo.vcs.ports.fired",
+        "eq": true
+      },
+      "timeout": 29
+    },
+    {
+      "on": "client",
+      "label": "client all requested ports fired",
+      "wait": {
+        "path": "mods.leo.vcs.ports.fired",
+        "eq": true
+      },
+      "timeout": 29
+    },
+    {
+      "on": "host",
+      "label": "host crew released, no trigger or mount reserved",
+      "wait": {
+        "path": "mods.leo.vcs.ports.released",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "client",
+      "label": "client crew released, no trigger or mount reserved",
+      "wait": {
+        "path": "mods.leo.vcs.ports.released",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "host",
+      "label": "server observed all remote gun shots from assigned port",
+      "wait": {
+        "path": "mods.leo.vcs.ports.confirmed",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.shots"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.ports"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.confirmed"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.remoteShots"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.camera"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.ports.direction"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host reports no errors",
+      "check": {
+        "path": "mods.leo.vcs.ports.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.shots"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.ports"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.confirmed"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.remoteShots"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.camera"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.ports.direction"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client reports no errors",
+      "check": {
+        "path": "mods.leo.vcs.ports.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

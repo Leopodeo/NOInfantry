@@ -20,7 +20,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     static VcsPeerTest running;
     readonly PullCheck pull=new();
     Harmony hooks;
-    ConfigEntry<bool> gunline;
+    ConfigEntry<bool> gunline,shellTracking;
     static bool victory;
     static void CheckFinish(object __instance)
     {
@@ -98,6 +98,8 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     int Belt=>weapon?weapon.GetAmmoLoaded():-1;
     bool Settled=>Howitzer||Mathf.Abs(Vcs.Pitch-pitch)<.24f&&Mathf.Abs(Mathf.DeltaAngle(Vcs.Yaw,yaw))<.24f;
     public Dictionary<string,object> AgenticState()=>new Dictionary<string,object>{
+        {"shellMoving",probe?.Moving??false},{"shellGone",probe?.Ended??false},{"shellFrames",probe?.Samples??0},
+        {"shellTravel",probe?.Distance??0f},{"shellError",probe?.MaxError??0f},
         {"detail",VcsFirePanel.Detail&&VcsFirePanel.Span<=1600&&VcsFirePanel.TargetSet&&
             VcsFirePanel.TargetLabel.Contains("#")&&Vector2.Distance(VcsFirePanel.Target,VcsFirePanel.Center)<.1f},
         {"overview",VcsFirePanel.Open&&!VcsFirePanel.Detail&&VcsFirePanel.Span>=16000&&VcsFirePanel.TargetSet},
@@ -121,6 +123,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     {
         if(!Environment.GetCommandLineArgs().Contains("-agentic"))return;
         running=this;VcsCaptureFrame.Attach(gameObject);
+        shellTracking=Config.Bind("Probe","ShellTracking",false,"Verify the live howitzer fire-control map against a spawned shell");
         gunline=Config.Bind("Probe","GunLine",false,"Check an authored 155 mm gun, including a real team and contacts");
         flightCount=Config.Bind("Probe","FlightCount",1,"Howitzer program size");
         request=Config.Bind("Probe","Station",0,"1 MG, 2 airborne AA, 3 PIVADS, 4 twin AA, 5 AT, 6 howitzer.");
@@ -170,7 +173,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
         var q=running;
         if(!q||!q.Controlling||!q.field||__5!=q.field.Vehicle||!__result||!__result.IsServer)return;
         if(q.MissileTest&&q.tank&&__4==q.tank||q.Howitzer&&__0==InfantryProjectiles.HowitzerShell)
-        {q.shots++;q.lastShot=Time.time;}
+        {q.shots++;q.lastShot=Time.time;if(q.probe!=null)q.probe.Round=__result;}
     }
     static void Require(bool good,string message)
     {if(!good)throw new InvalidOperationException(message);}
@@ -191,6 +194,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     {
         Require(id>=1&&id<=6&&id>done,"Unexpected station request "+id);
         profile=id;team=FindTeam(id,player);
+        if(Howitzer&&shellTracking.Value&&probe==null)probe=new ShellProbe(hooks);
         Require(team&&VcsRules.Leader(team)==0,"Missing leader on pad "+id);
         owner=team.CommandOwner;members=team.Members.ToArray();gunner=members[0];
         Require(members.Length==team.AliveCount&&members.Length==(id==2?5:3),"Incomplete squad on pad "+id);
@@ -291,7 +295,7 @@ public sealed partial class VcsPeerTest:BaseUnityPlugin
     {
         // Use the ordinary fire-table order receipt and all stock trajectory
         // checks. No target, loaded flag, muzzle orientation or shot is forced.
-        foreach(float distance in ProgramSize>1?new[]{24900f,22600f,20000f,18100f,16000f,14500f,12700f,11100f}:new[]{1800f,2650f,4150f,5350f})
+        foreach(float distance in ProgramSize>1?new[]{24900f,22600f,20000f,18100f,16000f,14500f,12700f,11100f}:probe!=null?new[]{7200f,6700f,5350f,4150f}:new[]{1800f,2650f,4150f,5350f})
         foreach(float bearing in new[]{0f,22f,-22f,45f,-45f,65f})
         {
             var at=field.transform.position+Quaternion.Euler(0,bearing,0)*Vector3.forward*distance;

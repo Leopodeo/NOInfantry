@@ -1,0 +1,356 @@
+{
+  "mission": "JumpGuided.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "JumpProbe"
+  ],
+  "timeout": 300,
+  "steps": [
+    {
+      "label": "One airborne AI Ibis carrying ten paratroopers is flying its original ground-delivery route",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.ready",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "label": "One live ten-person squad replaces the mount and its leader has the active passenger view",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.aboard",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.teamId"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.carrier"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.token"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "JumpGuided-01-Cabin",
+        "hide_chat": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.jumpproof",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "label": "Receive the matching successful command receipt",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.accepted",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.reply"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markX"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markZ"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.startRange"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.orders",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.acks",
+        "eq": 1
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.requestedMode",
+        "eq": 2
+      }
+    },
+    {
+      "label": "The original Ibis replaces its ground approach with the requested jump type and marked site",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.route",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "label": "The native transport pilot flies the original airframe toward the drop",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.approach",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.pilotState"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.travel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.progress"
+      }
+    },
+    {
+      "screenshot": {
+        "name": "JumpGuided-02-Inbound",
+        "hide_chat": true
+      }
+    },
+    {
+      "label": "The pilot releases the squad in flight with no manual spawn or rope insertion",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.released",
+        "eq": true
+      },
+      "timeout": 158
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.dropTime"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.releaseHeight"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.releaseRange"
+      }
+    },
+    {
+      "label": "Verify the jump type on the native squad flight",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.jumpMode",
+        "eq": 2
+      }
+    },
+    {
+      "label": "The guided canopy uses the requested touchdown area",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.guidedAim",
+        "eq": true
+      }
+    },
+    {
+      "label": "The original leader opens a parachute and loses at least eight metres under canopy",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.descending",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "screenshot": {
+        "name": "JumpGuided-03-Canopy",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.phase"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.canopyLoss"
+      }
+    },
+    {
+      "label": "The squad completes canopy descent, landing and regroup",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.landed",
+        "eq": true
+      },
+      "timeout": 265
+    },
+    {
+      "label": "All ten soldiers have live hitboxes and the original player has foot control for another two seconds",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.done",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "screenshot": {
+        "name": "JumpGuided-04-Ground",
+        "hide_chat": true
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.peakOpen"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.chutes"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.canopyLoss"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.canopyTravel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.landedRange"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.elapsed"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.trace"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.reason"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.alive",
+        "eq": 10
+      }
+    },
+    {
+      "label": "Every soldier passed through a real open-canopy phase",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.chutes",
+        "eq": 10
+      }
+    },
+    {
+      "label": "The leader retained their actor, command token and parked aircraft throughout",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.retained",
+        "eq": true
+      }
+    },
+    {
+      "label": "The observed canopy descent spans more than twenty metres",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.canopyLoss",
+        "gt": 20
+      }
+    },
+    {
+      "label": "Observe physical glide toward the offset landing area",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.canopyTravel",
+        "gt": 100
+      }
+    },
+    {
+      "label": "The original passenger finishes near the marked landing area",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.landedRange",
+        "lt": 180
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "Rendered view / animated",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.animated",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "label": "Rendered view / countdown",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.countdown",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.marker"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.firstETA"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.etaError"
+      }
+    },
+    {
+      "label": "Rendered view / etaValid",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.etaValid",
+        "eq": true
+      }
+    }
+  ]
+}

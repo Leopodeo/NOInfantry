@@ -1,0 +1,42 @@
+{
+  "mission":"Drones.mission.json",
+  "peers":{
+    "host":{"role":"host","mods":"clean","plugins":["../Bootstrap/MenuGuard","../Concurrent/Blueprinter","Probe"]},
+    "client":{"role":"client","headless":true,"mods":"clean","plugins":["../Bootstrap/MenuGuard","../Concurrent/Blueprinter","Probe"]}
+  },
+  "lag":{"latency_ms":85,"drop":0.01},
+  "timeout":300,
+  "steps":[
+    {"on":"host","label":"Private peers connected","wait":{"path":"net.players","eq":2},"timeout":65},
+    {"on":"host","label":"host sees both three-person squads with correct stock","wait":{"path":"mods.leo.test.stockdrones.ready","eq":true},"timeout":50},
+    {"on":"host","label":"host authority","check":{"path":"mods.leo.test.stockdrones.host","eq":true}},
+    {"on":"host","label":"host confirms both squads on Hold Fire","wait":{"path":"mods.leo.test.stockdrones.held","eq":true},"timeout":22},
+    {"on":"client","label":"client sees both three-person squads with correct stock","wait":{"path":"mods.leo.test.stockdrones.ready","eq":true},"timeout":50},
+    {"on":"client","label":"client authority","check":{"path":"mods.leo.test.stockdrones.host","eq":false}},
+    {"on":"client","label":"client confirms both squads on Hold Fire","wait":{"path":"mods.leo.test.stockdrones.held","eq":true},"timeout":22},
+    {"on":"host","config":{"guid":"leo.test.stockdrones","section":"Probe","key":"Step","value":1}},
+    {"on":"host","label":"Both hold beyond the first AI dispatch opportunity","wait":{"path":"mods.leo.test.stockdrones.heldBefore","eq":true},"timeout":33},
+    {"on":"client","label":"Client still sees full reserves and no flight","check":{"path":"mods.leo.test.stockdrones.held","eq":true}},
+    {"on":"host","config":{"guid":"leo.test.stockdrones","section":"Probe","key":"Step","value":2}},
+    {"on":"host","label":"host sees a moving FPV aircraft and one reserve spent","wait":{"path":"mods.leo.test.stockdrones.fpvFlight","eq":true},"timeout":22},
+    {"on":"client","label":"client sees a moving FPV aircraft and one reserve spent","wait":{"path":"mods.leo.test.stockdrones.fpvFlight","eq":true},"timeout":22},
+    {"on":"host","config":{"guid":"leo.test.stockdrones","section":"Probe","key":"Step","value":3}},
+    {"on":"host","label":"host verifies FPV retirement and registry removal","wait":{"path":"mods.leo.test.stockdrones.fpvClean","eq":true},"timeout":22},
+    {"on":"client","label":"client verifies FPV retirement and registry removal","wait":{"path":"mods.leo.test.stockdrones.fpvClean","eq":true},"timeout":22},
+    {"on":"host","config":{"guid":"leo.test.stockdrones","section":"Probe","key":"Step","value":4}},
+    {"on":"host","label":"host sees a moving Kestrel aircraft and one reserve spent","wait":{"path":"mods.leo.test.stockdrones.wingFlight","eq":true},"timeout":22},
+    {"on":"client","label":"client sees a moving Kestrel aircraft and one reserve spent","wait":{"path":"mods.leo.test.stockdrones.wingFlight","eq":true},"timeout":22},
+    {"on":"host","config":{"guid":"leo.test.stockdrones","section":"Probe","key":"Step","value":5}},
+    {"on":"host","label":"host verifies Kestrel retirement and registry removal","wait":{"path":"mods.leo.test.stockdrones.wingClean","eq":true},"timeout":22},
+    {"on":"client","label":"client verifies Kestrel retirement and registry removal","wait":{"path":"mods.leo.test.stockdrones.wingClean","eq":true},"timeout":22},
+    {"on":"host","label":"No second launch after another dispatch window with the same report","wait":{"path":"mods.leo.test.stockdrones.heldAfter","eq":true},"timeout":32},
+    {"on":"host","label":"host both flights cleared with distinct identities","check":{"path":"mods.leo.test.stockdrones.clean","eq":true}},
+    {"on":"host","label":"host remaining quadcopters","check":{"path":"mods.leo.test.stockdrones.fpv","eq":3}},
+    {"on":"host","label":"host remaining Kestrel","check":{"path":"mods.leo.test.stockdrones.wing","eq":1}},
+    {"on":"host","label":"host no duplicate aircraft or invalid orders","check":{"path":"mods.leo.test.stockdrones.error","eq":""}},
+    {"on":"client","label":"client both flights cleared with distinct identities","check":{"path":"mods.leo.test.stockdrones.clean","eq":true}},
+    {"on":"client","label":"client remaining quadcopters","check":{"path":"mods.leo.test.stockdrones.fpv","eq":3}},
+    {"on":"client","label":"client remaining Kestrel","check":{"path":"mods.leo.test.stockdrones.wing","eq":1}},
+    {"on":"client","label":"client no duplicate aircraft or invalid orders","check":{"path":"mods.leo.test.stockdrones.error","eq":""}}
+  ]
+}

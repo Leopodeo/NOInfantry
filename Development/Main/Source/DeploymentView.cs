@@ -40,7 +40,7 @@ namespace NOInfantry.Squads
                 int section=key switch{
                     "MORTAR" or "GROUND_MORTAR" or "AT_SQUAD" or "MG_TEAM" or "MANPADS" or "PARA_AA" or "PARA_AT" or "PARA_CANNON120" or "CANNON120" or Crockett.Key or VcsRecoilless.TeamKey=>2,
                     "PARA_SUPPLY" or "SUPPLY_TEAM" or "ENGINEER" or "CREWMEN" or "SAR_TEAM"=>3,
-                    "RECON" or "CSAR_SF" or "FIELD_SPOTTER" or "SNIPER_TEAM" or "DRONE_TEAM" or "GREEN_LIGHT" or VcsFpv.Key=>4,_=>1};
+                    "RECON" or "CSAR_SF" or "FIELD_SPOTTER" or "SNIPER_TEAM" or "DRONE_TEAM" or "GREEN_LIGHT" or VcsFpv.Key or VcsFpv.WingKey=>4,_=>1};
                 if(tab==0||section==tab)types.Add(new Item{Team=(byte)i});
             }
             if(tab==0||tab==2)
@@ -52,7 +52,7 @@ namespace NOInfantry.Squads
                     {
                         var position=new Item{Team=(byte)trained,Seat=2,Carrier=slot};
                         if(!position.Valid())continue;
-                        types.Add(position);break;
+                        types.Add(position);
                     }
                 }
             }
@@ -66,7 +66,8 @@ namespace NOInfantry.Squads
             first=Mathf.Clamp(first,Mathf.Max(0,selected-Visible+1),selected);
             seat=types[selected].Seat;carrier=types[selected].Carrier;single=false;status=null;
         }
-        static string SeatName(TeamSpec spec,int i)
+        static string SeatName(TeamSpec spec,int i)=>SeatName(spec,i,carrier,single);
+        static string SeatName(TeamSpec spec,int i,int carrier,bool single)
         {
             if(carrier>=PositionFirst&&carrier<=PositionLast&&FieldEmplacements.Crew(spec))
             {
@@ -75,7 +76,7 @@ namespace NOInfantry.Squads
                     slot==1?"Loader":"Assistant";
             }
             if(spec.Key==Crockett.Key&&!single)return i==0?"Launcher":i==1?"Observer":"Security";
-            if(spec.Key==VcsFpv.Key&&!single)return i==0?"Pilot":i==1?"Security":"Observer";
+            if(FpvSquad.Supports(spec.Key)&&!single)return i==0?"Pilot":i==1?"Security":"MANPADS";
             if(spec.Key==VcsRecoilless.TeamKey&&i==0&&!single)return "VR-96";
             var role=spec.Members[i];
             if(role==Role.Sniper)return spec.Key=="SNIPER_TEAM"||single?"20 mm AMR":"Marksman";
@@ -107,7 +108,9 @@ namespace NOInfantry.Squads
                 site=bases.OrderBy(b=>(b.Center-mouse).sqrMagnitude).First();
             if(!bases.Contains(site))site=bases[0];
             if(NetworkManagerNuclearOption.i.Server.Active)points=Wallet(p).Points();
-            if(!resume){SetTab(0);cart.Clear();join=true;}
+            if(!resume){SetTab(0);cart.Clear();join=true;directive=default;draft=default;editRow=0;}
+            SetEditor(Editor.None);
+            compact=false;flightTab=false;
             status=null;
             Vcs.Roster=false;VcsFirePanel.Close();VcsPad.Reset();Open=true;
             CursorManager.SetFlag(Flag,true);
@@ -115,6 +118,10 @@ namespace NOInfantry.Squads
             {
                 hangar.Set(true);VcsAudio.Cue(2);return;
             }
+            ShieldDeployment();
+        }
+        static void ShieldDeployment()
+        {
             // Tactical map shortcut only. The native selector has its own page.
             shield=new GameObject("VCS / deployment input",typeof(RectTransform),typeof(Canvas),typeof(GraphicRaycaster));
             var canvas=shield.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=32000;
@@ -126,10 +133,12 @@ namespace NOInfantry.Squads
         }
         static void Close()
         {
+            if(placing)EndPlacement();
             if(Open)CursorManager.SetFlag(Flag,false);
             if(hangar!=null&&hangar.Active)hangar.Set(false);
             if(shield){shield.SetActive(false);UnityEngine.Object.Destroy(shield);}
-            Open=false;blockOpen=Time.unscaledTime+.25f;
+            Open=false;compact=flightTab=placing=trackerOnly=false;blockOpen=Time.unscaledTime+.25f;
+            editor=Editor.None;editControls.Clear();
         }
         static void ToggleSolo()
         {
@@ -157,7 +166,15 @@ namespace NOInfantry.Squads
                     carrier+=delta;
                     if(carrier>PositionLast)carrier=PositionFirst;
                     if(carrier<PositionFirst)carrier=PositionLast;
-                    if(Choice.Valid()){status=null;return;}
+                    if(Choice.Valid())
+                    {
+                        // Each mount has its own row. Preserve the selected crew
+                        // member when cycling between mounts from the detail view.
+                        int keep=seat;
+                        int index=types.FindIndex(x=>x.Position&&x.Carrier==carrier);
+                        if(index>=0){Select(index);seat=keep;}
+                        status=null;return;
+                    }
                 }
                 return;
             }
@@ -175,9 +192,20 @@ namespace NOInfantry.Squads
                 if(GameManager.GetLocalPlayer<Player>(out var player))Show(player);
                 return true;
             }
-            if(key||Input.GetKeyDown(KeyCode.Backspace)||VcsPad.Back){Close();return true;}
+            if(placing){PlacementInput();return true;}
+            if(editor!=Editor.None)
+            {
+                if(!GameManager.GetLocalPlayer<Player>(out var user)||!user||!user.HQ)Close();
+                else EditorInput(user);
+                return true;
+            }
+            if(key||Input.GetKeyDown(KeyCode.Backspace)||Input.GetKeyDown(KeyCode.Escape)||VcsPad.Back){Close();return true;}
             if(pending!=0)return true;
-            if(types.Count==0||!GameManager.GetLocalPlayer<Player>(out var p)||!p||!p.HQ){Close();return true;}
+            if(!GameManager.GetLocalPlayer<Player>(out var p)||!p||!p.HQ){Close();return true;}
+            // Air support has its own catalogue and remains usable without any
+            // ground chassis or infantry rows selected.
+            if(compact){CompactInput(p);return true;}
+            if(types.Count==0){Close();return true;}
             bool prevSeat=Input.GetKeyDown(KeyCode.LeftArrow)||VcsPad.Aim&&VcsPad.Left;
             bool nextSeat=Input.GetKeyDown(KeyCode.RightArrow)||VcsPad.Aim&&VcsPad.Right;
             if(!VcsPad.Aim&&VcsPad.Left)SetTab(tab-1);
@@ -210,6 +238,11 @@ namespace NOInfantry.Squads
         }
         internal static void Draw()
         {
+            if(OnMap)
+            {
+                if(placing&&scratch.Set)VcsTransport.DeliveryPin(scratch.Site,"Current LZ");
+                else if(!Open&&!VcsCommand.Busy&&CurrentTicket is Ticket active)VcsTransport.DeliveryPin(active.Plan.Site,active.Support?"Air support":"Reinforce");
+            }
             if(Embedded||AtHangar&&!Open||!Open&&!Launcher)return;
             if(!GameManager.GetLocalPlayer<Player>(out var p)||!p||!p.HQ)return;
             var save=GUI.matrix;var tint=GUI.color;int depth=GUI.depth;
@@ -217,7 +250,13 @@ namespace NOInfantry.Squads
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-80;
             try
             {
-                if(Open){if(types.Count>0)Layout(p,false);}
+                if(Open)
+                {
+                    if(placing)PlacementOverlay();
+                    else if(editor!=Editor.None)EditorLayout(p,false);
+                    else if(compact)CompactLayout(p,false);
+                    else if(types.Count>0)Layout(p,false);
+                }
                 else if(CanBuy(p))Button(OpenButton,VcsPad.Last&&(!OnMap||!VcsVehicle.Selected())?"Y    GROUND FORCES":"I    GROUND FORCES",AtHangar,false);
             }
             finally{GUI.color=tint;GUI.matrix=save;GUI.depth=depth;}
@@ -262,6 +301,7 @@ namespace NOInfantry.Squads
             if(!string.IsNullOrEmpty(status))return status;
             if(!Available(site,player))return "Choose an available friendly airbase";
             if(cost>points)return "Formation exceeds the balance by "+(cost-points)+" DP";
+            if(!directive.Set&&UnattendedFlight(cart,join))return "Choose an LZ for your AI transport before dispatch";
             return null;
         }
         static void Layout(Player player,bool input)
@@ -326,8 +366,8 @@ namespace NOInfantry.Squads
                 // The sixth rider occupies the original hint position.
                 if(!single&&spec.Members.Length==6&&Motorbikes.Is(spec))
                     T(597,441,156,"E    Mount     R    Ignition",Sea,12,true);
-                else if(!single&&(spec.Key==VcsFpv.Key||spec.Key=="DRONE_TEAM"||Motorbikes.Is(spec)))
-                    T(429,441,324,Motorbikes.Is(spec)?"E    Mount        R    Ignition":"9    Drone console        Enter    Launch",Sea,12,true);
+                else if(!single&&(FpvSquad.Supports(spec.Key)||spec.Key=="DRONE_TEAM"||Motorbikes.Is(spec)))
+                    T(429,441,324,Motorbikes.Is(spec)?"E    Mount        R    Ignition":spec.Key=="DRONE_TEAM"?"UAS key    Receiver      Enter    Launch":"UAS key    Goggles      LMB    Launch",Sea,12,true);
                 T(429,478,324,pick.Air?"AIR   /   "+pick.Seats+" SEATS   /   "+(pick.Fare==0?"SHARE "+labels[pick.Flight]:"+"+LiftPrice+" DP"):pick.Position?"EMPLACEMENT    /    R":"TRANSPORT    /    GROUND + AIR    /    R",Faint,12,true);
                 if(B(428,509,44,33,"<")){Transport(-1);return;}
                 T(487,512,203,CarrierName(player),Heading,14,true);
@@ -346,7 +386,8 @@ namespace NOInfantry.Squads
             }
             int cost=cart.Sum(z=>z.Cost(player.PlayerRank));
             if(B(429,554,324,37,"+    ADD ELEMENT     /     "+pick.Cost(player.PlayerRank)+" DP",true,cart.Count<Limit&&pick.Valid())){Add();return;}
-            T(801,141,270,"FORMATION     /     "+cart.Count+" OF 4",Faint,12,true);
+            T(801,141,120,"FORMATION   "+cart.Count+"/4",Faint,12,true);
+            if(B(920,138,170,28,"Planner & presets")){SetEditor(Editor.Formation);return;}
             for(int i=0;i<Limit;i++)
             {
                 float r=174+i*77;bool filled=i<cart.Count;
@@ -360,12 +401,16 @@ namespace NOInfantry.Squads
             }
             if(B(800,490,141,36,"JOIN ALPHA",join))join=true;
             if(B(949,490,141,36,"AI ONLY",!join))join=false;
-            T(801,540,274,"TOTAL    /    "+cost+" DP",cost<=points?Sea:Mark,16,true);
-            T(801,567,282,cart.Any(x=>x.Air)?"Aboard    /    Q to choose destination":"Rank unlocks reduce unit costs",Faint,13);
+            T(801,535,115,"TOTAL   "+cost+" DP",cost<=points?Sea:Mark,14,true);
+            T(923,535,167,shapeNames[(int)draft.Layout]+"   "+gaps[draft.Gap]+" m",Faint,13,true);
+            if(B(800,567,137,32,directive.Set?"EDIT LZ":"SET LZ",directive.Set)){PickOrders();return;}
+            if(B(942,567,148,32,DirectiveLabel,directive.Set)){CycleDirective();return;}
             string feedback=DeployHint(player,cost);
             T(27,621,730,feedback??(VcsPad.Last?VcsPad.Aim?"Left / Right    Seat       Y    Solo       A    Join or delegate":"D-pad    Browse     A    Add     Y    Transport     RT    Deploy     LT    More":
                 "Tab   Category        Wheel   Unit        Left / Right   "+(pick.Armor?"Chassis":"Seat")+"        I   Close"),feedback==null?Faint:Mark,14);
-            T(27,645,746,VcsPad.Last?"X    Next base        Hold X    Remove        B    Close":"Choose the first unit to lead a platoon. Add up to three more, then deploy.",Faint,12);
+            if(B(26,647,142,27,"Mechanized")){QuickDraft(player,false);return;}
+            if(B(174,647,122,27,"Airborne")){QuickDraft(player,true);return;}
+            T(308,647,452,"Quick picks replace the draft. Deploy to spend points.",Faint,12);
             if(B(800,622,290,42,pending!=0?"REQUESTED":"DEPLOY    /    ENTER",true,
                pending==0&&cart.Count>0&&cost<=points&&Available(site,player)))Send();
         }

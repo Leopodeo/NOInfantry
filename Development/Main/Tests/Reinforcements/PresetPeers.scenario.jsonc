@@ -1,0 +1,364 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "headless": true
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 161,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Parked player ready on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked player ready on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Server ready to inspect private draft transaction",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.presetMode",
+        "eq": true
+      },
+      "timeout": 9
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "Compact quick picks, reorder, local save and reload",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.drafts",
+        "eq": true
+      },
+      "timeout": 11
+    },
+    {
+      "on": "client",
+      "label": "client fitReload",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.fitReload",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client noCharge",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.noCharge",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.fit"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 8
+      }
+    },
+    {
+      "on": "host",
+      "label": "host rejected invalid spacing before order or charge",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.badFormation",
+        "eq": true
+      },
+      "timeout": 11
+    },
+    {
+      "on": "client",
+      "label": "client rejected invalid spacing before order or charge",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.badFormation",
+        "eq": true
+      },
+      "timeout": 11
+    },
+    {
+      "sleep": 1.4
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 9
+      }
+    },
+    {
+      "on": "host",
+      "label": "host received valid order from full Ground Forces",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "host reports the requested line formation and 70 m spacing",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.customReport",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "on": "host",
+      "label": "host sees the new vehicles auto-linked in formation",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.linked",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host charged",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.formation"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client received valid order from full Ground Forces",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "client reports the requested line formation and 70 m spacing",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.customReport",
+        "eq": true
+      },
+      "timeout": 7
+    },
+    {
+      "on": "client",
+      "label": "client sees the new vehicles auto-linked in formation",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.linked",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client charged",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.formation"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      }
+    },
+    {
+      "on": "host",
+      "label": "host confirms both mounted vehicle firing policies held",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.held",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client confirms both mounted vehicle firing policies held",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.held",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "on": "host",
+      "label": "host confirms both mounted vehicle firing policies freed",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.freed",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client confirms both mounted vehicle firing policies freed",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.freed",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "host linked",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.linked",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client linked",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.linked",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client free",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.free",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

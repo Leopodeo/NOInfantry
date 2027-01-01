@@ -67,7 +67,13 @@ namespace NOInfantry.Squads
             if(owner is GroundVehicle||owner is Building)
             {
                 var mount=FieldWeapon.ForStation(owner);
-                if(mount)return mount.Vehicle==owner&&mount.Gun==g&&F.Get<int>(g,"maxMagazines")>0;
+                if(mount)
+                {
+                    int port=VcsFortification.Number(mount,g);
+                    if(port<0||port>2||mount.Vehicle!=owner||F.Get<int>(g,"maxMagazines")<=0)return false;
+                    index=(byte)(Field-port);
+                    return true;
+                }
             }
 
             if(!VcsLink.AnyLease&&!VcsLink.Local)return false;
@@ -246,7 +252,7 @@ namespace NOInfantry.Squads
             if(!new PersistentID{Id=id}.TryGetUnit(out var unit)||!unit||unit.disabled||unit.IsServer||
                unit.NetId!=net||unit.persistentID.Id!=id)return null;
             Gun g;
-            if(index==Field)g=FieldWeapon.ForStation(unit)?.Gun;
+            if(index>=Field-2)g=VcsFortification.At(FieldWeapon.ForStation(unit),Field-index);
             else
             {
                 if(!unit.TryGetComponent<Squad>(out var s)||!s.Initialized||s.Members==null||index>=s.Members.Length||

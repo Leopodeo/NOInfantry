@@ -1,0 +1,440 @@
+{
+  "mission": "FpvPeers.mission.json",
+  "timeout": 220,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55,
+      "on": "host"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "1 ready eq True",
+      "timeout": 60,
+      "on": "client"
+    },
+    {
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.ready",
+        "eq": true
+      },
+      "label": "2 ready eq True",
+      "timeout": 60,
+      "on": "host"
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 31
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 31",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 31
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "host"
+    },
+    {
+      "label": "host step 1",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 1
+      }
+    },
+    {
+      "label": "host foot True",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.foot",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "host"
+    },
+    {
+      "label": "host step 2",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 2
+      }
+    },
+    {
+      "label": "host desk True",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.desk",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      },
+      "on": "host"
+    },
+    {
+      "label": "host step 3",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 3
+      }
+    },
+    {
+      "label": "host alive True",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      }
+    },
+    {
+      "label": "host native True",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.native",
+        "eq": true
+      }
+    },
+    {
+      "label": "client observed True",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.observed",
+        "eq": true
+      }
+    },
+    {
+      "label": "client stock 3",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 3
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      },
+      "on": "host"
+    },
+    {
+      "label": "host step 16",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 16
+      }
+    },
+    {
+      "label": "host active False",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.active",
+        "eq": false
+      }
+    },
+    {
+      "label": "client hostGone True",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.hostGone",
+        "eq": true
+      }
+    },
+    {
+      "label": "client leaked False",
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.leaked",
+        "eq": false
+      }
+    },
+    {
+      "label": "client duplicate False",
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.duplicate",
+        "eq": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 1",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 1
+      }
+    },
+    {
+      "label": "client foot True",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.foot",
+        "eq": true
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 2",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 2
+      }
+    },
+    {
+      "label": "client desk True",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.desk",
+        "eq": true
+      }
+    },
+    {
+      "label": "client id 1",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.id",
+        "eq": 1
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 3",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 3
+      }
+    },
+    {
+      "label": "client alive True",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": true
+      }
+    },
+    {
+      "label": "client id 2",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.id",
+        "eq": 2
+      }
+    },
+    {
+      "label": "host id 2",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.id",
+        "eq": 2
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 10
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 10",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 10
+      }
+    },
+    {
+      "label": "client alive False",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": false
+      }
+    },
+    {
+      "label": "host alive False",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.alive",
+        "eq": false
+      }
+    },
+    {
+      "config": {
+        "guid": "leo.vcs.fpvcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      },
+      "on": "client"
+    },
+    {
+      "label": "client step 16",
+      "on": "client",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.step",
+        "eq": 16
+      }
+    },
+    {
+      "label": "host active False",
+      "on": "host",
+      "timeout": 15,
+      "wait": {
+        "path": "mods.leo.vcs.fpvcheck.active",
+        "eq": false
+      }
+    },
+    {
+      "label": "host stock 2",
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 2
+      }
+    },
+    {
+      "label": "host errors 0",
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      }
+    },
+    {
+      "label": "client stock 2",
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.stock",
+        "eq": 2
+      }
+    },
+    {
+      "label": "client errors 0",
+      "on": "client",
+      "check": {
+        "path": "mods.leo.vcs.fpvcheck.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

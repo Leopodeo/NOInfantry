@@ -1,0 +1,103 @@
+{
+  "mission": "../../Training/VCS Field School.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "SprintProbe"
+  ],
+  "timeout": 160,
+  "steps": [
+    {
+      "label": "Lease acquired during safe spawn lock",
+      "wait": {
+        "path": "mods.leo.vcs.sprint.waiting",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "label": "Sprint triggers automatic follow after spawn lock",
+      "wait": {
+        "path": "mods.leo.vcs.sprint.active",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "label": "Sprint, crouch, jog and sprint again",
+      "wait": {
+        "path": "mods.leo.vcs.sprint.complete",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.travel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.root"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.maxGap"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.aiTravel"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.peakSpeed"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.sprint.reason"
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.caught",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.inherited",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.fireOrders",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.ownership",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.held",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.sprint.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

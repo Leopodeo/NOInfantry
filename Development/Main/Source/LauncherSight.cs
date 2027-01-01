@@ -13,7 +13,7 @@ namespace NOInfantry.Squads
         static readonly string[] labels={
             "", "HOLD RMB   /   SEEK", "SEARCHING", "ACQUIRING", "LOCK   /   FIRE",
             "OUT OF RANGE", "BLOCKED", "FRIENDLY NEAR IMPACT", "EMPTY", "CYCLING",
-            "STEADY UP", "READY", "TOO CLOSE", "SHOT UNAVAILABLE", "AWAY", "DEPLOY FIRST"
+            "", "READY", "TOO CLOSE", "SHOT UNAVAILABLE", "AWAY", "DEPLOY FIRST"
         };
         static void Bar(float x,float y,float width,float height,Color c)
         {
@@ -104,7 +104,7 @@ namespace NOInfantry.Squads
             var m=s.Members[index];
             if(!sights.TryGetValue(m,out var sight))return;
             var phase=Visible(sight);
-            if(phase==Phase.None)return;
+            if(phase==Phase.None||phase==Phase.Moving)return;
             var old=GUI.color;
             try
             {

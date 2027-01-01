@@ -1,0 +1,2 @@
+{"mission":"Check.mission.json","mods":"clean","plugins":["Blueprinter","../../Build/Expansion","Probe"],"timeout":125,"steps":[{"wait":{"path":"mods.leo.vcs.fpvcheck.ready","eq":true},"timeout":75},{"check":{"path":"mods.leo.vcs.fpvcheck.ready","eq":true}}]}
+

@@ -114,6 +114,16 @@ namespace NOInfantry.Squads
             group("Cameras","","Choose a view without cycling.",null);
             if(mine.Weapons)group("Weapons",mine.Input.AutoGun?"Auto":"Manual","Switch stores and change control mode.",null);
             if(lens!=null&&mine.Stabilized)group("Sights",OpticThermal?"IR":"Day","Select the daylight or thermal channel and set gain.",null);
+            int supportPage=4+(mine.Weapons?1:0)+(lens!=null&&mine.Stabilized?1:0);
+            group("Support","","Dispatch additional units without leaving the vehicle.",null);
+            if(page==supportPage)
+            {
+                tip="Choose a destination and retain your current station.";
+                if(VcsTransport.ReturnCount>0)Menu.Add("Purchased transports",VcsTransport.ReturnCount.ToString(),
+                    "Return an empty vehicle to base for a refund.",VcsTransport.OpenReturns,keep:true);
+                Menu.Add("Reinforcements","","Request troops, vehicles or a support flight.",VcsDeployment.Reinforce);
+                return;
+            }
             if(page==1){Stations();return;}
             if(page==0)
             {

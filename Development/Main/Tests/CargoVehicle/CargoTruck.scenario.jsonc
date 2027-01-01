@@ -1,0 +1,461 @@
+{
+  "mission": "CargoVehicle.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 432,
+  "steps": [
+    {
+      "label": "Both private players connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote player and squad loaded",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.ready",
+        "eq": true
+      },
+      "timeout": 48
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote infantry leader lease",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.owner",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 0.55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Initial authenticated aircraft catalogue",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.aircraft",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "sleep": 1.1
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.inventory"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.reply"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.cargo"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Tarantula catalog includes HLT Flatbed",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.truck",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 102
+      }
+    },
+    {
+      "on": "host",
+      "label": "Install the isolated cargo observers",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.observing",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.selection"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.depot"
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "on": "client",
+      "label": "Automatic delivery quote at squad location",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.mode"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.selection"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Requested zone is near squad",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.nearTeam",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.cargovehicle",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote player charged once",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.paid",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Remote requester sees cargo telemetry",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.tracked",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Single host dispatch",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.peak",
+        "eq": 1
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Host loaded one native item",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.total",
+        "eq": 1
+      },
+      "timeout": 26
+    },
+    {
+      "on": "host",
+      "label": "Landing plan matches the payload",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.landPlan",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Vehicle inventory checked",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.stock",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.detail"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.detail"
+      }
+    },
+    {
+      "on": "host",
+      "label": "AI took off",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.started",
+        "eq": true
+      },
+      "timeout": 120
+    },
+    {
+      "on": "host",
+      "label": "Host observed a physical release from the ramp",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.departures",
+        "eq": 1
+      },
+      "timeout": 205
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.agl"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.detail"
+      }
+    },
+    {
+      "on": "host",
+      "label": "Correct cargo release altitude",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.groundRelease",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "No incompatible release",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.airRelease",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "Exactly one stock item spawned",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.crates",
+        "eq": 1
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "Client observed single release",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.released",
+        "eq": 1
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Live cargo at ground contact",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.touchdown",
+        "eq": true
+      },
+      "timeout": 95
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.cargovehicle.miss"
+      }
+    },
+    {
+      "on": "host",
+      "label": "Delivered near the planned destination",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.miss",
+        "lt": 170
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host recorded one delivery",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.delivered",
+        "eq": 1
+      },
+      "timeout": 30
+    },
+    {
+      "on": "host",
+      "label": "Flight closed after confirmed delivery",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.finished",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "Client flight tracker closed after delivery",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.finished",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "label": "Only one aircraft purchased",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.peak",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client probe exception count",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host probe exception count",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "No duplicate separation",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.departures",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "No duplicate spawn",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.crates",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Native parachute count",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.chutes",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Only the requested item was delivered",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.delivered",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Customer tracked the delivery",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.tracked",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "check": {
+        "path": "mods.leo.vcs.cargovehicle.depot",
+        "eq": true
+      },
+      "label": "Stocked friendly vehicle depot used"
+    },
+    {
+      "on": "client",
+      "wait": {
+        "path": "mods.leo.vcs.cargovehicle.peerVehicle",
+        "eq": true
+      },
+      "timeout": 20,
+      "label": "Client observed replicated vehicle at destination"
+    }
+  ]
+}

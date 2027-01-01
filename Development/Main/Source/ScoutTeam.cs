@@ -114,6 +114,15 @@ namespace NOInfantry.Squads
                     VcsMedical.Dragging(m)||VcsMedical.Treating(m))return false;
             return true;
         }
+        // A rearmed rail can hold a spare while its first aircraft is still
+        // linked. Expire the original launch ID once the server removes that
+        // aircraft, including while the team is parked or travelling in cargo.
+        static void ExpireLink(Squad s,Rail rail)
+        {
+            if(rail.Flight==0||!s.Server||!s.Vehicle.NetworkHQ)return;
+            if(ReconDrones.TryGet(rail.Flight,s.Vehicle.NetworkHQ,out var flight)&&flight.ReconOnly&&flight.Health>0)return;
+            rail.Flight=0;rail.Turn=0;rail.Status=0;rail.NextReport=0;
+        }
         static string PrepareRail(Squad s,Rail rail,FactionHQ side,float axis,out bool ok)
         {
             var rack=s.DroneTeam;
@@ -258,6 +267,7 @@ namespace NOInfantry.Squads
                 if(r.Id==rail.Last.Id)return rail.Last;
                 if(unchecked((int)(r.Id-rail.Last.Id))<=0)return r;
             }
+            ExpireLink(s,rail);
             float x=BitConverter.ToSingle(b,22),z=BitConverter.ToSingle(b,26);
             if(!(Mathf.Abs(x)<=360000&&Mathf.Abs(z)<=360000)||BitConverter.ToUInt32(b,18)!=rail.Flight)return r;
             if(rail.Token!=token)
@@ -296,6 +306,7 @@ namespace NOInfantry.Squads
         internal static void Tick()
         {
             CheckReceiver();Drain();VcsFpv.Tick();
+            if(Open||chartCaptured||chartLinked)UpdateChart();
             if(teams.Count==0||Time.unscaledTime<nextPulse||!NetworkManagerNuclearOption.i.Server.Active)return;
             nextPulse=Time.unscaledTime+.14f;
             foreach(var pair in teams)
@@ -303,6 +314,7 @@ namespace NOInfantry.Squads
                 var s=pair.Key;var rail=pair.Value;
                 if(!Team(s))
                 {if(rail.Setup!=null)Abort(null,rail);remove.Add(s);continue;}
+                ExpireLink(s,rail);
                 if(rail.Setup!=null)Assemble(s,rail);
                 if(rail.Turn==0)continue;
                 var d=Flight(s);

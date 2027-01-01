@@ -1,0 +1,294 @@
+{
+  "mission": "SeatMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 90,
+    "drop": 0.01
+  },
+  "timeout": 315,
+  "steps": [
+    {
+      "label": "Two players connected",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Parked Ibis pair and one six-man passenger rail on host",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked Ibis pair and one six-man passenger rail on client",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Pilot sees the passenger request for the six-man squad",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.offered",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "sleep": 0.6
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "One guest lease aboard the host Ibis on host",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.seated",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "on": "client",
+      "label": "One guest lease aboard the host Ibis on client",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.seated",
+        "eq": true
+      },
+      "timeout": 38
+    },
+    {
+      "on": "client",
+      "label": "Render all five other riders and see two head and torso pairs while parked",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.parked",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "01-Parked",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Native remote aircraft has flown 60 m and rider motion was recorded in straight flight",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.moving",
+        "eq": true
+      },
+      "timeout": 40
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "02-Straight",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Observe at least 18 degrees of native remote yaw while translating and two seated riders",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.turned",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "03-Turning",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote Ibis settled in hover with 12 consecutive stationary rendered frames",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.settled",
+        "eq": true
+      },
+      "timeout": 25
+    },
+    {
+      "on": "client",
+      "screenshot": {
+        "name": "04-Hover",
+        "hide_chat": true
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client saved the motion trace and p95 summary",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.done",
+        "eq": true
+      },
+      "timeout": 32
+    },
+    {
+      "on": "host",
+      "label": "host still sees the host as pilot and sole physics owner",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.flightOwner",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees a single guest controlling the passenger squad",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.lease",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host reports no fixture errors",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client still sees the host as pilot and sole physics owner",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.flightOwner",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client sees a single guest controlling the passenger squad",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.lease",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client reports no fixture errors",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client tracked all five seated squadmates",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.riders",
+        "eq": 5
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.seatmotion",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Stop flight witness after peer ownership checks and before intentional client disconnect",
+      "wait": {
+        "path": "mods.leo.vcs.seatmotion.step",
+        "eq": 7
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "Carrier-relative seats and eye stay stable in translation and yaw, with bounded view-space motion",
+      "check": {
+        "path": "mods.leo.vcs.seatmotion.passed",
+        "eq": true
+      }
+    }
+  ]
+}

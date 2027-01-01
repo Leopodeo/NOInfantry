@@ -121,6 +121,7 @@ namespace NOInfantry.Squads
 
         private void BuildRoster(Action<int,int> change,Action<int> toggle)
         {
+            CargoRosterOrder.Refresh();
             var scroll=Rect("Cargo list",panel);Stretch(scroll);scroll.offsetMin=new Vector2(233,101);scroll.offsetMax=new Vector2(-21,-101);
             var viewport=Rect("Viewport",scroll);Stretch(viewport);viewport.offsetMax=new Vector2(-20,0);
             Paint(viewport,Color.clear,true);viewport.gameObject.AddComponent<RectMask2D>();
@@ -135,11 +136,9 @@ namespace NOInfantry.Squads
             int n=Catalog.Specs.Length;
             Quantities=new TMP_Text[n];PlusButtons=new Button[n];MinusButtons=new Button[n];ChuteButtons=new Button[n];
             rows=new Image[n];loadedBars=new Image[n];grouped=new int[n];amounts=new int[n];addable=new bool[n];
-            int group=0;
             foreach(int i in CargoRosterOrder.Indices)
             {
-                if(CargoRosterOrder.Header(i)!=null)group++;
-                grouped[i]=group;addable[i]=true;
+                grouped[i]=CargoRosterOrder.Category(i);addable[i]=true;
                 var spec=Catalog.Specs[i];var row=Rect(spec.Name,content);rows[i]=Paint(row,Row);
                 var strip=Rect("On board",row);Fixed(strip,0,0,3,85);loadedBars[i]=Paint(strip,Mint);loadedBars[i].enabled=false;
                 var icon=Rect("Squad icon",row);Fixed(icon,10,9,38,38);
@@ -170,7 +169,7 @@ namespace NOInfantry.Squads
             var field=Rect("Emplacements page",panel);FieldPage=field.gameObject;Stretch(field);
             field.offsetMin=new Vector2(233,101);field.offsetMax=new Vector2(-21,-101);
             fieldInfo=Caption(field,"",17,Mint);Place(fieldInfo.rectTransform,0,0,-8,-36);
-            int kinds=variant==null?1:4;
+            int kinds=variant==null?1:FieldVariants.CargoRows;
             var numbers=new TMP_Text[kinds];
             FieldPluses=new Button[kinds];FieldMinuses=new Button[kinds];FieldModes=new Button[kinds];
             Func<int,int> get=k=>variant==null?count():variant(k);
@@ -182,10 +181,13 @@ namespace NOInfantry.Squads
                     if(setVariant==null)change(n);else setVariant(k,n);
                     RefreshFields();
                 };
-                var row=Rect(FieldVariants.Names[k],field);float y=-41-i*83;Place(row,0,y,0,y-76);Paint(row,Row);
-                string ammo=k==0?"200 rounds":k==1?"3,000 APHE rounds":k==2?"4 missiles":"36 guided shells";
-                var name=Caption(row,FieldVariants.Names[k],19,FlightStyle.Ink);Place(name.rectTransform,18,-6,-366,-38);
-                var stats=Caption(row,FieldWeapon.CrewRequirement(k)+(FieldWeapon.CrewRequirement(k)==1?" operator":" operators")+"   |   "+ammo+"   |   Free",15,Muted);Place(stats.rectTransform,18,-37,-362,-67);
+                int kind=FieldVariants.CargoKind(k);
+                // Five rows still need to fit above the notice at the minimum 620 px panel height.
+                int step=kinds>4?75:83;
+                var row=Rect(FieldVariants.Name(kind),field);float y=-41-i*step;Place(row,0,y,0,y-step+7);Paint(row,Row);
+                string ammo=k==0?"200 rounds":k==1?"3,000 APHE rounds":k==2?"4 missiles":k==3?"36 guided shells":FieldVariants.ExtensionAmmo;
+                var name=Caption(row,FieldVariants.Name(kind),19,FlightStyle.Ink);Place(name.rectTransform,18,-6,-366,-38);
+                var stats=Caption(row,FieldWeapon.CrewRequirement(kind)+(FieldWeapon.CrewRequirement(kind)==1?" operator":" operators")+"   |   "+ammo+"   |   Free",15,Muted);Place(stats.rectTransform,18,-37,-362,-67);
                 if(mode!=null&&swap!=null)
                 {
                     FieldModes[k]=Key(row,"SLING LOAD",()=>{if(canEdit)swap(k);RefreshFields();});

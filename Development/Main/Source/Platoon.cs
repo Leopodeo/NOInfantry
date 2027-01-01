@@ -132,7 +132,8 @@ namespace NOInfantry.Squads
             !VcsTransport.Assigned(s.Lead)&&(s.Peer==null||
                 SquadNet.peers.Contains(s.Peer)&&SquadNet.ResolvePlayer(s.Peer)==s.Player);
 
-        static void StartAirbasePlatoon(Player p,INetworkPlayer peer,uint request,List<GroundVehicle> hulls)
+        static void StartAirbasePlatoon(Player p,INetworkPlayer peer,uint request,List<GroundVehicle> hulls,
+            Shape initial=Shape.Wedge,byte initialGap=0)
         {
             for(int i=sections.Count-1;i>=0;i--)
             {
@@ -143,7 +144,7 @@ namespace NOInfantry.Squads
                 StandDown(prior);
             }
             if(hulls.Count<2||request==0)return;
-            var section=new Section{Player=p,Peer=peer,Lead=hulls[0],Staged=true,Token=request};
+            var section=new Section{Player=p,Peer=peer,Lead=hulls[0],Staged=true,Token=request,Layout=initial,Gap=initialGap};
             if(!PurchaseLive(section))return;
             for(int i=1;i<hulls.Count;i++)
             {
@@ -353,6 +354,7 @@ namespace NOInfantry.Squads
         static void PlatoonTick()
         {
             if(!MissionManager.IsRunning)return;
+            FireOrderTick();
             PatrolTick();
             if(trackedToken!=0&&!StagedLead&&(trackedToken!=LocalKey||trackedFoot!=FootMode)){trackedToken=0;trackedCount=0;}
             if(platoonOrder!=null&&(!PlatoonPending||Time.unscaledTime>platoonOrder.Deadline))
@@ -367,6 +369,7 @@ namespace NOInfantry.Squads
         static void PlatoonClear()
         {
             trackedCount=0;trackedToken=deploymentKey=deploymentLead=0;sections.Clear();nextSection=0;
+            ClearFireOrders();
             patrols.Clear();nextPatrol=0;trackedFoot=false;joiningInfantry=0;platoonOrder=null;
             shape=Shape.Wedge;interval=0;
         }

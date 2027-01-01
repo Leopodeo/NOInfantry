@@ -256,7 +256,8 @@ namespace NOInfantry.Squads
                 int k=wasVisible?17:37;
                 void Mix(int n){unchecked{k=k*31+n;}}
                 Mix(selected);Mix(tab);Mix(first);Mix(carrier);Mix(airChoice?airChoice.GetInstanceID():0);Mix(seat);Mix(points);Mix(p.PlayerRank);
-                Mix(join?1:0);Mix(single?1:0);Mix(status?.GetHashCode()??0);Mix((int)pending);
+                Mix((int)editor);Mix(editVersion);Mix((int)draft.Layout);Mix(draft.Gap);
+                Mix(directive.Set?1:0);Mix((int)directive.Post);Mix(join?1:0);Mix(single?1:0);Mix(status?.GetHashCode()??0);Mix((int)pending);
                 Mix(cart.Count);Mix(site.GetHashCode());Mix(VcsPad.Last?1:0);Mix(tone);
                 foreach(var e in cart){Mix(e.Team);Mix(e.Seat);Mix(e.Carrier);Mix(e.Type?e.Type.GetInstanceID():0);Mix(e.Solo?1:0);}
                 if(k==revision)return;
@@ -325,6 +326,24 @@ namespace NOInfantry.Squads
                     Row("Readout",x,y,w,h,value,color,size,bold,align);
                 void ActionKey(string name,string label,float x,float y,float w,float h,Action action,bool lit=false,bool enabled=true)=>
                     Row(name,x,y,w,h,label,lit&&enabled?Sea:Heading,14,true,Align.Middle,lit&&enabled?Lit:Tile,action,enabled);
+                if(editor!=Editor.None)
+                {
+                    const float ox=(1280-EditorWidth)*.5f,oy=(720-EditorHeight)*.5f;
+                    Area("Formation planner",ox,oy,EditorWidth,EditorHeight,Wash(Glass,.985f));
+                    Area("Edge",ox,oy,3,44,Sea);
+                    Area("Divider",ox+16,oy+46,EditorWidth-32,1,Border);
+                    Area("Footer",ox+16,oy+411,EditorWidth-32,1,Border);
+                    PrepareControls(p);
+                    foreach(var control in editControls)
+                    {
+                        var r=control.Box;
+                        if(control.Press==null)Label(control.Text,ox+r.x,oy+r.y,r.width,r.height,control.Ink,control.Size,control.Size>15);
+                        else ActionKey("Planner "+position,control.Text,ox+r.x,oy+r.y,r.width,r.height,control.Press,
+                            control.Selected,control.Enabled&&pending==0);
+                    }
+                    for(int i=position;i<cells.Count;i++)cells[i].rect.gameObject.SetActive(false);
+                    return;
+                }
                 var rank=p.PlayerRank;
                 var choice=Choice;
                 var spec=choice.Armor?null:Catalog.Specs[choice.Team];
@@ -382,8 +401,12 @@ namespace NOInfantry.Squads
                     ActionKey("Look right",">",915,276,36,46,()=>preview?.Rotate(30));
                 }
                 Area("Formation panel",966,54,306,463,panel);
-                Label("FORMATION",979,56,180,32,Heading,15,true);
-                Label(cart.Count+" / "+Limit,1164,56,95,32,Sea,14,false,Align.Right);
+                Label("FORMATION   "+cart.Count+"/"+Limit,977,56,126,32,Heading,14,true);
+                ActionKey("Planner","Planner & presets",1110,57,156,30,()=>SetEditor(Editor.Formation));
+                Area("Quick picks",378,461,575,50,panel);
+                ActionKey("Mechanized","Mechanized",386,469,165,34,()=>QuickDraft(p,false));
+                ActionKey("Airborne","Airborne",557,469,148,34,()=>QuickDraft(p,true));
+                Label("Quick picks replace the draft",718,469,227,34,Heading,13);
                 for(int i=0;i<Limit;i++)
                 {
                     int n=i;float y=91+i*73;
@@ -399,10 +422,10 @@ namespace NOInfantry.Squads
                 }
                 ActionKey("Join player","JOIN ALPHA",971,387,146,34,()=>join=true,join);
                 ActionKey("AI only","AI ONLY",1121,387,146,34,()=>join=false,!join);
-                Label("Total",978,425,120,31,Heading,15,true);
+                Label(shapeNames[(int)draft.Layout]+"   "+gaps[draft.Gap]+" m",978,425,182,31,Heading,14,true);
                 Label(cost+" DP",1100,425,159,31,cost>points?Mark:Sea,18,true,Align.Right);
-                Label("+1 DP per 90 s",978,456,210,25,Faint,13);
-                Label("Rank discounts included",978,480,275,26,Faint,13);
+                ActionKey("Set LZ",directive.Set?"EDIT LZ":"SET LZ",971,462,140,38,PickOrders,directive.Set);
+                ActionKey("Orders",DirectiveLabel,1117,462,150,38,CycleDirective,directive.Set);
                 // A fixed two-row loadout tray keeps the preview, squad and
                 // action buttons in place when changing team size.
                 Area("Loadout",0,523,1280,197,Glass);
@@ -430,8 +453,9 @@ namespace NOInfantry.Squads
                     }
                     string description=choice.Air?"Squads board at startup. Select the same aircraft for shared seats. Aboard, use Q to choose a destination and insertion method.":choice.Position?"Three trained crew. The gunner and assistants move to the emplacement on deployment. Use the arrows to choose the mount.":
                         single?"One soldier with the selected personal kit.":
-                        spec.Key==VcsFpv.Key?"Four FPVs shared by three soldiers. 9 goggles, Enter launch, N thermal. Fly into a surface to expend the drone.":
-                        spec.Key=="DRONE_TEAM"?"Press 9 to open the drone console. Enter deploys the rail. Guide the flight, steer the gimbal and share the native recon picture.":
+                        spec.Key==VcsFpv.WingKey?"Two fixed-wing drones shared by three soldiers. UAS key for goggles, LMB to launch. W power, S glide, N thermal. Bank to turn.":
+                        spec.Key==VcsFpv.Key?"Four FPVs shared by three soldiers. UAS key for goggles, LMB to launch, N thermal. Fly into a surface to expend the drone.":
+                        spec.Key=="DRONE_TEAM"?"Use the final loadout key marked UAS to open the console. Enter deploys the rail. Guide the flight, steer the gimbal and share the native recon picture.":
                         Motorbikes.Is(spec)?"E mounts or dismounts a stopped bike. Turn the key with R or click the ignition, then ride with WASD. Space brakes.":spec.Description;
                     Row("Description",185,607,766,54,description,Heading,14);
                     Label(choice.Air?"AIR   /   "+choice.Seats+" SEATS   /   "+(choice.Fare==0?"SHARE "+labels[choice.Flight]:"+"+LiftPrice+" DP"):choice.Position?"EMPLACEMENT":"TRANSPORT   /   GROUND + AIR",969,530,294,25,Faint,13,true,Align.Middle);

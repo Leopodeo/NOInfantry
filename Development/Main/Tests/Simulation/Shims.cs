@@ -169,7 +169,7 @@ struct PersistentID {
     }
 }
 class Side {public Faction Value=World.Friendly;}
-enum SquadMode { Ground,Carried,Boarding,Deploying,Paradropping,Ejected }
+enum SquadMode { Ground,Carried,Boarding,Deploying,Paradropping,Ejected,Airborne }
 class Transform {public Vector3 position,eulerAngles;}
 class Part {public Transform transform=new();}
 class Member {
@@ -180,7 +180,25 @@ class Member {
     public byte Lock,Progress,Frag,Smoke;
     public uint Target;
 }
+class SimDroneRail:UnityEngine.Object {
+    public int Cancelled;
+    public void CancelPreparation()=>Cancelled++;
+}
+static class CombatSafety {
+    public static void ReleaseTriggers(Squad s){
+        if(!s.Server)throw new Exception("Replica attempted to change gameplay triggers");
+        s.TriggerClears++;
+    }
+}
+static class CombatIdleBudget {public static void WakeNow(Squad s)=>s.Wakes++;}
 class Squad:UnityEngine.Object {
+    public static Squad[] Live=>new[]{World.Teams[World.Side],World.Extras[World.Side]};
+    public class TeamType {public string Name="Test squad";}
+    public TeamType Spec=new();
+    public bool HoldFire;
+    public SimDroneRail DroneTeam;
+    public int TriggerClears,Wakes;
+    public float SafeDropUntil;
     public bool Initialized=true,Server;public ulong CommandOwner;
     public uint CarrierId,GroundOrderRevision;
     public bool BikeRiding,HasDestination,HasPendingManualOrder;
@@ -276,6 +294,7 @@ static class UrbanShelter {public static bool IsApproaching(Squad s)=>false;}
 static class Demolition {public static bool Planting(Squad s,Member m)=>false;}
 static class Vcs {public static string Notice;public static void Notify(string msg)=>Notice=msg;}
 static class VcsFollow {
+    public static bool StartExit(Player p,INetworkPlayer peer,Squad s,int lead)=>false;
     public static bool Active(Squad s)=>false;
     public static void Released(Squad s,uint token){}
     public static bool Acquired(Player p,INetworkPlayer peer,Squad s,int i,bool walking=false)=>false;
@@ -312,6 +331,17 @@ static class VcsGrenades {
 }
 // This fixture has no motorcycle or crew-served weapon equipped. Those codecs
 // are deliberately unavailable and must never be selected by a rifleman.
+static class VcsShellTracks {
+    public static void Clear(){}
+    public static object Gun(Member m)=>null;
+    public static void Send(INetworkPlayer peer,uint token,uint frame,object gun){
+        if(gun!=null)throw new InvalidOperationException("No shell tracker");
+    }
+}
+static class VcsFortification {
+    public static bool Write(BinaryWriter w,Member m)=>false;
+    public static void Sync(Member m,uint token,byte[] data){}
+}
 static class VcsMotorcycle {
     public static void SendPark(INetworkPlayer peer,Squad s,int i,uint token){}
     public static void Release(Squad s,uint token){}

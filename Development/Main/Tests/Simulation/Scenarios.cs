@@ -315,7 +315,54 @@ public static partial class VcsSimulation {
         Revoke("peer identity replacement",()=>World.Remote=new Player{Owner=World.Peer,SteamID=2});
         Revoke("expiry while request is in transit",()=>TimeStep(H.BoardingWindow+.01f));
     }
+    static void StandingFireOrders(){
+        Reset(true);Claim(0);
+        World.Use(0);
+        s.DroneTeam=new SimDroneRail();
+        var id=s.Vehicle.persistentID.Id;
+        SquadNet.Dirty=false;
+        SquadCommands.Execute(World.Remote,id,15,0);
+        Check(s.HoldFire&&s.TriggerClears==1&&s.DroneTeam.Cancelled==1&&s.Wakes==1&&SquadNet.Dirty,
+              "Hold Fire clears pending pulls, cancels the prepared drone and schedules replication");
+        SquadNet.Dirty=false;
+        var challenge=SquadCommands.Execute(World.Host,id,16,0);
+        var duplicate=SquadCommands.Execute(World.Other,id,15,0);
+        Check(s.HoldFire&&s.TriggerClears==1&&!SquadNet.Dirty&&challenge==SquadCommands.Unavailable&&
+              duplicate==SquadCommands.Unavailable,"Neither competing host nor rival can alter or reissue the operator’s standing order");
+        Claim(1);
+        Check(C.Index==1&&H.Active(s,1)&&s.HoldFire&&s.TriggerClears==2&&SquadNet.Dirty,
+              "Changing members preserves the order and flushes server triggers exactly once");
+        TimeStep();World.Use(1);C.Take(World.Extras[1],0);Upload();Download();
+        Check(C.Local==World.Extras[1]&&!H.Active(s,1)&&s.HoldFire&&s.TriggerClears==3&&
+              !World.Extras[0].HoldFire&&World.Extras[0].TriggerClears==0,
+              "Switching squads leaves Hold Fire on the original team only");
+        C.Release();Upload();
+        Check(World.Extras[0].TriggerClears==0&&!World.Extras[0].HoldFire,
+              "Ordinary AI handback does not impose a new fire order");
+        H.Take(s,0);
+        Check(H.Local==s&&s.HoldFire&&s.CommandOwner==0,"A second player inherits the shared squad’s Hold Fire order");
+        H.Release();
+        Check(H.Local==null&&s.HoldFire&&s.TriggerClears==4,"Host release keeps Hold Fire through AI handback");
+        Claim(2);
+        World.Use(0);H.Forget(World.Peer);
+        Check(!H.Active(s,2)&&s.HoldFire&&s.TriggerClears==5,"Disconnect preserves the standing order");
+        SquadNet.Dirty=false;
+        SquadCommands.Execute(World.Host,id,16,0);
+        Check(!s.HoldFire&&s.TriggerClears==6&&s.DroneTeam.Cancelled==1&&s.Wakes==2&&SquadNet.Dirty,
+              "Explicit Weapons Free releases the hold without a second drone cancellation");
+        SquadNet.Dirty=false;
+        SquadCommands.Execute(World.Host,id,16,0);
+        Check(!s.HoldFire&&s.TriggerClears==6&&s.Wakes==2&&!SquadNet.Dirty,
+              "Repeated Weapons Free never resets active weapons or dirties an unchanged squad");
+        var aircraft=World.Air[0];aircraft.Player=World.Host;World.Host.Aircraft=aircraft;
+        s.CarrierId=aircraft.persistentID.Id;s.Mode=SquadMode.Carried;
+        Check(SquadNet.Controls(World.Host,aircraft)&&SquadCommands.Execute(World.Host,id,15,0)!=SquadCommands.Unavailable&&
+              s.HoldFire,"The authorized pilot can still order unclaimed AI passengers to hold fire");
+        SquadCommands.Execute(World.Host,id,16,0);
+        Check(!s.HoldFire,"The authorized pilot can release the unclaimed AI passengers’ hold");
+    }
     static void AdditionalScenarios(){
+        StandingFireOrders();
         RejectedInput();
         VehicleHandoff();
         CompetingSeats();

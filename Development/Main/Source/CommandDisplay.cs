@@ -145,10 +145,10 @@ namespace NOInfantry.Squads
         }
         static void PointBanner(float width,float height)
         {
-            float x=width/2-193,y=height-80;
-            UI.Fill(new Rect(x,y,386,28),UI.P.Ink);
+            float x=width/2-249,y=height-80;
+            UI.Fill(new Rect(x,y,498,28),UI.P.Ink);
             Label(x+9,y+14,169,place,UI.P.Key,13,true);
-            Label(x+172,y+14,203,"LMB  Place      RMB  Cancel",UI.P.Text,13,false,TextAnchor.MiddleRight);
+            Label(x+172,y+14,315,"Click   Place     Drag   Pan     RMB   Cancel",UI.P.Text,13,false,TextAnchor.MiddleRight);
         }
         internal static void Draw()
         {

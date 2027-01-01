@@ -16,7 +16,7 @@ namespace NOInfantry.Squads
     {
         internal const string TeamKey="RCL_TEAM",WeaponName="VR-96",AmmoName="96 HEAT";
         internal const string FieldKey="LEO_FIELD_VCS_VR96",RoundKey="VCS_VR96_HEAT";
-        internal const int FieldKind=6,FeedKind=5,TeamRounds=8,FieldRounds=16;
+        internal const int FieldKind=FieldVariants.ExtensionKind,FeedKind=5,TeamRounds=8,FieldRounds=16;
         internal const int TeamHash=1280399601,FieldHash=1280399602,RoundHash=1280399603;
         internal const float Length=1.162f,Range=1850f,Velocity=415f;
         const float ElevationLow=-14f,ElevationHigh=38f;
@@ -221,6 +221,7 @@ namespace NOInfantry.Squads
             if(Emplacement)
             {
                 if(!__0.vehicles.Contains(Emplacement))__0.vehicles.Add(Emplacement);
+                FieldVariants.Extension=Emplacement;FieldVariants.ExtensionAmmo=FieldRounds+" HEAT rounds";
                 return;
             }
             var d=Object.Instantiate(FieldEmplacements.Definition);
@@ -256,24 +257,8 @@ namespace NOInfantry.Squads
             DirectModel.InstallRifle(cradle,turret,null,station,.49f);
             FieldMobility.Configure(go,d.mass);
             go.SetActive(true);Emplacement=d;__0.vehicles.Add(d);
+            FieldVariants.Extension=d;FieldVariants.ExtensionAmmo=FieldRounds+" HEAT rounds";
             Plugin.Log.LogInfo("NOInfantry: BattleSpace VR-96 registered. Squad "+TeamIndex+" of "+Catalog.Definitions.Count+", field "+FieldKind+", HEAT "+RoundKey+".");
-        }
-
-        [HarmonyPrefix,HarmonyPatch(typeof(FieldVariants),"Get")]
-        static bool Lookup(int __0,ref VehicleDefinition __result)
-        {
-            if(__0!=FieldKind)return true;
-            __result=Emplacement;return false;
-        }
-        [HarmonyPostfix,HarmonyPatch(typeof(ModCompatibility),"InfantryOwned")]
-        static void Owned(UnitDefinition __0,ref bool __result)
-        {
-            if(!__result&&Emplacement&&__0==Emplacement)__result=true;
-        }
-        [HarmonyPostfix,HarmonyPatch(typeof(FieldWeapon),"CrewRequirement")]
-        static void Operators(int __0,ref int __result)
-        {
-            if(__0==FieldKind)__result=2;
         }
 
         // Match the native monochrome, tintable category symbols. Draw once

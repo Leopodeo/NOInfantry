@@ -217,7 +217,7 @@ namespace NOInfantry.Squads
             MortarAutomatic=!Crockett.Is(this)&&!Plugin.MortarManualDefault.Value;
             AutonomousObjectives=NavigationPolicy.InitiallyAutonomous(this,authored?.waypoints?.Count>0);
             originalRCS=Vehicle.RCS;
-            if(Spec.Key==FpvSquad.Key)Fpv=new FpvSquad(this);
+            if(FpvSquad.Supports(Spec.Key))Fpv=new FpvSquad(this);
             Live.Add(this);Motorbikes.Initialize(this);SupportTeams.Initialize(this);
             CombatSafety.ReleaseTriggers(this);
             // DugIn now means DIGGED-IN (not a manual hold order). Every grounded squad
@@ -724,6 +724,7 @@ namespace NOInfantry.Squads
             }
             if(previousMode==SquadMode.ExternalLift&&mode!=SquadMode.ExternalLift&&External!=null)
             {External.Clean();External=null;}
+            if(cabinFrame)cabinFrame.enabled=false;
             if(mode!=SquadMode.Carried)CabinPhysics.Release(this);
             if(mode==SquadMode.Ground&&previousMode!=SquadMode.Ground)TeamLandingZones.Complete(this);
             if(Server&&previousMode==SquadMode.Ground)VehicleEngagement.Cancel(this);
@@ -859,6 +860,7 @@ namespace NOInfantry.Squads
                 SoldierModel.BuildPacked(passengers.transform,new Vector3(seat%2==0?-.43f:.43f,0,(seat/2)*.7f),m.Role);
             }
         }
+        private CabinFrame cabinFrame;
         private void FollowCarrier()
         {
             // Native delayed collision setup can run after a late join. Keep passengers non-colliding.
@@ -873,7 +875,15 @@ namespace NOInfantry.Squads
             Vector3 point=aircraft!=null?Transport.BayPosition(aircraft):carrier.transform.position;
             if(Vehicle.rb!=null){Vehicle.rb.position=point;Vehicle.rb.rotation=carrier.transform.rotation;}
             transform.SetPositionAndRotation(point,carrier.transform.rotation);
-            if(aircraft!=null&&!KarTransport.Is(aircraft.definition))Cabin.Pose(this,aircraft);
+            if(aircraft!=null&&!KarTransport.Is(aircraft.definition))
+            {
+                Cabin.Pose(this,aircraft);
+                if(!GameManager.IsHeadless&&!aircraft.LocalSim)
+                {
+                    if(!cabinFrame)cabinFrame=gameObject.AddComponent<CabinFrame>();
+                    cabinFrame.Capture(this,aircraft,point);
+                }
+            }
             else foreach(var member in Members) Dismount.Visibility(member,false);
         }
         internal void BeginFastRope(Aircraft carrier)

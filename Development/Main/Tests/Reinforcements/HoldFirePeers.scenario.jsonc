@@ -1,0 +1,566 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "headless": true
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 161,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Parked player ready on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked player ready on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Ready for a new formation",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.stanceMode",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Two drone squads and an independent AI rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.rosterReady",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Two drone squads and an independent AI rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.rosterReady",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    First FPV operator leads and follow is active",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    First FPV operator leads and follow is active",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Individual hold fire on first squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Individual hold fire on first squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 15
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Group hold fire on FPV, Lancet and public rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 7
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Group hold fire on FPV, Lancet and public rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 7
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 16
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Second squad member acquired without dropping follow",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Second squad member acquired without dropping follow",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 2
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 17
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Control transfers to Lancet squad and follow remains active",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Control transfers to Lancet squad and follow remains active",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 3
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 18
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Both drone squads return to AI",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Both drone squads return to AI",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host    /    Forced launch decisions preserve both drone reserves after handback",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.droneGuard",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    A different player takes the shared rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 5
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 0.35
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 19
+      }
+    },
+    {
+      "on": "client",
+      "label": "Competing player cannot release Hold Fire on the host’s active rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.releaseRefused",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "on": "client",
+      "label": "Competing player cannot repeat Hold Fire on the host’s active rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.repeatRefused",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "sleep": 1.6
+    },
+    {
+      "on": "host",
+      "label": "host    /    All three holds survive transfer and cleanup",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 7
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    All three holds survive transfer and cleanup",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 7
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 20
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Shared squad released",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 21
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Buyer reacquires FPV operator",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Buyer reacquires FPV operator",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 22
+      }
+    },
+    {
+      "on": "client",
+      "label": "Group release includes all three entries after the other player releases their squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.freed",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "host",
+      "label": "host    /    Platoon weapons free retains the personal hold",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Platoon weapons free retains the personal hold",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 1
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 23
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    Only explicit individual weapons free clears the last hold",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    Only explicit individual weapons free clears the last hold",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.holdMask",
+        "eq": 0
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 24
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    All squads back with AI",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client    /    All squads back with AI",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.operator",
+        "eq": 4
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host    /    commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    holdLost",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.holdLost",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    unexpectedLaunch",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.unexpectedLaunch",
+        "eq": false
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host    /    errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    holdLost",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.holdLost",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    unexpectedLaunch",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.unexpectedLaunch",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client    /    errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

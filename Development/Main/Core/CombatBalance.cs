@@ -13,8 +13,8 @@ namespace NOInfantry.Squads
     // settings change, and never modify native aircraft/vehicle definitions.
     internal static class CombatBalance
     {
-        internal static readonly int[] Prices={150000,400000,100000,275000,250000,450000,500000,600000,850000,300000,1050000,550000,350000,1000000,200000,650000,450000,350000,250000,850000,750000,650000,15000,560000,320000,340000,32000,64000,82000,192000,75000,245000,205000,185000,55000,59000,68000,340000,250000,3500000,375000,1800000};
-        internal static readonly int[] Draft051Prices={14000,42000,10000,28000,24000,48000,52000,60000,88000,32000,110000,58000,38000,105000,26000,650000,450000,350000,250000,850000,750000,650000,15000,68000,36000,34000,4000,8000,14000,23000,12000,27000,24000,30000,6500,8500,8700,52000,250000,3500000,42000,1800000};
+        internal static readonly int[] Prices={150000,400000,100000,275000,250000,450000,500000,600000,850000,300000,1050000,550000,350000,1000000,200000,650000,450000,350000,250000,850000,750000,650000,15000,560000,320000,340000,32000,64000,82000,192000,75000,245000,205000,185000,55000,59000,68000,340000,250000,3500000,375000,1800000,575000};
+        internal static readonly int[] Draft051Prices={14000,42000,10000,28000,24000,48000,52000,60000,88000,32000,110000,58000,38000,105000,26000,650000,450000,350000,250000,850000,750000,650000,15000,68000,36000,34000,4000,8000,14000,23000,12000,27000,24000,30000,6500,8500,8700,52000,250000,3500000,42000,1800000,65000};
         internal static string LastPresetBackup;
         internal static bool Agreed=>Enabled&&Plugin.BalanceRevision.Value>=2;
         internal static bool HasSettings(string text)=>!string.IsNullOrEmpty(text)&&Regex.IsMatch(text,@"(?m)^[ \t]*[A-Za-z0-9_][A-Za-z0-9_ .-]*[ \t]*=");
@@ -105,6 +105,9 @@ namespace NOInfantry.Squads
         internal static string Equipment(Squad squad)
         {
             var groups=new Dictionary<string,int>();
+            string key=squad.Spec.Key;
+            if(FpvSquad.Supports(key))groups[key==FpvSquad.WingKey?"Kestrel":"FPV"]=FpvSquad.MaxFor(key);
+            else if(key==GroundDroneLauncher.TeamKey)groups["Rail drone"]=1;
             foreach(var member in squad.Members)
                 foreach(var weapon in new[]{member.Weapon,member.Secondary})
                 {if(weapon?.info==null)continue;string name=weapon.info.shortName;int n;groups.TryGetValue(name,out n);groups[name]=n+1;}

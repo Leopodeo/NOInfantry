@@ -183,7 +183,8 @@ namespace NOInfantry.Squads
                 waitingFlights.Add(new WaitingFlight{Aircraft=a,Pilot=f.Pilot,Net=f.Net,Team=rider,Side=a.NetworkHQ,
                     After=Time.time+(rider?120f:16f)});
                 if(Reachable(f.Customer))Message(f.Customer,waiting?"Boarding incomplete. Check the ramp.":
-                    rider?"Squad aboard   /   Q   Choose destination":"No passengers available");
+                    !rider?"No passengers available":VcsDeployment.HasFlightPlan(a)?
+                    "Squad aboard   /   Assigned LZ":"Squad aboard   /   Q   Choose destination");
                 return true;
             }
             if(!Transport.GroundSafe(a))return false;

@@ -73,7 +73,8 @@ namespace NOInfantry.Squads
         {
             reason="Construction needs dry supported ground.";
             if(!WalkSurface.Ground(requested,s.Vehicle,null,0,out ground)||ground.y<Datum.LocalSeaY)return false;
-            float x=recipe>=7?5:recipe==5?2.3f:recipe==6?2f:1.4f,z=recipe>=7?5:recipe==5?.6f:recipe==6?4f:1.4f;
+            bool defense=recipe==7||recipe==8;
+            float x=defense?5:recipe==5?2.3f:recipe==6?2f:1.4f,z=defense?5:recipe==5?.6f:recipe==6?4f:1.4f;
             foreach(var delta in new[]{new Vector3(-x,0,-z),new Vector3(x,0,-z),new Vector3(-x,0,z),new Vector3(x,0,z)})
             {Vector3 sample;if(!WalkSurface.Ground(ground+s.transform.TransformDirection(delta),s.Vehicle,null,0,out sample)||Mathf.Abs(sample.y-ground.y)>.65f){reason="Field gun footprint is unsupported or too uneven.";return false;}}
             foreach(var shape in Physics.OverlapBox(ground+Vector3.up*.8f,new Vector3(x,.65f,z),s.transform.rotation,Physics.AllLayers,QueryTriggerInteraction.Ignore))
@@ -108,14 +109,19 @@ namespace NOInfantry.Squads
                 if(recipe!=0)
                 {
                     Unit created;
-                    if(recipe<=3){var gun=FieldEmplacements.Spawn(recipe-1,squad.Vehicle.HQ.Value as FactionHQ,ground,squad.transform.rotation);if(gun==null)throw new Exception("Field weapon failed to spawn");LastGun=gun;created=gun.Vehicle;}
-                    else if(recipe==6){var gun=FieldEmplacements.Spawn(3,squad.Vehicle.HQ.Value as FactionHQ,ground,squad.transform.rotation);LastGun=gun;created=gun?.Vehicle;}
-                    else if(recipe>=7)created=FieldDefenses.Spawn(recipe-7,squad,ground);
+                    int kind=EngineerRecipes.FieldKind(recipe);
+                    if(kind>=0)
+                    {
+                        var gun=FieldEmplacements.Spawn(kind,squad.Vehicle.HQ.Value as FactionHQ,ground,squad.transform.rotation,builder);
+                        if(gun==null)throw new Exception("Field weapon failed to spawn");
+                        LastGun=gun;created=gun.Vehicle;
+                    }
+                    else if(recipe==7||recipe==8)created=FieldDefenses.Spawn(recipe-7,squad,ground);
                     else created=FieldStructures.Spawn(recipe-4,squad.Vehicle.HQ.Value as FactionHQ,ground,squad.transform.rotation);
                     if(created==null)throw new Exception("Construction failed to spawn");
                     if(!SupportTeams.Spend(squad,cost)){NetworkManagerNuclearOption.i.ServerObjectManager.Destroy(created.gameObject);throw new Exception("Construction resource transaction failed");}
                     created.GetComponent<FieldWeapon>()?.ClaimKillCredit(builder);
-                    LastStructure=created;Withdraw(ground);TransportUI.Notice(EngineerRecipes.Names[recipe]+" built; "+cost+" supplies used."+(recipe<=3?" Assign any infantry squad to operate it.":""));return;
+                    LastStructure=created;Withdraw(ground);TransportUI.Notice(EngineerRecipes.Names[recipe]+" built; "+cost+" supplies used."+(kind>=0?" Assign any infantry squad to operate it.":""));return;
                 }
                 var built=CreateFob(squad,placement);
                 if(built==null)throw new Exception("Native FOB failed to register");

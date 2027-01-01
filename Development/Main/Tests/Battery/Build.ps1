@@ -27,7 +27,7 @@ $tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::Rea
 $options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithDeterministic($true)
 $trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@(
     $tree
-    foreach($part in 'Controls.cs','../Cannon/PullCheck.cs','../CaptureFrame.cs','../../Source/AssemblyInfo.cs') {
+    foreach($part in 'Controls.cs','Shells.cs','../Cannon/PullCheck.cs','../CaptureFrame.cs','../../Source/AssemblyInfo.cs') {
         [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText((Join-Path $PSScriptRoot $part)))
     }
     if($Inspection){

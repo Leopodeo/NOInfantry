@@ -36,6 +36,10 @@ namespace NOInfantry.Squads
         static int oldHeight,oldSpeed,turning;
         static bool initial,railWatch;
         internal static float Clearance{get;private set;}
+        // An operator joining an existing team starts with a fresh receiver.
+        // Old loss/discard notices belong to the previous flight or operator.
+        internal static bool CurrentFpvNotice(VcsFpv.Flight f)=>f!=null&&f.Active==false&&
+            f.Lease==lease&&f.LastChange>=signalAt&&Time.unscaledTime-f.LastChange<2.1f;
         internal static bool Empty=>Open&&Team(observer)&&!Video&&observer.DroneTeam.Gone(0)&&Time.unscaledTime-signalAt>4;
         static void WatchCrew()
         {
@@ -53,7 +57,7 @@ namespace NOInfantry.Squads
         static DroneFlight feed;
         internal static bool Open=>observer&&lease!=0;
         internal static bool Video=>Open&&feed!=null;
-        internal static bool Infrared=>(Video||Open&&VcsFpv.Live(observer))&&thermal&&VcsThermal.Available;
+        internal static bool Infrared=>(Video||Open&&VcsFpv.Live(observer)&&!VcsFpvHands.Visible)&&thermal&&VcsThermal.Available;
         internal static bool ThermalChannel=>thermal;
         static bool thermal;
         internal static int Power{get;private set;}=1;
@@ -150,6 +154,7 @@ namespace NOInfantry.Squads
             if(VcsMedical.Assisting(s.Members[VcsLink.Index]))
             {Vcs.Notify("Finish helping the casualty before using the receiver");return;}
             observer=s;lease=VcsLink.Assignment(s);
+            if(VcsFpv.Team(s))VcsFpvHands.Equip();
             initial=thermal=false;railWatch=true;
             oldSpeed=oldHeight=turning=0;Power=1;zoom=1;Clearance=GroundDistance=0;
             signalAt=Time.unscaledTime;
@@ -165,6 +170,8 @@ namespace NOInfantry.Squads
             // Respect a final patrol order followed immediately by leaving
             // the feed. A transfer of the lease cancels it in Drain().
             lease=0;observer=null;Mark=null;feed=null;turning=0;
+            VcsFpvHands.Clear();
+            CloseChart();
             if(announce)VcsAudio.Cue(3);
         }
         static void CheckReceiver()
@@ -176,7 +183,7 @@ namespace NOInfantry.Squads
                 !VcsRules.Eligible(observer,VcsLink.Index)||FieldOperators.Detached(observer.Members[VcsLink.Index])||
                 VcsMedical.Assisting(observer.Members[VcsLink.Index]))
             {Close(false);return;}
-            if(VcsFpv.Team(observer))return;
+            if(VcsFpv.Team(observer)){VcsFpvHands.CheckTrigger();return;}
             var link=Flight(observer);
             if(link==null)
             {
@@ -243,7 +250,7 @@ namespace NOInfantry.Squads
             // frame's receiver tick. Never apply old input to the new team.
             if(Open&&(observer!=s||!Enabled(s)||lease!=VcsLink.Assignment(s)))
             {Close(false);return false;}
-            bool keyboard=Input.GetKeyDown(KeyCode.Alpha9)||Input.GetKeyDown(KeyCode.Keypad9);
+            bool keyboard=VcsKit.DronePressed;
             bool pressed=keyboard||VcsPad.CabDown;
             if(!Open)
             {
@@ -255,14 +262,14 @@ namespace NOInfantry.Squads
                 if(!keyboard&&VcsMedical.Nearby(s,VcsLink.Index,out _)&&!VcsMedical.Dragging(s.Members[VcsLink.Index]))return false;
                 OpenReceiver(s);return true;
             }
-            if(pressed||Input.GetKeyDown(KeyCode.Backspace)||Input.GetKeyDown(KeyCode.Tab)||VcsPad.Back)
+            if(pressed||Input.GetKeyDown(KeyCode.Backspace)||TacticalInput.PlainTab(Input.GetKeyDown(KeyCode.Tab))||VcsPad.Back)
             {
                 if(VcsTactical.PadAidHeld)closingStick=lease;
                 Close(true);return true;
             }
             if(VcsFpv.Team(s))
             {
-                if(Input.GetKeyDown(KeyCode.N)||VcsPad.NextDown)
+                if(TacticalInput.DroneThermalPressed||VcsPad.NextDown)
                 {
                     thermal=!thermal&&VcsThermal.Available;
                     if(!VcsThermal.Available)Vcs.Notify("Thermal unavailable");
@@ -284,18 +291,19 @@ namespace NOInfantry.Squads
                 Vcs.Yaw=Mathf.DeltaAngle(0,Vcs.Yaw+x);Vcs.Pitch=Mathf.Clamp(Vcs.Pitch+(Vcs.LookInverted?y:-y),-78,76);
                 return true;
             }
-            float wheel=Input.mouseScrollDelta.y;
+            bool pointer=MouseOnMap;
+            float wheel=pointer?0:Input.mouseScrollDelta.y;
             if(wheel>.01f||VcsPad.Up)Power=Mathf.Min(16,Power*2);
             if(wheel<-.01f||VcsPad.Down)Power=Mathf.Max(1,Power/2);
-            if(Input.GetMouseButtonDown(1)||VcsPad.AimDown)Power=Power>=8?1:Power*2;
-            if(Input.GetKeyDown(KeyCode.N)||VcsPad.NextDown)
+            if(!pointer&&Input.GetMouseButtonDown(1)||VcsPad.AimDown)Power=Power>=8?1:Power*2;
+            if(TacticalInput.DroneThermalPressed||VcsPad.NextDown)
             {
                 thermal=!thermal&&VcsThermal.Available;
                 if(!VcsThermal.Available)Vcs.Notify("Thermal unavailable   /   Day sensor active");
             }
             if(Input.GetKeyDown(KeyCode.Home)||VcsPad.SprintDown)
             {Mark=null;azimuth=feed.Heading;tilt=12;}
-            var move=(new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*Vcs.LookScale+VcsPad.Look*2.3f)*(.73f/zoom);
+            var move=((pointer?Vector2.zero:new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*Vcs.LookScale)+VcsPad.Look*2.3f)*(.73f/zoom);
             if(move.sqrMagnitude>.000005f)
             {
                 if(move.sqrMagnitude*zoom*zoom>.15f||VcsPad.Stick.sqrMagnitude>.16f)Mark=null;
@@ -320,7 +328,7 @@ namespace NOInfantry.Squads
             {
                 if(Input.GetKeyDown(KeyCode.R)||VcsPad.ReloadDown)Send(Order.Home);
                 else if(Input.GetKeyDown(KeyCode.C)||VcsPad.Confirm)Send(Order.Circle);
-                else if(Input.GetMouseButtonDown(0)||VcsPad.FireDown)
+                else if(!pointer&&Input.GetMouseButtonDown(0)||VcsPad.FireDown)
                 {
                     if(!Ground(out var point))Vcs.Notify("Point the gimbal at terrain");
                     else {var at=point.ToGlobalPosition();Send(Order.Watch,at.x,at.z);}
@@ -343,7 +351,11 @@ namespace NOInfantry.Squads
         }
         internal static bool Camera(CameraStateManager manager)
         {
-            if(Open&&observer==VcsLink.Local&&VcsFpv.Live(observer))return VcsFpv.Camera(observer,manager);
+            if(Open&&observer==VcsLink.Local&&VcsFpv.Team(observer))
+            {
+                if(VcsFpvHands.AtEye(observer,manager.mainCamera))return false;
+                return VcsFpv.Camera(observer,manager);
+            }
             if(!Video||observer!=VcsLink.Local)return false;
             var at=At(feed);
             if(Mark)

@@ -1,0 +1,164 @@
+{
+  "mission": "../Fpv/Fpv.mission.json",
+  "mods": "clean",
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "ActionProbe"
+  ],
+  "timeout": 160,
+  "steps": [
+    {
+      "label": "Acquire FPV team and inject input",
+      "wait": {
+        "path": "mods.leo.vcs.actions.started",
+        "eq": true
+      },
+      "timeout": 70
+    },
+    {
+      "label": "Run input ownership and command wheel sequence",
+      "wait": {
+        "path": "mods.leo.vcs.actions.complete",
+        "eq": true
+      },
+      "timeout": 42
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.last"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.reason"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.cargoOffers"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.cargoReply"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.thermalAvailable"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.checks"
+      }
+    },
+    {
+      "record": {
+        "path": "mods.leo.vcs.actions.errors"
+      }
+    },
+    {"record":{"path":"mods.leo.vcs.actions.nativeBindings"}},
+    {"check":{"path":"mods.leo.vcs.actions.reverse","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.padCycle","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.leanLeft","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.optical","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.modalTab","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.altN","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.hold","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.release","eq":true}},
+    {"check":{"path":"mods.leo.vcs.actions.command","eq":true}},
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.tab",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.cycle",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.noCrouch",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.frag",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.smoke",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.cancel",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.lean",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.nightFree",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.strike",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.fpv",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.combat",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.cargo",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.reinforce",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.clean",
+        "eq": true
+      }
+    },
+    {
+      "check": {
+        "path": "mods.leo.vcs.actions.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

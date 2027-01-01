@@ -181,8 +181,14 @@ namespace NOInfantry.Squads
         private static readonly Dictionary<uint,bool> surfaces=new Dictionary<uint,bool>();
         private static void CountStrike(uint id)=>strikes[id]=strikes.TryGetValue(id,out var count)?count+1:1;
 
-        internal static Unit ForFpv(FactionHQ hq,GlobalPosition origin) =>
-            Pick(hq,origin,false,true,out var chosen,0,true)?chosen.Unit:null;
+        internal static Unit ForFpv(FactionHQ hq,Squad launcher)
+        {
+            // Fixed-wing and quad teams draw from the same observed contact
+            // list and reservation budget. Never allocate a stale report here.
+            if(!hq||!launcher||!launcher.Server||!launcher.Vehicle||launcher.Vehicle.NetworkHQ!=hq||
+               launcher.HoldFire||launcher.Fpv==null||launcher.Fpv.InFlight||launcher.Fpv.Left<=0)return null;
+            return Pick(hq,launcher.Vehicle.GlobalPosition(),false,true,out var chosen,0,true)?chosen.Unit:null;
+        }
 
         internal static bool Demand(FactionHQ hq,GlobalPosition origin) => Pick(hq,origin,true,false,out _);
 

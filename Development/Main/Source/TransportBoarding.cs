@@ -38,7 +38,7 @@ namespace NOInfantry.Squads
             Register(new Job{Vehicle=carrier,Team=s,Customer=caller,Crew=crew,Kind=Task.Pickup,
                 Count=s.AliveCount,Point=carrier.transform.position.ToGlobalPosition(),
                 Deadline=Time.time+30f,State=Phase.Offered,Status="BOARDING REQUEST"});
-            return OK(r,"Boarding requested   /   Waiting for crew");
+            return OK(r,"Boarding requested   /   "+Callsign(crew));
         }
 
         // Optional entry points keep the expansion usable on older cores and

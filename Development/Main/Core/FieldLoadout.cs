@@ -19,7 +19,18 @@ namespace NOInfantry.Squads
         private static uint revision;
         private sealed class Selection
         {
-            internal int[] Counts=new int[4];
+            // A saved local selection may predate optional content registration.
+            private int[] counts;
+            internal int[] Counts
+            {
+                get
+                {
+                    int n=FieldVariants.CargoRows;
+                    if(counts==null||counts.Length!=n)Array.Resize(ref counts,n);
+                    return counts;
+                }
+                set=>counts=value;
+            }
             internal int InternalMask;
             internal uint Revision;
             internal bool Consumed;
@@ -40,12 +51,13 @@ namespace NOInfantry.Squads
         }
 
         internal static int[] Counts(Aircraft aircraft) =>
-            aircraft!=null&&local.TryGetValue(aircraft.definition.jsonKey,out var value)?(int[])value.Counts.Clone():new int[4];
+            aircraft!=null&&local.TryGetValue(aircraft.definition.jsonKey,out var value)?(int[])value.Counts.Clone():new int[FieldVariants.CargoRows];
 
-        internal static int Count(Aircraft aircraft,int kind=0)=>kind>=0&&kind<4?Counts(aircraft)[kind]:0;
+        internal static int Count(Aircraft aircraft,int kind=0)=>aircraft!=null&&kind>=0&&kind<FieldVariants.CargoRows&&
+            local.TryGetValue(aircraft.definition.jsonKey,out var value)?value.Counts[kind]:0;
         internal static void Set(Aircraft aircraft,int count,int kind=0)
         {
-            if(aircraft==null||kind<0||kind>=4)return;
+            if(aircraft==null||kind<0||kind>=FieldVariants.CargoRows)return;
             var key=aircraft.definition.jsonKey;
             if(!local.TryGetValue(key,out var selection))local[key]=selection=new Selection();
             selection.Counts[kind]=Mathf.Clamp(count,0,4-selection.Counts.Where((n,i)=>i!=kind).Sum());
@@ -54,11 +66,11 @@ namespace NOInfantry.Squads
         }
 
         internal static int InternalMask(Aircraft aircraft) =>
-            aircraft==null?0:Saved.Rows.FirstOrDefault(row=>row!=null&&row.Aircraft==aircraft.definition.jsonKey)?.InternalMask??0;
+            aircraft==null?0:(Saved.Rows.FirstOrDefault(row=>row!=null&&row.Aircraft==aircraft.definition.jsonKey)?.InternalMask??0)&((1<<FieldVariants.CargoRows)-1);
 
         internal static void SetInternal(Aircraft aircraft,int kind,bool carry)
         {
-            if(aircraft==null||kind<0||kind>=4)return;
+            if(aircraft==null||kind<0||kind>=FieldVariants.CargoRows)return;
             var key=aircraft.definition.jsonKey;
             var row=Saved.Rows.FirstOrDefault(value=>value!=null&&value.Aircraft==key);
             if(row==null){row=new Row{Aircraft=key};Saved.Rows.Add(row);}
@@ -79,7 +91,7 @@ namespace NOInfantry.Squads
             {
                 writer.Write(key);
                 writer.Write(selection?.Revision??0u);
-                foreach(int count in selection?.Counts??new int[4])writer.Write((byte)count);
+                foreach(int count in selection?.Counts??new int[FieldVariants.CargoRows])writer.Write((byte)count);
                 writer.Write((byte)InternalMask(aircraft));
                 data=stream.ToArray();
             }
@@ -101,9 +113,14 @@ namespace NOInfantry.Squads
                 {
                     string key=reader.ReadString();
                     uint version=reader.ReadUInt32();
-                    var counts=new[]{(int)reader.ReadByte(),(int)reader.ReadByte(),(int)reader.ReadByte(),(int)reader.ReadByte()};
+                    // Accept the original four-row packet with a zeroed extra slot.
+                    // Never let an unregistered kind or a truncated mask through.
+                    int rowsOnWire=(int)(stream.Length-stream.Position)-1;
+                    if(rowsOnWire!=4&&rowsOnWire!=FieldVariants.CargoRows)return;
+                    var counts=new int[FieldVariants.CargoRows];
+                    for(int i=0;i<rowsOnWire;i++)counts[i]=reader.ReadByte();
                     int mode=reader.ReadByte();
-                    if(mode>15||stream.Position!=stream.Length||key.Length>128||counts.Sum()>4||
+                    if(mode>=(1<<rowsOnWire)||stream.Position!=stream.Length||key.Length>128||counts.Sum()>4||
                         !Encyclopedia.i.aircraft.Any(d=>d.jsonKey==key&&Transport.Supported(d)))return;
                     if(!server.TryGetValue(player,out var rows))server[player]=rows=new Dictionary<string,Selection>();
                     if(counts.Sum()==0)
@@ -122,13 +139,14 @@ namespace NOInfantry.Squads
         internal static int[] RequestedAll(Player player,AircraftDefinition definition)
         {
             var selected=RequestedSelection(player,definition);
-            return selected==null?new int[4]:(int[])selected.Counts.Clone();
+            return selected==null?new int[FieldVariants.CargoRows]:(int[])selected.Counts.Clone();
         }
 
         private static Selection RequestedSelection(Player player,AircraftDefinition definition) =>
             player!=null&&definition!=null&&server.TryGetValue(player,out var rows)&&rows.TryGetValue(definition.jsonKey,out var selected)&&!selected.Consumed?selected:null;
 
-        internal static int Requested(Player player,AircraftDefinition definition,int kind=0)=>RequestedAll(player,definition)[kind];
+        internal static int Requested(Player player,AircraftDefinition definition,int kind=0)=>
+            kind>=0&&kind<FieldVariants.CargoRows?RequestedAll(player,definition)[kind]:0;
 
         private static Selection Consume(Player player,AircraftDefinition definition)
         {
@@ -177,8 +195,8 @@ namespace NOInfantry.Squads
         internal static int Place(Aircraft aircraft,FactionHQ hq,Vector3 pad,int[] counts,Player sortieOwner=null)
         {
             if(aircraft==null||hq==null||!aircraft.IsServer||FieldEmplacements.Definition==null)return 0;
-            if(counts==null||counts.Length!=4||counts.Any(n=>n<0)||counts.Sum()>4)return 0;
-            var kinds=Enumerable.Range(0,4).SelectMany(kind=>Enumerable.Repeat(kind,counts[kind])).ToArray();var reserved=new List<Vector3>();int placed=0;
+            if(counts==null||(counts.Length!=4&&counts.Length!=FieldVariants.CargoRows)||counts.Any(n=>n<0||n>4)||counts.Sum()>4)return 0;
+            var kinds=Enumerable.Range(0,counts.Length).SelectMany(row=>Enumerable.Repeat(FieldVariants.CargoKind(row),counts[row])).ToArray();var reserved=new List<Vector3>();int placed=0;
             for(int n=0;n<kinds.Length;n++)
             {
                 int kind=kinds[n];

@@ -6,7 +6,7 @@ Fly an infantry squad into a contested airfield, take the lead on foot, then cal
 
 ## Getting started
 
-**NOInfantry 0.9.37 + optional BattleSpace 0.14.1.** Target game: Nuclear Option 0.35.4 (build 27635720), Windows x64, BepInEx 5 and Blueprinter 2.2.2. This release has build/package checks but no new live gameplay or multiplayer verification; see [TESTED.md](TESTED.md).
+**NOInfantry 0.9.39 + optional BattleSpace 0.16.0** runs on Nuclear Option 0.35.4 (build 27635720) for Windows x64 with BepInEx 5 and Blueprinter 2.2.2.
 
 Install the Complete package first (see [Installation](#installation)). Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
 
@@ -30,6 +30,10 @@ Form a platoon in **Ground Forces → Armour** (open Ground Forces from the airc
 **[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Quick start](START-HERE.md) · [Controls](CONTROLS.md) · [Release notes](PATCH-NOTES.md) · [Test status](TESTED.md) · [Documentation audit](DOCUMENTATION-AUDIT.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 ## Aircraft, cargo and movement
+
+A pilot can load specialist squads through **INF CARGO**. The FPV and Kestrel teams each use three seats. In BattleSpace, select the numbered drone slot and left-click in a clear area to launch. Both teams also fly under AI control.
+
+On foot, hold **middle mouse** to request reinforcements or open **Support → Cargo Delivery**. Choose a compatible load and a destination. To send a purchased passenger transport home, empty it and open **Q → Missions → Purchased transports**. The buyer receives the refund when it parks at a friendly base.
 
 - The separate SolFaith AH-90 Super Ibis 1.0.0 mod supports eight infantry. Clear stock troops from Infantry Bay first. With an empty missile bay use the side doors or dual fast ropes. With a rotary launcher use the rear ramp, including for rope deployment. Motorbike Patrol (2) uses all eight spaces and the rear ramp for ground loading and unloading.
 - Use Custom Cargo for vehicles and Infantry Cargo for squads in either order. The Ibis and Tarantula keep the back of a mixed hold for vehicles, leaving side access for soldiers. The Mercator places vehicles forward and uses the rear ramp for infantry. Capacity, access and clearance still apply.
@@ -266,7 +270,7 @@ A **Field Spotter Team** consists of a scout and a rifleman. Deploy the team whe
 
 Ground mortar teams carry **18 shells** by default. Airborne mortar teams carry **20**. Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode the gun can choose missiles against vehicles from 600 m, or closer if it runs out of shells. Both weapons share a loading delay.
 
-**For AI/core indirect-fire orders**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock this core fire mission. With BattleSpace 0.14.1 active, the player-operated 120 mm field gun has a separate manual fire-control display (3); its single-shot request does not require a Field Spotter. See [Controls](CONTROLS.md).
+**For AI/core indirect-fire orders**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock this core fire mission. With BattleSpace active, the player-operated 120 mm field gun has a separate manual fire-control display. Press **1** with the cannon selected to order a single shot without a Field Spotter. See [Controls](CONTROLS.md).
 
 ### Streets, cover and buildings
 
@@ -321,7 +325,7 @@ Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 4
 
 ### Multiplayer
 
-Install matching NOInfantry 0.9.37 and, if used, BattleSpace 0.14.1 on every peer; match the activation setting, game build and relevant mods, then restart and start a fresh mission. The current release has not been gameplay- or multiplayer-tested. Earlier private scenario checks do not certify public lobbies or third-party combinations. See [TESTED.md](TESTED.md).
+The pilot flies the aircraft while another player controls an onboard squad. Passengers can set a destination with **L**, ping the pilot with **middle mouse**, or request a landing or fast rope. The pilot chooses where to put down. Other squads can request a seat or control while a destination is active.
 
 The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
 
@@ -332,14 +336,14 @@ The host sets passenger limits, deployment timing, pickup, fast-rope and parachu
 
 ## Source code
 
-[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.37/NOInfantry-0.9.37-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.39/NOInfantry-0.9.39-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Target environment:** Nuclear Option 0.35.4 (build 27635720), [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest) 2.2.2. Install BepInEx and Blueprinter separately first. Other game or dependency versions are not certified. Configuration Manager is optional and is needed for the F1 settings UI; BattleSpace does not require PlayableVehicles for its own direct control.
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.37 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.37/NOInfantry-0.9.37-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.39 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.39/NOInfantry-0.9.39-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Back up the old NOInfantry folder outside `BepInEx/plugins`, then extract the new folder into `BepInEx/plugins` (do not merge or nest it). Keep `BepInEx/config` and user missions. The DLL path should be `BepInEx/plugins/NOInfantry/NOInfantry.dll`. Move duplicate standalone AMMDD/MissionModChecker, legacy VCSInfantry.dll and Map Crew Orders add-ons outside the plugins directory; keep the bundled copy of AMMDD. Do not retain the old RestartNuclearOption.exe.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option. Activate BattleSpace in the startup gallery and follow the restart prompt if you want direct control; leave it inactive for AI infantry only. Select Population, Extraction or Operation Broomstick in Single Player, or a BattleSpace training mission once the expansion is enabled. Open **INF CARGO**, **INF** on the map, or **F6** / **F7** for core orders; use **E** / **J** on a selected friendly unit and **Q** for BattleSpace controls.

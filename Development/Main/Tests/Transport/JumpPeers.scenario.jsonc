@@ -24,7 +24,7 @@
     "latency_ms": 100,
     "drop": 0.01
   },
-  "timeout": 236,
+  "timeout": 365,
   "steps": [
     {
       "label": "Both private players connected",
@@ -85,7 +85,7 @@
         "path": "mods.leo.vcs.jumpproof.aboard",
         "eq": true
       },
-      "timeout": 20
+      "timeout": 36
     },
     {
       "on": "host",
@@ -106,7 +106,7 @@
         "path": "mods.leo.vcs.jumpproof.aboard",
         "eq": true
       },
-      "timeout": 20
+      "timeout": 36
     },
     {
       "on": "client",
@@ -169,7 +169,28 @@
         "path": "mods.leo.vcs.jumpproof.descending",
         "eq": true
       },
-      "timeout": 110
+      "timeout": 175
+    },
+    {
+      "on": "host",
+      "label": "host / guidedAim",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.guidedAim",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markX"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markZ"
+      }
     },
     {
       "on": "client",
@@ -178,7 +199,58 @@
         "path": "mods.leo.vcs.jumpproof.descending",
         "eq": true
       },
-      "timeout": 110
+      "timeout": 15
+    },
+    {
+      "on": "client",
+      "label": "client / guidedAim",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.guidedAim",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markX"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.markZ"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / animated",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.animated",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "label": "client / countdown",
+      "wait": {
+        "path": "mods.leo.vcs.jumpproof.countdown",
+        "eq": true
+      },
+      "timeout": 8
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.marker"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.firstETA"
+      }
     },
     {
       "on": "client",
@@ -194,14 +266,14 @@
         "path": "mods.leo.vcs.jumpproof.done",
         "eq": true
       },
-      "timeout": 42
+      "timeout": 245
     },
     {
       "on": "host",
-      "label": "host / jumpMode = 0",
+      "label": "host / HAHO",
       "check": {
         "path": "mods.leo.vcs.jumpproof.jumpMode",
-        "eq": 0
+        "eq": 2
       }
     },
     {
@@ -238,6 +310,12 @@
     },
     {
       "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.landedRange"
+      }
+    },
+    {
+      "on": "host",
       "label": "host / errors = 0",
       "check": {
         "path": "mods.leo.vcs.jumpproof.errors",
@@ -263,14 +341,14 @@
         "path": "mods.leo.vcs.jumpproof.done",
         "eq": true
       },
-      "timeout": 42
+      "timeout": 15
     },
     {
       "on": "client",
-      "label": "client / jumpMode = 0",
+      "label": "client / HAHO",
       "check": {
         "path": "mods.leo.vcs.jumpproof.jumpMode",
-        "eq": 0
+        "eq": 2
       }
     },
     {
@@ -302,6 +380,26 @@
       "label": "client / landed = True",
       "check": {
         "path": "mods.leo.vcs.jumpproof.landed",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.landedRange"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.jumpproof.etaError"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client / etaValid",
+      "check": {
+        "path": "mods.leo.vcs.jumpproof.etaValid",
         "eq": true
       }
     },

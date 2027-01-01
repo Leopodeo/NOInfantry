@@ -99,13 +99,18 @@ namespace NOInfantry.Squads
             // Regression: game values and cargo prices use millions of dollars.
             // Expected USD: Rifle 11,000; AT 15,000; MG 6,500; MANPADS 13,500; Recon 6,000; Mortar 8,000.
             var expectedPricesInMillions = new[] { 0.011f, 0.015f, 0.0065f, 0.0135f, 0.006f, 0.028f, 0.042f, 0.048f, 0.058f, 0.018f, 0.095f, 0.032f, 0.024f, 0.068f, 0.022f, .65f, .45f,.35f,.25f,.85f,.75f,.65f,.015f,.056f,.031f,.022f,
-                .0021f,.0045f,.007f,.0125f,.0043f,.021f,.0135f,.016f,.0037f,.0051f,.0048f,.028f,.25f };
+                .0021f,.0045f,.007f,.0125f,.0043f,.021f,.0135f,.016f,.0037f,.0051f,.0048f,.028f,.25f,3.5f,.024f,1.8f,.036f };
             if(CombatBalance.Enabled)expectedPricesInMillions=new[]{.014f,.042f,.010f,.028f,.024f,.048f,.052f,.060f,.088f,.032f,.110f,.058f,.038f,.105f,.026f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.068f,.036f,.034f,
-                .004f,.008f,.014f,.023f,.012f,.027f,.024f,.03f,.0065f,.0085f,.0087f,.052f,.25f};
+                .004f,.008f,.014f,.023f,.012f,.027f,.024f,.03f,.0065f,.0085f,.0087f,.052f,.25f,3.5f,.042f,1.8f,.065f};
             if(CombatBalance.Agreed)expectedPricesInMillions=new[]{.15f,.4f,.1f,.275f,.25f,.45f,.5f,.6f,.85f,.3f,1.05f,.55f,.35f,1f,.2f,.65f,.45f,.35f,.25f,.85f,.75f,.65f,.015f,.56f,.32f,.34f,
-                .032f,.064f,.082f,.192f,.075f,.245f,.205f,.185f,.055f,.059f,.068f,.34f,.25f};
+                .032f,.064f,.082f,.192f,.075f,.245f,.205f,.185f,.055f,.059f,.068f,.34f,.25f,3.5f,.375f,1.8f,.575f};
+            if(Catalog.Specs.Last().Key=="RCL_TEAM")
+                expectedPricesInMillions=expectedPricesInMillions.Concat(new[]{CombatBalance.Agreed?.285f:CombatBalance.Enabled?.0325f:.018f}).ToArray();
             for(int price=0;price<expectedPricesInMillions.Length;price++)expectedPricesInMillions[price]*=Plugin.SquadPriceMultiplier.Value;
             Assert(Catalog.Specs.Length==expectedPricesInMillions.Length,"Pricing test needs updating for added infantry types.");
+            CargoRosterOrder.Refresh();
+            var expectedRows=Enumerable.Range(0,Catalog.Specs.Length).Where(i=>Catalog.Specs[i].Members.Length>1);
+            Assert(CargoRosterOrder.Indices.OrderBy(i=>i).SequenceEqual(expectedRows),"Missing or duplicate aircraft squad choices.");
             var hashes=new System.Collections.Generic.HashSet<int>();
             for(int i=0;i<Catalog.Specs.Length;i++)
             {
@@ -122,7 +127,7 @@ namespace NOInfantry.Squads
                 Assert(Math.Abs(d.mass-(spec.Members.Length*(Motorbikes.Is(spec)?210:95)+1+SupportTeams.ExtraMass(spec)))<.1,"Unexpected squad mass: "+d.mass);
                 var stations=new System.Collections.Generic.HashSet<WeaponStation>();
                 Assert(squad.Members.Count(m=>m.Secondary!=null)==new[]{1,4,1,2,1,1,3,4,3,0,6,1,1,5,2,3,3,1,1,2,2,12,0,3,2,0,
-                    0,0,1,1,0,0,0,1,0,1,1,0,1}[i],"Specialist-only secondary roster is incorrect for "+spec.Key);
+                    0,0,1,1,0,0,0,1,0,1,1,0,1,1,1,1,1,1}[i],"Specialist-only secondary roster is incorrect for "+spec.Key);
                 foreach(var m in squad.Members)
                 {
                     Assert(m.Part!=null&&m.Hitbox!=null&&m.Turret!=null&&m.Weapon!=null&&m.Model.LOD!=null,"Incomplete member.");
@@ -140,7 +145,7 @@ namespace NOInfantry.Squads
                         var unguided=m.Secondary as Gun;
                         if(CannonRules.IsLauncher(m))Assert(m.Secondary.GetFullAmmo()==4&&m.Secondary.ammo==4,"120 mm anti-tank magazine mismatch");
                     else if(m.Secondary is ConstructionSupplies)Assert(SupportTeams.Engineer(spec)&&m.Secondary.GetFullAmmo()==40,"Invalid finite construction inventory");
-                        else if(m.Role==Role.Demolition)Assert(m.Secondary is DemolitionWeapon&&m.Secondary.GetFullAmmo()==(CombatBalance.Enabled&&!ParachutePlan.Capable(spec)?Plugin.GroundCharges.Value:Plugin.ParaCharges.Value),"Missing demolition inventory.");
+                        else if(m.Role==Role.Demolition)Assert(m.Secondary is DemolitionWeapon&&m.Secondary.GetFullAmmo()==(spec.Key=="GREEN_LIGHT"?1:CombatBalance.Enabled&&!ParachutePlan.Capable(spec)?Plugin.GroundCharges.Value:Plugin.ParaCharges.Value),"Missing demolition inventory.");
                         else if(m.Role==Role.Grenadier)Assert(unguided!=null&&unguided.info.blastDamage>0&&
                             F.Get<int>(unguided,"magazineCapacity")==1&&F.Get<int>(unguided,"magazines")== (CombatBalance.Enabled&&!ParachutePlan.Capable(spec)?Plugin.GroundGrenades.Value:Plugin.ParaGrenades.Value)-1,
                             "Grenadier lost the native explosive projectile or finite supply.");
@@ -166,6 +171,8 @@ namespace NOInfantry.Squads
                         Assert(Math.Abs(gun.info.costPerRound-expectedRoundCost)<0.00000001f,
                             "Incorrect round cost on "+d.unitName+"; ammo prices must be in millions.");
                         if(m.Role==Role.Mortar&&SupportTeams.Cannon(spec))Assert(gun.GetFullAmmo()==25&&SupportTeams.Cannon(gun.info)&&F.Get<MissileDefinition>(gun,"guidedProjectile")==InfantryProjectiles.CannonShell,"120mm cannon lost its real25-round custom-shell profile");
+                        else if(Crockett.Is(squad)&&m.Role==Role.Mortar)
+                            Assert(gun.GetFullAmmo()==1&&!gun.Rearmable&&F.Get<MissileDefinition>(gun,"guidedProjectile")==Crockett.Round,"Davy mount or inventory mismatch.");
                         else if(m.Role==Role.Mortar)
                         {
                             bool heavy=Plugin.ExperimentalHeavyMortar.Value;

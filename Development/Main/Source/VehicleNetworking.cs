@@ -315,6 +315,8 @@ namespace NOInfantry.Squads
         {
             if(!SquadNet.HasRemotePeers||Time.unscaledTime<l.Next)return;
             l.Next=Time.unscaledTime+.07f;
+            if(l.Peer!=null&&l.Desk==OperatorDesk.Artillery)
+                VcsShellTracks.Send(l.Peer,l.Token,l.Frame+1,l.Unit);
             using var stream=new MemoryStream(53);using var w=new BinaryWriter(stream);
             w.Write(l.Token);w.Write(++l.Frame);w.Write(l.Unit.persistentID.Id);w.Write(l.Unit.NetId);
             var source=l.Door?l.Passenger.Vehicle:null;

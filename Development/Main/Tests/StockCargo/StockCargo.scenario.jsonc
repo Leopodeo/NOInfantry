@@ -1,0 +1,18 @@
+{
+  "mission":"StockCargo.mission.json",
+  "peers":{
+    "host":{"role":"host","mods":"clean","plugins":["../Bootstrap/MenuGuard","../Concurrent/Blueprinter","Probe"]},
+    "client":{"role":"client","headless":true,"mods":"clean","plugins":["../Bootstrap/MenuGuard","../Concurrent/Blueprinter","Probe"]}
+  },
+  "lag":{"latency_ms":85,"drop":0.01},
+  "timeout":300,
+  "steps":[
+    {"on":"host","label":"Two private peers","wait":{"path":"net.players","eq":2},"timeout":60},
+    {"on":"host","label":"Stock host cargo catalogue, saved loadout and Ibis assignments","wait":{"path":"mods.leo.test.stockcargo.complete","eq":true},"timeout":45},
+    {"on":"client","label":"Stock client cargo catalogue, saved loadout and Ibis assignments","wait":{"path":"mods.leo.test.stockcargo.complete","eq":true},"timeout":45},
+    {"on":"host","label":"Host sees all four passenger teams","check":{"path":"mods.leo.test.stockcargo.aboard","eq":4}},
+    {"on":"client","label":"Client sees all four passenger teams","check":{"path":"mods.leo.test.stockcargo.aboard","eq":4}},
+    {"on":"host","label":"Host stock checks succeeded","check":{"path":"mods.leo.test.stockcargo.error","eq":""}},
+    {"on":"client","label":"Client stock checks succeeded","check":{"path":"mods.leo.test.stockcargo.error","eq":""}}
+  ]
+}

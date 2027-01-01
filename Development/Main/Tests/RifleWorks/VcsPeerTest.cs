@@ -160,6 +160,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             "Protective Barricade","155mm Howitzer","Infantry Bunker","Pillbox"};
         Assert(old.SequenceEqual(EngineerRecipes.Names.Take(old.Length))&&VcsRecoilless.Recipe==old.Length&&
             EngineerRecipes.Names[VcsRecoilless.Recipe].StartsWith("VR-96"),"Recipe order changed");
+        Assert(EngineerRecipes.FieldKind(VcsRecoilless.Recipe)==VcsRecoilless.FieldKind,"Engineer recipe points at the wrong station");
+        Assert(FieldVariants.CargoRows==5&&FieldVariants.CargoKind(4)==VcsRecoilless.FieldKind&&
+            FieldVariants.Get(FieldVariants.CargoKind(4))==VcsRecoilless.Emplacement,"Missing VR-96 emplacement in aircraft cargo");
+        Assert(FieldWeapon.CrewRequirement(VcsRecoilless.FieldKind)==2,"VR-96 crew requirement changed");
         originals=true;
     }
     void Find()

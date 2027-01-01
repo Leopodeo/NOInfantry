@@ -1,0 +1,21 @@
+{
+  "mission":"Picker.mission.json",
+  "mods":"clean",
+  "plugins":["../Bootstrap/MenuGuard","../Concurrent/Blueprinter","Probe"],
+  "timeout":180,
+  "steps":[
+    {"label":"Ibis reconnaissance rows rendered","wait":{"path":"mods.leo.test.picker.stage","eq":1},"timeout":75},
+    {"label":"FPV and Kestrel visible","check":{"path":"mods.leo.test.picker.error","eq":""}},
+    {"screenshot":{"name":"01-Ibis-Recon","hide_chat":true}},
+    {"config":{"guid":"leo.test.picker","section":"Probe","key":"Continue","value":1}},
+    {"label":"Ibis drone teams committed and reopened","wait":{"path":"mods.leo.test.picker.stage","eq":2},"timeout":20},
+    {"label":"Drone loadout restored","check":{"path":"mods.leo.test.picker.error","eq":""}},
+    {"screenshot":{"name":"02-Ibis-Loaded","hide_chat":true}},
+    {"config":{"guid":"leo.test.picker","section":"Probe","key":"Continue","value":2}},
+    {"label":"Carrier selector and scroll checks finished","wait":{"path":"mods.leo.test.picker.done","eq":true},"timeout":50},
+    {"label":"No selector errors","check":{"path":"mods.leo.test.picker.error","eq":""}},
+    {"label":"Three airframes","check":{"path":"mods.leo.test.picker.airframes","eq":3}},
+    {"label":"Twelve specialist load, restore and remove checks","check":{"path":"mods.leo.test.picker.teams","eq":12}},
+    {"label":"Reachable final rows in All and every squad category","check":{"path":"mods.leo.test.picker.tails","eq":18}}
+  ]
+}

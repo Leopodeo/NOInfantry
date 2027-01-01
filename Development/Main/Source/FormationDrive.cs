@@ -54,6 +54,7 @@ namespace NOInfantry.Squads
 
         internal static Result ApplyGroup(Player p,INetworkPlayer peer,byte[] b,Result r)
         {
+            if(b!=null&&b.Length>5&&b[5]>=4)return ApplyFireOrder(p,peer,b,r);
             r.Text="Formation order unavailable";
             if(!NetworkManagerNuclearOption.i.Server.Active||!p||!p.HQ||!LevelInfo.i||
                 peer!=null&&(!SquadNet.peers.Contains(peer)||SquadNet.ResolvePlayer(peer)!=p)||

@@ -199,8 +199,8 @@ namespace NOInfantry.Squads
             upper=Line(lcd,0,56,736,2,Border);
             lower=Line(lcd,0,-55,736,2,Border);
             condition=Line(lcd,-362,80,7,24,Mint);
-            vehicle=Type(lcd,"Carrier",-166,80,352,41,31,Dim,TextAlignmentOptions.MidlineLeft);
-            status=Type(lcd,"Crew status",198,80,338,41,31,Mint,TextAlignmentOptions.MidlineRight);
+            vehicle=Type(lcd,"Carrier",-135,80,414,41,31,Dim,TextAlignmentOptions.MidlineLeft);
+            status=Type(lcd,"Crew status",223,80,288,41,31,Mint,TextAlignmentOptions.MidlineRight);
             destination=Type(lcd,"Destination",-236,24,261,53,40,Mint,TextAlignmentOptions.MidlineLeft);
             remaining=Type(lcd,"Range and ETA",137,24,458,53,40,White,TextAlignmentOptions.MidlineRight);
             readout=Type(lcd,"Fix and telemetry",0,-29,732,40,30,Dim);
@@ -244,7 +244,7 @@ namespace NOInfantry.Squads
             var body=air?air.rb:ground?ground.rb:null;
             string phase=tracked?VcsJourney.Phase:human?"PLAYER CREW":rest?"PARKED":"UNDER WAY";
             var tint=VcsJourney.Alert||!ready&&VcsJourney.StandBy?Amber:Mint;
-            vehicle.text=carrier.definition?carrier.definition.unitName:air?"Helicopter":"Vehicle";
+            vehicle.text=VcsManifest.VehicleName(carrier);
             status.text=phase;status.color=condition.color=tint;
             string motion=body?$"{body.linearVelocity.magnitude*3.6f:0} km/h":"";
             if(air)motion+=$"     {Mathf.Max(0,air.radarAlt):0} m AGL";
@@ -257,7 +257,7 @@ namespace NOInfantry.Squads
                 destination.text=fix+(d.x*d.x+d.z*d.z<4?"   HERE":$"   {bearing:000}°");
                 destination.color=tint;
                 remaining.text=VcsJourney.Relative();
-                readout.text=$"X {point.x:0}   Z {point.z:0}      "+motion;
+                readout.text=VcsManifest.CrewName(carrier)+"      "+motion;
             }
             else
             {
@@ -266,14 +266,14 @@ namespace NOInfantry.Squads
                 var squad=VcsLink.Local;
                 string unit=squad.Spec.Name;
                 string slot=VcsRules.Leader(squad)==member?"Leader":$"Member {member+1:00}";
-                readout.text=$"{unit}     {slot}     {squad.AliveCount} aboard";
+                readout.text=VcsManifest.CrewName(carrier)+"     "+unit+"     "+slot;
             }
             string hint=ready?(VcsJourney.Phase=="READY TO ROPE"?"Rope ready for descent":"Exit ready for dismount"):
                 direct?(VcsJourney.Alert?"Exit blocked. Cancel and choose a new site.":"Wait for the crew signal"):
                 VcsJourney.Alert?"Check the route or choose another site":
                 VcsJourney.StandBy?"Approaching drop-off. Stand by.":
                 VcsJourney.Transit?"Following the existing route":
-                human?(rest?"Stopped. Wait for a clear exit.":"U    Request a drop-off from the crew"):
+                human?(rest?"Stopped. Wait for a clear exit.":tracked?"MMB    Ping pilot":"L    Request a drop-off from the crew"):
                 tracked?"Automatic deployment on arrival":
                 rest?"Select a destination or open the doors":"Select a destination or request a stop";
             feedback.text=hint;feedback.color=VcsJourney.Alert||VcsJourney.StandBy||ready?tint:Dim;
@@ -282,7 +282,7 @@ namespace NOInfantry.Squads
             Set(keys[0],(commands.MainLive?commands.MainKey+"   ":"")+commands.MainAction,commands.MainLive,ready);
             Set(keys[1],(commands.OtherLive&&VcsDismount.Split?commands.OtherKey+"   ":"")+
                 commands.OtherAction,commands.OtherLive);
-            string route=commands.RouteKey.Length==0?"":commands.RouteKey+"  Route     ";
+            string route=commands.RouteKey.Length==0?"":commands.RouteKey+"  Set LZ     ";
             guide.text=route+(pad?"Y    Seats        RB + View    Release":
                 VcsSettings.SeatLabel+"   Seats      U   Transport      "+Vcs.ReturnKey+"   Release");
         }

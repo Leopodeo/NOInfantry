@@ -26,14 +26,19 @@ $refs=[Microsoft.CodeAnalysis.MetadataReference[]]@(
 )
 $tree=[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot\VcsPeerTest.cs"))
 $options=[Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions]::new([Microsoft.CodeAnalysis.OutputKind]::DynamicallyLinkedLibrary).WithDeterministic($true)
-$trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@($tree,[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/../../Source/AssemblyInfo.cs")))
+$trees=[Microsoft.CodeAnalysis.SyntaxTree[]]@(
+    $tree
+    [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/FpvInterception.cs"))
+    [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/FpvAcro.cs"))
+    [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText("$PSScriptRoot/../../Source/AssemblyInfo.cs"))
+)
 $compile=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create('VcsPeerTest',$trees,$refs,$options)
 $stream = [IO.MemoryStream]::new()
 try {
     $result=$compile.Emit($stream)
     $result.Diagnostics | Where-Object { $_.Severity -eq 'Error' } | ForEach-Object { $_.ToString() }
     if (!$result.Success) { throw 'VcsPeerTest compile failed.' }
-    if($CheckOnly){"Scout probe compiled.";return}
+    if($CheckOnly){"FPV probe compiled.";return}
     [void][IO.Directory]::CreateDirectory("$PSScriptRoot\Probe")
     [IO.File]::WriteAllBytes("$PSScriptRoot\Probe\VcsPeerTest.dll",$stream.ToArray())
     Write-Output "Built $PSScriptRoot\Probe\VcsPeerTest.dll"

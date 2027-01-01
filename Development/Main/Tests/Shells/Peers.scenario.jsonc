@@ -1,0 +1,37 @@
+{
+  "mission":"../TubePeers/PairTube.mission.json",
+  "peers":{
+    "host":{"role":"host","mods":"clean","plugins":["Blueprinter","../../Build/Expansion","Probe"]},
+    "client":{"role":"client","mods":"clean","headless":true,"plugins":["Blueprinter","../../Build/Expansion","Probe"]}
+  },
+  "lag":{"latency_ms":70,"drop":0.01},
+  "timeout":270,
+  "steps":[
+    {"label":"Two players joined","require":{"path":"net.players","eq":2}},
+    {"on":"host","label":"Two mortars and parked host","wait":{"path":"mods.leo.vcs.shellnet.ready","eq":true},"timeout":68},
+    {"on":"client","label":"Both mortars visible on the parked client","wait":{"path":"mods.leo.vcs.shellnet.ready","eq":true},"timeout":66},
+    {"on":"host","label":"Host is authoritative","check":{"path":"mods.leo.vcs.shellnet.host","eq":true}},
+    {"on":"client","label":"Remote machine is a client","check":{"path":"mods.leo.vcs.shellnet.host","eq":false}},
+    {"on":"client","config":{"guid":"leo.vcs.shellnet","section":"Probe","key":"Start","value":true}},
+    {"on":"host","label":"Remote owner authenticated and one game round launched","wait":{"path":"mods.leo.vcs.shellnet.fired","eq":true},"timeout":20},
+    {"on":"client","label":"Remote live read follows multiple fixes from Alpha","wait":{"path":"mods.leo.vcs.shellnet.fired","eq":true},"timeout":12},
+    {"on":"host","label":"Bravo receives remote gunner while the first shell is airborne","wait":{"path":"mods.leo.vcs.shellnet.swapped","eq":true},"timeout":13},
+    {"on":"client","label":"Bravo remains blank and the previous feed expires","wait":{"path":"mods.leo.vcs.shellnet.swapped","eq":true},"timeout":13},
+    {"on":"host","label":"Remote gunner returns to Alpha under a fresh token","wait":{"path":"mods.leo.vcs.shellnet.returned","eq":true},"timeout":13},
+    {"on":"client","label":"The same shell returns once under the fresh token","wait":{"path":"mods.leo.vcs.shellnet.returned","eq":true},"timeout":13},
+    {"on":"host","label":"Native round expires and the host track disappears","wait":{"path":"mods.leo.vcs.shellnet.ended","eq":true},"timeout":62},
+    {"on":"client","label":"Empty snapshot received and no late marker","wait":{"path":"mods.leo.vcs.shellnet.ended","eq":true},"timeout":12},
+    {"on":"host","label":"Both server leases released","wait":{"path":"mods.leo.vcs.shellnet.released","eq":true},"timeout":14},
+    {"on":"client","label":"Remote gunner returned control","wait":{"path":"mods.leo.vcs.shellnet.released","eq":true},"timeout":14},
+    {"on":"host","record":{"path":"mods.leo.vcs.shellnet.id"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.id"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.packets"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.resumed"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.blank"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.travel"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.errorM"}},
+    {"on":"client","record":{"path":"mods.leo.vcs.shellnet.empty"}},
+    {"on":"host","label":"No server probe errors","check":{"path":"mods.leo.vcs.shellnet.errors","eq":0}},
+    {"on":"client","label":"No client probe errors","check":{"path":"mods.leo.vcs.shellnet.errors","eq":0}}
+  ]
+}

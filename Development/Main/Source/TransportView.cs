@@ -28,7 +28,7 @@ namespace NOInfantry.Squads
             Mathf.Min(Screen.width/(W+28f),Screen.height/350f));
         static float Left=>Mathf.Round(Screen.width*.034f/Scale);
         static float Top=>Mathf.Round(Screen.height*.105f/Scale);
-        static int VisibleChoices=>page==Page.Crew&&!VcsJourney.Direct&&!VcsJourney.AircraftSeat?2:3;
+        static int VisibleChoices=>page==Page.Home&&ReturnCount>0?4:page==Page.Crew&&!VcsJourney.Direct&&!VcsJourney.AircraftSeat?2:3;
         static float EndRows=>page==Page.Home||page==Page.InsertionPlan||page==Page.Crew?54+VisibleChoices*46:
             page==Page.Purchase||page==Page.Review?209:page==Page.Medical?236:
             card?.State==Phase.Reserved?144:card?.Kind==Task.Pickup?236:132;
@@ -36,6 +36,7 @@ namespace NOInfantry.Squads
         static Vector2 Cursor=>new Vector2(Input.mousePosition.x,Screen.height-Input.mousePosition.y)/Scale;
         static Rect Cell(float x,float y,float w,float h)=>new Rect(x+Left,y+Top,w,h);
         static Rect Choice(int i)=>Cell(2,54+i*46,W-4,46);
+        static Rect FlightKey(bool next)=>Cell(next?265:165,100,36,26);
         static Rect Band(int i)=>Cell(2,54+i*35,W-4,35);
         static Rect XKey=>Cell(W-36,0,36,28);
         static Rect BackKey=>Cell(2,Footer,100,32);
@@ -101,6 +102,11 @@ namespace NOInfantry.Squads
                 if((page==Page.Crew||page==Page.InsertionPlan)&&YesKey.Contains(mouse)){Choose();return;}
                 if(YesKey.Contains(mouse)&&Time.unscaledTime>=actionAt)
                 {quote=0;choices.Clear();info=null;Order(Op.Query);return;}
+                if(page==Page.Home&&CanPickPilot)
+                {
+                    if(FlightKey(false).Contains(mouse)){PickPilot(-1);return;}
+                    if(FlightKey(true).Contains(mouse)||Cell(201,100,64,26).Contains(mouse)){PickPilot(1);return;}
+                }
                 for(int i=0;i<VisibleChoices;i++)
                     if(Choice(i).Contains(mouse)){line=i;Choose();return;}
                 return;
@@ -145,8 +151,8 @@ namespace NOInfantry.Squads
             for(int i=0;i<3;i++)
             {
                 bool purchase=i==2;
-                int index=purchase?Mathf.Max(FirstPackage(false),FirstPackage(true)):FindNearest(i==1);
-                string title=purchase?"Purchase transport":i==1?"Nearest air transport":"Nearest ground transport";
+                int index=purchase?Mathf.Max(FirstPackage(false),FirstPackage(true)):i==1?DisplayedFlight:FindNearest(false);
+                string title=purchase?"Purchase transport":i==1?(CanPickPilot?"Air transport":"Nearest air transport"):"Nearest ground transport";
                 if(index<0)
                 {
                     bool waiting=pending!=0;
@@ -158,9 +164,18 @@ namespace NOInfantry.Squads
                 var row=choices[index];
                 ChoiceRow(i,title,purchase?"Choose a vehicle and loadout at a friendly base.":
                     Short(row.Name,32)+"     "+row.Seats+(row.Seats==1?" free seat":" free seats")+
-                    (row.Player?"     Player crew":"     AI crew"),
+                    (row.Player?"     "+Short(row.Pilot,22):"     AI crew"),
                     purchase?"Browse   ›":Range(row.Distance)+(row.Player?"     Ask crew   ›":"     Request   ›"),pending==0);
+                if(i==1&&CanPickPilot)
+                {
+                    Key(FlightKey(false),"‹",false,pending==0);
+                    Caption(201,113,64,$"{selectedFlight+1} / {flightChoices.Count}",Sea,12,true,TextAnchor.MiddleCenter);
+                    Key(FlightKey(true),"›",false,pending==0);
+                }
             }
+            if(ReturnCount>0)
+                ChoiceRow(3,"Purchased transports","Review your fleet and return empty vehicles for a refund.",
+                    ReturningCount>0?ReturningCount+" returning   ›":ReturnCount+" in service   ›",pending==0);
             Key(YesKey,"R     Refresh",false,pending==0);
         }
 
@@ -211,21 +226,25 @@ namespace NOInfantry.Squads
 
         static void InsertionOptions()
         {
-            ChoiceRow(0,"Land at destination","The crew lands and unloads the squad automatically.","Land   ›",PlanOption(0));
-            bool guide=VcsJourney.GuidedOption;
-            ChoiceRow(1,"Guided parachute",guide?"Steer after opening or let the squad glide to the marked area.":
-                "Requires a team equipped with steerable canopies.",guide?"Glide   ›":"No glider",PlanOption(1));
-            ChoiceRow(2,"Straight parachute","Round canopies open automatically and drift with the wind.","Jump   ›",PlanOption(2));
+            for(int i=0;i<3;i++)
+            {
+                string reason=VcsJourney.InsertionBlock(PlanMode(i));
+                string title=i==0?"HAHO   /   High opening":i==1?"HALO   /   Low opening":"Straight parachute";
+                string help=i==0?"Open early and steer to the marked area.":
+                    i==1?"Delay opening for a shorter glide to the landing zone.":"Open automatically and drift with the wind.";
+                ChoiceRow(i,title,reason??help,reason!=null?"Unavailable":VcsJourney.OtherPilot?"Request   ›":"Map   ›",PlanOption(i));
+            }
             Key(YesKey,ConfirmKey+"Choose site",true,PlanOption(line));
         }
         static void Crew()
         {
             bool direct=VcsJourney.Direct,human=VcsJourney.OtherPilot,ready=VcsJourney.Ready;
-            bool helicopter=VcsJourney.AircraftSeat,rest=VcsJourney.AtRest,jump=VcsJourney.JumpOption;
-            ChoiceRow(0,human?"Request drop-off":jump?"Landing or paradrop":"Set drop-off",
-                direct?"Cancel the current stop before choosing another.":jump?"Choose an insertion method and mark the destination.":
-                "Mark clear ground on the tactical map.",CabinAction(0)?jump?"Options   ›":"Map   ›":"Unavailable",CabinAction(0));
-            ChoiceRow(1,ready?"Disembark":direct?"Stand by":rest?(human&&!helicopter?"Disembark":"Open doors"):
+            bool helicopter=VcsJourney.AircraftSeat,rest=VcsJourney.AtRest;
+            var pilot=human?VcsJourney.PilotName:null;
+            ChoiceRow(0,!string.IsNullOrEmpty(pilot)?"Set LZ    /    "+pilot:helicopter?"Set LZ":"Set drop-off",
+                direct?"Cancel the current stop before choosing another.":helicopter?"Mark the destination, then choose how to deploy.":
+                "Mark clear ground on the tactical map.",CabinAction(0)?"Map   ›":"Unavailable",CabinAction(0));
+            ChoiceRow(1,ready?VcsJourney.ExitLabel:direct?"Stand by":rest?(human&&!helicopter?"Disembark":"Open doors"):
                 helicopter?(human?"Request landing":"Land nearby"):human?"Wait for stop":"Stop and open",
                 ready?"Lead the squad through the ready exit.":direct?VcsJourney.Phase:
                 rest?"The transport must remain stationary.":human?"The crew keeps control of the transport.":
@@ -293,6 +312,7 @@ namespace NOInfantry.Squads
             }
             Key(YesKey,card.State==Phase.Boarding?"Close":
                 card.Refundable?page==Page.Cancel?"Confirm full refund":"Cancel for refund   ›":
+                PurchasedRide(card)?page==Page.Cancel?"Confirm return":"Return for refund   ›":
                 page==Page.Cancel?"Confirm cancellation":"Cancel request   ›",
                 page==Page.Cancel,pending==0&&Time.unscaledTime>=actionAt);
         }
@@ -302,15 +322,18 @@ namespace NOInfantry.Squads
             if(!string.IsNullOrEmpty(info)&&info!="Transport list ready")return info;
             switch(page)
             {
-                case Page.Home:return "Your pickup point will be marked near the squad.";
+                case Page.Home:return CanPickPilot&&line==1?"‹  ›   Choose a flight by distance or pilot. Select the row to request it.":
+                    "Your pickup point will be marked near the squad.";
                 case Page.Crew:return VcsJourney.Tracking?VcsJourney.Phase:VcsJourney.OtherPilot?
                     "The crew can accept or decline a request.":"Your squad unloads automatically at the destination.";
-                case Page.InsertionPlan:return "Mark the site on the map. Right-click to keep current orders.";
+                case Page.InsertionPlan:return VcsJourney.OtherPilot?
+                    "Choose a jump and a map point. The pilot can accept or decline.":"Mark the site on the map. Right-click to keep current orders.";
                 case Page.Medical:return "Only casualties board. Cancel from "+VcsInterface.KeyText+"   ›   Support.";
                 case Page.Purchase:return "The price includes the selected loadout.";
-                case Page.Review:return "You have 4 seconds to undo the purchase before dispatch.";
+                case Page.Review:return "Undo in 4 s or return the empty transport to base for a refund.";
                 case Page.Cancel:return card!=null&&card.Refundable?
-                    "Confirm before dispatch to return your funds.":"The crew will receive your cancellation.";
+                    "Confirm before dispatch to return your funds.":PurchasedRide(card)?
+                    "Refund on safe arrival at base. A lost vehicle pays nothing.":"The crew will receive your cancellation.";
                 case Page.Ride:
                     if(card==null)return null;
                     if(card.Refundable)return "Cancel before dispatch for a full refund.";
@@ -332,7 +355,7 @@ namespace NOInfantry.Squads
             Fill(Cell(0,0,W,28),new Color(1,1,1,.065f));
             string title=page==Page.InsertionPlan?"Insertion method":page==Page.Crew?"Passenger controls":page==Page.Home?"Request transport":
                 page==Page.Purchase?"Select transport":page==Page.Review?"Review purchase":page==Page.Medical?"MEDEVAC":
-                page==Page.Ride?"Transport status":card!=null&&card.Refundable?"Cancel and refund?":"Cancel request?";
+                page==Page.Ride?"Transport status":card!=null&&card.Refundable?"Cancel and refund?":PurchasedRide(card)?"Return to base?":"Cancel request?";
             Caption(13,14,290,title,Sea,15,true);
             Fill(Cell(12,27,90,1),Sea);
             Key(XKey,"×");
@@ -422,6 +445,14 @@ namespace NOInfantry.Squads
             var anchor=right?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
             Text(new Rect(x,y,width,20),text,color,size,true,anchor);
         }
+        static string RequestDetail(Card c)
+        {
+            string name=c.Name;
+            if(c.Crew&&c.Team!=0&&new PersistentID{Id=c.Team}.TryGetUnit(out var unit)&&unit&&
+               unit.TryGetComponent<Squad>(out var team)&&team&&team.Initialized&&team.Spec!=null)
+                name=team.Spec.Name;
+            return string.IsNullOrEmpty(c.Sender)?name:Short(c.Sender,17)+"   /   "+Short(name,20);
+        }
         static void Guidance(Card c,float w)
         {
             var carrier=Carrier(c);
@@ -429,38 +460,45 @@ namespace NOInfantry.Squads
             if(!c.Crew&&c.Kind!=Task.Handoff&&!CurrentRide(VcsLink.Local))return;
             bool med=c.Kind==Task.Medical,answer=c.Answer,boarding=c.State==Phase.Boarding;
             string label=med?c.State==Phase.Returning?"BASE":"MEDEVAC":
-                c.Kind==Task.Pickup?"PICKUP":c.Kind==Task.Rope?"HOVER":"DROP-OFF";
+                c.Kind==Task.Pickup?"PICKUP":c.Kind==Task.Rope?"FAST ROPE":c.Kind==Task.Haho?"HAHO":
+                c.Kind==Task.Halo?"HALO":c.Kind==Task.Straight?"AIRDROP":"DROP-OFF";
             var origin=c.Crew&&carrier?carrier.transform.position:VcsLink.Feet;
             if(c.State==Phase.Reserved){ReservationHud(c,w);return;}
             if(!c.Crew&&c.Kind==Task.Pickup){PickupHud(c,carrier,origin,w);return;}
+            if(!c.Crew&&c.Kind!=Task.Handoff&&c.Kind!=Task.Pickup&&VcsJourney.Tracking&&!DynamicMap.mapMaximized)return;
             if(c.Kind!=Task.Handoff&&(!boarding||med&&DynamicMap.mapMaximized))
             {
                 Marker(c.Point,label,med?Gold:Sea);
             }
-            if(!c.Crew&&c.Kind!=Task.Handoff&&c.Kind!=Task.Pickup&&VcsJourney.Tracking&&!DynamicMap.mapMaximized)return;
             bool map=DynamicMap.mapMaximized;
             float x=w-292,y=map?104:76;
             bool controls=answer||c.Crew&&CanDecline(c)||!c.Crew&&!boarding;
             // Keep incoming requests actionable. A tracked route needs no permanent control card.
             string right=c.State==Phase.Offered?Mathf.CeilToInt(Mathf.Max(0,c.Deadline-Time.time))+" s":null;
-            c.Detail??=string.IsNullOrEmpty(c.Sender)?c.Name:Short(c.Sender,17)+"   /   "+Short(c.Name,20);
+            c.Detail??=RequestDetail(c);
             if(c.Vector==null||Time.unscaledTime>=c.NextVector)
             {
                 c.NextVector=Time.unscaledTime+.12f;
                 c.Vector=c.Count+(med?" injured":c.Count==1?" soldier":" soldiers")+
                     (c.Kind==Task.Handoff?"   /   Pilot keeps flight controls":"   /   "+VectorLabel(c.Point,origin));
             }
-            bool detail=answer||med||map||c.Kind==Task.Handoff;
+            bool multiple=c.Crew&&inbox.Count>1;
+            bool detail=answer||med||map||c.Kind==Task.Handoff||c.Crew&&!string.IsNullOrEmpty(c.Sender);
             bool action=answer||controls&&(detail||VcsInterface.Section)&&(c.Crew||!map||c.Kind==Task.Handoff);
             if(!detail&&!answer&&VcsInterface.Quiet&&(VcsKit.Zoomed||VcsVehicle.Active))return;
             var accent=answer||med?Gold:Sea;
-            float box=(detail?59:40)+(action?23:0);
+            float box=(detail?59:40)+(action?23:0)+(multiple?20:0);
             Backing(new Rect(x,y,268,box));
             if(answer)Fill(new Rect(x-7,y+3,2,box-6),Gold);
             Telemetry(x,y,right==null?268:203,c.Status,accent,13,right==null);
             if(right!=null)Telemetry(x+207,y,61,right,White);
             if(detail){y+=19;Telemetry(x,y,268,c.Detail,White,13,!answer);}
             Text(new Rect(x,y+19,268,20),c.Vector,Grey,13,false,answer?TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
+            if(multiple)
+            {
+                string chooser=(IndexOf(c.Id)+1)+" / "+inbox.Count+"       Alt + ← / →    Crew requests";
+                Telemetry(x,y+(action?61:40),268,chooser,Grey,12);
+            }
             if(!action)return;
             if(answer)
             {
@@ -471,19 +509,36 @@ namespace NOInfantry.Squads
             else Telemetry(x,y+41,268,c.Crew?"Alt + N    Withdraw":
                 c.Kind==Task.Handoff?Vcs.ReturnKey+"    Cancel request":"U    Transport status",White,12);
         }
+        // The ride card and the infantry overlay use different reference resolutions.
+        // Return a physical bottom edge so simultaneous dispatches never share a row.
+        internal static float ReservedNoticeBottom
+        {
+            get
+            {
+                if(card==null)return MedicalFlight(VcsLink.Local)==null?0f:151f*Scale;
+                if(card.State==Phase.Reserved||!card.Crew&&card.Kind==Task.Pickup)return 159f*Scale;
+                return (card.Crew&&inbox.Count>1?194f:174f)*Scale;
+            }
+        }
         internal static void Draw()
         {
             if(Event.current.type!=EventType.Repaint||
                 VcsDeath.Blocked||VcsDeployment.Open||VcsCommand.Open||
                 VcsView.InMenu||Vcs.Roster||VcsTactical.Open||VcsFirePanel.Open)return;
             var med=card==null?MedicalFlight(VcsLink.Local):null;
-            if(!Menu&&card==null&&med==null&&Time.unscaledTime>=closeNotice)return;
+            if(pings.Count==0&&!CargoOnMap&&!Menu&&card==null&&med==null&&Time.unscaledTime>=closeNotice)return;
             var matrix=GUI.matrix;var tint=GUI.color;int depth=GUI.depth;
             float scale=Scale,w=Screen.width/scale;
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-42;
             try
             {
                 if(Menu&&customer){Desk();return;}
+                if(CargoOnMap)DrawCargoMarkers();
+                if(pings.Count!=0)DrawPings();
+                if(DynamicMap.mapMaximized&&inbox.Count>1)
+                    foreach(var other in inbox)
+                        if(other!=card&&other.Crew&&other.Kind!=Task.Handoff&&PilotUnit(other.UnitId,other.Net))
+                            Marker(other.Point,Short(other.Sender,14),other.Answer?Gold:Grey);
                 if(card!=null)Guidance(card,w);
                 else if(med!=null)PickupHud(med,Carrier(med),VcsLink.Feet,w);
                 if(Time.unscaledTime<closeNotice&&notice!=null)

@@ -40,7 +40,7 @@ namespace NOInfantry.Squads
         {
             if(!Crew)return;
             if(!restore||!volume||restore!=NightVision.i)Enter();
-            if(outside&&!VcsView.Blocked&&!Input.GetKey(KeyCode.LeftAlt)&&!Input.GetKey(KeyCode.RightAlt)&&
+            if(outside&&!VcsView.Blocked&&TacticalInput.CrewGoggles&&
                 (Input.GetKeyDown(KeyCode.N)||GameManager.playerInput!=null&&GameManager.playerInput.GetButtonDown("Night Vis")))
                 wanted=!wanted;
             Set(outside&&wanted);

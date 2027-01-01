@@ -31,7 +31,7 @@ namespace NOInfantry.Squads
                 lead = list.Button("TAKE LEAD  [E]", Vcs.TakeSelected);
                 regroup = list.Button("REGROUP", Vcs.RegroupSelected);
                 zone = list.Button("SET DROP-OFF", () => page.Begin(Passenger));
-                next = list.Button("NEXT SQUAD  ]", () => { VcsManifest.Cycle(1); page.Refresh(); });
+                next = list.Button("NEXT SQUAD  →", () => { VcsManifest.Cycle(1); page.Refresh(); });
                 list.Row(lead,regroup);
                 list.Row(zone,next);
                 PageView.Skin(lead,true);
@@ -70,9 +70,9 @@ namespace NOInfantry.Squads
             bool join=passenger && (!row.Live || row.Live!=VcsLink.Local);
             PageView.Show(a.lead,infantry || join);
             PageView.Show(a.regroup,infantry);
-            PageView.Text(a.lead,join?"JOIN SQUAD  [E]":"TAKE LEAD  [E]");
+            PageView.Text(a.lead,join?row.State==VcsManifest.Access.Ask?"ASK PILOT  [E]":"JOIN SQUAD  [E]":"TAKE LEAD  [E]");
             a.lead.interactable=!VcsManifest.Pending && !VcsLink.Pending &&
-                (join || infantry && VcsRules.Leader(squads[0])>=0);
+                (join ? row.Takeable : infantry && VcsRules.Leader(squads[0])>=0);
             PageView.Show(a.next,passenger && VcsManifest.Count>1);
             PageView.Show(a.zone,riding && (free || p.tool==Passenger));
             p.SetToolLabel(a.zone,Passenger,VcsJourney.OtherPilot?"REQUEST LZ":VcsJourney.Tracking?"CHANGE LZ":"SET DROP-OFF");
@@ -85,7 +85,7 @@ namespace NOInfantry.Squads
             {
                 p.summary.text=VcsManifest.Carrier.definition.unitName+"   /   "+VcsManifest.Number+" of "+VcsManifest.Count+
                     "\n"+row.Name+"   /   "+row.Count+" aboard";
-                help="Join a passenger to follow the crew's route.";
+                help=row.Takeable?"Select a squad aboard, then click "+row.Status+" or press E.":row.Status;
             }
             if(p.tool==Passenger)help="Click clear ground for the transport to drop your squad.";
             if(riding && free)

@@ -67,6 +67,7 @@ namespace NOInfantry.Squads
             if(__1.Kind==VcsMotorcycle.ParkReport){VcsMotorcycle.ReceivePark(__1.Data);return false;}
             if(__1.Kind==VcsMedicalEvac.Report){VcsMedicalEvac.Receive(__1.Data);return false;}
             if(__1.Kind==VcsTransport.Report){VcsTransport.Receive(__1.Data);return false;}
+            if(__1.Kind==VcsShellTracks.Report){VcsShellTracks.Receive(__1.Data);return false;}
             if(__1.Kind==VcsSupply.Report){VcsSupply.Receive(__1.Data);return false;}
             if(__1.Kind==VcsCharges.Report){VcsCharges.Receive(__1.Data);return false;}
             if(__1.Kind==VcsGrenades.Report){VcsGrenades.Receive(__1.Data);return false;}

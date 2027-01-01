@@ -1,0 +1,217 @@
+{
+  "mission": "Support.mission.json",
+  "timeout": 280,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Player landed and Ibis is airborne under native AI",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "client",
+      "label": "Atlas available to the remote player",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client binoculars on a checked patch of open terrain",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.sighted",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Host sees binocular slot and settled deployment",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.remoteOptics",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client receives original terrain lock and support card",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.locked",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Native AI keeps the accepted search across multiple ticks",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.searched",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Another player cannot cancel the client mission",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.denied",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host receives no client-only air support status",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.private",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Same mark restored after switching soldiers and renewing assignment",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.rebound",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "AI order survives the operator change",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.held",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Acknowledged cancellation removes lock and mission card",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "Ibis released while still under native AI control",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.released",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "host",
+      "label": "Atlas fully released to AI with no supporting aircraft reserved",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.returned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host probe completed without exceptions",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client probe completed without exceptions",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

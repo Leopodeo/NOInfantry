@@ -31,7 +31,7 @@ namespace NOInfantry.Squads
             }
             else
             {
-                string message=waiting?"Crew stopping for setup":spent?VcsScout.Empty?"Rail spent. No live link.":"Waiting for a live drone link":
+                string message=waiting?"Crew stopping for setup":spent?VcsScout.Empty?"Move near supplies to rearm.":"Waiting for a live drone link":
                     s.HoldFire?"Release hold fire on the command wheel":s.AliveCount<6?"Launch requires six crew members":
                     VcsMedical.Count(s)>0?"Treat the wounded crew before launch":VcsScout.Failed(s)?
                     "Setup stopped. Check slope, crew and launch clearance.":null;
@@ -42,7 +42,7 @@ namespace NOInfantry.Squads
             if(!spent)
                 Text(x,y+49,285,waiting?pad?"X   Abort        LS click   Watch crew":"X   Abort        Home   Watch crew":
                     pad?"A   Prepare":"Enter   Prepare",Soft,13);
-            Text(x+286,y+49,94,pad?"RS   Return":"9   Return",Soft,13,TextAnchor.MiddleRight);
+            Text(x+286,y+49,94,pad?"RS   Return":VcsKit.DroneKey+"   Return",Soft,13,TextAnchor.MiddleRight);
         }
         static void ScoutGauge(float x,float y,string title,string reading,string set,bool right)
         {
@@ -126,7 +126,7 @@ namespace NOInfantry.Squads
             string flight=pad?"LS   Flight      RS   Camera      D-pad ↑ ↓   Zoom      ← →   Altitude      LT   Quick zoom      Y   Thermal      LB   Track":
                 "A D   Turn      W S   Speed      ↑ ↓   Altitude      Mouse   Camera      Wheel / RMB   Zoom      N   Thermal";
             string tasks=pad?"RT   Orbit point      A   Circle here      X   Return home      LS click   Forward      B   Leave feed":
-                "LMB   Orbit point      C   Circle here      R   Return home      E   Track      Home   Forward      9   Leave feed";
+                "LMB   Orbit point      C   Circle here      R   Return home      E   Track      Home   Forward      "+VcsKit.DroneKey+"   Leave feed";
             float room=Mathf.Max(320,w-392);
             int size=13;
             float length=Mathf.Max(TypeWidth(flight,size,false),TypeWidth(tasks,size,false));

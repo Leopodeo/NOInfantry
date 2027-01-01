@@ -17,7 +17,7 @@ namespace NOInfantry.Squads
         static readonly Vector3 faceOrigin=new Vector3(0,-.297f,.583f);
         static readonly Vector2 faceSize=new Vector2(.410f,.214f);
         static bool Held(KeyCode k)=>Input.GetKey(k);
-        static bool Down(KeyCode k)=>Input.GetKeyDown(k);
+        static bool Down(KeyCode k)=>Input.GetKeyDown(k)&&TacticalInput.CrewKey(k);
         internal static bool ConsoleOpen=>console;
         internal static string Title(VehicleSeat seat)=>seat switch
         {

@@ -105,17 +105,6 @@ namespace NOInfantry.Squads
                 }
                 Dot(x,y,2.4f,new Color(0,0,0,.65f));
                 Dot(x,y,1.3f,new Color(1,1,1,.93f));
-                if(!squad.Flight.HasLZ)return;
-                var screen=cam.WorldToScreenPoint(squad.Flight.LZ.ToLocalPosition());
-                if(screen.z<1||screen.x<10||screen.x>Screen.width-10||screen.y<94*scale||screen.y>Screen.height-52*scale)return;
-                // Four ticks leave the actual touchdown point unobstructed.
-                for(int i=0;i<4;i++)
-                {
-                    float px=screen.x+(i==0?-7:i==1?7:0)*scale;
-                    float py=Screen.height-screen.y+(i==2?-7:i==3?7:0)*scale;
-                    Dot(px,py,2.3f,new Color(0,0,0,.62f));
-                    Dot(px,py,1.5f,new Color(.78f,1,.49f,.95f));
-                }
             }
             finally{GUI.color=old;GUI.matrix=matrix;}
         }
@@ -132,7 +121,7 @@ namespace NOInfantry.Squads
                 if(VcsInterface.LiveControls&&!map)
                 {
                     Add(pad?"RB+View":Vcs.ReturnKey,"Release");
-                    Add(pad?"View":"Tab","Squad");
+                    Add(pad?"View":"Ctrl+Tab",pad?"Squad":"Switch");
                     Add(VcsInterface.KeyText,"Orders");
                 }
                 if(!map)LandingSight(s);
@@ -151,25 +140,19 @@ namespace NOInfantry.Squads
             if(VcsCannonLoad.Active||VcsDirectLoad.Active||VcsHowitzer.Active||VcsFirePanel.Open)return;
             if(VcsScout.Open)
             {
-                Add(pad?"B":"9","Close");
-                if(VcsFpv.Ready(s)||VcsFpv.Live(s))
-                {
-                    if(!VcsFpv.Live(s))Add(pad?"A":"Enter","Launch");
-                    else
-                    {
-                        Add(pad?"RT/LT":"W/S","Thrust");Add(pad?"RS X":"A/D","Yaw");
-                        Add(pad?"LS X":"Mouse X","Roll");Add(pad?"RS Y":"Mouse Y","Pitch");
-                        Add(pad?"Hold RB":"Hold X","Discard");
-                    }
-                }
-                else return;
+                // The receiver already labels launch, return and sensor mode.
+                if(!VcsFpv.Live(s))return;
+                Add(pad?"RS":VcsKit.DroneKey,"Close");
+                Add(pad?"RT/LT":"W/S",VcsFpv.WingTeam(s)?"Power/glide":"Thrust");Add(pad?"RS X":"A/D","Yaw");
+                Add(pad?"LS X":"Mouse X","Roll");Add(pad?"RS Y":"Mouse Y","Pitch");
+                Add(pad?"Hold RB":"Hold X","Discard");
                 Add(pad?"Y":"N","Thermal");
                 Paint(width-430,4,false);return;
             }
             bool ads=VcsLean.AdsQ;
             if(!ads||VcsInterface.Key!=KeyCode.Q)Add(VcsInterface.KeyText,"Orders");
-            else if(!pad&&!VcsKit.Crew(m))Add("Q","Lean left");
-            Add(pad?"View":VcsDismount.InSeat?"Ctrl+Tab":"Tab","Squad");
+            else if(!pad&&!VcsKit.Crew(m))Add(VcsKit.Optical?"Q":"Q / E",VcsKit.Optical?"Lean left":"Lean");
+            Add(pad?"View":"Ctrl+Tab",pad?"Squad":"Switch");
             if(VcsDismount.InSeat)
             {
                 var a=new VcsDismount.Legend(pad);
@@ -177,19 +160,22 @@ namespace NOInfantry.Squads
                 if(a.OtherLive)Add(a.OtherKey,a.OtherAction);
                 if(VcsTransit.Supported)Add(pad?"X":"F",VcsTransit.Cabin(s,VcsLink.Index)?"Sit":"Stand");
                 Add(pad?"Y":VcsSettings.SeatLabel,"Seats");
-                if(!pad){Add("Alt","Handset");if(VcsJourney.JumpOption)Add("P","Drop");}
+                if(!pad){if(!VcsJourney.Direct)Add("L","Set LZ");if(VcsJourney.OtherPilot)Add("MMB","Ping pilot");Add("Alt","Handset");if(VcsJourney.JumpOption)Add("P","Drop");}
             }
             else if(VcsTransit.OnFoot(s,VcsLink.Index))
             {
+                bool fixedPort=FieldOperators.Detached(m)&&VcsFortification.Is(FieldOperators.For(m)?.Field);
                 if(VcsMotorcycle.Active)
                 {
                     Add(pad?"X":"R","Ignition");Add(pad?"Hold X":"E","Dismount");
                     Add(pad?"RT":"Space","Brake");
                 }
-                else Foot(s,m,pad);
-                if(s.Mode==SquadMode.Ground)
+                // A fixed port already shows its own station controls in KitHint.
+                // Keep the command shortcuts, without advertising on-foot actions.
+                else if(!fixedPort)Foot(s,m,pad);
+                if(s.Mode==SquadMode.Ground&&!fixedPort)
                 {
-                    Add(pad?"D-left":"G",VcsFollow.Active(s)?"Resume":"Follow");
+                    if(pad||TacticalInput.FollowLabel!="")Add(pad?"D-left":TacticalInput.FollowLabel,VcsFollow.Active(s)?"Resume":"Follow");
                     Add(pad?"D-down":"H","Hold");
                     if(!VcsMotorcycle.Active)Add(pad?"Hold LB":"Hold MMB","Orders wheel");
                 }
@@ -202,7 +188,7 @@ namespace NOInfantry.Squads
             if(pad)Add("RB","Loadout");
             if(VcsOrders.Nearby)Add(pad?"Hold X":"E",VcsOrders.BoardHint);
             if(FieldOperators.Detached(m)||VcsKit.Nearby)Add(pad?"Hold X":"F",FieldOperators.Detached(m)?"Leave gun":"Crew gun");
-            if(VcsScout.Enabled(s))Add(pad?"RS":"9","Drone");
+            if(VcsKit.KeyNumber(m,VcsKit.Count)>0)Add(pad?"RS":VcsKit.KeyLabel(m,VcsKit.Count),"Drone");
             if(VcsKit.Optical)
             {
                 Add(pad?"LT":"Wheel","Zoom");Add(pad?"RT":"LMB",VcsKit.Slot==3?"3 rounds":"Mark");
@@ -219,12 +205,12 @@ namespace NOInfantry.Squads
             else if(VcsKit.Slot==2&&VcsKit.PanelCapable(m))
             {
                 bool gun=VcsCannon.Station(m,2);
-                Add(pad?"Y":"3",gun?"Indirect fire":"Fire control");
+                Add(pad?"Y":VcsKit.KeyLabel(m,2),gun?"Indirect fire":"Fire control");
                 if(!gun)Add(pad?"X":"R","Load round");
-                else if(!pad){Add("2","ATGM");if(VcsTools.Marked)Add("Shift+LMB","Spotted shot");}
+                else if(!pad){Add(VcsKit.KeyLabel(m,1),"ATGM");if(VcsTools.Marked)Add("Shift+LMB","Spotted shot");}
                 Add("X","Cease fire");
             }
-            else if(VcsCannon.Station(m,1))Add(pad?"Y":"3","Cannon");
+            else if(VcsCannon.Station(m,1))Add(pad?"Y":VcsKit.KeyLabel(m,2),"Cannon");
             else if(!pad)
             {
                 if(VcsKit.Dual)Add(VcsInterface.SightLabel,VcsKit.TopDot?"Prism":"Top dot");
@@ -237,9 +223,9 @@ namespace NOInfantry.Squads
                 {Add(", / .","Map scale");Add("Home","Map orientation");}
                 if(!VcsKit.Optical&&VcsKit.Available(m,3))Add("B","Binoculars");
                 if(VcsKit.Available(m,4)&&VcsKit.Slot!=4)Add("V","Scope");
-                if(VcsKit.Available(m,5)&&VcsKit.Slot!=5)Add("6","Build");
-                if(!FieldOperators.Detached(m)&&VcsKit.Slot<6)Add("7/8","Frag / smoke");
-                if(VcsKit.Available(m,1)&&VcsKit.Slot==0)Add("2",VcsKit.Name(m,1));
+                if(VcsKit.Available(m,5)&&VcsKit.Slot!=5)Add(VcsKit.KeyLabel(m,5),"Build");
+                if(!FieldOperators.Detached(m)&&VcsKit.Slot<6)Add("G","Frag / smoke");
+                if(VcsKit.Available(m,1)&&VcsKit.Slot==0)Add(VcsKit.KeyLabel(m,1),VcsKit.Name(m,1));
                 if(s.Mode==SquadMode.Ground){Add("MMB","Designate");Add("U","Transport");Add("Hold J","Treat");Add("K","Drag");}
             }
         }

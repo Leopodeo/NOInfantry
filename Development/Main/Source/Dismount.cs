@@ -25,14 +25,14 @@ namespace NOInfantry.Squads
                 MainLive=Ready||!direct&&(!human||rest||VcsJourney.AircraftSeat);
                 OtherLive=direct||rope||DynamicMap.i;
                 MainKey=pad?"Hold X":"E";
-                MainAction=Ready?(VcsJourney.Phase=="READY TO ROPE"?"Fast rope":"Dismount"):
+                MainAction=Ready?VcsJourney.ExitLabel:
                     direct?(VcsJourney.Alert?"Exit blocked":"Stand by"):
                     human?(VcsJourney.AircraftSeat?rest?"Open doors":"Ask to land":rest?"Dismount":"Wait for stop"):
                     rest?"Open doors":VcsJourney.AircraftSeat?"Land nearby":"Stop and open";
-                string zone=pad?"D-pad up":VcsInterface.KeyText;
+                string zone=pad?"D-pad up":"L";
                 OtherKey=direct?(pad?"B":"Backspace"):rope?(pad?"LT + Hold X":"Shift + E"):zone;
                 OtherAction=direct?"Cancel stop":rope?"Fast rope":!OtherLive?"No map":
-                    pad||VcsDismount.Pointer?human?"Ask for drop-off":"Set drop-off":"Destination";
+                    "Set LZ";
                 RouteKey=rope&&DynamicMap.i?zone:"";
             }
         }
@@ -84,7 +84,7 @@ namespace NOInfantry.Squads
                 else VcsJourney.Door();
                 return;
             }
-            if(!Input.GetKeyDown(KeyCode.E)&&!VcsPad.InteractDown)return;
+            if(!TacticalInput.InteractPressed&&!VcsPad.InteractDown)return;
             bool rope=!VcsJourney.Direct&&Split&&(Input.GetKey(KeyCode.LeftShift)||
                 Input.GetKey(KeyCode.RightShift)||VcsPad.InteractDown&&VcsPad.Aim);
             VcsPassengerTerminal.Press(rope?1:0);

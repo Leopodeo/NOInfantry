@@ -18,6 +18,7 @@ namespace NOInfantry.Squads
             internal byte Slot;
             internal float ReadyAt, SteadyAt;
             internal FieldWeapon Mount;
+            internal VcsFortification.Seat Fort;
             internal VcsBore.Station Bore;
             internal bool Pulling, Held, ReloadHeld, TurretEnabled, SecondaryEnabled, Safety;
             internal int Shots, UprightAxis;
@@ -102,6 +103,7 @@ namespace NOInfantry.Squads
         {
             if(s==null || s.Members==null || (uint)index>=s.Members.Length) return;
             var m=s.Members[index];
+            VcsFortification.Forget(m);
             var d=Driver(m);
             if(d==null) return;
             VcsLauncher.Release(m);
@@ -242,7 +244,7 @@ namespace NOInfantry.Squads
                 VcsStation.Tick(m,d);
                 return;
             }
-            if(d.Mount){VcsStation.Release(d);VcsLauncher.Release(m);}
+            if(d.Mount||d.Fort!=null){VcsStation.Release(d);VcsLauncher.Release(m);}
             bool sprint=input.Sprint && input.Y>.2f && !input.Crouch;
             if(dt>0f) Walk(s,index,d,sprint,dt);
             d.Low=Mathf.MoveTowards(d.Low,input.Prone?2.5f:input.Crouch?1:0,dt*7f);
@@ -375,9 +377,11 @@ namespace NOInfantry.Squads
             }
             if(d!=null&&d.Slot==2&&FieldOperators.For(m)?.Field is FieldWeapon field&&field&&field.Armament)
             {
-                ammo=Mathf.Max(0,field.Armament.GetAmmoLoaded());
-                reserve=Mathf.Max(0,field.Armament.GetAmmoTotal()-ammo);
-                reloading=field.Armament.GetReloadProgress()>0;
+                var armament=VcsFortification.Is(field)?VcsFortification.Selected(m):field.Armament;
+                if(!armament)return;
+                ammo=Mathf.Max(0,armament.GetAmmoLoaded());
+                reserve=Mathf.Max(0,armament.GetAmmoTotal()-ammo);
+                reloading=armament.GetReloadProgress()>0||ammo==0&&reserve>0;
                 return;
             }
             ammo=Mathf.Max(0,F.Get<int>(gun,"bulletsLoaded"));

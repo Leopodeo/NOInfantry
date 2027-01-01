@@ -1,0 +1,381 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 280,
+  "steps": [
+    {
+      "label": "Two friendly pilots joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host parked and ready",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "client",
+      "label": "client parked and ready",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.ready",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.resupply",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 2
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.resupply",
+        "section": "Probe",
+        "key": "Mode",
+        "value": 3
+      }
+    },
+    {
+      "on": "client",
+      "label": "Observe empty MLRS and expended drones client",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.depleted",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "client",
+      "label": "Partly spent quad reserve (client)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.fpv",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Empty Lancet reserve (client)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.wing",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "label": "Observe empty MLRS and expended drones host",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.depleted",
+        "eq": true
+      },
+      "timeout": 65
+    },
+    {
+      "on": "host",
+      "label": "Partly spent quad reserve (host)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.fpv",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Empty Lancet reserve (host)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.wing",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.resupply",
+        "section": "Probe",
+        "key": "Supply",
+        "value": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Observe replenishment and ownership host",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.done",
+        "eq": true
+      },
+      "timeout": 125
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.stage"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.error"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.errors"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.faults"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.full"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.rockets"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.fpv"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.wing"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.scout"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.queued"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.stock"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.remaining"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.events"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.quadServiced"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.wingServiced"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.resupply.railServiced"
+      }
+    },
+    {
+      "on": "host",
+      "label": "Native truck serviced the Lancet team (host)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.wingServiced",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "Quad reserve restored (host)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.fpv",
+        "eq": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "Lancet reserve restored (host)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.wing",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "Manual MLRS, quad, Lancet and rail inventory host",
+      "check": {
+        "path": "mods.leo.vcs.resupply.complete",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "Observe replenishment and ownership client",
+      "wait": {
+        "path": "mods.leo.vcs.resupply.done",
+        "eq": true
+      },
+      "timeout": 125
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.stage"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.error"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.errors"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.faults"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.full"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.rockets"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.fpv"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.wing"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.scout"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.queued"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.stock"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.remaining"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.resupply.events"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Quad reserve restored (client)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.fpv",
+        "eq": 4
+      }
+    },
+    {
+      "on": "client",
+      "label": "Lancet reserve restored (client)",
+      "check": {
+        "path": "mods.leo.vcs.resupply.wing",
+        "eq": 2
+      }
+    },
+    {
+      "on": "client",
+      "label": "Manual MLRS, quad, Lancet and rail inventory client",
+      "check": {
+        "path": "mods.leo.vcs.resupply.complete",
+        "eq": true
+      }
+    }
+  ]
+}

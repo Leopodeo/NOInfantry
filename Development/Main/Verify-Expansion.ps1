@@ -18,7 +18,7 @@ try {
     } finally {$stream.Dispose()}
   }
   $plugins=@($asm.MainModule.Types.CustomAttributes | Where-Object {$_.AttributeType.Name -eq 'BepInPlugin'} | ForEach-Object {$_.ConstructorArguments.Value -join ' '})
-  if($plugins.Count -ne 1 -or $plugins -notcontains 'leo.vcs.infantry NOInfantry: BattleSpace 0.14.1'){throw ($plugins -join ', ')}
+  if($plugins.Count -ne 1 -or $plugins -notcontains 'leo.vcs.infantry NOInfantry: BattleSpace 0.16.0'){throw ($plugins -join ', ')}
   $plugins
   if('NOInfantry' -notin $asm.MainModule.AssemblyReferences.Name){throw 'Missing reference to stock assembly'}
   $declared=$asm.MainModule.Types.CustomAttributes | Where-Object {$_.AttributeType.Name -eq 'BepInDependency'}

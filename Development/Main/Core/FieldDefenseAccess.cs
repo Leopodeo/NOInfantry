@@ -14,6 +14,14 @@ namespace NOInfantry.Squads
 
         internal static float Foundation(int type)=>type==0?1.48f:1.02f;
 
+        internal static Vector3 Entrance(FieldWeapon field)
+        {
+            var access=field.GetComponent<FieldDefenseAccess>();
+            if(!access)return field.transform.position;
+            access.Initialize();
+            return field.transform.TransformPoint(access.gate);
+        }
+
         internal static Vector3 Slot(FieldWeapon field,int slot)
         {
             var t=field.transform;

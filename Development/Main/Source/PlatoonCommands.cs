@@ -8,7 +8,7 @@ namespace NOInfantry.Squads
     internal static partial class VcsDeployment
     {
         internal const byte PlatoonHold=0,PlatoonAI=1,PlatoonMove=2,PlatoonControl=3,
-            PlatoonDetach=4,PlatoonForm=5,PlatoonStop=6;
+            PlatoonDetach=4,PlatoonForm=5,PlatoonStop=6,PlatoonHoldFire=7,PlatoonWeaponsFree=8;
         internal static int ShapeIndex=>(int)shape;
         internal static int GapIndex=>interval;
         internal static int ShapeCount=>shapeNames.Length;
@@ -51,6 +51,23 @@ namespace NOInfantry.Squads
             var target=MapUnit(entry);
             var team=entry.GetComponent<Squad>();
             bool foot=team&&entry==target;
+            if(op==PlatoonHoldFire||op==PlatoonWeaponsFree)
+            {
+                if(team)
+                {
+                    // A remote pose stays visible for up to 600 ms after a
+                    // release. Keep all friendly squad IDs in platoon packets.
+                    // FirePermit checks each live lease on the host. A cached
+                    // pose must never silently drop one member of a group order.
+                    if(!team.Initialized||team.AliveCount<1||!SquadOwnership.CanCommand(team,p)||
+                        single&&VcsLink.Assignment(team)!=0&&team!=VcsLink.Local)return "Choose an available friendly squad";
+                    // Even while a carrier owns movement, the squad still owns
+                    // its fire discipline. No authority over the pilot is implied.
+                    return null;
+                }
+                return target is GroundVehicle&&!target.disabled&&!target.IsSlung()&&!target.GetComponent<FieldWeapon>()&&
+                    (target!=VcsVehicle.Local||VcsVehicle.CanLeadPlatoon)?null:"Choose a friendly ground vehicle";
+            }
             if(op==PlatoonControl)
             {
                 if(foot)
@@ -96,7 +113,7 @@ namespace NOInfantry.Squads
         // order, reserve a vehicle or transfer a station.
         internal static string PlatoonBlock(Player p,uint id,byte op)
         {
-            if(op>PlatoonStop||!p||!p.HQ||!MissionManager.IsRunning)return "Platoon unavailable";
+            if(op>PlatoonWeaponsFree||!p||!p.HQ||!MissionManager.IsRunning)return "Platoon unavailable";
             if(PlatoonPending)return "Waiting for platoon confirmation";
             if(pending!=0||VcsVehicle.Pending||VcsLink.Pending||VcsManifest.Pending||VcsDeath.Blocked)
                 return "Waiting for assignment";
@@ -122,6 +139,8 @@ namespace NOInfantry.Squads
         {
             string reason=PlatoonBlock(p,id,op);
             if(reason!=null){Vcs.Notify(reason);return false;}
+            if(op==PlatoonHoldFire||op==PlatoonWeaponsFree)
+                return SendFireOrder(p,id,op==PlatoonHoldFire);
             if(op==PlatoonStop)return SendPlatoon(PlatoonOp.Halt);
             if(op==PlatoonForm&&id==0)return SendPlatoon(Linked?PlatoonOp.Rally:PlatoonOp.Form);
             if(op==PlatoonMove)

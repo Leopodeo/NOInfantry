@@ -1,0 +1,316 @@
+{
+  "mission": "../MP/PeerMotion.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ],
+      "headless": true
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 164,
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Parked player ready on host",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "label": "Parked player ready on client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.ready",
+        "eq": true
+      },
+      "timeout": 55
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 5
+      }
+    },
+    {
+      "on": "client",
+      "label": "Remote buyer has the existing friendly rifle squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.orders",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.reinforce",
+        "section": "Probe",
+        "key": "Step",
+        "value": 6
+      }
+    },
+    {
+      "on": "host",
+      "label": "Native hangar dispatched the requested support aircraft for the client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "Client received the purchase acknowledgement",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.approved",
+        "eq": true
+      },
+      "timeout": 15
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.fit"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.quote"
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.debited"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host sees the quoted charge to the buyer",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "host retains the buyer squad and AI aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.supportOwner",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "host sees the specific stores selected by the client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.stores",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.fit"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.quote"
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.debited"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client sees the quoted charge to the buyer",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.charged",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "client",
+      "label": "client retains the buyer squad and AI aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.supportOwner",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client sees the specific stores selected by the client",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.stores",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.detail"
+      }
+    },
+    {
+      "on": "client",
+      "label": "The buyer receives support status with speed, mission ID and no troop LZ action",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.tracked",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "Server grants priority for the requesting squad",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.priority",
+        "eq": true
+      },
+      "timeout": 10
+    },
+    {
+      "on": "host",
+      "label": "An AI pilot has started the aircraft",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.startup",
+        "eq": true
+      },
+      "timeout": 35
+    },
+    {
+      "on": "client",
+      "label": "Remote aircraft ignition or motion replicated",
+      "wait": {
+        "path": "mods.leo.vcs.reinforce.startup",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.pilot"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "label": "host errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "host",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.motion"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client commits",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.commits",
+        "eq": 1
+      }
+    },
+    {
+      "on": "client",
+      "label": "client authorized",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.authorized",
+        "eq": true
+      }
+    },
+    {
+      "on": "client",
+      "label": "client errors",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "record": {
+        "path": "mods.leo.vcs.reinforce.motion"
+      }
+    },
+    {
+      "on": "client",
+      "label": "client orders",
+      "check": {
+        "path": "mods.leo.vcs.reinforce.orders",
+        "eq": true
+      }
+    }
+  ]
+}

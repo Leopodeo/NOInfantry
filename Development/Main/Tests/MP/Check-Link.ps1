@@ -178,10 +178,32 @@ public static class VcsLinkChecks
             }
             roster.Clear();roster.Add(x);
             byte[] order=(byte[])deploy.GetMethod("Packet",Methods).Invoke(null,new object[]{5u,(ushort)4,true,roster});
-            Check(order.Length==13&&order[7]==1&&order[8]==1&&order[9]==255&&order[10]==i&&order[11]==0&&order[12]==0,"Deployment request");
+            Check(order.Length==20&&BitConverter.ToUInt32(order,0)==5u&&BitConverter.ToUInt16(order,5)==4&&order[7]==1&&order[8]==1&&order[9]==255&&order[10]==i&&order[11]==0&&order[12]==0,"Deployment request");
+            // Ground orders now carry seven more bytes for formation and catalogue identity.
+            Check(order[13]==0xd6&&order[14]==0&&order[15]==0,"Default platoon layout");
+            var decoder=deploy.GetMethod("ReadFormation",Methods);
+            bool ReadPlan(byte[] bytes,int expected)
+            {
+                object[] args={bytes,13,roster,null};
+                bool ok=(bool)decoder.Invoke(null,args);
+                return ok&&(int)args[1]==expected;
+            }
+            Check(ReadPlan(order,20),"Rejected current deployment");
+            byte[] legacy=new byte[13]; Array.Copy(order,legacy,legacy.Length);
+            Check(ReadPlan(legacy,13),"Rejected legacy deployment");
+            var change=(byte[])order.Clone();
+            change[14]=132; change[15]=2;
+            Check(ReadPlan(change,20),"Rejected explicit echelon");
+            foreach(int pos in new[]{13,14,15,16,17,18,19})
+            {
+                var mismatch=(byte[])order.Clone();
+                mismatch[pos]^=127;
+                var args=new object[]{mismatch,13,roster,null};
+                Check(!(bool)decoder.Invoke(null,args),"Invalid formation byte accepted at "+pos);
+            }
         }
         Check(pool.Length==31&&pages.Count==9,"Review changed vehicle inventory");
-        Console.WriteLine("PASS  {0} stock vehicle slots across {1} groups, costs, rank thresholds, order encoding and {2} invalid choices",pool.Length,pages.Count,invalid);
+        Console.WriteLine("PASS  {0} stock vehicle slots across {1} groups, costs, rank thresholds, order encoding and {2} invalid choices. Verified legacy and current formation decoding and 217 invalid suffixes",pool.Length,pages.Count,invalid);
     }
 
     static void Verify(Assembly dll)

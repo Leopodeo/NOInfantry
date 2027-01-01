@@ -1,5 +1,9 @@
 # BattleSpace release checks
 
+## BattleSpace 0.16.0 with NOInfantry 0.9.39
+
+All 51 scenarios passed on their latest runs during development. Of these, 43 used two local game instances and seven ran on the exact packaged pair. Those seven covered three passenger motion cases and four cargo flights. The source archive reproduced both DLLs byte for byte. [Full test record, candidate history and limits](TEST-RESULTS.md).
+
 ## BattleSpace 0.14.1 with NOInfantry 0.9.37
 
 Compiled the expansion and checked its plugin metadata, core reference and archive contents. Gameplay and multiplayer remain unverified.

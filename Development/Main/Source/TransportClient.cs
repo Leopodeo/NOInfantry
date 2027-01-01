@@ -18,7 +18,7 @@ namespace NOInfantry.Squads
             internal bool Air,Buy,Player;
             internal int Seats;
             internal float Distance,Cost;
-            internal string Name,Package,Origin,Family;
+            internal string Name,Package,Origin,Family,Pilot;
         }
         sealed class Card
         {
@@ -38,6 +38,63 @@ namespace NOInfantry.Squads
         }
         static readonly List<Row> choices=new();
         static Card card;
+        // The highlighted card is the only one that accepts a crew key.
+        // Heartbeats for other teams update their own cards without stealing
+        // focus. Unanswered offers move forward when the current one ends.
+        static readonly List<Card> inbox=new();
+        static int IndexOf(uint id)
+        {
+            for(int i=0;i<inbox.Count;i++)if(inbox[i].Id==id)return i;
+            return -1;
+        }
+        static void FocusOldest()
+        {
+            card=inbox.Count>0?inbox[0]:null;
+            foreach(var next in inbox)if(next.Answer){card=next;break;}
+        }
+        static bool CycleCrew(int direction)
+        {
+            if(card==null||!card.Crew||inbox.Count<2||direction==0)return false;
+            int start=IndexOf(card.Id);
+            for(int i=1;i<inbox.Count;i++)
+            {
+                var other=inbox[(start+(direction>0?i:-i)+inbox.Count)%inbox.Count];
+                if(!other.Crew||other.UnitId!=card.UnitId||other.Net!=card.Net)continue;
+                card=other;
+                if(!GameManager.IsHeadless)VcsAudio.Cue(2);
+                return true;
+            }
+            return false;
+        }
+        static void StoreCard(Card value)
+        {
+            int index=IndexOf(value.Id);
+            var prior=index<0?null:inbox[index];
+            if(prior!=null)
+            {
+                inbox[index]=value;
+                if(card==prior)
+                {
+                    card=value;
+                    if(prior.Answer&&!value.Answer)
+                        foreach(var next in inbox)if(next.Answer){card=next;break;}
+                }
+                return;
+            }
+            inbox.Add(value);
+            if(card==null||value.Answer&&!card.Answer)card=value;
+            if(!GameManager.IsHeadless)VcsAudio.Cue(value.Answer?5:2);
+        }
+        static void RemoveCard(int index)
+        {
+            var gone=inbox[index];inbox.RemoveAt(index);
+            if(!gone.Crew&&gone.Kind==Task.Handoff)VcsManifest.Handoff(gone.Original,0,0);
+            else if(!gone.Crew&&gone.Kind!=Task.Pickup&&gone.Kind!=Task.Medical)
+                VcsJourney.PassengerRequestEnded(gone.Team,gone.UnitId,gone.Net,gone.Point);
+            if(card!=gone)return;
+            if(Menu&&!gone.Crew)Close();
+            FocusOldest();
+        }
         static uint pending,quote,query;
         static Op operation;
         static float expiration,actionAt,budget,closeNotice;
@@ -101,7 +158,10 @@ namespace NOInfantry.Squads
                 using var stream=new MemoryStream(bytes);
                 using var reader=new BinaryReader(stream);
                 var kind=(Wire)reader.ReadByte();
+                if(kind==Wire.Ping){ReadPing(reader);return;}
+                if(kind==Wire.Driver){ReadDriver(reader);return;}
                 if(kind==Wire.Supplies){ReadSupply(reader);return;}
+                if(kind==Wire.PurchaseStatus){ReadReturn(reader);return;}
                 if(kind==Wire.Options)
                 {
                     uint id=reader.ReadUInt32(),tag=reader.ReadUInt32(),token=reader.ReadUInt32();
@@ -114,6 +174,7 @@ namespace NOInfantry.Squads
                     {
                         var row=new Row{Air=reader.ReadBoolean(),Buy=reader.ReadBoolean(),Player=reader.ReadBoolean(),
                             Seats=reader.ReadUInt16(),Distance=reader.ReadSingle(),Name=reader.ReadString()};
+                        if(row.Player)row.Pilot=reader.ReadString();
                         if(row.Buy)
                         {
                             row.Cost=reader.ReadSingle();row.Package=reader.ReadString();row.Origin=reader.ReadString();
@@ -124,6 +185,8 @@ namespace NOInfantry.Squads
                     }
                     if(stream.Position!=stream.Length)return;
                     budget=balance;quote=tag;choices.Clear();choices.AddRange(rows);
+                    selectedFlight=0;flightChoices.Clear();
+                    for(int i=0;i<rows.Count;i++)if(rows[i].Air&&!rows[i].Buy)flightChoices.Add(i);
                     query=0;line=FindNearest(false)>=0?0:FindNearest(true)>=0?1:2;
                     return;
                 }
@@ -143,7 +206,7 @@ namespace NOInfantry.Squads
                         c.Detail=CostLabel(c.Price);
                     }
                     else if(c.UnitId==0||c.Net==0)return;
-                    if(stream.Position!=stream.Length||c.Id==0||c.Kind>Task.Destination||c.State>Phase.Reserved||
+                    if(stream.Position!=stream.Length||c.Id==0||c.Kind>Task.Straight||c.State>Phase.Reserved||
                         !Finite(c.Deadline)||!Finite(c.Point.x)||!Finite(c.Point.y)||!Finite(c.Point.z))return;
                     c.Deadline+=held?Time.unscaledTime:Time.time;
                     bool fresh=card==null||c.Id!=card.Id;
@@ -152,15 +215,11 @@ namespace NOInfantry.Squads
                     if(!fresh&&Menu&&page==Page.Cancel&&card.Refundable&&!c.Refundable)
                     {
                         page=Page.Ride;actionAt=Time.unscaledTime+.35f;
-                        info="Already dispatched   /   Pickup remains active";
+                        info="Dispatched   /   Confirm return to base for a refund";
                     }
                     if(!fresh&&card.UnitId==c.UnitId&&card.Net==c.Net&&c.Kind==Task.Pickup&&card.Count==c.Count&&card.Point==c.Point)
                         c.Track=card.Track;
-                    card=c;
-                    if(fresh)
-                    {
-                        if(!GameManager.IsHeadless)VcsAudio.Cue(c.Answer?5:2);
-                    }
+                    StoreCard(c);
                     return;
                 }
                 if(kind==Wire.Joined)
@@ -172,10 +231,9 @@ namespace NOInfantry.Squads
                 {
                     uint id=reader.ReadUInt32(),original=reader.ReadUInt32();
                     string reason=reader.ReadString();
-                    if(stream.Position!=stream.Length||card==null||id!=card.Id)return;
-                    if(!card.Crew&&card.Kind==Task.Handoff)VcsManifest.Handoff(original,0,0);
-                    card=null;
-                    if(Menu)Close();
+                    int index=IndexOf(id);
+                    if(stream.Position!=stream.Length||index<0||inbox[index].Original!=original)return;
+                    RemoveCard(index);
                     Feedback(reason);
                     return;
                 }
@@ -189,13 +247,14 @@ namespace NOInfantry.Squads
         {
             if(pending==0||r.Id!=pending)return false;
             pending=0;info=r.Text;
+            if(operation==Op.SendHome)ReturnReceipt(r.Text);
             if(operation==Op.SupplyList||operation==Op.SupplyLoad){if(r.Accepted==0)SupplyFailure(r.Text);return true;}
             if(r.Accepted==0)
             {
                 if(operation==Op.Claim)VcsManifest.Handoff(r.Id,0,0);
                 if(operation==Op.Join&&card!=null)VcsManifest.Handoff(card.Original,0,0);
                 if(operation==Op.Query)query=0;
-                if(operation==Op.Refund&&Menu&&page==Page.Cancel)page=Page.Ride;
+                if((operation==Op.Refund||operation==Op.SendHome)&&Menu&&page==Page.Cancel)page=Page.Ride;
                 if(operation==Op.Request||operation==Op.Purchase)
                 {quote=0;choices.Clear();page=Page.Home;line=0;}
                 if(!Menu)Feedback(info);
@@ -217,9 +276,10 @@ namespace NOInfantry.Squads
             flight.NextDoor=Time.time+.22f;
             if(!new PersistentID{Id=flight.UnitId}.TryGetUnit(out var unit)||
                 !(unit is Aircraft a)||!a||a.IsServer||a.NetId!=flight.Net||
-                !GameManager.IsLocalAircraft(a)||!Transport.IsIbis(a.definition))return;
-            foreach(int portal in DoorRouting.Options(a,flight.Kind==Task.Rope?DoorOperation.Rope:DoorOperation.Ground))
-                if(portal!=0)IbisDoors.Hold(a,portal);
+                !GameManager.IsLocalAircraft(a))return;
+            bool jump=flight.Kind==Task.Halo||flight.Kind==Task.Haho||flight.Kind==Task.Straight;
+            var mode=jump?DoorOperation.Air:flight.Kind==Task.Rope&&!a.IsLanded()?DoorOperation.Rope:DoorOperation.Ground;
+            foreach(int portal in DoorRouting.Options(a,mode))DoorRouting.Open(a,portal);
         }
 
         // Medical offers are owned by the evacuation system. Reuse its
@@ -249,7 +309,7 @@ namespace NOInfantry.Squads
             }
             medical.Point=mark;
             medical.Status=VcsMedicalEvac.Approach(s);
-            medical.State=medical.Status=="PILOT REQUEST"?Phase.Offered:Phase.Inbound;
+            medical.State=medical.Status=="PILOT REQUEST"?Phase.Offered:medical.Status=="STARTING"?Phase.Starting:Phase.Inbound;
             return medical;
         }
 
@@ -264,20 +324,16 @@ namespace NOInfantry.Squads
                 info="No host confirmation   /   Refresh before trying again";
                 if(!Menu)Feedback(info);
             }
-            if(card!=null)
+            for(int i=inbox.Count-1;i>=0;i--)
             {
-                if(Time.unscaledTime>=card.Until)
-                {
-                    if(!card.Crew&&card.Kind==Task.Handoff)VcsManifest.Handoff(card.Original,0,0);
-                    card=null;
-                    if(Menu)Close();
-                }
-                else if(card.Crew)PilotDoors(card);
-                else if(card.Kind==Task.Handoff&&pending==0&&Time.unscaledTime>=actionAt)
-                {
-                    if(!VcsManifest.WaitingFor(card.Original)||VcsDeath.Blocked)Order(Op.Cancel,card.Id);
-                    else if(card.State==Phase.Accepted)Order(Op.Join,card.Id);
-                }
+                var flight=inbox[i];
+                if(Time.unscaledTime>=flight.Until)RemoveCard(i);
+                else if(flight.Crew)PilotDoors(flight);
+            }
+            if(card!=null&&!card.Crew&&card.Kind==Task.Handoff&&pending==0&&Time.unscaledTime>=actionAt)
+            {
+                if(!VcsManifest.WaitingFor(card.Original)||VcsDeath.Blocked)Order(Op.Cancel,card.Id);
+                else if(card.State==Phase.Accepted)Order(Op.Join,card.Id);
             }
             if(Menu&&(VcsView.Blocked||VcsDeath.Blocked||VcsDeployment.Open||VcsVehicle.Active||!customer||
                customer!=VcsLink.Local||actor!=VcsLink.Assignment(customer)||customer.Mode!=SquadMode.Ground&&
@@ -312,10 +368,22 @@ namespace NOInfantry.Squads
         }
         static void ResetInterface()
         {
-            Close();pending=0;info=notice=null;
+            Close();inbox.Clear();pending=0;info=notice=null;
             expiration=closeNotice=actionAt=medicalAt=0;card=medical=null;observer=null;declinedFrame=-1;
         }
 
+        // Indices in the host's immutable quote. Clicking the row always books
+        // the pilot shown there, even when two aircraft have identical names.
+        static readonly List<int> flightChoices=new();
+        static int selectedFlight;
+        static bool CanPickPilot=>quote!=0&&flightChoices.Count>1;
+        static int DisplayedFlight=>quote!=0&&selectedFlight<flightChoices.Count?flightChoices[selectedFlight]:-1;
+        static void PickPilot(int delta)
+        {
+            if(!CanPickPilot)return;
+            selectedFlight=(selectedFlight+flightChoices.Count+delta)%flightChoices.Count;
+            line=1;info=null;
+        }
         static int FindNearest(bool flight)
         {
             for(int i=0;i<choices.Count;i++)if(!choices[i].Buy&&choices[i].Air==flight)return i;
@@ -354,7 +422,8 @@ namespace NOInfantry.Squads
         }
         static void Move(int delta)
         {
-            line=(line+delta+3)%3;
+            int count=page==Page.Home?VisibleChoices:3;
+            line=(line+delta+count)%count;
             if(page==Page.InsertionPlan)
             {
                 for(int i=0;i<2&&!PlanOption(line);i++)line=(line+delta+3)%3;
@@ -366,8 +435,8 @@ namespace NOInfantry.Squads
                 return;
             }
             if(page!=Page.Home)return;
-            for(int i=0;i<2&&!(line==2?FirstPackage(false)>=0||FirstPackage(true)>=0:FindNearest(line==1)>=0);i++)
-                line=(line+delta+3)%3;
+            for(int i=1;i<count&&line!=3&&!(line==2?FirstPackage(false)>=0||FirstPackage(true)>=0:FindNearest(line==1)>=0);i++)
+                line=(line+delta+count)%count;
         }
         static void Back()
         {
@@ -378,13 +447,13 @@ namespace NOInfantry.Squads
             else if(page==Page.Cancel)page=Page.Ride;
             else Close();
         }
-        static bool PlanOption(int i)=>!VcsJourney.Direct&&DynamicMap.i&&
-            (i==0||i==1&&VcsJourney.GuidedOption||i==2&&VcsJourney.JumpOption);
+        static byte PlanMode(int i)=>i==0?VcsJourney.Guided:i==1?VcsJourney.Halo:VcsJourney.Straight;
+        static bool PlanOption(int i)=>DynamicMap.i&&VcsJourney.InsertionBlock(PlanMode(i))==null;
         static void SetPlan()
         {
             if(!customer||customer!=VcsLink.Local||!VcsJourney.Aboard||!PlanOption(line))
             {info="Check the aircraft, passenger kit and pending exit";return;}
-            byte mode=line==0?(byte)0:line==1?VcsJourney.Guided:VcsJourney.Straight;
+            byte mode=PlanMode(line);
             Close();VcsJourney.OpenDropMap(mode);
         }
         static bool CabinAction(int i)
@@ -399,12 +468,6 @@ namespace NOInfantry.Squads
         {
             if(!customer||customer!=VcsLink.Local||!CabinAction(i))
             {info="Wait for a safe stop or an available exit";return;}
-            if(i==0&&VcsJourney.JumpOption)
-            {
-                info=null;page=Page.InsertionPlan;line=0;
-                actionAt=Time.unscaledTime+.15f;
-                return;
-            }
             Close();
             if(i==0)
             {
@@ -432,15 +495,20 @@ namespace NOInfantry.Squads
             }
             if(page==Page.Cancel)
             {
-                if(card!=null)Order(card.Refundable?Op.Refund:Op.Cancel,card.Id);
+                if(card!=null)Order(card.Refundable?Op.Refund:PurchasedRide(card)?Op.SendHome:Op.Cancel,card.Id);
                 return;
             }
             if(page==Page.Home)
             {
+                if(line==3)
+                {
+                    if(ReturnCount==0){line=0;info="No active purchases";return;}
+                    Close();OpenReturns();return;
+                }
                 if(line<2)
                 {
-                    int nearest=FindNearest(line==1);
-                    if(nearest>=0)Order(Op.Request,index:nearest);
+                    int chosen=line==1?DisplayedFlight:FindNearest(false);
+                    if(chosen>=0)Order(Op.Request,index:chosen);
                     else info="No available "+(line==1?"air":"ground")+" transport";
                 }
                 else
@@ -468,6 +536,10 @@ namespace NOInfantry.Squads
             {
                 if(card!=null&&card.Crew&&(Input.GetKey(KeyCode.LeftAlt)||Input.GetKey(KeyCode.RightAlt)))
                 {
+                    if(inbox.Count>1&&(Input.GetKeyDown(KeyCode.RightArrow)||Input.GetKeyDown(KeyCode.LeftArrow)))
+                    {
+                        return CycleCrew(Input.GetKeyDown(KeyCode.RightArrow)?1:-1);
+                    }
                     bool yes=Input.GetKeyDown(KeyCode.Y)||Input.GetKeyDown(KeyCode.Z),no=Input.GetKeyDown(KeyCode.N);
                     if(yes&&card.Answer||no&&CanDecline(card))
                     {
@@ -480,7 +552,7 @@ namespace NOInfantry.Squads
                    VcsScout.Open||VcsMotorcycle.Active||VcsPad.Wheel||VcsTube.Locked)return false;
                 Open();
                 if(drop&&Menu&&page==Page.Crew)
-                {page=Page.InsertionPlan;line=VcsJourney.GuidedOption?1:2;info=null;}
+                {page=Page.InsertionPlan;line=VcsJourney.GuidedOption?0:2;info=null;}
                 return true;
             }
             if(key||DynamicMap.mapMaximized||Input.GetKeyDown(KeyCode.Escape)){Close();return true;}
@@ -493,6 +565,11 @@ namespace NOInfantry.Squads
             {
                 if(Input.GetKeyDown(KeyCode.UpArrow)||VcsPad.Up||Input.mouseScrollDelta.y>0)Move(-1);
                 else if(Input.GetKeyDown(KeyCode.DownArrow)||VcsPad.Down||Input.mouseScrollDelta.y<0)Move(1);
+            }
+            if(page==Page.Home&&line==1&&CanPickPilot)
+            {
+                if(Input.GetKeyDown(KeyCode.LeftArrow)||VcsPad.Left)PickPilot(-1);
+                else if(Input.GetKeyDown(KeyCode.RightArrow)||VcsPad.Right)PickPilot(1);
             }
             if(page==Page.Purchase)
             {

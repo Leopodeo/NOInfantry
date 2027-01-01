@@ -58,7 +58,7 @@ namespace NOInfantry.Squads
             accepted=false;
             if(mode>2)return "Unknown parachute mode.";
             bool straight=mode==0;
-            var rider=VcsLink.Controller(s);
+            var rider=VcsLink.Controller(s)??VcsDeployment.LiftCommander(s,a);
             if(!rider||!rider.HQ||!s||!s.Server||!s.Initialized||!s.Vehicle||s.Vehicle.disabled||s.AliveCount==0||
                 !a||!a.IsServer||!a.LocalSim||a.disabled||!a.isActiveAndEnabled||!a.persistentID.IsValid||
                 a.NetworkHQ!=rider.HQ||a.HQ.Value!=rider.HQ||s.Vehicle.NetworkHQ!=rider.HQ||

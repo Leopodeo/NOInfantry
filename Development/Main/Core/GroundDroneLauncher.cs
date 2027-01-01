@@ -22,6 +22,19 @@ namespace NOInfantry.Squads
         private DroneAssignment job;
         private float start,readyAt,nextSync;
         private byte fired;
+        internal DroneReserve Stock;
+        private float nextStockPoll;
+        internal void Restock(int count)
+        {
+            if(!vehicle||!vehicle.IsServer||count<=0)return;
+            for(int i=0;i<Count&&count>0;i++)
+            {
+                if(!Gone(i))continue;
+                fired=(byte)(fired&~(1<<i));
+                count--;
+            }
+            Sync();
+        }
         private int preparing=-1;
         private bool initialized;
         private DroneRailArt art;
@@ -127,6 +140,13 @@ namespace NOInfantry.Squads
             Sync();
         }
 
+        // Release the AI reservation before a rapid handoff can let a queued
+        // launch finish. Cancelling leaves the drone on its rail.
+        internal void CancelPreparation()
+        {
+            if(SettingUp&&vehicle&&vehicle.IsServer&&Team&&squad&&squad.HoldFire)End(false);
+        }
+
         private void End(bool launched)
         {
             if(launched)fired|=(byte)(1<<preparing);
@@ -140,7 +160,17 @@ namespace NOInfantry.Squads
 
         private void Update()
         {
-            if(vehicle==null||!vehicle.IsServer||!MissionManager.IsRunning)return;
+            if(vehicle==null||!MissionManager.IsRunning)return;
+            // MSV drone trucks have no Squad.Initialize or SquadSupply.Tick.
+            if(!Team&&vehicle.persistentID.IsValid&&!Stock)
+                DroneReserve.Attach(vehicle,null,this);
+            if(!vehicle.IsServer)return;
+            if(!Team&&Stock&&fired!=0&&!vehicle.disabled&&!vehicle.HasRequestedRearm&&Time.time>=nextStockPoll)
+            {
+                nextStockPoll=Time.time+2f;
+                if(vehicle.NetworkHQ&&vehicle.NetworkHQ.RearmMissionController&&vehicle.NetworkHQ.RearmMissionController.IsServer)
+                    vehicle.RequestRearm();
+            }
             if(Time.time>=nextSync&&(fired!=0||SettingUp))Sync();
             if(!SettingUp)return;
             if(!Available()||job==null||job.HQ!=vehicle.HQ.Value||!job.Active)
@@ -175,6 +205,7 @@ namespace NOInfantry.Squads
         // Never put contact IDs or orders in the public vehicle appearance packet.
         private void Sync()
         {
+            if(Stock)Stock.Refresh();
             nextSync=Time.time+(SettingUp?1f:8f);
             var data=new byte[8];
             BitConverter.GetBytes(vehicle.persistentID.Id).CopyTo(data,0);
@@ -192,6 +223,7 @@ namespace NOInfantry.Squads
             int slot=data[5]-1;
             if(data[4]>=(1<<launcher.Count)||slot>=launcher.Count||slot>=0&&(data[4]&(1<<slot))!=0)return;
             launcher.fired=data[4];
+            if(launcher.Stock)launcher.Stock.Refresh();
             launcher.preparing=slot;
             launcher.start=Time.time-Mathf.Min(launcher.SetupTime,BitConverter.ToUInt16(data,6)*.01f);
         }

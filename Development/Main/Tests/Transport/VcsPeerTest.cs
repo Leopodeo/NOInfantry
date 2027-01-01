@@ -317,6 +317,34 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     uint id,token,quote,invoice;
     float undoSeconds;
     bool chargedReservation,refunded,refundRetry;
+    bool rejectedOther,returnReceipt,returnBegan,waitedForHome,returnHeld,sawDeparture,returnReplayed;
+    bool NoPurchase => VcsTransport.ReturnCount==0;
+    string fleetDetail="";
+    System.Collections.IDictionary Ledger=>Field<System.Collections.IDictionary>("bills");
+    void OtherPlayerReturn()
+    {
+        if(!host||Ledger.Count!=1)throw new InvalidOperationException("expected one host receipt");
+        foreach(System.Collections.DictionaryEntry row in Ledger)
+        {
+            var owner=Data<Player>(row.Value,"Buyer");
+            if(!owner||owner==player||VcsTransport.ReturnCount!=0)throw new InvalidOperationException("receipt privacy");
+            uint number=MapOrderReceipt.NextId();
+            using var buf=new System.IO.MemoryStream();
+            using var w=new System.IO.BinaryWriter(buf);
+            w.Write(number);w.Write(VcsTransport.Action);
+            w.Write(Convert.ToByte(Enum.Parse(typeof(VcsTransport).GetNestedType("Op",System.Reflection.BindingFlags.NonPublic),"SendHome")));
+            w.Write((uint)row.Key);
+            var outcome=VcsTransport.Apply(player,null,buf.ToArray(),new MapOrderReceipt.Result{Id=number});
+            rejectedOther=outcome.Accepted==0&&outcome.Text=="No active purchase for this vehicle"&&
+                Ledger.Count==1&&!Data<bool>(row.Value,"Requested");
+        }
+    }
+    void ReturnAgain()
+    {
+        if(invoice==0)throw new InvalidOperationException("missing purchase receipt");
+        Invoke("Order",Enum.Parse(typeof(VcsTransport).GetNestedType("Op",System.Reflection.BindingFlags.NonPublic),"SendHome"),invoice,-1);
+        returnReplayed=true;
+    }
     void RefundAgain()
     {
         if(invoice==0)throw new InvalidOperationException("missing purchase reservation");
@@ -538,12 +566,18 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         {"crew",claimedCrew},{"retained",keptCrew},{"privateTeam",differentOwner},
         {"pilot",VcsTransport.PilotStatus??""},{"offered",VcsTransport.PilotOffer},
         {"pilotMark",(VcsTransport.PilotMarker-Goal).sqrMagnitude<100f},
+        {"overlapping",overlapping},{"peerNamed",Card!=null&&!string.IsNullOrWhiteSpace(Data<string>(Card,"Sender"))},
+        {"crewPing",Field<System.Collections.IList>("pings").Count>0},
         {"info",Field<string>("info")??""},{"toast",Vcs.Notice??""},{"state",Phase},
         {"route",VcsJourney.Phase??""},{"empty",NoCard},{"page",Page},{"menu",MenuReady},
         {"groundChoice",Available(false,false)>=0},{"airChoice",Available(true,false)>=0},
         {"groundSale",Available(false,true)>=0},{"airSale",Available(true,true)>=0},
         {"type",selection},{"capacity",capacity},{"status",result},{"count",Choices.Count},
         {"normal",normalGear},{"high",highGear},{"moving",Moving()},{"origin",first},{"travel",travel},{"closest",closest},{"price",price},{"debit",observed},
+        {"followAfterCancel",team&&VcsFollow.Active(team)},{"ownedRTB",returnReceipt},{"inRTB",returnBegan},{"paidInFlight",waitedForHome},{"noPurchase",NoPurchase},
+        {"enemyReturnDenied",rejectedOther},{"ledger",host?Ledger.Count:-1},{"fleetDetail",fleetDetail},
+        {"rtbBlocked",returnHeld},{"retryRTB",returnReplayed},{"away",sawDeparture},
+        {"returned",refunded&&NoPurchase&&returnBegan},{"stableRefund",NoPurchase&&NoCard&&returnReplayed&&refunded&&Mathf.Abs(observed)<.002f},
         {"reservation",chargedReservation},{"undoSeconds",undoSeconds},{"refunded",refunded},{"refundRetry",refundRetry},
         {"paid",debited},{"replay",replay},{"mode",team?team.Mode.ToString():"none"},
         {"active",active},{"drivers",drivers},{"peak",peak},{"passengers",passengers},{"fresh",remaining},
@@ -658,6 +692,34 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         return team.Mode==SquadMode.Carried&&team.GroundAutoDismount==auto&&team.HoldFire==hold&&
             !VcsTransport.CanOrderPassengers(team,player)&&SquadOwnership.CanCommand(team,player)==publicTeam;
     }
+    bool overlapping;
+    // The test runner supports two real players. Hold an unrelated, host-only
+    // advisory route for one synchronous claim to exercise contention without
+    // faking network peers, changing the actual passenger or sending a card.
+    void RequestDuringRoute()
+    {
+        if(!host||captain||!flightZone||!mount||team||!pilot||!helo)throw new InvalidOperationException("missing pilot LZ");
+        var tickets=Field<System.Collections.IDictionary>("crewRequests");
+        var type=tickets.GetType().GetGenericArguments()[1];
+        var prior=Activator.CreateInstance(type,true);
+        void Write(string name,object value)
+        {
+            var field=AccessTools.Field(type,name);
+            field.SetValue(prior,field.FieldType.IsEnum?Enum.Parse(field.FieldType,(string)value):value);
+        }
+        Write("Vehicle",helo);Write("Crew",pilot);Write("Id",uint.MaxValue);
+        Write("UserPilot",true);Write("Kind","Destination");Write("State","Inbound");Write("Point",AircraftGoal);
+        int start=tickets.Count;
+        tickets.Add(uint.MaxValue,prior);
+        try
+        {
+            bool busy=VcsTransport.Assigned(helo);
+            VcsManifest.Request(helo,mount);
+            overlapping=busy&&tickets.Count==start+2&&ReferenceEquals(tickets[uint.MaxValue],prior);
+        }
+        finally{tickets.Remove(uint.MaxValue);}
+        if(!overlapping)throw new InvalidOperationException("the active route blocked another cargo handoff");
+    }
     void Execute(int n)
     {
         action=n;
@@ -691,6 +753,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 player.AddAllocation(balance-player.Allocation);Invoke("Back");break;
             case 24: Repeat();break;
             case 95: RefundAgain();break;
+            case 150: OtherPlayerReturn();break;
+            case 151: case 152: VcsTransport.SendHome(invoice);break;
+            case 153: case 154: ReturnAgain();break;
             case 25: VcsLink.Release();break;
             case 26: Invoke("Back");break;
             case 27: VcsJourney.Order(Goal);break;
@@ -720,6 +785,18 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             case 103:
                 if(!captain||host||!teamZone||!held)throw new InvalidOperationException("expected the guest team and its own LZ");
                 TeamLandingBatch.Request(helo,new[]{team},Array.Empty<MountedUnit>(),null);break;
+            case 131: RequestDuringRoute();break;
+            case 132: case 133: case 134: case 135: case 136:
+                if(!host||captain||!teamZone||!held||!markedTeam.HasValue)throw new InvalidOperationException("expected a shared squad with two marked zones");
+                byte insertion=n==132?VcsJourney.Halo:n==133?VcsJourney.Guided:n==134?VcsJourney.Straight:
+                    n==135?VcsJourney.Fast:VcsJourney.Ground;
+                if(!VcsJourney.SendInsertion(markedTeam.Value,insertion))throw new InvalidOperationException("insertion unavailable: "+VcsJourney.InsertionBlock(insertion));
+                break;
+            case 137:
+                if(!host||captain||!teamZone||!VcsLink.Controls(player,team))throw new InvalidOperationException("no pilot to ping");
+                byte[] ping=VcsJourney.Packet(team,helo,Goal);
+                Array.Resize(ref ping,38);ping[37]=VcsJourney.PilotPing;
+                VcsOrders.Send(ping,"Pilot ping");break;
             case 42: case 44: VcsManifest.Request(helo,mount);break;
             case 43: VcsTransport.PilotReply(false);break;
             case 45: case 46: case 47: VcsTransport.PilotReply(true);break;
@@ -857,8 +934,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             noticeable|=VcsTransport.PilotOffer||Card!=null&&VcsManifest.Pending;
         }
         if(action==63&&!host&&Vcs.Notice!=null&&Vcs.Notice.Contains("Request a pickup"))refusedBoard=true;
-        if(carrier is GroundVehicle transport)
-            ramp=transport.TryGetComponent<GroundTransportHatch>(out var hatch)?hatch.Fraction:0f;
+        // A successful host-side return retires the actual hull. A destroyed
+        // Unity component still passes an ordinary CLR type check.
+        ramp=carrier&&carrier is GroundVehicle transport&&transport.TryGetComponent<GroundTransportHatch>(out var hatch)
+            ?hatch.Fraction:0f;
         if(armedEntry&&entryRequest==0&&team&&carrier&&Phase=="Inbound"&&
             VcsTransport.ApprovedRide(carrier,team)&&team.Mode==SquadMode.Ground)
         {
@@ -913,6 +992,18 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(price>0)
         {
             observed=balance-player.Allocation;debited=Mathf.Abs(observed-price)<.002f;
+            var e=VcsTransport.PaidEntry(invoice);
+            if(e!=null&&carrier&&e.Net==carrier.NetId)
+            {
+                returnReceipt=true;
+                returnBegan|=e.Inbound;
+                if(carrier is Aircraft ac&&!ac.IsLanded()&&ac.radarAlt>8f)sawDeparture=true;
+                else if(carrier is GroundVehicle truck&&truck.rb&&truck.rb.linearVelocity.sqrMagnitude>4f)sawDeparture=true;
+                if(e.Inbound&&debited&&sawDeparture)waitedForHome=true;
+                if(action==151&&debited&&!e.Inbound&&Field<uint>("pending")==0&&team.Mode==SquadMode.Carried&&
+                   (Field<string>("info")??"").Contains("unloading"))returnHeld=true;
+                fleetDetail=e.Id+" "+e.Name+" "+e.Distance+" / "+e.Inbound+" / "+Field<string>("info")+" / "+carrier.transform.position.ToGlobalPosition();
+            }
             chargedReservation|=debited&&invoice!=0&&Phase=="Reserved"&&undoSeconds>3.5f&&undoSeconds<=4.05f;
             refunded=chargedReservation&&NoCard&&!carrier&&Mathf.Abs(observed)<.002f&&
                 (!host||!VcsTransport.Assigned(team));

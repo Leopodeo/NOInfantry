@@ -11,7 +11,17 @@ namespace NOInfantry.Squads
     {
         internal static readonly string[] Names={"23mm AA Gun","20mm PIVADS","AT-145 Launcher","155mm Howitzer"};
         internal static readonly VehicleDefinition[] Definitions=new VehicleDefinition[4];
-        internal static VehicleDefinition Get(int kind)=>kind>=0&&kind<4?Definitions[kind]:null;
+        // Kinds 4 and 5 belong to structures. Never confuse the compact
+        // fifth loadout row with a building or use that row as a prefab ID.
+        internal const int ExtensionKind=6;
+        internal static VehicleDefinition Extension;
+        internal static string ExtensionAmmo;
+        internal static int CargoRows=>Extension?5:4;
+        internal static int CargoKind(int row)=>row==4?ExtensionKind:row;
+        internal static string Name(int kind)=>kind==ExtensionKind&&Extension?Extension.unitName:
+            kind>=0&&kind<Names.Length?Names[kind]:"Field weapon";
+        internal static VehicleDefinition Get(int kind)=>kind==ExtensionKind?Extension:
+            kind>=0&&kind<Definitions.Length?Definitions[kind]:null;
         internal static void Build(Encyclopedia e)
         {
             Definitions[0]=FieldEmplacements.Definition;

@@ -275,8 +275,8 @@ namespace NOInfantry.Squads
             Publish(j,true);
         }
 
-        // This transaction ends as soon as the real AI accepts its route.
-        // A lost vehicle or a later cancellation cannot be sold back repeatedly.
+        // This rolls back the pre-dispatch reservation only. Once the AI
+        // accepts a route, the registered hull must return to a friendly base.
         static string Rollback(Job j)
         {
             var sale=j.Sale;j.Sale=null;
@@ -315,7 +315,7 @@ namespace NOInfantry.Squads
             else if(!(j.Vehicle is GroundVehicle v)||!v.UnitCommand||!v.rb||!v.UnitCommand.IsServer)return;
             string issue=Dispatch(j);
             if(issue!=null){End(j,issue,true);return;}
-            j.Sale=null;
+            KeepPurchase(j);
             Publish(j,true);
             Message(j.Customer,WalkNotice(j));
         }

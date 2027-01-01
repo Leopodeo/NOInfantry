@@ -95,10 +95,12 @@ namespace NOInfantry.Squads
                     !a.IsLanded()&&first.currentState is PilotParkedState)return false;
                 foreach(var w in a.weaponStations)if(w!=null&&w.Cargo&&w.Ammo>0)return false;
             }
-            foreach(var team in Squad.Live)
+            // A pilot can accept a second team while the first walks up the
+            // ramp. Native seat occupancy already includes everyone boarding.
+            if(!pilot)foreach(var team in Squad.Live)
                 if(team&&(team.F7PickupAircraft==a||team.CarrierId==a.persistentID.Id&&
                    (team.Mode==SquadMode.Boarding||team.Mode==SquadMode.Deploying||
-                    team.Mode==SquadMode.Paradropping||!pilot&&team.Mode==SquadMode.Carried)))return false;
+                    team.Mode==SquadMode.Paradropping||team.Mode==SquadMode.Carried)))return false;
             seats=(CargoBayOccupancy.MaxInfantry(a,CargoBayOccupancy.ForLoadout(a))-Transport.SeatsUsed(a)-
                 AircraftBoardingOrder.PendingSeats(a,s))/
                 Mathf.Max(1,Motorbikes.Stride(s.Spec));
@@ -124,8 +126,12 @@ namespace NOInfantry.Squads
         {
             crew=null;seats=0;
             if(!u||!u.IsServer||u.disabled||!u.definition||!u.persistentID.IsValid||u.NetId==0||
-               u.HQ.Value!=p.HQ||u.NetworkHQ!=p.HQ||Assigned(u)||!Visible(p,u))return false;
+               u.HQ.Value!=p.HQ||u.NetworkHQ!=p.HQ||!Visible(p,u))return false;
             crew=Operator(u);
+            // A piloted aircraft may still carry other requests. Dispatching
+            // an empty AI carrier or booking a single-squad ground vehicle
+            // remains exclusive. Acceptance rechecks the exact carrier.
+            if(crew&&u is Aircraft?CrewExclusive(u):Assigned(u))return false;
             if(crew&&(crew==p||crew.HQ!=p.HQ||!Reachable(crew)||Occupied(crew)||!Visible(crew,u)))return false;
             return u is Aircraft a?AirAvailable(a,s,crew,out seats,atDoor):
                 u is GroundVehicle v&&GroundAvailable(v,s,p,crew,out seats);
@@ -137,9 +143,11 @@ namespace NOInfantry.Squads
             var q=new Quote{Team=s,Token=VcsLink.Assignment(s),Id=Serial(),Until=Time.unscaledTime+45f};
             Vector3 at=s.transform.position;
             Option ground=null,air=null;
+            var flights=new List<Option>();
             float bestGround=float.PositiveInfinity,bestAir=float.PositiveInfinity;
-            // Do the expensive checks only for candidates that could improve
-            // this result. The host refreshes this list solely on explicit input.
+            // Rank player-piloted aircraft and the nearest AI flight together.
+            // Inspect other AI candidates only if they could improve the quote.
+            // The host refreshes this list solely on explicit input.
             foreach(var id in p.HQ.factionUnits)
             {
                 if(!id.TryGetUnit(out var unit)||!unit||unit.disabled||!unit.definition)continue;
@@ -147,13 +155,21 @@ namespace NOInfantry.Squads
                 if(flight?!Transport.Supported(unit.definition as AircraftDefinition):!(unit is GroundVehicle)||
                     GroundTransport.Capacity(unit.definition)<s.AliveCount)continue;
                 float sq=(at-unit.transform.position).sqrMagnitude;
-                if(!(sq<(flight?bestAir:bestGround))||!Available(unit,s,p,out var operatorAt,out int capacity))continue;
+                bool human=unit is Aircraft a&&a.Player;
+                if(float.IsInfinity(sq)||float.IsNaN(sq)||(!human&&sq>=(flight?bestAir:bestGround))||
+                   !Available(unit,s,p,out var operatorAt,out int capacity))continue;
                 var entry=new Option{Vehicle=unit,Net=unit.NetId,Pilot=operatorAt,Seats=capacity,Distance=Mathf.Sqrt(sq),Air=flight};
-                if(flight){air=entry;bestAir=sq;}else{ground=entry;bestGround=sq;}
+                if(flight&&operatorAt)flights.Add(entry);
+                else if(flight){air=entry;bestAir=sq;}
+                else{ground=entry;bestGround=sq;}
             }
             if(ground!=null)q.Options.Add(ground);
-            if(air!=null)q.Options.Add(air);
+            if(air!=null)flights.Add(air);
+            flights.Sort((x,y)=>x.Distance!=y.Distance?x.Distance.CompareTo(y.Distance):x.Net.CompareTo(y.Net));
+            if(flights.Count>0)q.Options.Add(flights[0]);
             SaleOptions(q,p,s);
+            // Preserve all existing purchase options and their quoted indices.
+            for(int i=1;i<flights.Count&&q.Options.Count<96;i++)q.Options.Add(flights[i]);
             quotes[p]=q;
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream);
@@ -164,6 +180,7 @@ namespace NOInfantry.Squads
                 w.Write(offer.Air);w.Write(offer.New);w.Write((bool)offer.Pilot);
                 w.Write((ushort)offer.Seats);w.Write(offer.Distance);
                 w.Write(offer.New?offer.Sale.Definition.unitName:offer.Vehicle.definition.unitName);
+                if(offer.Pilot)w.Write(Callsign(offer.Pilot));
                 if(!offer.New)continue;
                 w.Write(offer.Sale.Price);w.Write(offer.Sale.Package);w.Write(offer.Sale.BaseName);
                 string key=offer.Sale.Definition.jsonKey;
@@ -178,6 +195,13 @@ namespace NOInfantry.Squads
             if(u is Aircraft ai&&!ai.Player)return AirPickupSite(ai,team,out site);
             site=default;
             Vector3 center=team.transform.position;
+            // A pilot already on the ground within boarding distance should
+            // receive the same request at their aircraft as an E request.
+            // No second landing site is required. Consent and normal door,
+            // obstacle and occupancy checks still run before boarding.
+            if(u is Aircraft parked&&parked.Player&&Transport.GroundSafe(parked)&&
+               (parked.transform.position-center).sqrMagnitude<=30f*30f)
+            {site=parked.GlobalPosition();return true;}
             if(u is Aircraft aircraft&&!SiteSafe(aircraft,center,219f))return false;
             var direction=ParaFlight.Horizontal(u.transform.position-center);
             float bearing=Mathf.Atan2(direction.x,direction.z);
@@ -231,12 +255,22 @@ namespace NOInfantry.Squads
             if(pilot)
             {
                 Register(j);
-                return OK(r,"Pickup sent   /   Waiting for the crew");
+                return OK(r,"Pickup sent   /   "+Callsign(pilot));
             }
             string issue=Dispatch(j);
             if(issue!=null)return Reject(r,issue);
             Register(j);
             return OK(r,WalkNotice(j)??"Pickup dispatched   /   U for status");
+        }
+
+        static void HoldForTransport(Job j)
+        {
+            if(!VcsFollow.TaskAvailable(j.Team))return;
+            if(VcsFollow.Active(j.Team))
+            {
+                if(PickupWalk(j)<=60f)j.ResumeFollow=VcsFollow.PauseForPickup(j.Team);
+            }
+            else VcsFollow.HoldForTask(j.Team);
         }
 
         static string Dispatch(Job j)
@@ -271,7 +305,7 @@ namespace NOInfantry.Squads
             }
             // A squad already following its player must be able to walk to a
             // distant pickup. End that order normally when boarding begins.
-            if(PickupWalk(j)<=60f||!VcsFollow.Active(j.Team))VcsFollow.HoldForTask(j.Team);
+            HoldForTransport(j);
             j.State=Phase.Inbound;j.Status="INBOUND";j.LastMotion=Time.time;
             j.Deadline=Time.time+Mathf.Max(170f,range/(u is Aircraft?24f:5f)+140f);
             // An aircraft can arrive well before infantry walking from a
@@ -500,7 +534,11 @@ namespace NOInfantry.Squads
             float squadDistance=(u.transform.position-s.transform.position).sqrMagnitude;
             float speedSq=(a?a.rb:v.rb).linearVelocity.sqrMagnitude;
             bool stopped=v&&j.UserPilot?CrewStopped(v):speedSq<.42f&&(!a||Transport.GroundSafe(a));
-            bool close=distance<(j.UserPilot?65f:a?30f:24f);
+            // The suggested site guides a human pilot. A safe touchdown
+            // beside the actual team also counts if they moved off the mark.
+            bool rendezvous=a&&j.UserPilot&&stopped&&squadDistance<=60f*60f;
+            bool close=rendezvous||distance<(j.UserPilot?65f:a?30f:24f);
+            if(rendezvous&&distance>8f)j.Point=here;
             if(!stopped||!close)
             {
                 j.StillSince=0;
@@ -519,6 +557,13 @@ namespace NOInfantry.Squads
                     v&&!j.UserPilot&&j.GroundRoute&&Time.time>j.LastMotion+8f?"REROUTING":"INBOUND");
                 return;
             }
+            if(a&&j.UserPilot&&ExitInUse(a,s))
+            {
+                // An unloading squad keeps its physical exit. Do not spend
+                // the blocked-door retry budget while the native ramp is busy.
+                j.StillSince=0;
+                Status(j,Phase.Waiting,"WAIT FOR EXIT TO CLEAR");return;
+            }
             if(j.StillSince==0)j.StillSince=Time.time;
             if(Time.time<j.StillSince+.6f||Time.time<j.BoardAt)return;
             j.BoardAt=Time.time+1f;
@@ -527,7 +572,8 @@ namespace NOInfantry.Squads
                 if(a&&!j.UserPilot)j.StillSince=Time.time;
                 Status(j,Phase.Waiting,"MOVE SQUAD TO PICKUP");return;
             }
-            VcsFollow.EndForTask(s);
+            if(VcsFollow.Active(s))j.ResumeFollow=VcsFollow.PauseForPickup(s);
+            else VcsFollow.EndForTask(s);
             bool accepted=false;
             if(a)
             {
@@ -552,8 +598,9 @@ namespace NOInfantry.Squads
         }
 
         internal static bool BoardingPermit(Squad s,Aircraft a,Player p)=>a&&s&&p&&
-            jobs.TryGetValue(a,out var j)&&j.Kind==Task.Pickup&&j.State!=Phase.Offered&&j.Team==s&&
-            j.Customer==p&&j.Crew==a.Player&&Valid(j);
+            bookings.TryGetValue(s,out var j)&&j.Kind==Task.Pickup&&j.Vehicle==a&&
+            (j.State==Phase.Inbound||j.State==Phase.Waiting)&&j.Customer==p&&j.Crew==a.Player&&
+            j.Running&&j.Deadline>Time.time&&Valid(j)&&!ExitInUse(a,s);
 
         // Reserve only the actual pickup. Empty AI flights must not trigger the
         // delivery state's no-cargo exit while on the way to collect passengers.
@@ -571,8 +618,11 @@ namespace NOInfantry.Squads
         static bool Reserved(Unit u,Squad s)
         {
             if(!u||!u.IsServer||!s)return false;
-            if(u is Aircraft supply&&supplyJobs.ContainsKey(supply)||LiftReserved(u,s))return true;
-            if(bookings.TryGetValue(s,out var other)&&other.Kind==Task.Pickup&&other.Vehicle!=u)return true;
+            if(Returning(u)||u is Aircraft supply&&supplyJobs.ContainsKey(supply)||LiftReserved(u,s))return true;
+            if(bookings.TryGetValue(s,out var other)&&other.Kind==Task.Pickup&&
+               (other.Vehicle!=u||other.State==Phase.Offered||other.State==Phase.Starting||
+                other.FlightDesk&&!BoardingPermit(s,u as Aircraft,other.Customer)))return true;
+            if(u is Aircraft a&&HeldSeats(a,s)>0&&!AircraftBoardingOrder.HasSeats(s,a))return true;
             return jobs.TryGetValue(u,out var j)&&j.Kind==Task.Pickup&&
                 (j.Team!=s||j.State==Phase.Offered||j.State==Phase.Starting);
         }
@@ -660,6 +710,7 @@ namespace NOInfantry.Squads
         internal static bool ContinuePassenger(InfantryTransportPilotState state,Pilot pilot)
         {
             var a=pilot.aircraft;
+            if(a&&ContinueReturn(a,state))return false;
             if(!a||jobs.Count==0||!jobs.TryGetValue(a,out var j)||j.Kind!=Task.Pickup||
                j.UserPilot||state.plan!=j.Plan||state.finished||VcsAirPolicy.PickupOrder(a,j.Plan)==null)return true;
             if(j.Team&&j.Team.Mode==SquadMode.Carried&&j.Team.CarrierId==a.persistentID.Id)

@@ -1,0 +1,41 @@
+{
+  "mission":"../Medical/RescuePeers.mission.json",
+  "peers":{
+    "host":{"role":"host","mods":"clean","plugins":["../Bootstrap/MenuGuard","../Transport/Blueprinter","../../Build/Expansion","Probe"],
+      "config":{"leo.vcs.infantry":{"General":{"BattleSpaceEnabled":true}}}},
+    "client":{"role":"client","headless":true,"mods":"clean","plugins":["../Bootstrap/MenuGuard","../Transport/Blueprinter","../../Build/Expansion","Probe"],
+      "config":{"leo.vcs.infantry":{"General":{"BattleSpaceEnabled":true}}}}
+  },
+  "lag":{"latency_ms":85,"drop":0.01},
+  "timeout":305,
+  "steps":[
+    {"label":"Two private players connected","require":{"path":"net.players","eq":2}},
+    {"on":"host","wait":{"path":"mods.leo.vcs.medpurchase.ready","eq":true},"timeout":45},
+    {"on":"client","wait":{"path":"mods.leo.vcs.medpurchase.ready","eq":true},"timeout":45},
+    {"on":"client","config":{"guid":"leo.vcs.medpurchase","section":"Probe","key":"Step","value":1}},
+    {"on":"client","label":"The remote operator starts in Follow","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":true},"timeout":16},
+    {"on":"host","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":true},"timeout":15},
+    {"on":"host","config":{"guid":"leo.vcs.medpurchase","section":"Probe","key":"Step","value":2}},
+    {"on":"client","wait":{"path":"mods.leo.vcs.medpurchase.injury","eq":true},"timeout":16},
+    {"on":"client","config":{"guid":"leo.vcs.medpurchase","section":"Probe","key":"Step","value":3}},
+    {"on":"host","wait":{"path":"mods.leo.vcs.medpurchase.offered","eq":true},"timeout":15},
+    {"on":"client","label":"Pilot offer pins the squad for pickup","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":false},"timeout":10},
+    {"on":"host","config":{"guid":"leo.vcs.medpurchase","section":"Probe","key":"Step","value":4}},
+    {"on":"client","wait":{"path":"mods.leo.vcs.medpurchase.quote","eq":true},"timeout":16},
+    {"on":"host","label":"Pilot refusal restores Follow without changing the order","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":true},"timeout":8},
+    {"on":"client","label":"Client mirrors the resumed Follow","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":true},"timeout":8},
+    {"on":"client","config":{"guid":"leo.vcs.medpurchase","section":"Probe","key":"Step","value":5}},
+    {"on":"host","label":"The new order belongs to a purchased aircraft","wait":{"path":"mods.leo.vcs.medpurchase.ai","eq":true},"timeout":60},
+    {"on":"client","label":"Follow pauses again only while waiting for pickup","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":false},"timeout":12},
+    {"on":"host","label":"One casualty was detached and loaded","wait":{"path":"mods.leo.vcs.medpurchase.boarded","eq":true},"timeout":190},
+    {"on":"client","label":"One casualty leaves, remaining soldiers resume Follow","wait":{"path":"mods.leo.vcs.medpurchase.boarded","eq":true},"timeout":15},
+    {"on":"client","wait":{"path":"mods.leo.vcs.medpurchase.follow","eq":true},"timeout":10},
+    {"on":"host","check":{"path":"mods.leo.vcs.medpurchase.follow","eq":true}},
+    {"on":"client","check":{"path":"mods.leo.vcs.medpurchase.separate","eq":true}},
+    {"on":"host","check":{"path":"mods.leo.vcs.medpurchase.separate","eq":true}},
+    {"on":"host","check":{"path":"mods.leo.vcs.medpurchase.crew","eq":true}},
+    {"on":"client","check":{"path":"mods.leo.vcs.medpurchase.crew","eq":true}},
+    {"on":"host","check":{"path":"mods.leo.vcs.medpurchase.errors","eq":0}},
+    {"on":"client","check":{"path":"mods.leo.vcs.medpurchase.errors","eq":0}}
+  ]
+}

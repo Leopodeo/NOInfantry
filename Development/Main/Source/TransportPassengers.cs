@@ -84,8 +84,8 @@ namespace NOInfantry.Squads
             if(grants.TryGetValue(s,out var grant)&&!grant.Temporary&&grant.Holder==rider)
             {grant.Vehicle=vehicle;grant.Returned=crew==rider;return;}
             bool owned=VcsDeployment.PassengerOwner(s,rider)||s.CommandOwner!=0&&s.CommandOwner==rider.SteamID;
-            if(!owned&&(!crew||crew==rider||!jobs.TryGetValue(vehicle,out var j)||
-               j.Kind!=Task.Pickup||j.Team!=s||j.Customer!=rider||j.Crew!=crew))return;
+            if(!owned&&(!crew||crew==rider||!bookings.TryGetValue(s,out var j)||
+               j.Kind!=Task.Pickup||j.Vehicle!=vehicle||j.Customer!=rider||j.Crew!=crew))return;
             grants[s]=new Transfer{Holder=rider,Vehicle=vehicle,Owner=s.CommandOwner,
                 Temporary=!owned,Returned=crew==rider};
         }
@@ -192,8 +192,9 @@ namespace NOInfantry.Squads
             if(b.Length<20||b.Length>150||!Resolve(Id(b,6),Id(b,10),out var u)||!(u is Aircraft a)||
                !Visible(p,a)||!PilotAvailable(a,p)||!VcsLink.CanEnter(p)||!VcsAirPolicy.CanChangeCabin(a))
                 return Reject(r,"Pilot or aircraft unavailable");
-            if(Assigned(a)||VcsMedicalEvac.Assigned(a)||Occupied(a.Player)||Occupied(p))
-                return Reject(r,"A crew request is already in progress");
+            if(CrewExclusive(a)||VcsMedicalEvac.Assigned(a))
+                return Reject(r,"Aircraft reserved for another operation");
+            if(Occupied(p))return Reject(r,"Finish your previous request first");
             var j=new Job{Vehicle=a,Crew=a.Player,Customer=p,Original=r.Id,Kind=Task.Handoff,
                 State=Phase.Offered,Status="SQUAD CONTROL REQUEST",Point=a.GlobalPosition(),Deadline=Time.time+25f};
             if(b[14]==0)
@@ -228,13 +229,15 @@ namespace NOInfantry.Squads
                     var expected=stream.GetBuffer();
                     for(int i=18;i<b.Length;i++)if(b[i]!=expected[i-18])return r;
                     var team=c.definition.unitPrefab.GetComponent<Squad>();
+                    foreach(var offer in crewRequests.Values)
+                        if(offer.Mount==c)return Reject(r,"Another player has requested that squad");
                     j.Mount=c;j.Count=team.Members.Length;j.Name=team.Spec.Name;
                     break;
                 }
                 if(!j.Mount)return Reject(r,"The squad is no longer mounted");
             }
             Register(j);
-            return OK(r,"Waiting for pilot approval");
+            return OK(r,"Waiting for "+Callsign(a.Player)+" to approve");
         }
 
         // A guest's activation receipt goes only to that guest. The remote
@@ -291,7 +294,7 @@ namespace NOInfantry.Squads
         internal static bool CrewPlan(Player p,Squad s,Unit carrier,out GlobalPosition site,out string state)
         {
             state=null;site=default;
-            if(!carrier||!jobs.TryGetValue(carrier,out var j)||j.Customer!=p||j.Team!=s||
+            if(!carrier||!s||!bookings.TryGetValue(s,out var j)||j.Customer!=p||j.Vehicle!=carrier||
                j.Kind==Task.Medical||j.Kind==Task.Handoff||j.Kind==Task.Pickup)return false;
             site=j.Point;state=j.Status;
             return true;
@@ -304,16 +307,16 @@ namespace NOInfantry.Squads
             return rope?!a.IsLanded()&&FastRope.Validate(a,out _):Transport.GroundSafe(a);
         }
 
-        internal static string CrewOrder(Player p,Squad s,Unit u,byte intent,GlobalPosition mark,out bool accepted)
+        internal static string CrewOrder(Player p,Squad s,Unit u,byte intent,GlobalPosition mark,out bool accepted,byte insertion=VcsJourney.Ground)
         {
             accepted=false;
             var crew=Operator(u);
             if(!crew||crew==p||!Reachable(crew)||crew.HQ!=p.HQ||!Visible(crew,u)||!VcsLink.Controls(p,s)||
                s.Mode!=SquadMode.Carried||s.CarrierId!=u.persistentID.Id)
                 return "Crew unavailable";
-            jobs.TryGetValue(u,out var current);
-            if(current!=null&&(current.Team!=s||current.Customer!=p||current.Crew!=crew||
-               current.Kind==Task.Medical||current.Kind==Task.Pickup))return "The crew is handling another request";
+            bookings.TryGetValue(s,out var current);
+            if(current!=null&&(!current.FlightDesk||current.Vehicle!=u||current.Customer!=p||
+               current.Crew!=crew||current.Kind==Task.Handoff))return "This squad is already assigned";
             if(intent==VcsJourney.Cancel)
             {
                 if(current==null)return "No stop requested";
@@ -322,25 +325,40 @@ namespace NOInfantry.Squads
             }
             if(intent==VcsJourney.Confirm)
             {
-                if(current==null||current.State!=Phase.Ready||!(u is Aircraft aircraft)||
-                   !Steady(aircraft,current.Kind==Task.Rope))return "Wait for a safe landing or stable hover";
-                string result=VcsAirMission.ReleaseTeam(s,aircraft,current.Kind==Task.Rope,out accepted);
+                if(current==null||current.State!=Phase.Ready||!(u is Aircraft aircraft)||!Valid(current)||
+                   Time.time>=current.Deadline)return "Wait for clearance from the crew";
+                if(current.Jump)return ConfirmJump(current,aircraft,out accepted);
+                bool useRope=current.Kind==Task.Rope&&!current.UseRamp;
+                if(!Steady(aircraft,useRope))return "Wait for a safe landing or stable hover";
+                string result=VcsAirMission.ReleaseTeam(s,aircraft,useRope,out accepted);
                 if(accepted)End(current,"Squad deploying   /   Keep steady");
                 return result;
             }
             bool zone=intent==VcsJourney.Destination;
-            bool rope=intent==VcsJourney.Rope;
+            bool rope=intent==VcsJourney.Rope||insertion==VcsJourney.Fast;
             if(!zone&&!(u is Aircraft))return "Wait for a safe stop before dismounting";
             bool direct=!zone&&Steady((Aircraft)u,rope);
-            if(current!=null)
+            Task kind=rope?Task.Rope:!zone?Task.Landing:insertion==VcsJourney.Halo?Task.Halo:
+                insertion==VcsJourney.Guided?Task.Haho:insertion==VcsJourney.Straight?Task.Straight:Task.Destination;
+            bool jump=kind==Task.Halo||kind==Task.Haho||kind==Task.Straight;
+            if(CrewExclusive(u))return "Aircraft reserved for another operation";
+            if(current==null&&(Occupied(p)||Assigned(s)))return "Finish your previous request first";
+            if(rope)
             {
-                if(!direct||current.Kind!=Task.Destination&&current.Kind!=(rope?Task.Rope:Task.Landing))
-                    return "Request already sent   /   U to cancel";
-                End(current,"Passengers preparing to exit");
+                if(!(u is Aircraft heli)||!TransportPolicy.FastRopeEnabled||AIAircraftPolicy.FixedWing(heli)||
+                   KarTransport.Is(heli.definition)||PrimroseCompatibility.Is(heli.definition)||
+                   DoorRouting.RearRampOnly(heli.definition)||Motorbikes.Is(s.Spec)||!zone&&heli.IsLanded()||
+                   DoorRouting.Mask(heli,DoorOperation.Rope)==0)return "Fast rope unavailable";
             }
-            if(Occupied(crew)||Occupied(p)||Assigned(s))return "Another request is in progress";
-            string operation=zone?"DROP-OFF REQUEST":rope?"HOVER REQUEST":"LANDING REQUEST";
-            if(zone)
+            if(jump)
+            {
+                if(!(u is Aircraft flight))return "Aircraft only";
+                var issue=JumpEligibility(flight,s,kind);
+                if(issue!=null)return issue;
+                if(!ParachutePlan.LandingZone(mark,out var lz))return "Choose clear land for the jump";
+                mark=lz;
+            }
+            else if(zone)
             {
                 if(!SquadCommandUI.TryMapGround(mark,out var surface)||
                    !WalkSurface.GroundNear(surface.ToLocalPosition(),s.Vehicle,u,.04f,1f,1f,out var floor))
@@ -350,16 +368,25 @@ namespace NOInfantry.Squads
             else
             {
                 var a=(Aircraft)u;
-                if(rope&&(!TransportPolicy.FastRopeEnabled||Motorbikes.Is(s.Spec)||a.IsLanded()||
-                    DoorRouting.Mask(a,DoorOperation.Rope)==0))return "Fast rope unavailable";
-                if(direct)mark=a.GlobalPosition();
-                else if(!VcsAirMission.NearbySite(a,rope,out mark))return "No clear exit nearby   /   Set a drop-off point on the map";
+                // This point is advisory. A human crew can find a clear spot even
+                // where automatic landing can't build an AI approach.
+                if(direct||!VcsAirMission.NearbySite(a,rope,out mark))mark=a.GlobalPosition();
             }
-            var j=new Job{Vehicle=u,Customer=p,Crew=crew,Team=s,Kind=zone?Task.Destination:rope?Task.Rope:Task.Landing,
+            if(zone&&!(ParaFlight.Horizontal(mark-u.GlobalPosition()).sqrMagnitude<=60000f*60000f))
+                return "Choose a destination within 60 km";
+            if(current!=null)
+            {
+                if(!direct&&!zone)return "Request already sent   /   U to cancel";
+                if(zone&&current.Kind==kind&&(current.Point-mark).sqrMagnitude<4f)return "Already requested";
+                End(current,zone?"Updating passenger destination":"Passengers preparing to exit");
+            }
+            string operation=jump?JumpName(kind)+" REQUEST":rope?"FAST ROPE REQUEST":zone?"DROP-OFF REQUEST":"LANDING REQUEST";
+            var j=new Job{Vehicle=u,Customer=p,Crew=crew,Team=s,Kind=kind,
                 State=direct?Phase.Opening:Phase.Offered,Status=direct?"OPENING DOORS":operation,
-                Count=s.AliveCount,Point=mark,Deadline=Time.time+(direct?90f:30f)};
+                Count=s.AliveCount,Point=mark,Deadline=Time.time+(direct?90f:30f),
+                Departed=u is Aircraft aircraftNow&&!aircraftNow.IsLanded()};
             Register(j);accepted=true;
-            return direct?"Preparing to exit":operation+"   /   Sent to crew";
+            return direct?"Preparing to exit":operation+"   /   "+j.Captain;
         }
 
         static void AdvanceRoute(Job j)
@@ -372,9 +399,15 @@ namespace NOInfantry.Squads
                     End(j,"Drop-off reached   /   E to dismount");
                 return;
             }
-            bool rope=j.Kind==Task.Rope;
-            bool close=VcsFerry.Range(a,j.Point)<(j.Kind==Task.Destination?55f:90f);
-            if(!Steady(a,rope)||!close)
+            if(j.Jump){AdvanceJump(j,a);return;}
+            if(!a.IsLanded())j.Departed=true;
+            // Do not mistake the departure stand for the requested landing.
+            // Once airborne, any safe touchdown is valid for a player pilot.
+            bool waitingForTakeoff=j.UserPilot&&!j.Departed&&j.Kind==Task.Destination&&
+                a.IsLanded()&&VcsFerry.Range(a,j.Point)>55f;
+            j.UseRamp=j.Kind==Task.Rope&&j.UserPilot&&j.Departed&&a.IsLanded();
+            bool rope=j.Kind==Task.Rope&&!j.UseRamp;
+            if(!Steady(a,rope)||waitingForTakeoff)
             {
                 Status(j,Phase.Inbound,rope?"MOVING TO HOVER":j.Kind==Task.Destination?"CREW EN ROUTE":"LANDING HERE");
                 return;
@@ -407,9 +440,20 @@ namespace NOInfantry.Squads
                 if(!a||!a.IsServer||!a.Player||!s||s.Mode==SquadMode.Carried)return;
                 var p=VcsLink.Controller(s);
                 if(!p||p==a.Player)return;
-                if(jobs.TryGetValue(a,out var j)&&j.Team==s&&j.Customer==p&&j.Crew==a.Player&&
-                    (j.Kind==Task.Landing||j.Kind==Task.Destination||j.Kind==Task.Rope))
+                if(bookings.TryGetValue(s,out var j)&&j.Vehicle==a&&j.Customer==p&&j.Crew==a.Player&&
+                    j.FlightDesk&&j.Kind!=Task.Handoff)
+                {
+                    if(j.Jump&&j.State!=Phase.Offered&&s.Mode==SquadMode.Paradropping&&
+                       s.Flight!=null&&!s.Flight.RopeMode)
+                    {
+                        // Only the consenting squad inherits this destination.
+                        // Leave the pilot's global jump mode and other rails alone.
+                        s.Flight.JumpMode=j.Kind==Task.Straight?(byte)0:j.Kind==Task.Halo?(byte)1:(byte)2;
+                        s.Flight.HasLZ=true;s.Flight.LZ=j.Point;
+                        SquadNet.Dirty=true;
+                    }
                     End(j,"Squad deploying   /   Keep steady");
+                }
                 else Message(p,"Pilot deployed your squad");
             }
         }

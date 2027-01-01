@@ -1,9 +1,9 @@
 using UnityEngine;
 namespace NOInfantry.Squads
 {
-    // Equipment numbers are stable across soldiers. A slot never creates a weapon
-    // or an inventory. It resolves against the current member and crew assignment.
-    internal static class VcsKit
+    // Raw equipment IDs stay stable across operators and multiplayer peers.
+    // KitNumbers maps them to the keys shown for the current soldier.
+    internal static partial class VcsKit
     {
         internal const byte Count=8;
         internal static byte Slot {get;private set;}
@@ -51,7 +51,21 @@ namespace NOInfantry.Squads
         internal static bool Measured{get;private set;}
         internal static FieldWeapon Nearby;
         static Member member;
-        static byte prior;
+        static byte prior,grenadeReturn;
+        static bool quickGrenade;
+        internal static bool QuickGrenade()
+        {
+            if(VcsGrenades.Charging)return true;
+            if(!Available(member,6))return false;
+            byte next=Slot==6?(byte)7:(byte)6;
+            if(VcsGrenades.Count(member,next)<=0)next=(byte)(13-next);
+            if(VcsGrenades.Count(member,next)<=0){Vcs.Notify("No grenades remaining");return true;}
+            if(Slot<6)grenadeReturn=Slot;
+            else if(!quickGrenade)grenadeReturn=Default(member);
+            if(Slot!=next)Equip(next);
+            quickGrenade=true;
+            return true;
+        }
         static float ready,scan,readAt;
         static RaycastHit[] surfaces=new RaycastHit[64];
         static int sniper=6,binocular=4,prismPower=4;
@@ -86,7 +100,7 @@ namespace NOInfantry.Squads
                 case 1:return m.Secondary is DemolitionWeapon charge?charge.Special?"SADM":"CHARGES":VcsLauncher.Name(m);
                 case 2:
                     var f=FieldOperators.For(m)?.Field;
-                    if(f)return f.Kind switch {0=>"23 MM AA",1=>"20 MM PIVADS",2=>"AT-145",3=>"155 MM",VcsRecoilless.FieldKind=>"VR-96  HEAT",_=>"GUN STATION"};
+                    if(f)return f.Kind switch {0=>"23 MM AA",1=>"20 MM PIVADS",2=>"AT-145",3=>"155 MM",4=>VcsFortification.Name(m),5=>VcsFortification.Name(m),VcsRecoilless.FieldKind=>"VR-96  HEAT",_=>"GUN STATION"};
                     if(m.Role==Role.Mortar&&Crockett.Is(m.Owner))return "DAVY CROCKETT";
                     if(m.Role==Role.Mortar)return CannonRules.IsGun(m.Weapon)?"120 MM AT":"MORTAR";
                     if(VcsRecoilless.Gunner(m))return "VR-96  HEAT";
@@ -107,8 +121,9 @@ namespace NOInfantry.Squads
         internal static void SelectMember(Squad s,int i)
         {
             member=s&&i>=0&&(uint)i<s.Members.Length?s.Members[i]:null;
+            lookupFrame=-1;lookupMember=null;
             upper=swapHeld=false;
-            Slot=prior=Default(member);ready=0;sniper=6;binocular=4;prismPower=4;scan=readAt=0;Planting=0;Measured=false;Nearby=null;
+            quickGrenade=false;Slot=prior=Default(member);ready=0;sniper=6;binocular=4;prismPower=4;scan=readAt=0;Planting=0;Measured=false;Nearby=null;
             lastDetached=member!=null&&FieldOperators.Detached(member);
             wasCarried=s&&!VcsTransit.OnFoot(s,i);
             VcsGrenades.ResetInput();VcsTools.Change(s);
@@ -118,6 +133,7 @@ namespace NOInfantry.Squads
             if(!Available(member,slot)){Vcs.Notify("Not issued to this soldier");VcsAudio.Cue(3);return false;}
             if(slot==Slot)return false;
             if(!Optical)prior=Slot;
+            quickGrenade=false;
             VcsGrenades.ResetInput();Slot=slot;Planting=0;readAt=0;ready=Time.time+.22f;
             Vcs.Aim=Vcs.Kick=Vcs.Restore=0;
             if(!VcsSoundPack.Play("Switch",Recording.RigShift,.66f))VcsAudio.Cue(2);
@@ -185,9 +201,16 @@ namespace NOInfantry.Squads
             }
             if(VcsCannon.Station(member,Slot)&&VcsCannonLoad.Commands(member))return true;
             if(VcsDirectLoad.Commands(member))return true;
+            if(detached&&VcsFortification.Commands(member))return true;
+            if(TacticalInput.GrenadePressed&&QuickGrenade())return true;
+            if(quickGrenade&&Slot>=6&&(Input.GetKeyDown(KeyCode.X)||VcsGrenades.ReturnAfterThrow))
+            {
+                Equip(Available(member,grenadeReturn)?grenadeReturn:Default(member));return true;
+            }
             ReadSightKey();
             VcsSettings.MapKeys();
-            if(Input.GetKeyDown(KeyCode.Alpha3)&&(FireScreen(member)||Slot==2&&VcsCannon.Station(member,2)))
+            byte numbered=Numbers(member).Selection();
+            if(numbered==2&&(FireScreen(member)||Slot==2&&VcsCannon.Station(member,2)))
             {
                 if(Slot!=2)Equip(2);
                 if(Slot==2)VcsTube.Open(s,member);
@@ -203,8 +226,7 @@ namespace NOInfantry.Squads
             if(Input.GetKeyDown(KeyCode.F)||VcsPad.InteractDown&&Nearby){VcsTools.Station(s,member,Nearby);return true;}
             if(Input.GetKeyDown(KeyCode.B))return Equip(Slot==3?prior:(byte)3);
             if(Input.GetKeyDown(KeyCode.V))return Equip(Slot==4?prior:(byte)4);
-            for(byte n=0;n<Count;n++)if(Input.GetKeyDown(KeyCode.Alpha1+n))
-                return Equip(n==0?Default(member):n);
+            if(numbered<Count)return Equip(numbered);
             int step=ZoomStep(Input.GetMouseButton(1)||VcsPad.Aim);
             if(VcsThermal.Equipped)VcsThermal.Controls(step);
             if(Slot==3)
@@ -247,7 +269,11 @@ namespace NOInfantry.Squads
                 input.Fire=input.Reload=false;
             if(Time.time<ready)input.Fire=input.Reload=false;
             if(VcsMedical.Assisting(member))input.Aim=input.Fire=input.Reload=false;
-            if(FieldOperators.Detached(member)){input.X=input.Y=0;input.Prone=input.Crouch=input.Sprint=false;}
+            if(FieldOperators.Detached(member))
+            {
+                input.X=input.Y=0;input.Prone=input.Crouch=input.Sprint=false;
+                VcsFortification.Filter(member,ref input);
+            }
             if(Planting>0&&Planting<1){input.X=input.Y=0;input.Sprint=false;}
         }
         internal static float Magnification=>Slot==3?binocular:Slot==4?Mathf.Lerp(8,16,Vcs.Aim):

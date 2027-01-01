@@ -30,6 +30,13 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     uint id;
     string reason="";
     static KeyCode pulse,press;
+    void ReceiverKey()
+    {
+        if(!team||VcsLink.Local!=team||VcsLink.Index<0)throw new Exception("No local recon operator");
+        var issued=VcsKit.Numbers(team.Members[VcsLink.Index]);
+        if(issued.Count!=6||issued.Number(VcsKit.Count)!=6)throw new Exception("The recon receiver should follow the fifth issued item");
+        Key(KeyCode.Alpha6);
+    }
     void Awake()
     {
         if(!Environment.GetCommandLineArgs().Contains("-agentic"))return;
@@ -39,6 +46,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         hooks.Patch(AccessTools.Method("NoAgenticFramework.Plugin:Hardpoints"),
             postfix:new HarmonyMethod(typeof(VcsPeerTest),nameof(CountOnly)));
         hooks.Patch(AccessTools.Method(typeof(VcsScout),"Commands"),transpiler:new HarmonyMethod(typeof(VcsPeerTest),nameof(Device)));
+        hooks.Patch(AccessTools.Method(typeof(KitNumbers),"Pressed"),transpiler:new HarmonyMethod(typeof(VcsPeerTest),nameof(Device)));
         hooks.Patch(AccessTools.Method(typeof(VcsScout),"Apply"),postfix:new HarmonyMethod(typeof(VcsPeerTest),nameof(Observed)));
         var locals=typeof(VcsScout).GetMethods(AccessTools.all).Where(m=>m.Name.Contains("<Commands>"));
         foreach(var m in locals)hooks.Patch(m,transpiler:new HarmonyMethod(typeof(VcsPeerTest),nameof(Device)));
@@ -131,7 +139,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             switch(seen)
             {
                 case 1:VcsLink.Take(team,VcsRules.Leader(team));break;
-                case 2:priorShots=VcsLink.Shots;Key(KeyCode.Alpha9);break;
+                case 2:priorShots=VcsLink.Shots;ReceiverKey();break;
                 case 3:case 5:Key(KeyCode.Return);break;
                 case 4:Key(KeyCode.X);break;
                 case 6:Key(0,KeyCode.LeftShift);break;
@@ -139,9 +147,9 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 case 8:heading=Flight.Heading;turnStart=Time.time;Key(0,KeyCode.D);break;
                 case 9:Key(0);heatFrames=VcsThermal.Frames;Key(KeyCode.N);break;
                 case 10:Key(KeyCode.R);break;
-                case 11:id=Flight.Id;Key(KeyCode.Alpha9);break;
-                case 12:Key(KeyCode.Alpha9);break;
-                case 13:Key(KeyCode.Alpha9);VcsLink.Release();break;
+                case 11:id=Flight.Id;ReceiverKey();break;
+                case 12:ReceiverKey();break;
+                case 13:ReceiverKey();VcsLink.Release();break;
                 case 15:
                     // Two axes changed during the same frame. Both must reach
                     // the host despite the core's map-command rate limit.

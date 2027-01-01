@@ -8,7 +8,11 @@ namespace NOInfantry.Squads
         Suppress=0,Assault,Defend,Spread,Cover,Evacuate,Strike,Laser,
         Designate,StopLaser,Aid,StopAid,Drag,Drop,CancelEvac,
         // UI only. Both use their own authenticated receipt handlers.
-        HoldFire,Transport
+        HoldFire,Transport,
+        // A cancellation names the prior request. It cannot be read as a fire order.
+        CancelStrike=31,
+        // A purchase names one server-issued offer, never a caller-supplied price.
+        BuyEvac=32
     }
 
     internal static class TacticalRules
@@ -24,8 +28,7 @@ namespace NOInfantry.Squads
         internal const float DownHealth=8f;
         internal const float AidRange=2.8f;
         internal const float LaserRange=5000f;
-        internal const int WheelSize=10;
-        internal static TacticalTask WheelTask(int i)=>i==8?TacticalTask.HoldFire:i==9?TacticalTask.Transport:(TacticalTask)i;
+        internal const int WheelSize=8;
 
         // Screen space, positive Y down. A neutral release always cancels.
         internal static int Sector(float x,float y)
@@ -37,7 +40,12 @@ namespace NOInfantry.Squads
         internal static bool ValidOrder(byte[] b)
         {
             return b!=null&&b.Length>=OrderSize&&b.Length<=OrderSize+8*MaxStrikeTracks&&
-                (b.Length==OrderSize||b[18]==(byte)TacticalTask.Strike&&(b.Length-OrderSize)%8==0)&&b[4]==100&&b[18]<=(byte)TacticalTask.CancelEvac&&
+                (b.Length==OrderSize||b[18]==(byte)TacticalTask.Strike&&(b.Length-OrderSize)%8==0)&&b[4]==100&&
+                (b[18]<=(byte)TacticalTask.CancelEvac||
+                    (b[18]==(byte)TacticalTask.CancelStrike||b[18]==(byte)TacticalTask.BuyEvac)&&
+                    BitConverter.ToUInt32(b,19)!=0&&BitConverter.ToUInt32(b,23)==0)&&
+                (b[18]!=(byte)TacticalTask.BuyEvac||
+                    BitConverter.ToUInt64(b,27)==0&&BitConverter.ToUInt32(b,35)==0)&&
                 BitConverter.ToUInt32(b,0)!=0&&BitConverter.ToUInt32(b,5)!=0&&
                 Finite(BitConverter.ToSingle(b,27))&&Finite(BitConverter.ToSingle(b,31))&&
                 Finite(BitConverter.ToSingle(b,35));

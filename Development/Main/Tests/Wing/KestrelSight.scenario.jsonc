@@ -1,0 +1,48 @@
+{
+  "mission": "Wing.mission.json",
+  "timeout": 130,
+  "mods": "clean",
+  "config": {
+    "leo.no.infantry": {
+      "Airbase infantry": {"Enabled": false}
+    }
+  },
+  "plugins": [
+    "../Bootstrap/MenuGuard",
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {"label":"Kestrel squad and unspent drones","wait":{"path":"mods.leo.vcs.wingcheck.ready","eq":true},"timeout":60},
+    {"check":{"path":"mods.leo.vcs.wingcheck.stock","eq":2}},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":1}},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.own","eq":true},"timeout":10},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":2}},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.desk","eq":true},"timeout":10},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":40}},
+    {"label":"Native opposing radar truck and receiver aligned by mouse","wait":{"path":"mods.leo.vcs.wingcheck.sightReady","eq":true},"timeout":10},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":41}},
+    {"label":"Launch by Enter and power up","wait":{"path":"mods.leo.vcs.wingcheck.power","eq":true},"timeout":6},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.native","eq":true},"timeout":4},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.cam","eq":true},"timeout":4},
+    {"label":"Daylight gate and live faction report agree on truck ID for five consecutive frames","wait":{"path":"mods.leo.vcs.wingcheck.dayGate","eq":true},"timeout":18},
+    {"screenshot":{"name":"KestrelGateDay","hide_chat":true}},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":42}},
+    {"label":"N switches to white hot and preserves the same vehicle identification","wait":{"path":"mods.leo.vcs.wingcheck.hotGate","eq":true},"timeout":8},
+    {"screenshot":{"name":"KestrelGateThermal","hide_chat":true}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.sameGate","eq":true}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.thermal","eq":true}},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":5}},
+    {"label":"Hold X to end the flight before reaching the site","wait":{"path":"mods.leo.vcs.wingcheck.discarded","eq":true},"timeout":5},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.retired","eq":true},"timeout":5},
+    {"config":{"guid":"leo.vcs.wingcheck","section":"Probe","key":"Step","value":6}},
+    {"wait":{"path":"mods.leo.vcs.wingcheck.own","eq":false},"timeout":8},
+    {"check":{"path":"mods.leo.vcs.wingcheck.assigned","eq":false}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.stock","eq":1}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.safe","eq":true}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.duplicate","eq":false}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.blasts","eq":0}},
+    {"check":{"path":"mods.leo.vcs.wingcheck.errors","eq":0}}
+  ]
+}

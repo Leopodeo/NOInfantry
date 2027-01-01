@@ -7,7 +7,6 @@ namespace NOInfantry.Squads
     {
         static Texture2D feather;
         static readonly Color32 typeShadow=new Color32(0,0,0,224);
-        static readonly string[] digits={"0","1","2","3","4","5","6","7","8","9"};
         static int heldStore=-1;
         static float enteredKit,seatReminder;
         static uint seatVehicle;
@@ -134,26 +133,25 @@ namespace NOInfantry.Squads
             Symbol(m,key,x+1,mid+1,typeShadow);
             Symbol(m,key,x,mid,tint);
         }
-        static void Stores(Squad squad,Member m,int mask,int rows,bool recon,int slot,float bottom)
+        static void Stores(Squad squad,Member m,KitNumbers issued,int slot,float bottom)
         {
+            int rows=issued.Count;
             if(rows<1)return;
             bool expanded=UI.Section&&!VcsKit.Zoomed;
             float gap=Mathf.Clamp((w*.41f-54)/rows,48,65);
             float start=w-Edge-rows*gap;
             if(expanded)ShadeUnder(w-234,bottom-rows*21+2,235,rows*21+17,.57f);
             else ShadeUnder(start-18,bottom-25,rows*gap+37,32,.61f);
-            int next=0;
-            for(int i=0;i<=VcsKit.Count;i++)
+            for(int next=0;next<rows;next++)
             {
+                int i=issued.SlotAt(next+1);
                 bool uas=i==VcsKit.Count;
-                if(uas?!recon:(mask&1<<i)==0)continue;
                 bool selected=!uas&&i==slot;
                 float px=expanded?w-Edge-193:start+next*gap;
                 float mid=expanded?bottom-(rows-next-1)*21:bottom-9;
-                next++;
                 int count=!uas&&i>=6?VcsGrenades.Count(m,i):-1;
                 Color ink=selected?Mint:count==0?Amber:Bright;
-                string key=uas&&VcsPad.Last?"RS":digits[i+1];
+                string key=uas&&VcsPad.Last?"RS":issued.Label(i);
                 Caption(px,mid,16,key,ink,12,TextAnchor.MiddleCenter);
                 if(!uas)StoreIcon(m,i,px+(expanded?19:count<0?14:7),mid,ink);
                 else Caption(px+16,mid,37,"UAS",ink,11,TextAnchor.MiddleCenter);

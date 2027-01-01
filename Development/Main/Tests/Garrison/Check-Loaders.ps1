@@ -25,6 +25,8 @@ using System.IO;
 using System.Collections.Generic;
 namespace LoaderCheck_$([guid]::NewGuid().ToString('N'))
 {
+    // Only the loader is simulated. The separate map probe exercises PlotPoint.
+    struct GlobalPosition { }
     static class Time { public static float time,timeSinceLevelLoad,deltaTime=.06f,fixedDeltaTime=.02f; }
     static class Mathf
     {

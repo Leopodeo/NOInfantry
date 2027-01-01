@@ -1,0 +1,155 @@
+{
+  "mission": "Support.mission.json",
+  "timeout": 280,
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "../Bootstrap/MenuGuard",
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "headless": true,
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 85,
+    "drop": 0.01
+  },
+  "steps": [
+    {
+      "on": "host",
+      "label": "Both authenticated players joined",
+      "wait": {
+        "path": "net.players",
+        "eq": 2
+      },
+      "timeout": 55
+    },
+    {
+      "on": "host",
+      "label": "Player landed and Ibis is airborne under native AI",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "client",
+      "label": "Atlas available to the remote player",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.ready",
+        "eq": true
+      },
+      "timeout": 60
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 11
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host is in Atlas with optics ready",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.sighted",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 12
+      }
+    },
+    {
+      "on": "host",
+      "label": "Two reported contacts in one assignment, no area search",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.selected",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "client",
+      "label": "Client receives no host-only air support status",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.private",
+        "eq": true
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 13
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host releases the AI and its remaining selected contact",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.cleared",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.supportcheck",
+        "section": "Probe",
+        "key": "Step",
+        "value": 14
+      }
+    },
+    {
+      "on": "host",
+      "label": "Atlas fully released to AI with no supporting aircraft reserved",
+      "wait": {
+        "path": "mods.leo.vcs.supportcheck.returned",
+        "eq": true
+      },
+      "timeout": 18
+    },
+    {
+      "on": "host",
+      "label": "host probe completed without exceptions",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "client probe completed without exceptions",
+      "check": {
+        "path": "mods.leo.vcs.supportcheck.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

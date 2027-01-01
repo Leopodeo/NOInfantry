@@ -11,7 +11,10 @@ namespace NOInfantry.Squads
     {
         private static readonly Dictionary<Rigidbody,ReconDroneAirframe> Frames=new Dictionary<Rigidbody,ReconDroneAirframe>();
         private static readonly Dictionary<Rigidbody,SupplyGlideFlight> SupplyFlights=new();
-        private static readonly MethodInfo NativeVelocity=AccessTools.PropertyGetter(typeof(Rigidbody),nameof(Rigidbody.velocity));
+        // Nuclear Option moved to the Unity 6 linearVelocity getter. Some
+        // earlier binaries still call the alias, so recognize either IL call.
+        private static readonly MethodInfo NativeVelocity=typeof(Rigidbody).GetProperty("linearVelocity")?.GetMethod;
+        private static readonly MethodInfo LegacyVelocity=typeof(Rigidbody).GetProperty("velocity")?.GetMethod;
         private static readonly MethodInfo TrackedVelocity=AccessTools.Method(typeof(DroneWeaponVelocity),nameof(Read));
 
         internal static void Register(Rigidbody body,ReconDroneAirframe frame)
@@ -31,8 +34,8 @@ namespace NOInfantry.Squads
         }
 
         internal static Vector3 Read(Rigidbody body)
-            => body==null?Vector3.zero:Frames.TryGetValue(body,out var frame)?frame.WeaponVelocity:
-                SupplyFlights.TryGetValue(body,out var flight)?flight.Velocity:body.velocity;
+            => body==null?Vector3.zero:Frames.Count!=0&&Frames.TryGetValue(body,out var frame)?frame.WeaponVelocity:
+                SupplyFlights.Count!=0&&SupplyFlights.TryGetValue(body,out var flight)?flight.Velocity:body.linearVelocity;
 
         // The native weapon code needs observed motion. Giving the drone a simulated
         // velocity would let physics fight the flight controller and the carrier.
@@ -40,6 +43,13 @@ namespace NOInfantry.Squads
         {
             var methods=new[]
             {
+                // AimSolver already calls Read via InfantryAimPoints. Only patch
+                // the separate detector, target selection and seeker paths here.
+                AccessTools.Method(typeof(TargetDetector),"GetVelocity"),
+                AccessTools.Method(typeof(CombatAI),"InterceptViability"),
+                AccessTools.Method(typeof(TargetCalc),"TargetLeadTime"),
+                AccessTools.Method(typeof(TargetCalc),"GetLeadFromMaxTargetSpeed"),
+                AccessTools.Method(typeof(RadarParams),"GetSignalStrength"),
                 AccessTools.Method(typeof(Missile),"DetectCollisions"),
                 AccessTools.Method(AccessTools.Inner(typeof(Missile),"ProxyFuse"),"ConditionsMet"),
                 AccessTools.Method(typeof(IRSeeker),"SlowChecks"),
@@ -57,14 +67,25 @@ namespace NOInfantry.Squads
                 if(method!=null)yield return method;
         }
 
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,MethodBase __originalMethod)
         {
+            // DetectCollisions also reads the missile's own body 21 times.
+            // Keep those calls native. Only a queried body can be a drone.
+            bool missile=__originalMethod.DeclaringType==typeof(Missile);
+            bool ownBody=false,loadSelf=false;
+            var rigidbody=AccessTools.PropertyGetter(typeof(Unit),"rb");
             foreach(var instruction in instructions)
             {
-                if(instruction.Calls(NativeVelocity))
+                if(!ownBody&&(NativeVelocity!=null&&instruction.Calls(NativeVelocity)||
+                               LegacyVelocity!=null&&instruction.Calls(LegacyVelocity)))
                 {
                     instruction.opcode=OpCodes.Call;
                     instruction.operand=TrackedVelocity;
+                }
+                if(missile)
+                {
+                    ownBody=loadSelf&&instruction.Calls(rigidbody)||ownBody&&instruction.opcode==OpCodes.Dup;
+                    loadSelf=instruction.opcode==OpCodes.Ldarg_0;
                 }
                 yield return instruction;
             }

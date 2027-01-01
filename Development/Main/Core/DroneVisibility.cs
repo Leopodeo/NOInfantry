@@ -11,6 +11,8 @@ namespace NOInfantry.Squads
         internal static bool Within(TargetDetector detector,Unit target,float range)
         {
             if(!ReconDroneAirframe.Is(target))return true;
+            if(ReconDroneAirframe.IsFpv(target))
+                range=range==RadarRange?3500f:ReconDroneAirframe.FpvOpticalSignature;
             var scanner=detector.GetScanPoint();
             return scanner!=null&&(target.transform.position-scanner.position).sqrMagnitude<=range*range;
         }

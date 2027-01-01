@@ -13,6 +13,11 @@ namespace NOInfantry.Squads
     internal sealed partial class FpvSquad
     {
         internal const string Key="FPV_TEAM";
+        internal const string WingKey="LANCET_TEAM";
+        internal static bool Supports(string key)=>key==Key||key==WingKey;
+        internal static int MaxFor(string key)=>key==WingKey?2:key==Key?Capacity:0;
+        internal bool Wing { get; }
+        internal int Maximum { get; }
         internal const byte StateKind=60;
         internal const int Capacity=4;
         internal const float DispatchRange=7000,LinkRange=30000,Endurance=600;
@@ -22,14 +27,14 @@ namespace NOInfantry.Squads
         static readonly System.Reflection.MethodInfo detonate=AccessTools.Method(typeof(Missile),"Detonate");
         static MissileDefinition payload;
         internal static bool Airborne=>flying.Count!=0;
-        internal int Left=Capacity;
+        internal int Left;
         readonly Squad team;
         FactionHQ faction;
         Unit target;
         Collider surface;
-        View model;
+        ReconDroneAirframe airframe;
         GlobalPosition position,aim;
-        Vector3 velocity,correction;
+        FpvPilot pilot;
         float retry,expires,updateAt,fixUntil,sendAt,receivedAt,ground;
         uint sequence;
         bool active;
@@ -38,6 +43,9 @@ namespace NOInfantry.Squads
         internal FpvSquad(Squad owner)
         {
             team=owner;
+            Wing=owner.Spec.Key==WingKey;
+            Maximum=MaxFor(owner.Spec.Key);
+            Left=Maximum;
             retry=Time.time+8+owner.Vehicle.persistentID.Id%6;
             teams.Add(this);
         }
@@ -58,7 +66,7 @@ namespace NOInfantry.Squads
         internal static void Dispatch()
         {
             foreach(var d in teams)
-                if(!d.active&&d.Left>0&&Time.time>=d.retry)d.Consider();
+                if(!d.active&&d.Left>0&&Time.time>=d.retry&&d.team&&!d.team.HoldFire)d.Consider();
         }
 
         void Consider()
@@ -74,21 +82,33 @@ namespace NOInfantry.Squads
                     if(def&&def.jsonKey=="AGM1"){payload=def;break;}
             if(!payload)return;
             // Use the ordinary faction report cache and shared reservation budget.
-            var unit=DroneDispatch.ForFpv(hq,s.Vehicle.GlobalPosition());
+            var unit=DroneDispatch.ForFpv(hq,s);
             if(!unit)return;
             var contact=DroneStrike.FindContact(unit);
             if(!contact)return;
             foreach(var m in s.Members)
             {
                 if(!m.Part||m.Part.hitPoints<=0||m.Model.Dead||FieldOperators.Detached(m)||!m.Hitbox)continue;
-                var origin=m.Hitbox.bounds.center+Vector3.up*1.35f;
-                if(Physics.CheckSphere(origin,.26f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore)||
+                var origin=m.Hitbox.bounds.center+Vector3.up*(Wing?1.55f:1.35f);
+                var rotation=FpvPilot.Facing(Wing,contact.bounds.center-origin);
+                if(Wing)
+                {
+                    var forward=rotation*Vector3.forward;
+                    var rear=origin-forward*.8f;
+                    if(Physics.CheckSphere(rear,.50f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore)||
+                        Physics.SphereCast(rear,.50f,forward,out _,5.8f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore))continue;
+                }
+                else if(Physics.CheckSphere(origin,.26f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore)||
                     Physics.SphereCast(origin,.22f,Vector3.up,out _,6f,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore))continue;
+                if(s.HoldFire||Manual?.Invoke(s)==true||Left<=0||active)return;
+                airframe=ReconDroneAirframe.LaunchFpv(origin,rotation,hq,Wing);
+                if(!airframe)return;
                 target=unit;surface=contact;faction=hq;
                 position=origin.ToGlobalPosition();aim=contact.bounds.center.ToGlobalPosition();
-                velocity=Vector3.up*5f;
+                pilot.Begin(Wing,rotation,airframe.Aircraft.persistentID.Id);
+                airframe.PlaceFpv(position,pilot.Pose,pilot.Velocity,pilot.Motor);
                 expires=Time.time+Endurance;fixUntil=Time.time+6f;updateAt=0;
-                active=true;Left--;flying.Add(this);Publish(true);return;
+                active=true;flying.Add(this);SetReserve(Left-1);return;
             }
         }
 
@@ -109,29 +129,17 @@ namespace NOInfantry.Squads
                 if(d.team.Server)
                 {
                     if(d.active&&Time.deltaTime>0)d.Advance();
-                    if(d.Left<Capacity&&Time.time>=d.sendAt)d.Publish(false);
+                    if((d.active||d.Left<d.Maximum||d.sequence!=0)&&Time.time>=d.sendAt)d.Publish(false);
                 }
-                else if(d.active)
-                {
-                    float lag=Time.time-d.receivedAt;
-                    if(lag>3)d.ClearFlight();
-                    else if(lag<.25f)
-                    {
-                        var adjust=d.correction*(1-Mathf.Exp(-20*Time.deltaTime));
-                        d.position+=d.velocity*Time.deltaTime+adjust;d.correction-=adjust;
-                    }
-                }
-                if(!d.active||GameManager.IsHeadless||SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null)continue;
-                var flat=Vector3.ProjectOnPlane(d.velocity,Vector3.up);
-                var rotation=flat.sqrMagnitude<.01f?Quaternion.identity:Quaternion.LookRotation(flat)*Quaternion.Euler(24,0,0);
-                if(d.model==null)d.model=new View();
-                d.model.Update(d.position,rotation,22,false);
+                else if(d.active&&Time.time-d.receivedAt>3f)d.ClearFlight();
+                if(!d.active||!d.team.Server||!d.airframe)continue;
+                d.airframe.PlaceFpv(d.position,d.pilot.Pose,d.pilot.Velocity,d.pilot.Motor);
             }
         }
 
         void Advance()
         {
-            if(!Valid(team)||team.HoldFire||!faction||team.Vehicle.HQ.Value!=faction||!target||target.disabled||
+            if(!airframe||!airframe.FpvOperational||!Valid(team)||team.HoldFire||!faction||team.Vehicle.HQ.Value!=faction||!target||target.disabled||
                target.HQ.Value==null||target.HQ.Value==faction||Time.time>=expires||Time.time>fixUntil)
             {End();return;}
             var at=position.ToLocalPosition();
@@ -147,26 +155,11 @@ namespace NOInfantry.Squads
                 var ahead=Vector3.ProjectOnPlane(aim.ToLocalPosition()-at,Vector3.up).normalized;
                 ground=Mathf.Max(ReconDrones.Terrain(at),ReconDrones.Terrain(at+ahead*50),ReconDrones.Terrain(at+ahead*110));
             }
-            var destination=aim.ToLocalPosition();
-            var offset=Vector3.ProjectOnPlane(destination-at,Vector3.up);
-            float distance=offset.magnitude;
-            float dt=Mathf.Min(.2f,Time.deltaTime);
-            // Follow the game terrain until entering the final approach.
-            Vector3 desired;
-            if(distance>120)
-            {
-                float vertical=Mathf.Clamp(ground+42-at.y,-22,27);
-                float forward=Mathf.Lerp(52,4,Mathf.Clamp01((ground+30-at.y)/30f));
-                desired=offset.normalized*forward+Vector3.up*vertical;
-            }
-            else desired=(destination-at).normalized*46;
-            velocity=Vector3.MoveTowards(velocity,desired,dt*(distance>120?26:92));
-            Vector3 motion=velocity*dt;
+            Vector3 motion=pilot.Move(at,aim.ToLocalPosition(),ground,Mathf.Min(.2f,Time.deltaTime));
             var next=position+motion;
             if(!ReconDrones.ValidPoint(next)||(next-team.Vehicle.GlobalPosition()).sqrMagnitude>LinkRange*LinkRange)
             {End();return;}
-            if(motion.sqrMagnitude>.000001f&&Physics.SphereCast(at,.135f,motion.normalized,out var hit,
-                motion.magnitude,ShotPath.PhysicalMask,QueryTriggerInteraction.Ignore))
+            if(airframe.FpvContact(at,motion,out var hit))
             {
                 var contact=WalkSurface.Owner(hit.collider);
                 bool hitTarget=contact==target&&(position-team.Vehicle.GlobalPosition()).sqrMagnitude>36;
@@ -181,25 +174,11 @@ namespace NOInfantry.Squads
             position=next;
         }
 
-        internal static void Intercept(Vector3 from,Vector3 to)
-        {
-            var segment=to-from;
-            float length=segment.sqrMagnitude;
-            if(length<.000001f)return;
-            for(int i=flying.Count-1;i>=0;i--)
-            {
-                var d=flying[i];
-                if(!d.team||!d.team.Server)continue;
-                var delta=d.position.ToLocalPosition()-from;
-                var nearest=segment*Mathf.Clamp01(Vector3.Dot(delta,segment)/length);
-                if((delta-nearest).sqrMagnitude<.21f*.21f){d.End();return;}
-            }
-        }
-
         void ClearFlight()
         {
             if(active)flying.Remove(this);
-            active=false;surface=null;target=null;faction=null;model?.Dispose();model=null;
+            active=false;surface=null;target=null;faction=null;
+            ReconDroneAirframe.RetireFpv(ref airframe);
         }
         void End()
         {
@@ -208,38 +187,36 @@ namespace NOInfantry.Squads
 
         void Publish(bool edge)
         {
-            sendAt=Time.time+(active?.1f:4f);
+            // Mirage owns the aircraft pose. Teammates need just a stock and
+            // status heartbeat for late join, plus reliable launch/end edges.
+            sendAt=Time.time+(active?.75f:Left<Maximum?4f:20f);
             if(!SquadNet.HasRemotePeers||!team||!team.Vehicle)return;
-            using var stream=new MemoryStream(38);
+            var hq=team.Vehicle.NetworkHQ;
+            if(!hq)return;
+            using var stream=new MemoryStream(14);
             using var w=new BinaryWriter(stream);
             w.Write(team.Vehicle.persistentID.Id);w.Write(team.Vehicle.NetId);
             w.Write(++sequence);w.Write((byte)Left);w.Write(active);
-            if(active)
-            {
-                w.Write(position.x);w.Write(position.y);w.Write(position.z);
-                w.Write(velocity.x);w.Write(velocity.y);w.Write(velocity.z);
-            }
             var packet=new InfantryPacket{Kind=StateKind,Data=stream.ToArray()};
             SquadNet.ForConnected((peer,p)=>{
-                if(!SquadNet.VisibleTo(peer,team.Vehicle))return;
+                if(!p||p.HQ!=hq||!SquadNet.VisibleTo(peer,team.Vehicle))return;
                 try{peer.Send(packet,edge?Channel.Reliable:Channel.Unreliable);}
                 catch(InvalidOperationException){}
             });
         }
         internal static void Receive(byte[] b)
         {
-            if(b==null||b.Length<14||b[12]>Capacity||b[13]>1||b.Length!=(b[13]==1?38:14))return;
+            // Also accept the old 38-byte flying packet, ignoring its pose.
+            if(b==null||b.Length<14||b[12]>Capacity||b[13]>1||b.Length!=14&&(b[13]!=1||b.Length!=38))return;
             if(!new PersistentID{Id=BitConverter.ToUInt32(b,0)}.TryGetUnit(out var unit)||!unit||
                 unit.NetId!=BitConverter.ToUInt32(b,4)||!unit.TryGetComponent<Squad>(out var s)||s.Server||s.Fpv==null)return;
             var d=s.Fpv;
+            if(b[12]>d.Maximum)return;
             uint n=BitConverter.ToUInt32(b,8);
             if(d.sequence!=0&&unchecked((int)(n-d.sequence))<=0)return;
-            d.sequence=n;d.Left=Mathf.Min(d.Left,b[12]);d.receivedAt=Time.time;
+            d.sequence=n;d.Left=b[12];d.receivedAt=Time.time;
+            if(d.Stock)d.Stock.Refresh();
             if(b[13]==0){d.ClearFlight();return;}
-            var point=new GlobalPosition(BitConverter.ToSingle(b,14),BitConverter.ToSingle(b,18),BitConverter.ToSingle(b,22));
-            d.velocity=new Vector3(BitConverter.ToSingle(b,26),BitConverter.ToSingle(b,30),BitConverter.ToSingle(b,34));
-            d.correction=point-d.position;
-            if(!d.active||d.correction.sqrMagnitude>144){d.position=point;d.correction=Vector3.zero;}
             if(!d.active){d.active=true;flying.Add(d);}
         }
     }
