@@ -16,7 +16,9 @@ Both DLLs reproduced from the source archive. The packaged build passed the priv
 
 NOInfantry 0.9.33 and BattleSpace 0.11.0 for Nuclear Option 0.35.4 (27635720) on Windows. The Complete ZIP includes AMMDD 0.6.12. Blueprinter 2.2.2 was installed separately.
 
-## Packaged release
+## Earlier packaged release (0.9.33 / 0.11.0)
+
+The scenarios, checksums and byte-for-byte rebuild results in this section are historical evidence, not tests of 0.9.37 / 0.14.1.
 
 NO Agentic Framework ran isolated profiles with the extracted NOInfantry directory from the Complete download. The framework, startup guard and probes are excluded from the game download. Multiplayer here means two separate game processes in a private local match, with a graphical host and a headless client.
 

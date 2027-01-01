@@ -6,13 +6,15 @@ Fly an infantry squad into a contested airfield, take the lead on foot, then cal
 
 ## Getting started
 
-Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
+**NOInfantry 0.9.37 + optional BattleSpace 0.14.1.** Target game: Nuclear Option 0.35.4 (build 27635720), Windows x64, BepInEx 5 and Blueprinter 2.2.2. This release has build/package checks but no new live gameplay or multiplayer verification; see [TESTED.md](TESTED.md).
+
+Install the Complete package first (see [Installation](#installation)). Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
 
 | Action | Control |
 | --- | --- |
 | Join a friendly squad or vehicle on the tactical map | **E** for a squad, **J** for a vehicle |
 | Give orders or find controls for your role | **Q** with sights lowered |
-| Change the controls strip | **Q → Display & keys → Interface** |
+| Change the controls strip | **Q → Controls → Interface → Available controls** |
 | Return control to the AI | **F9** |
 
 | Infantry and optics | Artillery station |
@@ -21,11 +23,11 @@ Choose **Activate** in the startup gallery and restart Nuclear Option to play Ba
 | **First-person command** | **Platoon orders** |
 | ![Infantry view](images/Infantry-01-Field.png) | ![Vehicle spacing](images/Orders-05-Spacing.png) |
 
-Form a platoon in **Infantry → Armour**. Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Keyboard and mouse recommended while controller coverage is partial.
+Form a platoon in **Ground Forces → Armour** (open Ground Forces from the aircraft selector or press I on the map). Choose the lead, select **Join Alpha** and add the followers. Use **Q → Platoon** to change formation and spacing or take another seat. Keyboard and mouse recommended while controller coverage is partial.
 
 ## Download and guides
 
-**[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Controls](CONTROLS.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
+**[Download the complete mod](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip)** · [Installation](#installation) · [Player guide](#player-guide) · [Quick start](START-HERE.md) · [Controls](CONTROLS.md) · [Release notes](PATCH-NOTES.md) · [Test status](TESTED.md) · [Documentation audit](DOCUMENTATION-AUDIT.md) · [Multiplayer](#multiplayer) · [Source code](#source-code) · [Discord](https://discord.gg/nkkTasDyQF)
 
 ## Aircraft, cargo and movement
 
@@ -72,17 +74,17 @@ The Wild Vepr, Vandal, P220 Primrose, MC-260 Chimera and the helicopters below r
 
 #### Additional helicopter transports
 
-These six helicopters carry infantry on foot. The seat counts below assume default host settings and a free cabin. Recovered soldiers also count toward capacity. Motorbike squads need a different transport.
+These six helicopter variants carry infantry on foot. The seat counts below assume default host settings and a free cabin. Recovered soldiers also count toward capacity. Motorbike squads generally need a different transport; the Super Ibis supports Motorbike Patrol (2), consuming all eight spaces.
 
 | Helicopter | Seats | How to load and unload |
 | --- | ---: | --- |
 | CAH-621 Behemoth | 32 | Clear **Cargo Bay** and **Troop Seats**. Use the rear ramp. |
-| AH-90 Super Ibis | 8 | Load the rear cabin through **Infantry Bay**. The forward missile launcher can stay fitted. Use the rear ramp. |
+| AH-90 Super Ibis | 8 | Clear stock troops from **Infantry Bay**. Empty missile bay: side doors / dual fast ropes. Rotary launcher fitted: rear ramp, including rope deployment. Motorbike Patrol (2): rear ramp for ground loading/unloading. |
 | AH-90 Imp | 20 | The front and rear selectors share cabin space. Remove the full-width launcher. Use the ramp or side doors. |
 | VL-85 Goliath | 40 | Clear the single hold and use the rear ramp. |
 | AL-62 and VL-62 Goliath | 50 each | The split hold supports the rear ramp and side doors. Occupied bays can restrict exits. |
 
-The Behemoth, Super Ibis and VL-85 support rear-ramp boarding and dismounts only. Fast roping is unavailable on those three aircraft.
+The Behemoth and VL-85 support rear-ramp boarding and dismounts only, without fast roping. Super Ibis is an exception: available exits and rope modes depend on its loadout. Check the transport panel before deployment.
 
 ![Mercator paratrooper exit](images/mercator-airborne.jpg)
 
@@ -113,9 +115,11 @@ Airfield teams work around hangars, shelters and depots. Custom aircraft spawn p
 
 **Population**, **Extraction** and **Operation Broomstick** install automatically in your local missions directory on startup. Existing player copies are preserved. Operation Broomstick is a work in progress.
 
+When BattleSpace is enabled and loads successfully, it also installs seven training missions: BattleSpace Inbound, Field School, Motor Pool, Skyguard, Gun Line, Overwatch and Relay. The installer refreshes only exact, unmodified older bundled mission files and preserves edited or user-created copies. Current in-game menu visibility has not been independently retested. The online guides are the current reference if the downloadable ZIP contains older wording.
+
 ## Player guide
 
-You control squads as a pilot or commander. The AI moves individual soldiers, operates their equipment and handles boarding. Use the squad roster to track survivors and the aircraft manifest to see who's aboard.
+This section covers the core NOInfantry simulation with or without BattleSpace. As a pilot or commander, the AI moves individual soldiers, operates their equipment and handles boarding. For direct soldier and crew control, activate BattleSpace and use the [BattleSpace controls](CONTROLS.md). Use the squad roster to track survivors and the aircraft manifest to see who's aboard.
 
 [Transport a squad](#start-here-transport-a-squad-for-the-first-time) · [Landing zones](#airborne-deployment-and-landing-zones-lzs) · [Airfield defence](#airfield-defence-and-visibility) · [Field Spotters](#field-spotters-and-indirect-fire) · [Audio and animation](#audio-and-animation)
 
@@ -217,7 +221,7 @@ The INF tab, F6 and F7 work with the same game state. You can load squads in the
 
 ### Automatic door gunners
 
-Lower the gear near reported enemies with infantry aboard. A hit or missile warning can also ready the cabin. Passengers need a valid hostile contact and a clear shot through an open exit. Raise the gear to end automatic duty. The host can adjust **F1 → NO Infantry → Transport → Automatic door gunners** and the **Door gunner alert range** (800 m by default).
+Lower the gear near reported enemies with infantry aboard. A hit or missile warning can also ready the cabin. Passengers need a valid hostile contact and a clear shot through an open exit. Raise the gear to end automatic duty. With the optional BepInEx Configuration Manager installed, the host can adjust **F1 → NO Infantry → Transport → Automatic door gunners** and the **Door gunner alert range** (800 m by default).
 
 The Ibis and Tarantula can use one gunner on each side and two on the ramp. The Wild Vepr uses the port hatch and the Vandal uses separate passenger bays. Cargo can block a station. Boarding, deployment, rescue transfers and occupied compatible VCS stations take priority.
 
@@ -262,7 +266,7 @@ A **Field Spotter Team** consists of a scout and a rifleman. Deploy the team whe
 
 Ground mortar teams carry **18 shells** by default. Airborne mortar teams carry **20**. Each 120 mm team carries **25 shells and four AT missiles**. In automatic mode the gun can choose missiles against vehicles from 600 m, or closer if it runs out of shells. Both weapons share a loading delay.
 
-**If a 120 mm mission is unavailable**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock indirect fire for the 120 mm.
+**For AI/core indirect-fire orders**, check that a friendly Field Spotter can see the target or ground point. A pilot's laser alone cannot unlock this core fire mission. With BattleSpace 0.14.1 active, the player-operated 120 mm field gun has a separate manual fire-control display (3); its single-shot request does not require a Field Spotter. See [Controls](CONTROLS.md).
 
 ### Streets, cover and buildings
 
@@ -317,6 +321,8 @@ Each soldier keeps a consistent voice. The 37 voices across BDF and PALA cover 4
 
 ### Multiplayer
 
+Install matching NOInfantry 0.9.37 and, if used, BattleSpace 0.14.1 on every peer; match the activation setting, game build and relevant mods, then restart and start a fresh mission. The current release has not been gameplay- or multiplayer-tested. Earlier private scenario checks do not certify public lobbies or third-party combinations. See [TESTED.md](TESTED.md).
+
 The host sets passenger limits, deployment timing, pickup, fast-rope and parachute opening rules. Your local settings return when you leave.
 
 - Boarding squads reserve seats as they approach. Check the manifest before sending another squad to the same aircraft.
@@ -330,13 +336,13 @@ The host sets passenger limits, deployment timing, pickup, fast-rope and parachu
 
 ## Installation
 
-**Requirements:** Nuclear Option 0.35.4, [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter 2.2.2 or latest compatible release](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest).
+**Target environment:** Nuclear Option 0.35.4 (build 27635720), [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest) 2.2.2. Install BepInEx and Blueprinter separately first. Other game or dependency versions are not certified. Configuration Manager is optional and is needed for the F1 settings UI; BattleSpace does not require PlayableVehicles for its own direct control.
 
 1. Close Nuclear Option.
 2. Download the [current 0.9.37 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.37/NOInfantry-0.9.37-Complete.zip) from the release assets, not the automatically generated source archive.
-3. Replace the old NOInfantry folder in BepInEx/plugins. Merging files can leave the old RestartNuclearOption.exe behind. Keep BepInEx/config. Only one copy of AMMDD is needed, so remove any outdated separate MissionModChecker folder from the plugins directory.
+3. Back up the old NOInfantry folder outside `BepInEx/plugins`, then extract the new folder into `BepInEx/plugins` (do not merge or nest it). Keep `BepInEx/config` and user missions. The DLL path should be `BepInEx/plugins/NOInfantry/NOInfantry.dll`. Move duplicate standalone AMMDD/MissionModChecker, legacy VCSInfantry.dll and Map Crew Orders add-ons outside the plugins directory; keep the bundled copy of AMMDD. Do not retain the old RestartNuclearOption.exe.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
-5. Start Nuclear Option and select Population, Extraction or Operation Broomstick in Single Player, or load another supported mission. Open the **INF CARGO** loadout picker, **INF** on the map, or the standalone **F6** and **F7** screens.
+5. Start Nuclear Option. Activate BattleSpace in the startup gallery and follow the restart prompt if you want direct control; leave it inactive for AI infantry only. Select Population, Extraction or Operation Broomstick in Single Player, or a BattleSpace training mission once the expansion is enabled. Open **INF CARGO**, **INF** on the map, or **F6** / **F7** for core orders; use **E** / **J** on a selected friendly unit and **Q** for BattleSpace controls.
 
 The version numbers on `NOInfantryVisuals_0.8.35.nobp` and `VisualBake_0.9.10` are intentional. Keep both from the Complete ZIP. The 164 Ogg files contain 37 indexed voice recordings and 127 individual effects.
 
@@ -348,7 +354,7 @@ Mission authors can also download [NO Editor Tools 0.8.9](https://github.com/Leo
 
 ### KAR compatibility
 
-KAR 1.1.2 is optional. Supported AFV8 and Linebreaker loadouts accept infantry. Other vehicle cargo can reduce the available seats.
+KAR is optional; the documented compatibility target is 1.1.2, not a guarantee for newer versions. The adapter recognizes AFV8 and Linebreaker APC/IFV configurations (empty turret slot: 9 spaces; compatible IFV turret: 6; other turrets: none). Other cargo can reduce space. These use rear access for ground boarding/unloading only, not parachutes or fast ropes. Motorbike squads are not supported.
 
 ## Troubleshooting and feedback
 
@@ -356,10 +362,10 @@ KAR 1.1.2 is optional. Supported AFV8 and Linebreaker loadouts accept infantry. 
 | --- | --- |
 | INF CARGO is missing | Choose a supported transport and check that BepInEx loaded one copy of NOInfantry and Blueprinter loaded the bundled visual pack. |
 | A squad will not board | Check free seats, existing reservations and blocked exits. For ordinary boarding, stop on suitable ground. |
-| A command screen will not open | Check F6 and F7 bindings in Configuration Manager for conflicts with other mods. |
+| A command screen will not open | Check F6/F7 bindings in optional Configuration Manager (or the BepInEx config) for conflicts with other mods. For E/J/Q direct controls, confirm BattleSpace is activated and loaded, you selected an eligible friendly unit, and sights are lowered for Q. |
 | Models or sounds are missing | Check the [installation files](#installation), including the visual pack, baked meshes and Audio folder. Check the mix in F1. |
 
-For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log`.
+For help, post in [Discord](https://discord.gg/nkkTasDyQF). Include the game and mod versions, other installed mods, mission, aircraft or squad, steps to reproduce and whether you were playing solo, hosting or joining. Attach the relevant `BepInEx/LogOutput.log` after removing personal details.
 
 On the tactical map, open **INF → Orders** or **INF → Support**. **Export LOG** saves a diagnostic report. For stutters, choose **Trace 30 s** while the problem is happening. **Stop trace** ends the recording early. Look in the mod's **Diagnostics** folder for the files.
 
@@ -371,6 +377,6 @@ Gameplay screenshots include staged cinematic footage and earlier development bu
 
 This project is an unofficial community modification and is not affiliated with, sponsored by, or endorsed by Shockfront Studios Pty Ltd. Original Nuclear Option assets, vehicle designs, audio, and code are Copyright Shockfront Studios Pty Ltd 2026. All rights reserved.
 
-Nuclear Option, the Nuclear Option logo, Shockfront Studios, the Shockfront Studios logo, and all associated logos, illustrations, images, names, vehicles, aircraft, locations, weapons, characters, and the distinctive likeness thereof, are either Â® or â„¢, and/or Â© Shockfront Studios Pty Ltd, variably registered around the world. Developed and published by Shockfront Studios Pty Ltd. All other trademarks, logos, and copyrights are property of their respective owners.
+Nuclear Option, the Nuclear Option logo, Shockfront Studios, the Shockfront Studios logo, and all associated logos, illustrations, images, names, vehicles, aircraft, locations, weapons, characters, and the distinctive likeness thereof, are either ® or ™, and/or © Shockfront Studios Pty Ltd, variably registered around the world. Developed and published by Shockfront Studios Pty Ltd. All other trademarks, logos, and copyrights are property of their respective owners.
 
 Sound recording attribution and licenses are included in the release's `Audio/CREDITS.md`.

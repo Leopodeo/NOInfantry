@@ -1,28 +1,30 @@
 # NOInfantry: BattleSpace | Quick reference
 
+These are BattleSpace direct-control instructions, not core F6/F7 aircraft controls. Activate the optional expansion first. The default bindings are context-dependent and configurable where indicated. Core transport and squad-command instructions are in the [README player guide](README.md#player-guide).
+
 ## BattleSpace 0.14.1
 
-- **HALO / HAHO** — Look at clear ground and click the middle mouse button (controller D-pad Up) to redirect your squad in free fall or under canopy. The center dot marks your aim. Four green ticks show the assigned landing zone when it is in view. Release steering to let the canopy turn automatically. Altitude and glide distance still limit where each jumper can land. The LZ prompt stays on during guided jumps even with the controls strip disabled.
+- **HALO / HAHO** — Look at clear ground and click the middle mouse button (controller D-pad Up) to redirect your squad in free fall or under canopy. On the tactical map, right-click valid terrain instead. The center dot marks your aim. Four green ticks show the assigned landing zone when it is in view. Release steering to let the canopy turn automatically. Altitude and glide distance still limit where each jumper can land. The LZ prompt stays on during guided jumps even with the controls strip disabled.
 - **120 mm field gun** — Keep using the original scope for direct fire. With the cannon selected, press **3** to open its fire control display. Click ground or a reported contact, then press **Enter** or **Fire one** to order a single shot at that position. The gun uses the normal breech and ammunition. Press **3** to stow, **R** to reload, or **X** to cancel a pending mission. The display shot needs no field spotter. It uses 20% wider dispersion than the heavy mortar, up to 3.6 m per km before normal game ballistics. The guided 155 mm has no configured dispersion to scale.
-- **Controls** — Q → Display & keys → Interface → Available controls. Enabled by default for infantry and vehicle crew. The bottom strip follows the current equipment, seat and view. Turn it off for the earlier contextual hints. Dedicated action screens retain their own instructions.
+- **Controls** — Q → Controls → Interface → Available controls. Enabled by default for infantry and vehicle crew. The bottom strip follows the current equipment, seat and view. Turn it off for the earlier contextual hints. Dedicated action screens retain their own instructions.
 
-Local build for NOInfantry 0.9.37. Use matching versions on all peers. No live gameplay or multiplayer tests for this update.
+Public release for NOInfantry 0.9.37. Use matching versions on all peers. No live gameplay or multiplayer tests for this update.
 
 ## Air support and logistics
 
 This build was compiled without gameplay or multiplayer tests. Use the same versions and activation setting on every peer. Install both DLLs together for BattleSpace. Leave the expansion inactive or omit NOInfantry.BattleSpace.dll for stock play. Start a fresh mission when changing versions.
 
 ### BattleSpace field guide
-- **Q → Support → Supplies** • On foot, choose an aircraft, cargo and departure offer. Confirm the price to dispatch a new AI flight to your position at the time of purchase. The quote includes the aircraft and its load. Only compatible loads at friendly airbases are listed. Grasshopper supplies use the guided ammunition cache. The dispatch message reports release from the aircraft, not touchdown.
+- **Q → Orders → Support → Supplies** • On foot, choose an aircraft, cargo and departure offer. Confirm the price to dispatch a new AI flight to your position at the time of purchase. The quote includes the aircraft and its load. Only compatible loads at friendly airbases are listed. Grasshopper supplies use the guided ammunition cache. The dispatch message reports release from the aircraft, not touchdown.
 - **Deployment** • Open Ground Forces at an airbase. Use R or the transport arrows to cycle to aircraft, including the Mercator and compatible modded carriers. Add squads with the same aircraft type to share seats when space permits. Each flight costs 3 additional deployment points. A matching flight letter indicates a shared aircraft. Squads stage outside and board as the doors open. Blocked staging areas use direct boarding.
-- **Destination** • Once aboard, open Q → Destination and choose the map point and insertion. Fixed wings use parachute delivery. Helicopter options depend on the aircraft and equipment.
+- **Destination** • Once aboard, open Q → Orders → Destination and choose the map point and insertion. Fixed wings use parachute delivery. Helicopter options depend on the aircraft and equipment.
 - **Air support** • With binoculars or a spotting scope, aim at visible ground within 5 km and press N. The nearest eligible AI aircraft searches for reported threats around the point. It prioritizes dangerous contacts close to your squad and can search for up to two minutes. For a restricted strike, use E to toggle up to 12 reported surface contacts before pressing N. X clears your selection. Orders are also available under Support.
 - **Lean** • Hold Q while aiming on foot to lean left. Lower your sights to use Q for commands.
 
 ### Stock and BattleSpace
 - **FPV Drone Team** • Three soldiers share four drones. A stationary AI team on open ground considers reported threats within 7 km. Hold fire prevents new launches. Player control suspends AI launches. An existing AI flight continues. Each flight has a 10-minute limit and a 30 km link limit.
 - **Green Light Team** • Four airborne specialists with HAHO and HALO. Use the map Demolish order on a hostile structure. The team carries one non-replenishing nuclear demolition pack (SADM). Strategic escalation is required. In BattleSpace take the demolition specialist, press 2, hold LMB to place and use R to trigger. Shift with held LMB uses timed placement on a hostile wall.
-- **Davy Crockett Launcher Team** • Select under Fire Support. A three-person game adaptation with a dedicated model and a single round. A strategic escalation lock applies. Order a point or ground target with the indirect-fire controls. In BattleSpace use the portable fire control display and manual loading. There is no autonomous target acquisition. Both teams use a native nuclear payload for damage and visuals. If no compatible nuclear payload loads, both are locked. Ordinary demolition charges are unchanged.
+- **Davy Crockett Launcher Team** • Select under Fire (Fire Support). A three-person game adaptation with a dedicated model and a single round. A strategic escalation lock applies. Order a point or ground target with the indirect-fire controls. In BattleSpace use the portable fire control display and manual loading. There is no autonomous target acquisition. Both teams use a native nuclear payload for damage and visuals. If no compatible nuclear payload loads, both are locked. Ordinary demolition charges are unchanged.
 
 ### BattleSpace
 - **FPV HUD** • Reported enemies appear as datalink symbols in daylight and thermal. Overlapping markers are filtered. The feed leaves upper and lower telemetry clear.
@@ -39,11 +41,11 @@ FPV mouse movement controls roll and pitch. A and D yaw. Gamepad bindings are un
 
 ### Passenger insertions
 
-**Q → Destination → Set destination**. Pin a point on the map or use a saved landing zone. Select **Ground**, **Fast rope**, **HAHO** (high opening), **HALO** (low opening), or **Airdrop** (straight parachutes). Only selecting a method sends the order. Choose **Change pin** to move the destination or right-click to cancel. A human crew retains control. Transport type, exit doors and squad equipment determine availability.
+**Q → Orders → Destination → Set destination** (or **Request drop-off** with a human pilot). Pin a point on the map or use a saved landing zone. Select **Ground**, **Fast rope**, **HAHO** (high opening), **HALO** (low opening), or **Airdrop** (straight parachutes). Only selecting a method sends the order. Choose **Change pin** to move the destination or right-click to cancel. A human crew retains control. Transport type, exit doors and squad equipment determine availability.
 
 ### FPV Drone Team
 
-Deploy **Infantry → Recon → FPV Drone Team** with BattleSpace enabled. Three soldiers share four single-use quadcopters. Take control of any team member on foot. AI and player pilots share the same inventory. The six-person Recon Drone Team still uses its separate fixed-wing drone.
+Deploy **Ground Forces → Recon → FPV Drone Team** with BattleSpace enabled. Three soldiers share four single-use quadcopters. Take control of any team member on foot. AI and player pilots share the same inventory. The six-person Recon Drone Team still uses its separate fixed-wing drone.
 
 **9** opens the goggles. Press **Enter** to launch and hold **W** for power. Keep flying while using thermal. Closing the feed cuts power and the drone keeps moving under gravity.
 
@@ -66,11 +68,11 @@ The camera moves with the frame. Letting go of roll keeps the bank angle. There 
 
 Drivers and commanders with driving authority can use WASD while focusing the cabin display with F, including during zoom transitions. Parking brake, seat ownership and text input protections still apply.
 
-For multiplayer, install this same Complete package on the host and all clients, then restart the game. Check for **NOInfantry 0.9.37** and **BattleSpace 0.14.0**. Remove any duplicate copies of the mod before joining. 
+For multiplayer, install this same Complete package on the host and all clients, then restart the game. Check for **NOInfantry 0.9.37** and **BattleSpace 0.14.1**. Remove any duplicate copies of the mod before joining. 
 
 ## Start with Q
 
-Open **Q** on foot, in a vehicle, aboard a transport, or on the tactical map. Q releases the mouse until the menu closes. Hover over or click a category, then click a command. You do not need Alt. Hovering briefly explains unfamiliar or disabled choices. **Right click** or **Q** closes the menu or cancels a point order. **Tab** cycles Orders, Platoon and Controls inside it. Use arrows to move between columns and entries, then **Enter** to choose. The wheel browses long lists.
+Open **Q** (lower your sights first) on foot, in a vehicle, aboard a transport, or on the tactical map. Q releases the mouse until the menu closes. Hover over or click a category, then click a command. You do not need Alt. Hovering briefly explains unfamiliar or disabled choices. **Right click** or **Q** closes the menu or cancels a point order. **Tab** cycles Orders, Platoon and Controls inside it. Use arrows to move between columns and entries, then **Enter** to choose. The wheel browses long lists.
 
 **Q → Controls → Interface** saves a local HUD layout, palette, context hints and rifle sight preference. Field shows the standard map, health and a compact weapon strip. Minimal cuts back the display and can retain the map. Section shows the squad and more loadout detail. These are infantry layouts. Vehicle sights keep their own instruments.
 
@@ -89,7 +91,7 @@ On the deployment page **Tab** changes category, **R** cycles transport or varia
 | --- | --- |
 | WASD, Shift | Move. Hold Shift to sprint or tap to toggle. |
 | C, Y or Z | Step down or up through standing, crouch and prone. |
-| Left and right arrows | Lean. Hold Q while aiming to lean left. The default mouse side buttons also lean outside their assigned aiming context. |
+| Left and right arrows | Lean. Hold Q while aiming to lean left. The configured mouse side buttons also lean outside their assigned aiming context. |
 | RMB, LMB | Aim, fire or operate the selected item. |
 | Wheel while aiming | Rifle 4×, 6×, 8×. Sniper 4–20×. Binoculars 4×, 8×, 16×. Scrolling does not change weapons. |
 | Mouse 4 while aiming | Switch the rifle between the upper 1× sight and the previous prism magnification. Also available in Q → Orders → Equipment. |
@@ -107,7 +109,7 @@ On the deployment page **Tab** changes category, **R** cycles transport or varia
 
 The side display reads the centre ray in metres. Dashes mean there is no usable return. Numbered marks on the glass indicate weapon-specific distances. Unlabelled marks can fall between printed distances. The sniper's horizontal scale is angular.
 
-Routine sight hints appear briefly the first time you use each sight. Equipment, construction, medical aid, ammunition warnings and the active steps of a reload stay visible while relevant. Open Q → Controls at any time for the full input list.
+Routine sight hints appear briefly the first time you use each sight. Equipment, construction, medical aid, ammunition warnings and the active steps of a reload stay visible while relevant. Lower your sights and open Q → Controls at any time for the full input list.
 
 ## Transport and crew
 
@@ -128,7 +130,7 @@ Routine sight hints appear briefly the first time you use each sight. Equipment,
 | N, P, wheel | Thermal, polarity and camera zoom in supported views. |
 | F, Alt | Focus the panel or reach the physical buttons from the seat. Alt and drag pans the plot. Click a point on the navigation page to send the AI driver. Manual input takes the wheel back. |
 | G, H | Toggle AI gunner or driver when permitted. |
-| 3 on an indirect-fire team | Deploy, open or stow fire control. Pick a contact or point, Shift-click ground under a contact, drag to pan, scroll to zoom, and adjust salvo with − or +. Enter confirms. X ceases fire. |
+| 3 on an indirect-fire team | Deploy, open or stow fire control. Pick a contact or point, Shift-click ground under a contact, drag to pan, scroll to zoom. Mortars and applicable artillery use − / + to choose salvo size; the 120 mm field gun display orders one shot. Enter confirms. X cancels or ceases fire. |
 | R at a serviced gun | Follow the displayed instructions. Drag the highlighted parts in the arrow direction. Right click steps back. |
 
 The Q guide shows the current binding for configurable actions. A crew seat, an occupied station or a specialist item changes which commands are available.
