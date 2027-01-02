@@ -125,7 +125,13 @@ namespace NOInfantry.Squads
             if(kind!=Straight&&!ParachutePlan.Capable(s.Spec))return "Requires steerable parachutes";
             return DoorRouting.Mask(a,DoorOperation.Air)==0?"No airborne exit":null;
         }
-        internal static bool SendInsertion(GlobalPosition mark,byte kind)
+        static bool CanPlanApproach(Aircraft a,Player owner)=>a&&!AIAircraftPolicy.FixedWing(a)&&
+            (a.autopilot is AutopilotHelo||a.autopilot is AutopilotTiltwing)&&
+            (!a.Player||a.Player==owner&&VcsFerry.Supports(a));
+        internal static Aircraft ApproachAircraft=>Vehicle(VcsLink.Local,out var u)&&u is Aircraft a&&
+            GameManager.GetLocalPlayer<Player>(out var p)&&CanPlanApproach(a,p)?a:null;
+
+        internal static bool SendInsertion(GlobalPosition mark,byte kind,bool fromPicker=false,RotorStyle style=RotorStyle.Auto)
         {
             string problem=InsertionBlock(kind);
             if(problem!=null){Vcs.Notify(problem);return false;}
@@ -134,12 +140,18 @@ namespace NOInfantry.Squads
             if(Time.unscaledTime<requestAfter){Vcs.Notify("Wait a moment before sending another order.");return false;}
             requestAfter=Time.unscaledTime+.55f;
             var data=Packet(s,u,mark);
-            if(kind!=Ground)
+            if(style!=RotorStyle.Auto&&(kind==Ground||kind==Fast))
+            {
+                Array.Resize(ref data,39);
+                data[37]=kind;data[38]=(byte)style;
+            }
+            else if(kind!=Ground)
             {
                 Array.Resize(ref data,38);
                 data[37]=kind;
             }
-            planned=0;
+            if(fromPicker)VcsCommand.AwaitZone(BitConverter.ToUInt32(data,0));
+            else planned=0;
             VcsOrders.Send(data,kind switch {Fast=>"Fast rope",Halo=>"HALO",Guided=>"HAHO",Straight=>"Airdrop",_=>"Ground drop-off"});
             return true;
         }
@@ -235,11 +247,12 @@ namespace NOInfantry.Squads
                 }
             }
             if(!has||!Finite(point)||string.IsNullOrEmpty(status))return;
-            if(peer==null){Display(s,u,point,status,steer,rope);return;}
+            var style=steer&&u is Aircraft flown?VcsFerry.Style(flown):RotorStyle.Auto;
+            if(peer==null){Display(s,u,point,status,steer,rope,style);return;}
             using var stream=new MemoryStream();
             using var w=new BinaryWriter(stream);
             w.Write(VcsLink.Assignment(s));w.Write(s.Vehicle.persistentID.Id);w.Write(s.Vehicle.NetId);
-            w.Write(u.persistentID.Id);w.Write(u.NetId);w.Write((byte)(rope?3:steer?1:0));
+            w.Write(u.persistentID.Id);w.Write(u.NetId);w.Write((byte)((rope?3:steer?1:0)|((int)style<<2)));
             w.Write(point.x);w.Write(point.y);w.Write(point.z);
             w.Write(Encoding.UTF8.GetBytes(status));
             SquadNet.SendAuthenticated(peer,Report,stream.ToArray());
@@ -250,12 +263,12 @@ namespace NOInfantry.Squads
             if(b==null||b.Length<34||b.Length>289||!Vehicle(s,out var carrier)||
                 BitConverter.ToUInt32(b,0)!=VcsLink.Assignment(s)||BitConverter.ToUInt32(b,4)!=s.Vehicle.persistentID.Id||
                 BitConverter.ToUInt32(b,8)!=s.Vehicle.NetId||BitConverter.ToUInt32(b,12)!=s.CarrierId||
-                BitConverter.ToUInt32(b,16)!=carrier.NetId||b[20]>3||b[20]==2)return;
+                BitConverter.ToUInt32(b,16)!=carrier.NetId||b[20]>31||(b[20]!=0&&(b[20]&1)==0))return;
             var point=new GlobalPosition(BitConverter.ToSingle(b,21),BitConverter.ToSingle(b,25),BitConverter.ToSingle(b,29));
             if(!Finite(point))return;
-            Display(s,carrier,point,Encoding.UTF8.GetString(b,33,b.Length-33),b[20]!=0,b[20]==3);
+            Display(s,carrier,point,Encoding.UTF8.GetString(b,33,b.Length-33),b[20]!=0,(b[20]&3)==3,(RotorStyle)(b[20]>>2));
         }
-        static void Display(Squad s,Unit carrier,GlobalPosition mark,string status,bool steer,bool rope)
+        static void Display(Squad s,Unit carrier,GlobalPosition mark,string status,bool steer,bool rope,RotorStyle style)
         {
             bool fresh=!Tracking||(Point-mark).sqrMagnitude>4;
             bool wasReady=Ready&&!fresh;
@@ -275,7 +288,7 @@ namespace NOInfantry.Squads
                 foreach(int portal in DoorRouting.Options(heli,operation))
                     if(portal!=0)IbisDoors.Hold(heli,portal);
             }
-            if(steer&&carrier is Aircraft a)VcsFerry.Follow(s,a,mark,rope);
+            if(steer&&carrier is Aircraft a)VcsFerry.Follow(s,a,mark,rope,style);
             else if(VcsFerry.Steering(carrier as Aircraft))
             {
                 VcsFerry.Stop();
@@ -348,14 +361,18 @@ namespace NOInfantry.Squads
             // The sender can remove their own mark after leaving the aircraft.
             if(b!=null&&b.Length==38&&b[4]==Destination&&b[37]==ClearPilotPing)
                 return VcsTransport.ClearPilotMark(p,peer,b,r);
-            bool drop=b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast||b[37]==PilotPing);
-            if(b==null||b.Length<5||!drop&&b.Length!=(IsExit(b[4])?25:37)||p?.HQ==null||
+            bool custom=b!=null&&b.Length==39&&b[4]==Destination&&(b[37]==Ground||b[37]==Fast)&&
+                b[38]>0&&b[38]<=(byte)RotorStyle.Rolling;
+            var style=custom?(RotorStyle)b[38]:RotorStyle.Auto;
+            bool drop=custom?b[37]==Fast:b!=null&&b.Length==38&&b[4]==Destination&&(b[37]==Guided||b[37]==Straight||b[37]==Halo||b[37]==Fast||b[37]==PilotPing);
+            if(b==null||b.Length<5||!custom&&!drop&&b.Length!=(IsExit(b[4])?25:37)||p?.HQ==null||
                 !new PersistentID{Id=BitConverter.ToUInt32(b,9)}.TryGetUnit(out var unit)||!unit||
                 unit.NetId!=BitConverter.ToUInt32(b,13)||!unit.TryGetComponent<Squad>(out var s)||
                 !VcsLink.Controls(p,s)||VcsLink.Assignment(s)!=BitConverter.ToUInt32(b,5)||
                 !Vehicle(s,out var carrier)||carrier.persistentID.Id!=BitConverter.ToUInt32(b,17)||
                 carrier.NetId!=BitConverter.ToUInt32(b,21)||carrier.HQ.Value!=p.HQ||
                 peer!=null&&(!SquadNet.VisibleTo(peer,unit)||!SquadNet.VisibleTo(peer,carrier)))return r;
+            if(custom&&(!(carrier is Aircraft craft)||!CanPlanApproach(craft,p)))return r;
             if(drop&&b[37]==PilotPing)return VcsTransport.PingPilot(p,s,carrier,b,r);
             if(carrier is Aircraft heli&&Reserved(s,heli))
             {r.Text=MedicalNotice(s);return r;}
@@ -391,16 +408,16 @@ namespace NOInfantry.Squads
                 if(aircraft.Player&&aircraft.Player!=p)
                     r.Text=VcsTransport.CrewOrder(p,s,aircraft,Destination,mark,out accepted,b[37]);
                 else if(aircraft.Player&&aircraft.Player==p&&b[37]==Fast)
-                    r.Text=VcsFerry.Assign(p,s,aircraft,mark,out accepted,true);
-                else r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true):
+                    r.Text=VcsFerry.Assign(p,s,aircraft,mark,out accepted,true,style);
+                else r.Text=b[37]==Fast?VcsAirMission.Assign(p,s,aircraft,mark,out accepted,true,style):
                     VcsAirMission.AssignJump(p,s,aircraft,mark,b[37]==Straight?(byte)0:b[37]==Halo?(byte)1:(byte)2,out accepted);
             }
             else if(carrier is Aircraft crewed&&crewed.Player!=null&&crewed.Player!=p||
                carrier is GroundVehicle driven&&VcsVehicle.TransportCrew(driven))
                 r.Text=VcsTransport.CrewOrder(p,s,carrier,Destination,mark,out accepted);
             else if(carrier is Aircraft a)
-                r.Text=a.Player==null?VcsAirMission.Assign(p,s,a,mark,out accepted):
-                    VcsFerry.Assign(p,s,a,mark,out accepted);
+                r.Text=a.Player==null?VcsAirMission.Assign(p,s,a,mark,out accepted,false,style):
+                    VcsFerry.Assign(p,s,a,mark,out accepted,false,style);
             else if(carrier is GroundVehicle v)r.Text=VcsGroundTransport.PassengerLz(p,s,v,mark,out accepted);
             r.Accepted=accepted?1:0;
             if(accepted)next=0;

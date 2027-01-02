@@ -300,33 +300,51 @@ namespace NOInfantry.Squads
                 s.Mode==SquadMode.Paradropping?"Wait for release":"Squad disembarking";
             TransportPanel(null,stage,motion,VcsManifest.VehicleName(u),note,Mint);
         }
+        static float CabinHint(float x,float y,string key,string action,bool ready,bool draw)
+        {
+            if(string.IsNullOrEmpty(key)||string.IsNullOrEmpty(action))return 0;
+            float cap=Mathf.Max(22,TypeWidth(key,13)+12),label=TypeWidth(action,15)+6;
+            if(draw)
+            {
+                Box(x,y-10,cap,20,ready?Mint:new Color(.83f,.90f,.78f,.95f));
+                Text(x,y,cap,key,new Color(.038f,.066f,.055f),13,TextAnchor.MiddleCenter,true);
+                RideCaption(x+cap+8,y,label,action,ready?Mint:Bright,15);
+            }
+            return cap+label+24;
+        }
         static void SeatActions()
         {
-            if(!VcsDismount.InSeat||VcsDismount.Pointer||VcsCommand.Open||VcsInterface.LiveControls)return;
+            if(!VcsDismount.InSeat||VcsDismount.Pointer||VcsCommand.Busy||VcsPad.Wheel||VcsTactical.Open)return;
             var a=new VcsDismount.Legend(VcsPad.Last);
             bool useful=Time.unscaledTime-seatReminder<5f&&VcsInterface.Tips;
-            string keys="";
-            if(a.MainLive&&a.MainKey.Length>0)keys=a.MainKey+"   "+a.MainAction;
-            if(a.OtherLive&&a.OtherKey.Length>0&&(useful||!VcsJourney.Tracking||VcsJourney.Direct))
-                keys+=(keys.Length>0?"      ":"")+a.OtherKey+"   "+a.OtherAction;
-            if(!VcsJourney.Direct&&!a.Ready&&!useful&&VcsInterface.Quiet)keys="";
+            string primary=a.MainLive?a.MainKey:"";
+            string secondary=a.OtherLive?a.OtherKey:"";
+            string zone=a.RouteKey;
+            float width=CabinHint(0,0,primary,a.MainAction,false,false)+
+                CabinHint(0,0,secondary,a.OtherAction,false,false)+CabinHint(0,0,zone,"Set LZ",false,false);
+            if(width>0)
+            {
+                float x=(w-width+16)*.5f,y=h-(VcsInterface.LiveControls?85:35);
+                ShadeUnder(x-28,y-20,width+40,40,.87f);
+                x+=CabinHint(x,y,primary,a.MainAction,a.Ready,true);
+                x+=CabinHint(x,y,secondary,a.OtherAction,false,true);
+                CabinHint(x,y,zone,"Set LZ",false,true);
+            }
+            if(VcsInterface.LiveControls)return;
             string help="";
             if(useful)
             {
                 string walk=VcsTransit.Supported?(a.Pad?"X":"F")+(VcsTransit.Cabin(VcsLink.Local,VcsLink.Index)?"  Sit     ":"  Stand     "):"";
                 help=walk+(a.Pad?"Y  Seats":VcsSettings.SeatLabel+"  Seats     Alt  Handset     U  Transport");
             }
-            if(!a.Pad&&!VcsJourney.Direct&&DynamicMap.i&&!keys.Contains("Set LZ"))keys+=(keys.Length>0?"      ":"")+"L   Set LZ";
             if(!a.Pad&&VcsJourney.OtherPilot)help+="     MMB  Ping cabin";
-            if(!a.Pad&&VcsJourney.JumpOption)
-                help+=(help.Length>0?"     ":"")+"P  Drop";
-            bool both=keys.Length>0&&help.Length>0;
-            if(keys.Length==0&&help.Length==0)return;
-            float width=Mathf.Min(w-595,Mathf.Max(TypeWidth(keys,14),TypeWidth(help,12,false)));
-            float x=(w-width)*.5f,y=h-Edge-9,pad=width*.112f+7;
-            ShadeUnder(x-pad,y-(both?33:14),width+2*pad,both?48:30,.77f);
-            RideCaption(x,y,width,keys,a.Ready?Mint:Bright,14,TextAnchor.MiddleCenter);
-            RideCaption(x,both?y-19:y,width,help,Soft,12,TextAnchor.MiddleCenter,false);
+            if(!a.Pad&&VcsJourney.JumpOption)help+=(help.Length>0?"     ":"")+"P  Drop";
+            if(help.Length>0)
+            {
+                float span=Mathf.Min(w-480,TypeWidth(help,12,false)+6);
+                ShadeUnder((w-span)*.5f-16,h-74,span+32,26,.76f);
+                RideCaption((w-span)*.5f,h-61,span,help,Soft,12,TextAnchor.MiddleCenter,false);
+            }
         }
 
         static string ManifestKey()=>VcsManifest.Pending?Vcs.ReturnKey+"   Cancel request":

@@ -248,7 +248,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
                 if(step.Value==17&&!issued)
                 {
                     issued=true;
-                    VcsJourney.SendInsertion(new GlobalPosition(27877,139.35f,-18860),VcsJourney.Fast);
+                    VcsJourney.SendInsertion(new GlobalPosition(27877,139.35f,-18860),VcsJourney.Fast,false,RotorStyle.Flare);
                 }
                 if((step.Value==1||step.Value==5)&&!issued)
                 {

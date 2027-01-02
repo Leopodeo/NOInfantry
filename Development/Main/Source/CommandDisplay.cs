@@ -147,8 +147,8 @@ namespace NOInfantry.Squads
         {
             float x=width/2-249,y=height-80;
             UI.Fill(new Rect(x,y,498,28),UI.P.Ink);
-            Label(x+9,y+14,169,place,UI.P.Key,13,true);
-            Label(x+172,y+14,315,"Click   Place     Drag   Pan     RMB   Cancel",UI.P.Text,13,false,TextAnchor.MiddleRight);
+            Label(x+9,y+14,169,zoneRequest!=0?"CHECKING LZ":place,UI.P.Key,13,true);
+            Label(x+172,y+14,315,zoneRequest!=0?"Waiting for crew     RMB   Close":"Click   Place     Drag   Pan     RMB   Cancel",UI.P.Text,13,false,TextAnchor.MiddleRight);
         }
         internal static void Draw()
         {

@@ -1,0 +1,77 @@
+{
+  "mission": "ArrivalLand.mission.json",
+  "timeout": 260,
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {
+      "label": "AI transport has a squad aboard",
+      "wait": {
+        "path": "mods.leo.vcs.arrival.ready",
+        "eq": true
+      },
+      "timeout": 30
+    },
+    {
+      "label": "AI completes the approach and delivers its squad",
+      "wait": {
+        "path": "mods.leo.vcs.arrival.delivered",
+        "eq": true
+      },
+      "timeout": 150
+    },
+    {
+      "label": "Correct insertion method",
+      "check": {
+        "path": "mods.leo.vcs.arrival.rope",
+        "eq": false
+      }
+    },
+    {
+      "label": "Aircraft remains intact",
+      "check": {
+        "path": "mods.leo.vcs.arrival.intact",
+        "eq": true
+      }
+    },
+    {
+      "label": "All six disembarked",
+      "check": {
+        "path": "mods.leo.vcs.arrival.alive",
+        "eq": 6
+      }
+    },
+    {
+      "label": "First valid release within LZ radius",
+      "check": {
+        "path": "mods.leo.vcs.arrival.error",
+        "lt": 23
+      }
+    },
+    {
+      "label": "Selected approach active through delivery",
+      "check": {
+        "path": "mods.leo.vcs.arrival.style",
+        "eq": "Tight"
+      }
+    },
+    {
+      "label": "Clear approach turns",
+      "check": {
+        "path": "mods.leo.vcs.arrival.lateral",
+        "gt": 75
+      }
+    }
+  ],
+  "config": {
+    "leo.no.infantry": {
+      "Transport": {
+        "DefaultApproach": "Tight"
+      }
+    }
+  }
+}

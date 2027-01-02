@@ -70,25 +70,25 @@ namespace NOInfantry.Squads
             !PayloadStructure.Tarantula(a);
 
         // Survey the curved corridor once at the entry gate. The polar
-        // curve sweeps up to 73 degrees on a clear Ibis arrival.
+        // curve sweeps up to 73 degrees (113 for a tight hook) on a clear Ibis arrival.
         // Sample the same curve as the pilot. Test both sides before falling back to straight in.
-        internal static float HookSide(Aircraft a,GlobalPosition mark,Vector3 course,float range)
+        internal static float HookSide(Aircraft a,GlobalPosition mark,Vector3 course,float range,bool tight=false)
         {
             var site=mark.ToLocalPosition();
             if(!SiteSafe(a,site,350f))return 0f;
             var cross=Vector3.Cross(Vector3.up,course);
             float preferred=Vector3.Dot(a.rb.linearVelocity,cross)<0f?-1f:1f;
-            if(ClearHook(a,site,course,cross*preferred,range))return preferred;
-            return ClearHook(a,site,course,cross*(-preferred),range)?-preferred:0f;
+            if(ClearHook(a,site,course,cross*preferred,range,tight))return preferred;
+            return ClearHook(a,site,course,cross*(-preferred),range,tight)?-preferred:0f;
         }
 
-        private static bool ClearHook(Aircraft a,Vector3 site,Vector3 course,Vector3 side,float range)
+        private static bool ClearHook(Aircraft a,Vector3 site,Vector3 course,Vector3 side,float range,bool tight)
         {
             var from=site-course*range+Vector3.up*32f;
             for(float radius=range;radius>20f;)
             {
                 radius=Mathf.Max(20f,.79f*radius);
-                float angle=RotorArrival.HookAngle(radius/range);
+                float angle=RotorArrival.HookAngle(radius/range,tight);
                 float outer=Mathf.InverseLerp(20f,120f,radius);
                 var to=site+(side*Mathf.Sin(angle)-course*Mathf.Cos(angle))*radius+
                     Vector3.up*Mathf.Lerp(13f,32f,outer);

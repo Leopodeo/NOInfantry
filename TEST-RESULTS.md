@@ -1,3 +1,147 @@
+# NOInfantry 0.9.43 and BattleSpace 0.18.2
+
+2 January 2027 · Nuclear Option 0.35.4 build 27635720 · NO Agentic Framework on Windows · Blueprinter 2.2.2
+
+## One landing site, seven flight profiles
+
+A UH-90 Ibis started in flight with six riflemen, 1,600 m from the same LZ, moving at 54 m/s. All seven flights ended with six soldiers on the ground and the helicopter intact. These are individual runs in accelerated simulation. Times start at the initial airborne sample and end when the squad reaches Ground mode. The parked-start 5 km checks farther down used an earlier build.
+
+| Approach | Height AGL at 800 m | Speed at 300 m | Height over LZ at 100 m | Peak bank | Peak pitch up inside 300 m | Speed at wheel contact | Offset at discharge | Squad down |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Straight | 77.23 | 44.78 | 23.72 | 1.07 | 33.53 | 0.32 | 2.54 | 46.31 |
+| J-hook | 77.18 | 45.57 | 26.24 | 29.70 | 32.78 | 0.32 | 2.18 | 47.91 |
+| Tight hook | 77.29 | 44.92 | 25.92 | 44.40 | 37.39 | 0.36 | 2.01 | 49.19 |
+| Low level | 46.22 | 44.72 | 23.68 | 0.95 | 33.77 | 0.36 | 2.50 | 48.56 |
+| Confined | 77.51 | 43.09 | 26.75 | 1.10 | 29.84 | 0.24 | 1.66 | 54.40 |
+| Flare | 77.23 | 48.62 | 26.66 | 1.20 | 40.97 | 0.53 | 2.85 | 46.90 |
+| Rolling | 77.23 | 44.80 | 18.76 | 1.55 | 29.82 | 5.08 | 4.95 | 47.15 |
+
+Heights and offsets are metres, horizontal speeds are m/s, angles are degrees and time is simulation seconds. Wheel contact uses the first landing gear suspension compression above 1.5% travel. A rolling touchdown must still come to a stop before disembarkation.
+
+## Other checks
+
+- AutoRim placed a static wall beside the LZ. Auto selected a confined descent. BlockedRunout placed an obstruction beyond the pin. A rolling order reverted to a straight landing. Both delivered all six soldiers.
+- ArrivalRope used a clear Ibis approach and delivered all six by fast rope. HeavyLift/Delivery flew a loaded VL-49 Tarantula to a ground LZ. The approach stayed within 30 m of the direct line and landed within 4 m of the accepted site.
+- Insertion verified point rejection and retry, Ground, Fast rope, HAHO, HALO, standard parachutes and duplicate order prevention. The passenger probe checked the assigned flight plan and verified that jump orders discarded the helicopter preference.
+- FlarePeers used separate host and client game processes on one machine. A remote passenger set a new LZ and a flare approach. The host received both, rejected an attempt by the wrong player to redirect the flight, and both peers followed the same squad through member change, landing, disembarkation and release. Both measured 3.2 m from the LZ on exit.
+- PlannedRope requested a flare into a fast-rope hover using the passenger autopilot in the player's own Ibis. The squad descended on ropes, the passenger regained rifle control, then returned to the cockpit and handed the squad back to the AI.
+- The standalone rotor math checks covered turn direction, braking and collective response. The build checked all 969 referenced NOInfantry members and repeat training mission installation. A clean rebuild from the source archive reproduced both gameplay DLLs byte for byte.
+
+## Test boundaries
+
+The private multiplayer check covers the local two-process scenario above. Internet latency, every aircraft mod, high winds, moving obstructions, every possible slope and every combination of airframe, payload and approach remain unverified. Sandbox launches reported the BepInEx Unity log writer and menu preloading messages. The headless client also logged a missing BuildCloudDepth kernel and an AutoConnect disconnect at shutdown. The framework reported these separately from the mod checks. The isolated profiles omitted the optional audio folder. No release claim depends on an audio or performance measurement.
+
+The initial rolling prototype reached the pin without wheel contact. Its final descent now uses runway clearance and the follow-up measured forward wheel contact. A prototype of the confined approach limited speed throughout the inbound leg. The revised braking curve preserves speed farther out. Attempted starts that overlapped another private game were skipped. They do not count as completed flights.
+
+## Run record
+
+The framework recorded both release binary hashes in each of these runs.
+
+- 20270102-013913-QA-Straight — 7 steps passed
+- 20270102-012421-QA-ArrivalLand — 9 steps passed
+- 20270102-013514-QA-Tight — 8 steps passed
+- 20270102-013635-QA-Combat — 7 steps passed
+- 20270102-012007-QA-Confined — 7 steps passed
+- 20270102-013754-QA-Flare — 7 steps passed
+- 20270102-013353-QA-Rolling — 8 steps passed
+- 20270102-012135-QA-AutoRim — 7 steps passed
+- 20270102-012301-QA-BlockedRunout — 7 steps passed
+- 20270102-012541-QA-ArrivalRope — 9 steps passed
+- 20270102-014032-QA-Insertion — 11 steps passed
+- 20270102-012702-QA-Delivery — 12 steps passed
+- 20270102-012849-QA-FlarePeers — 36 steps passed
+- 20270102-013137-QA-PlannedRope — 21 steps passed
+
+## Earlier development results
+
+# Ibis transport update • NOInfantry 0.9.42 and BattleSpace 0.18.1
+
+1 January 2027 · Nuclear Option 0.35.4 build 27635720 · NO Agentic Framework on Windows, single-player missions with Blueprinter and both plugins. The published 0.9.41 and 0.18.0 plugin pair was checked against its local release checksums and run in a separate test profile.
+
+## 5 km from a parked start
+
+Each run used a loaded UH-90 Ibis, six riflemen, the same departure position and an LZ 5,000 m away horizontally. Each row is **one flight**, in simulation seconds after liftoff. The timer excludes engine startup. Arrival is the first crossing of a 20 m horizontal radius. Deployment begins at wheel contact or first rope release. Completion is the squad entering Ground mode with all six alive. Tests used accelerated simulation.
+
+| Core | Mode | Arrival | Touchdown or first rope | Squad on ground | Offset at discharge |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 0.9.41 | Fast rope | 97.27 | 102.64 | 116.94 | 1.16 m |
+| 0.9.42 | Fast rope | 94.40 | 98.53 | 112.84 | 2.43 m |
+| 0.9.41 | Ground | 101.86 | 108.30 | 119.65 | 1.31 m |
+| 0.9.42 | Ground | 94.17 | 98.77 | 110.28 | 1.99 m |
+
+All four tests passed ten checks each. No soldier was lost. Landing offset is measured after unloading on ground missions and at first rope on fast-rope missions. Runs in table order: 20270101-235243-QA-QARefRope, 20270101-235905-QA-FiveRope, 20270101-235454-QA-QARefLand, 20270102-000119-QA-FiveLand.
+
+The first change to terminal braking alone left the 5 km rope time virtually unchanged. The earlier handoff still let the Ibis pitch up and gain altitude while braking. The revised core starts managing excess cruise speed earlier on fast Ibis arrivals. The previous large pitch-up was absent in both new runs. The Ibis still climbed about 14 m through part of the fast-rope turn. The peak bank inside 800 m increased from 19.8° to 29.0°. No terrain buffer or release limits were removed. The tests do not establish performance in every wind, terrain or loadout.
+
+Discarded two early 5 km runs after fixing a test spawn that put the wheels underground. One counted a bounce as liftoff, one lost the airframe. An earlier startup failure in the development build was corrected by resolving the exact Unity method signature.
+
+## Ibis approach measurements
+
+One flight per build and method on the same 5 km route with six riflemen, measured in Nuclear Option using the NO Agentic Framework. The terrain rises between departure and arrival. Each row samples the first inbound crossing of the given horizontal range. Heights are relative to the landing site. Groundspeed includes the sideways component in a turn. Negative vertical speed indicates descent.
+
+## Fast rope
+
+| Range | Height, m | Groundspeed, km/h | Vertical speed, m/s |
+| ---: | ---: | ---: | ---: |
+| 3200 m | 167.3 → 169.5 | 334.6 → 336.2 | -12.8 → -4.6 |
+| 2500 m | 196.5 → 139.7 | 358.0 → 297.3 | 7.5 → -3.7 |
+| 2000 m | 140.4 → 121.8 | 324.6 → 269.3 | 10.3 → -3.8 |
+| 1600 m | 214.1 → 100.4 | 250.8 → 249.3 | -1.4 → -4.4 |
+| 1300 m | 181.7 → 64.5 | 248.4 → 248.6 | -9.6 → -7.2 |
+| 1000 m | 140.4 → 56.9 | 248.5 → 247.4 | -9.4 → -0.1 |
+| 800 m | 116.7 → 59.8 | 237.2 → 238.8 | -3.2 → 2.7 |
+| 600 m | 114.0 → 68.6 | 207.5 → 207.6 | 1.1 → 2.5 |
+| 500 m | 115.8 → 73.1 | 190.2 → 187.7 | -0.9 → 1.4 |
+| 400 m | 114.8 → 69.6 | 166.2 → 176.5 | -0.6 → -3.9 |
+| 300 m | 112.5 → 60.4 | 135.4 → 161.2 | -1.5 → -3.8 |
+| 200 m | 101.0 → 50.7 | 100.1 → 139.2 | -3.8 → -3.7 |
+| 150 m | 91.7 → 45.5 | 79.8 → 123.1 | -4.2 → -2.9 |
+| 100 m | 77.9 → 39.9 | 60.6 → 100.0 | -6.2 → -2.7 |
+| 75 m | 66.6 → 37.3 | 52.6 → 88.0 | -7.6 → -2.8 |
+| 50 m | 52.4 → 33.1 | 46.7 → 68.3 | -7.6 → -4.4 |
+| 30 m | 40.3 → 28.1 | 44.4 → 56.1 | -7.5 → -4.6 |
+| 20 m | 33.9 → 24.6 | 38.0 → 45.2 | -6.8 → -5.4 |
+| 10 m | 27.8 → 21.4 | 26.1 → 33.6 | -3.2 → -2.9 |
+
+Each pair is previous 0.9.41 → revised 0.9.42.
+
+## Landing
+
+| Range | Height, m | Groundspeed, km/h | Vertical speed, m/s |
+| ---: | ---: | ---: | ---: |
+| 3200 m | 160.1 → 170.3 | 344.2 → 337.2 | -9.0 → -4.1 |
+| 2500 m | 197.9 → 140.6 | 362.4 → 298.3 | 7.1 → -3.7 |
+| 2000 m | 151.1 → 122.3 | 321.9 → 270.4 | 12.8 → -3.8 |
+| 1600 m | 227.7 → 101.1 | 250.9 → 249.9 | -1.3 → -4.0 |
+| 1300 m | 195.6 → 66.5 | 248.4 → 248.5 | -9.6 → -9.0 |
+| 1000 m | 154.3 → 57.0 | 248.5 → 247.4 | -9.4 → -0.2 |
+| 800 m | 132.1 → 54.5 | 237.8 → 238.4 | -3.0 → -0.1 |
+| 600 m | 132.4 → 58.6 | 203.4 → 207.1 | 2.5 → 1.8 |
+| 500 m | 141.3 → 62.2 | 169.4 → 187.3 | 5.5 → 1.3 |
+| 400 m | 153.4 → 57.5 | 130.1 → 177.7 | 2.0 → -3.9 |
+| 300 m | 145.7 → 48.2 | 86.0 → 163.9 | -4.2 → -3.3 |
+| 200 m | 111.8 → 38.5 | 67.6 → 141.9 | -7.5 → -3.5 |
+| 150 m | 87.7 → 33.2 | 62.8 → 126.4 | -8.1 → -3.5 |
+| 100 m | 62.3 → 27.9 | 56.5 → 101.5 | -7.9 → -2.9 |
+| 75 m | 49.0 → 25.0 | 53.7 → 85.9 | -7.9 → -3.4 |
+| 50 m | 35.8 → 20.6 | 55.1 → 69.4 | -7.2 → -4.2 |
+| 30 m | 26.5 → 16.1 | 46.4 → 54.4 | -5.6 → -3.7 |
+| 20 m | 21.9 → 13.4 | 38.4 → 46.1 | -5.0 → -3.5 |
+| 10 m | 16.9 → 10.6 | 28.1 → 31.6 | -4.2 → -2.6 |
+
+Each pair is previous 0.9.41 → revised 0.9.42.
+
+
+## Other checks
+
+- In the final BattleSpace add-on the Insertion probe checked an invalid map point and an unsuitable helicopter footprint using real game order handlers. The latter was refused by the host. The map stayed open, the previous message cleared when repinning, and all five insertion orders were accepted in sequence. Reviewed screenshots of the cabin keys and map. This used a local host, not a second network client.
+- Before the final adjustment to high-speed entry, the short airborne Ibis rope and landing missions delivered all six soldiers. A high approach from 260 m away passed with first rope at 19.51 s. The loaded Tarantula landed about 0.2 m from the objective on a straight final. The extra entry logic applies only to fast light transports. These checks were not repeated with the final core.
+- Offline checks covered the speed envelope, vertical recovery and six simplified flights. The final build passed 966 core member reference checks. No new multiplayer, manual pilot, controller, Super Ibis or contested approach test in this update. No live installation or publication.
+
+---
+
+# Previous release record
+
 # Test record • NOInfantry 0.9.41 and BattleSpace 0.18.0
 
 1 January 2027 · Nuclear Option build 27635720 · NO Agentic Framework. Local Windows game, Blueprinter, test probes, isolated profiles. The multiplayer cases used separate host and client game processes on one computer with simulated network conditions. These are separate in-game checks across development builds. The section on build coverage identifies the checks using the final pair.

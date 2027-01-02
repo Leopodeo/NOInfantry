@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace NOInfantry.Squads
 {
-    internal sealed class InfantryTransportPilotState : PilotBaseState
+    internal sealed partial class InfantryTransportPilotState : PilotBaseState
     {
         private readonly InfantrySortiePlan plan;
         private Insertion method;
@@ -389,7 +389,7 @@ namespace NOInfantry.Squads
             return recovered;
         }
         private float terrainDue,terrainPeak;
-        private Vector3 arrivalOffset;
+        private Vector3 arrivalOffset,hoverVelocity;
         private bool lightRotor,hookChecked;
         private float neutralCollective=-1f;
         private int arrivalGate;
@@ -406,6 +406,7 @@ namespace NOInfantry.Squads
             terrainDue=0f;
             arrivalOffset=Vector3.zero;
             hookChecked=false;
+            ResetStyle();
             hookRange=0f;
             hookSide=0f;
             arrivalGate=0;
@@ -427,6 +428,7 @@ namespace NOInfantry.Squads
                 // Survey the current track while turning and the intended leg.
                 // Keep all samples relative to the LZ across world-origin shifts.
                 float ceiling=Mathf.Max(0f,-above)+440f;
+                if(LowLevel)ScoutLowRoute(origin,toward,above,ceiling,speed);
                 for(int i=1;i<=4;i++)
                 {
                     var offset=i<4?Vector3.ClampMagnitude(velocity*(1.55f*i),horizontal):
@@ -448,7 +450,7 @@ namespace NOInfantry.Squads
             {
                 // When crossing a valley do not dive into it only to
                 // have to climb back up to reach the final approach.
-                target=Mathf.Max(target,height+elevation);
+                if(!LowLevel||horizontal<350f)target=Mathf.Max(target,height+elevation);
                 float margin=above-Mathf.Max(upcoming,elevation);
                 hoverHeight=arrival.TrackHeight(hoverHeight,target,above,margin,speed,
                     aircraft.rb.linearVelocity.y,Time.fixedDeltaTime);
@@ -469,34 +471,34 @@ namespace NOInfantry.Squads
             var course=delta.normalized;
             var right=Vector3.Cross(Vector3.up,course);
             var velocity=Flat(aircraft.rb.linearVelocity);
-            bool clear=lightRotor&&!CautiousApproach&&terrainPeak<28f;
-            if(distance<540f)hookChecked=true;
-            if(!hookChecked&&distance<=905f&&clear&&speed>=17f&&speed*speed<8.5f*distance&&
+            bool clear=(Tight||SelectedStyle==RotorStyle.Hook)&&lightRotor&&!CautiousApproach&&terrainPeak<28f;
+            if(distance<(Tight?440f:540f))hookChecked=true;
+            if(!hookChecked&&distance<=(Tight?715f:905f)&&clear&&speed>=17f&&speed*speed<8.5f*distance&&
                 Vector3.Dot(course,velocity)>.94f*speed&&aircraft.transform.up.y>.84f&&
                 aircraft.radarAlt>36f&&aboveSite>36f&&Mathf.Abs(aircraft.rb.linearVelocity.y)<10f)
             {
                 hookChecked=true;
-                hookSide=AIAircraftPolicy.HookSide(aircraft,site,course,distance);
+                hookSide=AIAircraftPolicy.HookSide(aircraft,site,course,distance,Tight);
                 if(hookSide!=0f)
                 {
                     hookRange=distance;
-                    float angle=RotorArrival.HookAngle(0f);
+                    float angle=RotorArrival.HookAngle(0f,Tight);
                     hookExit=course*Mathf.Cos(angle)-right*(hookSide*Mathf.Sin(angle));
                     Plugin.Log.LogDebug($"AI infantry {aircraft.persistentID.Id}: {(hookSide>0f?"left":"right")} hook at {distance:F0} m, {speed:F0} m/s.");
                 }
             }
             // Do not continue a turn after a new obstruction or overflight.
             // Aim remains continuous even when the path returns to direct.
-            if(hookRange>0f&&(!clear||distance>hookRange||Vector3.Dot(course,velocity)<-.5f||speed*speed>8.5f*distance+45f))
+            if(hookRange>0f&&(!clear||distance>hookRange||Vector3.Dot(course,velocity)<-.5f||speed*speed>9.6f*distance+45f))
                 hookRange=0f;
             heading=hookRange>0f?Vector3.Lerp(hookExit,course,Mathf.InverseLerp(12f,65f,distance)):
                 distance>45f?delta:runDirection;
-            float bend=RotorArrival.Bend(distance,hookRange,hookSide,Vector3.Dot(velocity,right));
+            float bend=RotorArrival.Bend(distance,hookRange,hookSide,Vector3.Dot(velocity,right),Tight);
             return (course+right*bend).normalized;
         }
 
         private GlobalPosition ArrivalAim(Vector3 delta,float distance,float aboveSite,float end,float clearance,
-            RotorArrival arrival,float speed,out Vector3 heading)
+            RotorArrival arrival,float speed,bool direct,out Vector3 heading)
         {
             float agl=Mathf.Max(0f,aircraft.radarAlt);
             float excess=Mathf.Min(aboveSite,agl)-clearance;
@@ -504,9 +506,16 @@ namespace NOInfantry.Squads
             Vector3 wanted;
             if(arrival.Enabled)
             {
-                float demand=arrival.Speed(distance,speed,aboveSite-end,excess,aboveSite-agl);
+                float lose=Confined&&!vertical?aboveSite-obstacleShelf:aboveSite-end;
+                float demand=arrival.Speed(distance,speed,lose,excess,aboveSite-agl,direct,Flare?(lightRotor?1.18f:.52f):0f);
+                demand=ProfileSpeed(demand,distance);
                 wanted=FinalCourse(delta,distance,speed,aboveSite,out heading)*demand;
-                if(steady)wanted=SteadyAim(delta,distance,wanted);
+                if(Rolling&&distance<225f)
+                {
+                    heading=strip;
+                    wanted=RollAim(delta,demand);
+                }
+                else if(steady)wanted=SteadyAim(delta,distance,wanted);
             }
             else
             {
@@ -522,6 +531,7 @@ namespace NOInfantry.Squads
                 if(steady)wanted=SteadyAim(delta,distance,wanted);
                 wanted=Vector3.ClampMagnitude(wanted,cap);
             }
+            hoverVelocity=wanted;
             float dt=Time.fixedDeltaTime;
             arrivalOffset.x=AIAircraftPolicy.ArrivalOffset(delta.x,arrivalOffset.x,wanted.x,dt);
             arrivalOffset.z=AIAircraftPolicy.ArrivalOffset(delta.z,arrivalOffset.z,wanted.z,dt);
@@ -542,6 +552,15 @@ namespace NOInfantry.Squads
                 return;
             }
 
+            if(Rolling&&distance<65f)
+            {
+                if(OnWheels())rollingStop=true;
+                if(rollingStop)
+                {
+                    if(aircraft.radarAlt<3.5f||OnWheels()){Brake();return;}
+                    SelectedStyle=RotorStyle.Straight;
+                }
+            }
             if(method==Insertion.Ground&&distance<30f&&Transport.GroundSafe(aircraft))
             {
                 Brake();
@@ -608,6 +627,8 @@ namespace NOInfantry.Squads
             approachRange=Mathf.Max(approachRange,arrival.Enabled?
                 arrival.Entry(speed,Mathf.Max(approachHeight,aboveSite),end):
                 AIAircraftPolicy.ArrivalRange(approachHeight,end,aboveSite));
+            if(arrival.Enabled&&(RequestedStyle==RotorStyle.Combat||RequestedStyle==RotorStyle.Auto&&CautiousApproach))
+                approachRange=Mathf.Max(approachRange,2580f);
             if(distance>approachRange&&!approach)
             {
                 ResetArrival(position);
@@ -618,7 +639,8 @@ namespace NOInfantry.Squads
             approach=true;
             // Enter the turn low enough to absorb the rotor lift from
             // braking. This is a clearance over the surveyed terrain.
-            if(arrival.Enabled)approachHeight=Mathf.Min(approachHeight,60f);
+            if(arrival.Enabled&&SelectedStyle==RotorStyle.Auto)SelectStyle(delta,distance);
+            if(arrival.Enabled)approachHeight=Mathf.Min(approachHeight,LowLevel?(lightRotor?26f:34f):60f);
             float clearance=arrival.Enabled?arrival.Clearance(distance,speed,approachHeight,end):
                 AIAircraftPolicy.ArrivalClearance(distance,speed,approachHeight,end);
             if(arrival.Enabled)
@@ -627,21 +649,36 @@ namespace NOInfantry.Squads
                 // again. Keep the terrain and overflight buffers intact.
                 float floor=Mathf.Lerp(32f,approachHeight,Mathf.InverseLerp(200f,980f,distance));
                 clearance=Mathf.Min(clearance,Mathf.Max(aircraft.radarAlt,floor));
+                clearance=ProfileHeight(delta,distance,speed,end,clearance);
             }
             float hold=HoverClearance(position,site,clearance,arrival,speed);
-            var aim=ArrivalAim(delta,distance,aboveSite,end,clearance,arrival,speed,out var heading);
+            bool direct=arrival.Enabled&&TransportHover.Available&&!CautiousApproach&&terrainPeak<28f&&distance<510f;
+            var aim=ArrivalAim(delta,distance,aboveSite,end,clearance,arrival,speed,direct,out var heading);
             SetGear(method==Insertion.Ground&&distance<=420f);
             // AutoHover is also responsible for braking the Ibis pusher
             // and positioning tiltwing nacelles. Keep it engaged. During
             // the glide only, avoid passing Hover's collective through
             // another, much slower climb-rate loop.
-            bool glide=arrival.Enabled&&(distance>40f||speed>12f||aboveSite>end+16f);
+            bool glide=arrival.Enabled&&(Rolling||distance>40f||speed>12f||aboveSite>end+16f);
             aircraft.GetControlsFilter().SetAutoHover(true);
             aircraft.SetFlightAssist(false);
             controlInputs.brake=0f;
-            aircraft.autopilot.Hover(aim,hold,heading);
-            if(glide)controlInputs.throttle=RotorArrival.Collective(neutralCollective,
-                hoverHeight-aboveSite,aircraft.rb.linearVelocity.y);
+            if(direct)TransportHover.Apply(aircraft.autopilot,aim,hold,heading,
+                hoverVelocity,Flat(aircraft.rb.linearVelocity),distance,lightRotor,Tight||Flare);
+            else aircraft.autopilot.Hover(aim,hold,heading);
+            if(glide)
+            {
+                float error=hoverHeight-aboveSite;
+                // The height above the surveyed datum can be several metres
+                // different from the wheel clearance along a real runway.
+                if(Rolling&&distance<65f&&speed<16f&&aircraft.radarAlt<14f)
+                {
+                    float sink=Mathf.Lerp(1.05f,3.8f,Mathf.InverseLerp(.6f,11f,aircraft.radarAlt));
+                    float ramp=Mathf.InverseLerp(65f,46f,distance);
+                    error=Mathf.Lerp(error,-sink,ramp);
+                }
+                controlInputs.throttle=RotorArrival.Collective(neutralCollective,error,aircraft.rb.linearVelocity.y);
+            }
             if(arrival.Enabled&&plan.Authored&&arrivalGate<gateRange.Length&&distance<=gateRange[arrivalGate])
             {
                 do { arrivalGate++; }while(arrivalGate<gateRange.Length&&distance<=gateRange[arrivalGate]);

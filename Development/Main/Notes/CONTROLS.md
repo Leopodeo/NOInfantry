@@ -1,5 +1,9 @@
 # NOInfantry: BattleSpace | Quick reference
 
+## Helicopter approaches
+
+Press **L** or use **Q → Set LZ** as a passenger. Click a point on the map. **Approach** opens the AI flight profiles. Click one or use the wheel and **Enter**. Pick **Ground** or **Fast rope** to send the order. The approach is optional and applies to that pin. The pilot checks terrain and can use a safer approach. **Rolling** requires a clear strip and a wheeled Ibis. A rope insertion uses a hover instead. Chute drops and requests to another human pilot keep their own controls.
+
 ## Start with Q
 
 Open **Q** on foot, in a vehicle, aboard a transport, or on the tactical map. Q releases the mouse until the menu closes. Hover over or click a category, then click a command. You do not need Alt. Hovering briefly explains unfamiliar or disabled choices. **Right click** or **Q** closes the menu or cancels a point order. **Tab** cycles the command tabs while the menu is open. Use arrows to move between columns and entries, then **Enter** to choose. The wheel browses long lists.
@@ -90,6 +94,7 @@ Routine sight hints appear briefly the first time you use each sight. Equipment,
 | Map, with a transport selected | Click a passenger row or browse with the wheel or left and right arrows. Press E or click **Join** or **Ask pilot** on that row. The pilot keeps control of the aircraft. |
 | L or Q → Destination | Drag the map to pan. Click the LZ, then choose an insertion method to send. Right click cancels. A human crew receives a request. |
 | Map, with another squad selected | Right click a compatible landed friendly transport to request boarding. Check free seats and ownership. |
+| L as passenger | Open the destination map. Click to pin the LZ, then choose the insertion. Drag to pan. A refused point keeps the map open. Click again to replace it, or use RMB to leave placement. |
 | E or Shift + E as passenger | Request a landing or stop, or use Shift + E for fast rope if offered. Use the prompt again to exit when ready. |
 | Fast rope in your own Ibis | When riding with your squad, pin a clear LZ and choose Fast rope for automatic deployment. Shift + E in flight requests a nearby stop instead. Wait for the crew signal and press E to exit. Return with F9 to resume flying. |
 | F, WASD, Alt | Sit or stand, walk where supported, reach the passenger handset. |

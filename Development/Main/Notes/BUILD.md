@@ -108,3 +108,26 @@ pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Concurrent/Concurrent,Concu
 **PilotMotion** writes a comparison chart and two CSV files to Tests/PilotMotion. The earlier series represents the periodic pilot in an early 0.16 development build. Both use the same gravity, motor response, speed limits, simulated time and seed. Baseline.cs is only used by this comparison script.
 
 These are runnable examples. See Main/Notes/TEST-RESULTS.md for completed checks, revisions, and known limits.
+
+
+## Transport controller checks for 0.9.42 and BattleSpace 0.18.1
+
+Run the following from Main after building the paired plugins. The flight tests require the local NO Agentic Framework.
+
+```powershell
+pwsh -NoProfile -File ./Tests/Test-RotorArrival.ps1
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Arrival/FiveLand,Arrival/FiveRope,Insertion/Insertion'
+```
+
+The two Five missions use an Ibis with six riflemen, 5,000 m horizontally from the same LZ. The trace is keyed by leo.vcs.arrival. Subtract lift from arrive (inside 20 m), touch (wheels down) or valid (first actual rope release for fast rope), and complete (the squad is on the ground). Use game seconds. Wall time includes scene loading and simulation acceleration. The insertion probe uses real map and order handlers, including an out-of-map pin, a rejected footprint and a retry without reopening the map.
+
+## Landing profiles
+
+Run the following groups separately from Main with no other game sessions open.
+
+~~~powershell
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Arrival/Straight,Arrival/ArrivalLand,Arrival/Tight,Arrival/Flare,Arrival/Combat,Arrival/Confined,Arrival/Rolling'
+pwsh -NoProfile -File ./Test-FlightGroup.ps1 -Cases 'Arrival/ArrivalRope,HeavyLift/Delivery,Insertion/Insertion,Arrival/AutoRim,Arrival/BlockedRunout,AirPeers/FlarePeers'
+~~~
+
+The short arrivals share one mission and change the Transport setting in the isolated test profile. The arrival probe records pitch, bank, flight path, first suspension compression, release and squad survival. Use wheelSpeed rather than the native low-speed IsLanded flag to check whether the aircraft rolled on touchdown. The insertion probe checks the passenger order and verifies that parachute choices discard a helicopter approach.

@@ -55,9 +55,9 @@ namespace NOInfantry.Squads
         }
     }
 
-    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.18.0")]
+    [BepInPlugin("leo.vcs.infantry","NOInfantry: BattleSpace","0.18.2")]
     [BepInProcess("NuclearOption.exe")]
-    [BepInDependency("leo.no.infantry","0.9.41")]
+    [BepInDependency("leo.no.infantry","0.9.43")]
     public sealed class Vcs : BaseUnityPlugin
     {
         static ConfigEntry<float> sensitivity,volume;
@@ -142,7 +142,7 @@ namespace NOInfantry.Squads
                 ready=true;
                 if(!Application.isBatchMode && SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
                     VcsAtlasPixels.Warm();
-                Logger.LogInfo("NOInfantry: BattleSpace 0.18.0 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
+                Logger.LogInfo("NOInfantry: BattleSpace 0.18.2 attached to NO Infantry "+core.Metadata.Version+" from "+core.Location);
             }
             catch(Exception e)
             {
@@ -198,7 +198,7 @@ namespace NOInfantry.Squads
                 VcsAudio.Cue(0);
                 if(DynamicMap.mapMaximized&&DynamicMap.i)DynamicMap.i.Minimize();
                 string role=VcsHud.RoleName(m)+(i==VcsRules.Leader(s)?"   ·   Lead":"");
-                Notify(VcsInterface.Tips&&previous!=s&&!VcsPad.Last?role+"      "+VcsInterface.KeyText+"  Orders    Ctrl+Tab  Switch":role);
+                Notify(VcsInterface.Tips&&previous!=s&&!VcsPad.Last&&!(s.Mode==SquadMode.Carried&&VcsInterface.LiveControls)?role+"      "+VcsInterface.KeyText+"  Orders    Ctrl+Tab  Switch":role);
                 RoleNotice=true;
             }
             else if(member>=0)

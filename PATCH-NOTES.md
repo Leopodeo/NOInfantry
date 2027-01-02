@@ -1,3 +1,15 @@
+# NOInfantry 0.9.43 • BattleSpace 0.18.2
+
+- Choose an approach when placing a helicopter LZ. The pilot can enter a tight J-hook, flare in a straight line, follow terrain at low level, descend vertically into a confined site or roll to a stop on a clear strip.
+- Set an AI preference under Transport → DefaultApproach in NOInfantry. Auto keeps the wider J-hook for clear Ibis approaches, checks the surrounding terrain and uses straight approaches for heavy transports.
+- The approach selector filters choices by aircraft. Fast rope and parachute drops never use a rolling touchdown. Another player's aircraft remains under their control.
+
+
+- Fast Ibis flights start shedding cruise speed earlier to prevent climbing sharply while transitioning into hover.
+- On clear transport approaches, the assisted pilot now controls braking through Nuclear Option’s native hover loop. The Ibis can carry more speed into the turn. Larger aircraft receive a smaller adjustment on straight approaches.
+- An invalid destination keeps the tactical map open so passengers can pick another location immediately. The picker waits for the host to accept an order before closing. No second Q press is needed.
+- Restored highlighted action keys. Passenger actions such as landing, fast rope, dismount and setting an LZ stay above the regular control reference. Available actions depend on the aircraft and its flight state.
+
 # NOInfantry 0.9.41 • BattleSpace 0.18.0
 
 ## Helicopter approaches

@@ -8,6 +8,7 @@ namespace NOInfantry.Squads
 {
     internal sealed class InfantrySortiePlan
     {
+        internal RotorStyle ArrivalStyle;
         internal enum Intent { Reinforce, Assault, Rescue }
         internal Intent Purpose;
         internal Insertion Method;

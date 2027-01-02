@@ -142,6 +142,37 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         site=default;return false;
     }
 
+    bool retryChecked,waitingOnBadSite;
+    float badSiteAt;
+    void BadSite()
+    {
+        if(waitingOnBadSite)
+        {
+            if(acks==0||Time.unscaledTime-badSiteAt<.85f)return;
+            Check(!accepted&&acks==1&&orders==1,"Expected one refused order "+reply);
+            Check(VcsCommand.Marking&&!VcsCommand.ChoosingInsertion&&DynamicMap.mapMaximized,"Rejected LZ closed map");
+            Logger.LogInfo("Rejected landing, picker retained: "+reply);
+            orders=acks=0;requestId=0;ordering=false;retryChecked=true;
+            return;
+        }
+        VcsJourney.OpenDropMap(0);
+        Check(VcsCommand.Marking,"Map not open at rejection check");
+        VcsCommand.ChooseInsertion(new GlobalPosition(500000,0,500000));
+        Check(!VcsCommand.ChoosingInsertion&&VcsCommand.Marking&&DynamicMap.mapMaximized&&orders==0,"Invalid point left placement");
+        // Look for terrain where a passenger can place a pin but the
+        // server cannot safely put the entire helicopter down.
+        for(int i=1;i<=180;i++)
+        {
+            var p=parked.transform.position+Quaternion.Euler(0,i*61f,0)*Vector3.forward*i*1.6f;
+            if(!AircraftLandingZones.Surface(p.ToGlobalPosition(),out var at))continue;
+            if(AIAircraftPolicy.TryLandSurface(at.ToLocalPosition(),ride,out var floor)&&AIAircraftPolicy.GroundFootprint(ride,floor))continue;
+            ordering=true;waitingOnBadSite=true;badSiteAt=Time.unscaledTime;
+            VcsCommand.ChooseInsertion(at);
+            Check(VcsCommand.ConfirmInsertion(0),"Invalid footprint not sent");
+            return;
+        }
+        throw new InvalidOperationException("No unsuitable footprint");
+    }
     int n;
     float last;
     static readonly int[] modes={0,1,4,3,2};
@@ -151,14 +182,17 @@ public sealed class VcsPeerTest:BaseUnityPlugin
         if(!aboard){Claim();return;}
         Check(VcsLink.Local==team&&VcsLink.Assignment(team)==token&&team.Mode==SquadMode.Carried,"Lost passenger");
         if(step.Value==1||orders==n&&Time.unscaledTime-last<.32f)return;
+        if(!retryChecked){BadSite();return;}
         if(!ordering)
         {
             Check(SelectSite(modes[n]==4,out mark),"No pin site");
             ordering=true;
-            VcsJourney.OpenDropMap(0);
+            if(n!=0)VcsJourney.OpenDropMap(0);
             Check(VcsCommand.Marking,"Map not open. Focus "+Application.isFocused+" notice "+Vcs.Notice);
             VcsCommand.ChooseInsertion(mark);
             Check(VcsCommand.ChoosingInsertion&&orders==n,"Pin dispatched early");
+            Check(VcsCommand.SetApproach(modes[n]==0?RotorStyle.Flare:RotorStyle.Tight),"Approach unavailable");
+            if(n==0)Check(Vcs.Until<=Time.unscaledTime||Vcs.Notice!=reply,"Old refusal above new pin");
             Check(!VcsCommand.ConfirmInsertion(-1)&&!VcsCommand.ConfirmInsertion(5),"Bad index accepted");
             stepSeen=2;last=Time.unscaledTime;
             return;
@@ -173,8 +207,10 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             last=Time.unscaledTime;
         }
         if(acks!=orders)return;
+        Check(!VcsCommand.Marking&&!DynamicMap.mapMaximized,"Accepted LZ did not close picker");
         Check(accepted,"Choice "+row+" rejected "+reply);
         Check(VcsAirPolicy.Trip(ride,out var plan,out _,out _)&&plan.Authored&&Range(plan.Site,mark)<8,"Lost plan");
+        Check(plan.ArrivalStyle==(row==0?RotorStyle.Flare:row==1?RotorStyle.Tight:RotorStyle.Auto),"Wrong pilot preference");
         Check(row==0?plan.Method==Insertion.Ground:row==1?plan.Method==Insertion.Rope:
           plan.Method==Insertion.Parachute&&plan.AuthoredJumpMode==4-row,"Wrong sortie method");
         Logger.LogInfo("Choice "+row+" accepted "+plan.Method+" "+plan.AuthoredJumpMode+" "+reply);

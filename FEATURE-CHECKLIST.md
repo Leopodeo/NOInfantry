@@ -1,8 +1,8 @@
-# NOInfantry 0.9.41 and BattleSpace 0.18.0
+# NOInfantry 0.9.43 and BattleSpace 0.18.2
 
 ## In this build
 
-- Helicopters descend on approach. The Ibis can take a curved arrival when the area is clear. Heavy transports brake on a straight final.
+- AI transport helicopters have automatic, straight, sweeping and tight J-hook, flare, low-level, confined and rolling approach options. Available choices depend on the aircraft and its orders. A human pilot retains control.
 
 - Aircraft use heading-aware game icons on map displays. The vehicle monitor uses the game’s friendly and hostile HUD symbols.
 - Kestrel E commits to a bracketed contact and E releases it. Quad and Kestrel signatures, spotting distances and missile exclusions are handled in NOInfantry.

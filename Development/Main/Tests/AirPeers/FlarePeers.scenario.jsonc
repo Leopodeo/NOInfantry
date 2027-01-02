@@ -1,0 +1,342 @@
+{
+  "mission": "AirPeers.mission.json",
+  "peers": {
+    "host": {
+      "role": "host",
+      "mods": "clean",
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    },
+    "client": {
+      "role": "client",
+      "mods": "clean",
+      "headless": true,
+      "plugins": [
+        "Blueprinter",
+        "../../Build/Expansion",
+        "Probe"
+      ]
+    }
+  },
+  "lag": {
+    "latency_ms": 100,
+    "drop": 0.01
+  },
+  "timeout": 510,
+  "steps": [
+    {
+      "label": "Two players joined",
+      "require": {
+        "path": "net.players",
+        "eq": 2
+      }
+    },
+    {
+      "on": "host",
+      "label": "host parked with AI helicopter in flight",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "on": "client",
+      "label": "client parked with AI helicopter in flight",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.ready",
+        "eq": true
+      },
+      "timeout": 50
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.airpeers",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "host six seats and one team after remote cargo activation",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.match",
+        "eq": true
+      },
+      "timeout": 19
+    },
+    {
+      "on": "client",
+      "label": "client six seats and one team after remote cargo activation",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.match",
+        "eq": true
+      },
+      "timeout": 19
+    },
+    {
+      "on": "host",
+      "label": "host inherited AI landing zone synchronized",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.tracked",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client inherited AI landing zone synchronized",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.tracked",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "Host ID",
+      "record": {
+        "path": "mods.leo.vcs.airpeers.id"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client ID",
+      "record": {
+        "path": "mods.leo.vcs.airpeers.id"
+      }
+    },
+    {
+      "on": "host",
+      "config": {
+        "guid": "leo.vcs.airpeers",
+        "section": "Probe",
+        "key": "Step",
+        "value": 1
+      }
+    },
+    {
+      "on": "host",
+      "label": "Host cannot redirect or seize another passenger",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.rejected",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.airpeers",
+        "section": "Probe",
+        "key": "Step",
+        "value": 7
+      }
+    },
+    {
+      "on": "host",
+      "label": "Remote passenger approach arrives with the correct authenticated LZ",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.flare",
+        "eq": true
+      },
+      "timeout": 14
+    },
+    {
+      "on": "host",
+      "label": "host client-selected LZ acknowledged",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.plan",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "client",
+      "label": "client client-selected LZ acknowledged",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.plan",
+        "eq": true
+      },
+      "timeout": 16
+    },
+    {
+      "on": "host",
+      "label": "No passenger HUD on host",
+      "check": {
+        "path": "mods.leo.vcs.airpeers.valid",
+        "eq": false
+      }
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.airpeers",
+        "section": "Probe",
+        "key": "Step",
+        "value": 3
+      }
+    },
+    {
+      "on": "host",
+      "label": "host switched to another passenger",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.switched",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client switched to another passenger",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.switched",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "host crew takes new passenger to the LZ",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.same",
+        "eq": true
+      },
+      "timeout": 180
+    },
+    {
+      "on": "client",
+      "label": "client crew takes new passenger to the LZ",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.same",
+        "eq": true
+      },
+      "timeout": 180
+    },
+    {
+      "on": "host",
+      "label": "host real AI helicopter lands and unloads the same squad",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.exit",
+        "eq": true
+      },
+      "timeout": 122
+    },
+    {
+      "on": "client",
+      "label": "client real AI helicopter lands and unloads the same squad",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.exit",
+        "eq": true
+      },
+      "timeout": 122
+    },
+    {
+      "on": "host",
+      "label": "Server distance to LZ",
+      "record": {
+        "path": "mods.leo.vcs.airpeers.atExit"
+      }
+    },
+    {
+      "on": "client",
+      "label": "Replica distance to LZ",
+      "record": {
+        "path": "mods.leo.vcs.airpeers.atExit"
+      }
+    },
+    {
+      "on": "host",
+      "label": "host same soldier on foot with cargo slot cleared",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.done",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "on": "client",
+      "label": "client same soldier on foot with cargo slot cleared",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.done",
+        "eq": true
+      },
+      "timeout": 45
+    },
+    {
+      "on": "client",
+      "config": {
+        "guid": "leo.vcs.airpeers",
+        "section": "Probe",
+        "key": "Step",
+        "value": 4
+      }
+    },
+    {
+      "on": "host",
+      "label": "host control assignment cleared",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.active",
+        "eq": 0
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client control assignment cleared",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.active",
+        "eq": 0
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "No remaining server driver",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.drivers",
+        "eq": 0
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "host alive, same unit, no duplicated control",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.unchanged",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "client",
+      "label": "client alive, same unit, no duplicated control",
+      "wait": {
+        "path": "mods.leo.vcs.airpeers.unchanged",
+        "eq": true
+      },
+      "timeout": 12
+    },
+    {
+      "on": "host",
+      "label": "Host errors",
+      "check": {
+        "path": "mods.leo.vcs.airpeers.errors",
+        "eq": 0
+      }
+    },
+    {
+      "on": "client",
+      "label": "Client errors",
+      "check": {
+        "path": "mods.leo.vcs.airpeers.errors",
+        "eq": 0
+      }
+    }
+  ]
+}

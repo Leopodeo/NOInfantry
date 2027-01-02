@@ -16,7 +16,7 @@ namespace NOInfantry.Squads
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Id = "leo.no.infantry";
-        public const string Version = "0.9.41";
+        public const string Version = "0.9.43";
         internal static ConfigEntry<bool> CabinDefenseEnabled;
         internal static ConfigEntry<float> CabinDefenseRadius;
         public const string VisualsVersion = "0.8.35";
@@ -70,6 +70,7 @@ namespace NOInfantry.Squads
         internal static ConfigEntry<bool> FastRopeEnabled, ProtectInfantryCargoRearm;
         internal static ConfigEntry<bool> AircraftTargetPriority, DistributeLimitedTargets,CombatReactions,AutoUrbanShelter;
         internal static ConfigEntry<float> RopeReleaseInterval;
+        internal static ConfigEntry<RotorStyle> DefaultApproach;
         internal static ConfigEntry<float> FastRopeMinHeight, FastRopeMaxHeight, FastRopeHoverSpeed, FastRopeMaxTilt, FastRopeDescentSpeed, FastRopeDoorOffset;
         internal static ConfigEntry<float> GroundExitSpread, RegroupCohesionRadius;
         internal static ConfigEntry<bool> PickupAllNearby;
@@ -289,6 +290,7 @@ namespace NOInfantry.Squads
             }
             FastRopeEnabled = Setting("Transport","ExperimentalFastRope",true,"Enable fast rope","Low-hover insertion for recovered and fresh infantry in the Ibis, Tarantula, Wild Vepr or Vandal. Existing ExperimentalFastRope config key is preserved for upgrades. Requires safe ground, a clear rope corridor and a stable hover. Ibis uses full upper/lower door opening and two 25m physical cables; Ropes release automatically after the final soldier; F6 RELEASE ROPES cuts an empty setup early. Tarantula retains the rear-ramp prototype.");
             PhysicalRopeLength=Setting("Transport","PhysicalRopeLength",35f,"Fast-rope cable length (m)","Physical cable length, configurable up to 40 m. Set hover height below cable length and the configured hover limit. Change with no deployed ropes.",new AcceptableValueRange<float>(10f,40f));
+            DefaultApproach=Setting("Transport","DefaultApproach",RotorStyle.Auto,"AI helicopter approach","Preferred approach for AI helicopters. A crew selection overrides this preference. Terrain, landing gear and airframe limits always take priority.");
             FastRopeMinHeight = Setting("Transport","FastRopeMinHeight",4f,"Fast-rope minimum height (m)","Minimum verified rope length from side attachment to walkable ground.",new AcceptableValueRange<float>(3f,8f));
             FastRopeMaxHeight = Setting("Transport","FastRopeMaxHeight",30f,"Fast-rope maximum height (m)","Maximum attachment-to-ground length. Prototype only; check airframe clearance.",new AcceptableValueRange<float>(7f,40f));
             FastRopeHoverSpeed = Setting("Transport","FastRopeHoverMaxSpeed",3f,"Fast-rope maximum hover drift (m/s)","Hover must remain stable for rope start and subsequent releases.",new AcceptableValueRange<float>(.3f,3f));

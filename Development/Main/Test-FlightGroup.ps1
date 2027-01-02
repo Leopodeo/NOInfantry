@@ -23,7 +23,12 @@ foreach ($case in $Cases.Split(',')) {
  "$case result $result"
  if($result -gt 2){throw "Runner failure for $case ($result)"}
  if($result){$problems+=@($case)}
- Start-Sleep -Seconds 2
+ # The runner can finish writing its report before the game process
+ # has finished shutting down. Never close a separate game session.
+ for ($i=0;$i -lt 15;$i++){
+   Start-Sleep -Seconds 1
+   if (!(Get-Process NuclearOption -ErrorAction SilentlyContinue)){break}
+ }
 }
 
 if($problems.Count -gt 0){Write-Output ("Review required for "+($problems -join ", "));exit 1}

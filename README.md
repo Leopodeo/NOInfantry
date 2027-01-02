@@ -6,7 +6,7 @@ Fly an infantry squad into a contested airfield, take the lead on foot, then cal
 
 ## Getting started
 
-**NOInfantry 0.9.41 + optional BattleSpace 0.18.0** runs on Nuclear Option 0.35.4 (build 27635720) for Windows x64 with BepInEx 5 and Blueprinter 2.2.2.
+**NOInfantry 0.9.43 + optional BattleSpace 0.18.2** runs on Nuclear Option 0.35.4 (build 27635720) for Windows x64 with BepInEx 5 and Blueprinter 2.2.2.
 
 Install the Complete package first (see [Installation](#installation)). Choose **Activate** in the startup gallery and restart Nuclear Option to play BattleSpace. Choose **Not now** to keep flying with AI infantry. You can reopen the gallery above **Singleplayer**.
 
@@ -33,7 +33,17 @@ Form a platoon in **Ground Forces → Armour** (open Ground Forces from the airc
 
 ## From the landing zone to the objective
 
-**Plan the insertion.** Choose **+ Chutes** on an eligible squad in Ground Forces or **+ Parachutes** in Reinforcements. The optional kit trades half the squad’s ammunition for a standard parachute. For a helicopter insertion, choose landing or fast rope. An AI Ibis can turn into a clear landing zone as it slows. A heavy transport takes a straighter approach. [See the Ibis flight paths](images/ibis-approach.png).
+**Plan the insertion.** Choose **+ Chutes** on an eligible squad in Ground Forces or **+ Parachutes** in Reinforcements. The optional kit trades half the squad’s ammunition for a standard parachute. As a helicopter passenger, press **L** or select **Set LZ** from the **Q** menu. Click a map point, open **Approach** and choose a flight profile. Select **Ground** or **Fast rope** to send the order. Leave it on **Auto** for a terrain and aircraft check. The pilot can change the approach if the site is obstructed.
+
+| Approach | What you will see |
+| --- | --- |
+| Straight or Flare | Direct arrival with progressive braking or a more pronounced nose-up stop. |
+| J-hook or Tight hook | A wide or late sweeping turn on a clear approach in a compatible Ibis. |
+| Low level | A lower run toward the LZ with terrain checks ahead of the helicopter. |
+| Confined | A stop above obstacles before the pilot lowers the helicopter over the pin. |
+| Rolling | On a suitable strip, a wheeled Ibis touches down moving forward and brakes before disembarkation. Ground landings only. |
+
+[Compare the flight paths measured in game](images/ibis-profiles.png). For AI flights without BattleSpace, set **Transport → DefaultApproach** in NOInfantry. The configuration names for J-hook, Tight hook and Low level are `Hook`, `Tight` and `Combat`. A human pilot always flies their own approach.
 
 **Riding in your own Ibis.** With passenger autopilot active, choose **Fast rope** at the marked destination for automatic deployment. To stop nearby instead, press **Shift + E** in flight and wait for the crew signal before pressing **E**.
 
@@ -360,14 +370,14 @@ The host sets passenger limits, deployment timing, pickup, fast-rope and parachu
 
 ## Source code
 
-[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.41/NOInfantry-0.9.41-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
+[Development](Development/) and the [source archive](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.43/NOInfantry-0.9.43-Source.zip) contain both projects, their build inputs and test sources. See the [build instructions](Development/BUILD.md). Game assemblies are excluded.
 
 ## Installation
 
 **Target environment:** Nuclear Option 0.35.4 (build 27635720), [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64), [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases/releases/latest) 2.2.2. Install BepInEx and Blueprinter separately first. Other game or dependency versions are not certified. Configuration Manager is optional and is needed for the F1 settings UI; BattleSpace does not require PlayableVehicles for its own direct control.
 
 1. Close Nuclear Option.
-2. Download the [current 0.9.41 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.41/NOInfantry-0.9.41-Complete.zip) from the release assets, not the automatically generated source archive.
+2. Download the [current 0.9.43 ZIP](https://github.com/Leopodeo/NOInfantry/releases/download/noinfantry-v0.9.43/NOInfantry-0.9.43-Complete.zip) from the release assets, not the automatically generated source archive.
 3. Back up the old NOInfantry folder outside `BepInEx/plugins`, then extract the new folder into `BepInEx/plugins` (do not merge or nest it). Keep `BepInEx/config` and user missions. The DLL path should be `BepInEx/plugins/NOInfantry/NOInfantry.dll`. Move duplicate standalone AMMDD/MissionModChecker, legacy VCSInfantry.dll and Map Crew Orders add-ons outside the plugins directory; keep the bundled copy of AMMDD. Do not retain the old RestartNuclearOption.exe.
 4. Check that the folder contains `NOInfantry.dll`, `NOInfantry.BattleSpace.dll`, `NOInfantryVisuals_0.8.35.nobp`, the `Audio` directory (164 Ogg files and credits), the Missions and VisualBake_0.9.10 directories, and `MissionModChecker` (bundled AMMDD). Do not keep duplicate old visual packs or standalone Map Crew Orders add-ons.
 5. Start Nuclear Option. Activate BattleSpace in the startup gallery and follow the restart prompt if you want direct control; leave it inactive for AI infantry only. Select Population, Extraction or Operation Broomstick in Single Player, or a BattleSpace training mission once the expansion is enabled. Open **INF CARGO**, **INF** on the map, or **F6** / **F7** for core orders; use **E** / **J** on a selected friendly unit and **Q** for BattleSpace controls.

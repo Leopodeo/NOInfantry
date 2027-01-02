@@ -38,6 +38,12 @@
       }
     },
     {
+      "screenshot": {
+        "name": "CabinKeys",
+        "hide_chat": true
+      }
+    },
+    {
       "config": {
         "guid": "leo.vcs.jumpproof",
         "section": "Probe",

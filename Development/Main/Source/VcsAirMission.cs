@@ -59,7 +59,7 @@ namespace NOInfantry.Squads
                 return "Mark open ground inside the transport service area.";
             return VcsAirPolicy.DispatchJump(s,a,surface.ToLocalPosition(),mode,out accepted);
         }
-        internal static string Assign(Player player,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false)
+        internal static string Assign(Player player,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false,RotorStyle style=RotorStyle.Auto)
         {
             accepted=false;
             if(player?.HQ==null||!s||!s.Server||!s.Initialized||s.AliveCount==0||
@@ -107,7 +107,7 @@ namespace NOInfantry.Squads
                 return "Choose open, level ground for the landing zone.";
             var distance=ParaFlight.Horizontal(site-a.transform.position).magnitude;
             if(distance>60000f)return "Landing zone is beyond the transport's service area.";
-            return VcsAirPolicy.DispatchPassenger(a,site,out accepted,rope);
+            return VcsAirPolicy.DispatchPassenger(a,site,out accepted,rope,style);
         }
     }
 
@@ -134,7 +134,7 @@ namespace NOInfantry.Squads
             return false;
         }
 
-        internal static string DispatchPassenger(Aircraft a,Vector3 site,out bool accepted,bool rope=false)
+        internal static string DispatchPassenger(Aircraft a,Vector3 site,out bool accepted,bool rope=false,RotorStyle style=RotorStyle.Auto)
         {
             accepted=false;
             if(!CanApproach(a))return "Wait for the pilot to clear the missile warning.";
@@ -158,7 +158,7 @@ namespace NOInfantry.Squads
             if(state is PilotParkedState&&!grounded)return "No airborne pilot available.";
 
             var point=site.ToGlobalPosition();
-            var plan=new InfantrySortiePlan{Goal=point,Site=point,Method=rope?Insertion.Rope:Insertion.Ground,
+            var plan=new InfantrySortiePlan{ArrivalStyle=style,Goal=point,Site=point,Method=rope?Insertion.Rope:Insertion.Ground,
                 Purpose=InfantrySortiePlan.Intent.Reinforce,Authored=true};
             // Flight state is committed only after all permission, seat, pilot
             // and surface checks. A takeoff already in progress keeps its RPM

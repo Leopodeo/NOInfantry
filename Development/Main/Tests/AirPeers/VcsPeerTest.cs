@@ -49,7 +49,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     MountedUnit mount;
     Player player;
     bool ready,host,plan,aboard,switched,wrongOwner,exit,done,unchanged=true,matched,tracked,continuity;
-    bool manualStop,prepared,manualExit,prematureBlock;
+    bool manualStop,prepared,manualExit,prematureBlock,flare;
     GlobalPosition directMark;
     float stopRange;
     int prev,leader=-1,alternate,errors,drivers,active,remaining,count,original,peak;
@@ -60,7 +60,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
     string reason="",phase="";
     bool Own=>team&&VcsLink.Local==team;
     public Dictionary<string,object> AgenticState()=>new Dictionary<string,object>{
-        {"prematureBlock",prematureBlock},
+        {"prematureBlock",prematureBlock},{"flare",flare},
         {"manual",manualStop},{"prepared",prepared},{"manualExit",manualExit},{"stopRange",stopRange},
         {"ready",ready},{"host",host},{"own",Own},{"active",active},{"drivers",drivers},{"phase",phase},
         {"step",prev},{"mode",team?team.Mode.ToString():"none"},{"notice",Vcs.Notice??""},{"manifest",remaining},
@@ -112,6 +112,7 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             {
                 if(prev==1)VcsManifest.Request(ride,mount);
                 if(prev==2)VcsJourney.Order(goal);
+                if(prev==7)VcsJourney.SendInsertion(goal,VcsJourney.Ground,false,RotorStyle.Flare);
                 if(prev==3)VcsLink.Take(team,alternate);
                 if(prev==4)VcsLink.Release();
                 if(prev==5||prev==6)VcsJourney.Door();
@@ -143,6 +144,8 @@ public sealed class VcsPeerTest:BaseUnityPlugin
             tracked|=matched&&available&&Mathf.Abs(point.z+19100)<5;
             bool exact=available&&Mathf.Abs(point.x-goal.x)<3&&Mathf.Abs(point.z-goal.z)<3;
             plan|=exact;
+            if(host&&exact&&!flare&&VcsAirPolicy.Trip(ride,out var sortie,out _,out _))
+                flare=sortie.ArrivalStyle==RotorStyle.Flare;
             switched|=exact&&VcsLink.Active(team,alternate)&&(host||Own&&VcsLink.Index==alternate);
             continuity|=switched&&exact&&VcsFerry.Range(ride,goal)<250;
             if(switched&&available&&(phase=="LANDING HERE"||phase=="OPENING DOORS"||phase=="READY TO EXIT"))

@@ -1,5 +1,9 @@
 # BattleSpace release checks
 
+## BattleSpace 0.18.2 with NOInfantry 0.9.43
+
+[Flight measurements and test coverage](TEST-RESULTS.md) · [Flight profiles](images/ibis-profiles.png) · [Build instructions](Development/BUILD.md)
+
 ## BattleSpace 0.18.0 with NOInfantry 0.9.41
 
 [The test record](TEST-RESULTS.md) covers the helicopter approaches, local multiplayer, infantry damage and field care, drone control and map displays. [Build instructions](Development/BUILD.md) include the offline checks and private scenarios.

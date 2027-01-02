@@ -14,6 +14,7 @@ namespace NOInfantry.Squads
     {
         sealed class Trip
         {
+            public RotorStyle Style;
             public Player Owner;
             public Squad Team;
             public Aircraft Aircraft;
@@ -25,6 +26,7 @@ namespace NOInfantry.Squads
             public string Status;
         }
 
+        internal static RotorStyle Style(Aircraft a)=>trips.TryGetValue(a,out var trip)?trip.Style:RotorStyle.Auto;
         static readonly Dictionary<Aircraft,Trip> trips=new Dictionary<Aircraft,Trip>();
         static readonly List<Aircraft> finished=new List<Aircraft>();
         static readonly HashSet<Squad> checkedSeats=new HashSet<Squad>();
@@ -79,7 +81,7 @@ namespace NOInfantry.Squads
             (o.F7PickupAircraft==a||o.CarrierId==s.CarrierId&&
             (o.Mode==SquadMode.Boarding||o.Mode==SquadMode.Deploying||o.Mode==SquadMode.Paradropping)));
 
-        internal static string Assign(Player p,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false)
+        internal static string Assign(Player p,Squad s,Aircraft a,GlobalPosition mark,out bool accepted,bool rope=false,RotorStyle style=RotorStyle.Auto)
         {
             accepted=false;
             if(!SquadNet.Controls(p,a)||!VcsLink.Controls(p,s)||s.Mode!=SquadMode.Carried||
@@ -111,7 +113,7 @@ namespace NOInfantry.Squads
             bool arrived=!rope&&distance<28f&&Transport.GroundSafe(a);
             if(!arrived&&AIAircraftPolicy.SiteReserved(a,site.ToLocalPosition()))
                 return "Another aircraft is using this landing zone.";
-            trips[a]=new Trip{Owner=p,Team=s,Aircraft=a,Goal=site,
+            trips[a]=new Trip{Owner=p,Team=s,Aircraft=a,Style=style,Goal=site,
                 Deadline=Time.time+Mathf.Max(150f,110f+distance/28f),Parked=arrived,Rope=rope,
                 Status=arrived?"TOUCHDOWN":retask?"DIVERTING":"STARTING"};
             checkedSeats.Add(s);
@@ -331,13 +333,13 @@ namespace NOInfantry.Squads
             if(local!=null&&!local.Holding)Stop();
         }
 
-        internal static void Follow(Squad s,Aircraft a,GlobalPosition mark,bool rope)
+        internal static void Follow(Squad s,Aircraft a,GlobalPosition mark,bool rope,RotorStyle style)
         {
             if(!s||s!=VcsLink.Local||s.Mode!=SquadMode.Carried||!a||a.disabled||a.HasEjected()||
                 !GameManager.IsLocalAircraft(a)||!a.LocalSim||a.persistentID.Id!=s.CarrierId||!Supports(a))return;
             if(local!=null&&(local.Aircraft!=a||local.Team!=s))Stop();
             if(local==null)local=new Control(a,s);
-            local.Route(mark,rope);
+            local.Route(mark,rope,style);
         }
         internal static void Update()
         {
@@ -373,12 +375,13 @@ namespace NOInfantry.Squads
                 start=a.transform.position.ToGlobalPosition();began=Time.time;
                 airborne=!a.IsLanded()&&a.radarAlt>18;
             }
-            public void Route(GlobalPosition mark,bool byRope)
+            RotorStyle approachStyle;
+            public void Route(GlobalPosition mark,bool byRope,RotorStyle style)
             {
-                if(configured&&rope==byRope&&(mark-goal).sqrMagnitude<.01f)return;
+                if(configured&&approachStyle==style&&rope==byRope&&(mark-goal).sqrMagnitude<.01f)return;
                 if(configured&&Aircraft.IsLanded())
                 {airborne=false;start=Aircraft.transform.position.ToGlobalPosition();began=Time.time;}
-                goal=mark;rope=byRope;flight=null;configured=true;
+                goal=mark;rope=byRope;approachStyle=style;flight=null;configured=true;
             }
             public void Restore()
             {
@@ -438,7 +441,7 @@ namespace NOInfantry.Squads
                 airborne=true;
                 if(flight==null)
                 {
-                    var plan=new InfantrySortiePlan{Goal=goal,Site=goal,Authored=true,Method=rope?Insertion.Rope:Insertion.Ground};
+                    var plan=new InfantrySortiePlan{ArrivalStyle=approachStyle,Goal=goal,Site=goal,Authored=true,Method=rope?Insertion.Rope:Insertion.Ground};
                     var approach=new InfantryTransportPilotState(plan){PassengerAutopilot=true};
                     flight=VcsPilotRide.Attach(approach,pilot);
                     approach.EnterState(pilot);

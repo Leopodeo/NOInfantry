@@ -56,6 +56,7 @@ namespace NOInfantry.Squads
             if(VcsManifest.Receipt(r))return;
             // Another command can replace the notification before a reliable
             // platoon reply arrives. Always settle the roster by request ID.
+            VcsCommand.ZoneReceipt(r);
             VcsDeployment.PlatoonReceipt(r);
             if(pending==0||r.Id!=pending)return;
             pending=0;

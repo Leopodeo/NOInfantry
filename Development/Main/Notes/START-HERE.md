@@ -1,10 +1,14 @@
-# NOInfantry 0.9.41 with BattleSpace 0.18.0
+# NOInfantry 0.9.43 with BattleSpace 0.18.2
 
 NOInfantry adds infantry and transport operations to Nuclear Option. Enable BattleSpace to play a soldier, run a crew station or command a platoon.
 
+## Flying to a landing zone
+
+While aboard an AI helicopter, open **Q**, choose **Set LZ** and click a point on the map. **Approach** changes how the pilot gets there. Select **Ground** or **Fast rope** to send the order. The pilot can switch to a safer approach if the terrain calls for it. To change the default for NOInfantry AI flights, use **Transport → DefaultApproach**.
+
 ## Install or upgrade
 
-Use Nuclear Option 0.35.4 for Windows x64, BepInEx 5 and Blueprinter 2.2.2. Install BepInEx and Blueprinter separately. [Download the Complete ZIP](https://github.com/Leopodeo/NOInfantry/releases/latest/download/NOInfantry.zip). It includes NOInfantry and the optional BattleSpace expansion. Replace both DLLs when upgrading. SHA256SUMS.txt on the release page lists the ZIP checksums.
+Use Nuclear Option 0.35.4 for Windows x64, BepInEx 5 and Blueprinter 2.2.2. Install BepInEx and Blueprinter separately. The Complete ZIP includes both NOInfantry and the optional BattleSpace expansion. Close the game and replace the existing NOInfantry folder in BepInEx/plugins with the one from the Complete ZIP. Keep your configuration files.
 
 1. Close the game. Back up your existing NOInfantry folder outside BepInEx/plugins. Keep your configuration and user missions.
 2. Extract the Complete ZIP into Nuclear Option/BepInEx/plugins. Check that the result is plugins/NOInfantry/NOInfantry.dll with NOInfantry.BattleSpace.dll beside it. Avoid nesting a second NOInfantry folder.

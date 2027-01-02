@@ -31,7 +31,7 @@ namespace NOInfantry.Squads
             for(int i=0;i<count;i++)
             {
                 ref var it=ref items[i];
-                it.KeyWidth=Width(it.Key)+5;
+                it.KeyWidth=Mathf.Max(15,Width(it.Key)+7)+5;
                 it.Width=it.KeyWidth+Width(it.Use)+17;
                 if(line>0&&line+it.Width>width){ends[rows]=i;widths[rows++]=line;line=0;}
                 line+=it.Width;
@@ -77,7 +77,11 @@ namespace NOInfantry.Squads
                     for(int i=start;i<ends[line];i++)
                     {
                         ref var it=ref items[i];
-                        Label(x,y,it.KeyWidth,it.Key,key);
+                        GUI.color=key;
+                        GUI.DrawTexture(new Rect(x,y+1,it.KeyWidth-5,15),Texture2D.whiteTexture);
+                        face.alignment=TextAnchor.MiddleCenter;
+                        Label(x,y,it.KeyWidth-5,it.Key,new Color(.035f,.055f,.05f,1));
+                        face.alignment=TextAnchor.MiddleLeft;
                         Label(x+it.KeyWidth,y,it.Width-it.KeyWidth,it.Use,ink);
                         x+=it.Width;
                     }
@@ -156,12 +160,10 @@ namespace NOInfantry.Squads
             Add(pad?"View":"Ctrl+Tab",pad?"Squad":"Switch");
             if(VcsDismount.InSeat)
             {
-                var a=new VcsDismount.Legend(pad);
-                if(a.MainLive)Add(a.MainKey,a.MainAction);
-                if(a.OtherLive)Add(a.OtherKey,a.OtherAction);
+                // Cabin actions have their own contextual keycaps above this strip.
                 if(VcsTransit.Supported)Add(pad?"X":"F",VcsTransit.Cabin(s,VcsLink.Index)?"Sit":"Stand");
                 Add(pad?"Y":VcsSettings.SeatLabel,"Seats");
-                if(!pad){if(!VcsJourney.Direct)Add("L","Set LZ");if(VcsJourney.OtherPilot)Add("MMB","Ping cabin");Add("Alt","Handset");if(VcsJourney.JumpOption)Add("P","Drop");}
+                if(!pad){if(VcsJourney.OtherPilot)Add("MMB","Ping cabin");Add("Alt","Handset");Add("U","Transport");if(VcsJourney.JumpOption)Add("P","Drop");}
             }
             else if(VcsTransit.OnFoot(s,VcsLink.Index))
             {

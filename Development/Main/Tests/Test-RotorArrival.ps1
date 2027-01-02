@@ -43,7 +43,7 @@ namespace NOInfantry.Squads
             return achieved;
         }
 
-        static float Flight(string name,bool light,int side,bool previous=false,bool rope=false,float mass=1f)
+        static float Flight(string name,bool light,int side,bool previous=false,bool rope=false,float mass=1f,bool assisted=true)
         {
             float contact=light?2.2f:4.7f;
             var profile=new RotorArrival(light,90f,false,rope?0:contact);
@@ -64,7 +64,8 @@ namespace NOInfantry.Squads
                 var dir=Vector2.Normalize(-position);
                 var right=new Vector2(dir.Y,-dir.X);
                 float clearance=previous?ArrivalClearance(d,v,95,end):profile.Clearance(d,v,60,end);
-                float cap=previous?ArrivalSpeed(d,y-end,y-clearance,0):profile.Speed(d,v,y-end,y-clearance,0);
+                bool direct=assisted&&!previous&&d<510f;
+                float cap=previous?ArrivalSpeed(d,y-end,y-clearance,0):profile.Speed(d,v,y-end,y-clearance,0,direct);
                 if(previous)
                     command=Max(Mathf.MoveTowards(command,clearance,(clearance>command?14f:3.45f)*dt),
                         y-Mathf.Lerp(.75f,3.55f,Mathf.InverseLerp(2,14,y))+Mathf.Clamp(-vy-3.6f,0,7));
@@ -74,7 +75,10 @@ namespace NOInfantry.Squads
                 if(!previous&&d<9)
                     wanted=Vector2.Lerp(Limit(-.38f*position-.15f*velocity,2.4f),wanted,Mathf.InverseLerp(6,9,d));
                 var demand=new Vector2(NativeAxis(-position.X,wanted.X,ref ox),NativeAxis(-position.Y,wanted.Y,ref oz));
-                acceleration=Vector2.Lerp(acceleration,Limit((demand-velocity)*.98f,4.5f),dt/(mass>1f?.72f:.42f));
+                float capture=Mathf.InverseLerp(30,6,d);
+                var target=direct?Limit((wanted-velocity)*Mathf.Lerp(.122f,.092f,capture),Mathf.Lerp(light?.79f:.59f,.42f,capture))*9.81f:
+                    Limit((demand-velocity)*.98f,4.5f);
+                acceleration=Vector2.Lerp(acceleration,target,dt/(mass>1f?.72f:.42f));
                 velocity+=(acceleration-.00045f*v*velocity)*dt/mass;
                 position+=velocity*dt;
                 if(!previous&&(d>40||v>12||y>end+16))
@@ -125,11 +129,20 @@ namespace NOInfantry.Squads
             Check(RotorArrival.CollectiveTrim(-20,0)>=-.35f,"Unbounded collective");
             Check(Abs(RotorArrival.Collective(.6f,-6,-6)-.6f)<.001f,"Lost airframe neutral");
             Check(RotorArrival.Collective(.6f,-6,-3)<.2f&&RotorArrival.Collective(.6f,-5,-8)>.8f,"Vertical correction");
+            Check(RotorArrival.HookAngle(0,true)>RotorArrival.HookAngle(0)&&RotorArrival.HookAngle(1,true)==0,"Tight hook survey incorrect");
+            Check(RotorArrival.Bend(360,720,1,0,true)>RotorArrival.Bend(360,720,1,0),"Tight profile missing");
+            Check(Abs(RotorArrival.Bend(180,720,1,2,true)+RotorArrival.Bend(180,720,-1,-2,true))<.001f,"Handedness");
             Check(RotorArrival.Bend(140,0,1,0)==0&&RotorArrival.Bend(780,780,1,0)==0,"Turn reset");
+            Check(p.Speed(100,20,5,0,0,true)>p.Speed(100,20,5,0,0),"No braking reserve");
+            Check(p.Speed(4,26,20,0,0,true)==0,"Excessive energy on final");
+            Check(p.Speed(650,45,20,0,0,true)==p.Speed(650,45,20,0,0),"Distant approach changed");
+            Check(p.Entry(95,150,18)>=3200,"High-speed handoff is late");
+            Check(p.Speed(3000,95,120,80,0)>94&&p.Speed(3000,95,120,80,0)<=95,"Instant pitch-up on handoff");
+            Check(p.Speed(1270,95,120,80,0)<=70&&p.Speed(2000,95,120,80,0)<90,"Late cruise braking");
             float old=Flight("Straight reference",true,0,true);
             Check(Flight("Ibis left",true,1)<old*.85f,"No appreciable improvement");
             Flight("Ibis right loaded",true,-1,mass:1.28f);
-            Flight("Direct fallback",true,0);
+            Flight("Direct fallback",true,0,assisted:false);
             Flight("Heavy straight",false,0);
             Flight("Rope hover",true,1,rope:true);
         }

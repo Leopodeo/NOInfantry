@@ -1,0 +1,84 @@
+{
+  "mission": "FiveLand.mission.json",
+  "timeout": 260,
+  "mods": "clean",
+  "plugins": [
+    "Blueprinter",
+    "../../Build/Expansion",
+    "Probe"
+  ],
+  "steps": [
+    {
+      "label": "AI transport has a squad aboard",
+      "wait": {
+        "path": "mods.leo.vcs.arrival.ready",
+        "eq": true
+      },
+      "timeout": 80
+    },
+    {
+      "label": "AI completes the approach and delivers its squad",
+      "wait": {
+        "path": "mods.leo.vcs.arrival.delivered",
+        "eq": true
+      },
+      "timeout": 190
+    },
+    {
+      "label": "Correct insertion method",
+      "check": {
+        "path": "mods.leo.vcs.arrival.rope",
+        "eq": false
+      }
+    },
+    {
+      "label": "Aircraft remains intact",
+      "check": {
+        "path": "mods.leo.vcs.arrival.intact",
+        "eq": true
+      }
+    },
+    {
+      "label": "All six disembarked",
+      "check": {
+        "path": "mods.leo.vcs.arrival.alive",
+        "eq": 6
+      }
+    },
+    {
+      "label": "First valid release within LZ radius",
+      "check": {
+        "path": "mods.leo.vcs.arrival.error",
+        "lt": 23
+      }
+    },
+    {
+      "label": "Ground start",
+      "check": {
+        "path": "mods.leo.vcs.arrival.rolled",
+        "eq": true
+      }
+    },
+    {
+      "label": "Liftoff",
+      "check": {
+        "path": "mods.leo.vcs.arrival.lift",
+        "gt": 0
+      }
+    },
+    {
+      "label": "Full departure range",
+      "check": {
+        "path": "mods.leo.vcs.arrival.startRange",
+        "gt": 4995
+      }
+    },
+    {
+      "label": "Correct start",
+      "check": {
+        "path": "mods.leo.vcs.arrival.startRange",
+        "lt": 5005
+      }
+    }
+  ]
+}

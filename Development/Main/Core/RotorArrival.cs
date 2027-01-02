@@ -7,7 +7,7 @@ namespace NOInfantry.Squads
     internal readonly struct RotorArrival
     {
         private readonly float cruise,braking,glide,maxSink,wheelHeight;
-        private readonly float intake;
+        private readonly float intake,extraBrake;
         private const float Turn=1.27f;
         internal bool Enabled=>cruise>0f;
 
@@ -17,6 +17,7 @@ namespace NOInfantry.Squads
             // past it makes the subsequent pitch-up gain height even at idle.
             cruise=Mathf.Clamp(maxSpeed*.89f,36f,protectedLeg?47f:light?70f:58f);
             braking=light?3.03f:2.72f;
+            extraBrake=light?1.32f:.35f;
             intake=protectedLeg?1200f:light?1780f:1520f;
             glide=light?6.8f:5.5f;
             maxSink=light?11.2f:8.5f;
@@ -34,6 +35,10 @@ namespace NOInfantry.Squads
             // Include the transition from forward flight. An inbound above
             // the cruise cap needs extra space to unload the propulsor.
             float stop=speed*(2.6f+.5f*speed/braking)+6f*Mathf.Max(0f,speed-cruise);
+            // Enter before the cruise-to-hover handoff becomes a single
+            // large pitch-up. This is separate from the terminal flare.
+            if(cruise>=65f)
+                stop=Mathf.Max(stop,Mathf.Lerp(intake,3240f,Mathf.InverseLerp(71f,89f,speed)));
             return Mathf.Max(stop,Mathf.Clamp(descent+220f,intake,2800f));
         }
 
@@ -55,10 +60,20 @@ namespace NOInfantry.Squads
             return Mathf.Max(path,Mathf.Lerp(end,Mathf.Max(22f,end),guard));
         }
 
-        internal float Speed(float range,float speed,float heightToLose,float excess,float ground)
+        internal float Speed(float range,float speed,float heightToLose,float excess,float ground,bool direct=false,float flare=0f)
         {
-            float lag=1.14f*braking;
-            float demand=Mathf.Min(cruise,Mathf.Sqrt(2f*braking*range+lag*lag)-lag);
+            // Reserve the extra braking authority for a surveyed final.
+            float blend=direct?Mathf.InverseLerp(490f,175f,range):0f;
+            float decel=braking+blend*(extraBrake+flare);
+            float lag=Mathf.Lerp(1.14f,.94f,blend)*decel;
+            float limit=cruise;
+            if(cruise>=65f&&range>1270f&&speed>cruise)
+            {
+                // Coast down along a 1.65 m/s² speed envelope. Never
+                // accelerate back to cruise while shedding excess energy.
+                limit=Mathf.Min(speed,Mathf.Sqrt(cruise*cruise+3.3f*(range-1270f)));
+            }
+            float demand=Mathf.Min(limit,Mathf.Sqrt(2f*decel*range+lag*lag)-lag);
             // Bleed off extra altitude on the way in, without pausing over
             // a ridge. Reserve the last few seconds for the hover capture.
             float seconds=Mathf.Max(0f,heightToLose-12f)/(maxSink*.84f)+
@@ -66,7 +81,7 @@ namespace NOInfantry.Squads
             float late=Mathf.InverseLerp(10f,40f,excess);
             float pace=Mathf.Lerp(2.35f,1.3f,late)*range/Mathf.Max(1f,seconds);
             float shelf=Mathf.Min(12f,range*.62f)*Mathf.InverseLerp(5f,35f,ground);
-            float brake=Mathf.InverseLerp(5f+1.79f*braking*range,24f+2.18f*braking*range,speed*speed);
+            float brake=Mathf.InverseLerp(5f+1.79f*decel*range,24f+2.18f*decel*range,speed*speed);
             return Mathf.Min(demand,Mathf.Max(shelf,pace))*(1f-brake);
         }
 
@@ -105,18 +120,18 @@ namespace NOInfantry.Squads
 
         // Tangential / radial speed. Its integral over log(range) gives
         // the angle swept around the LZ, used by the clearance survey.
-        internal static float Bend(float range,float hookRange,float side,float slip)
+        internal static float Bend(float range,float hookRange,float side,float slip,bool tight=false)
         {
             float fraction=hookRange>0f?Mathf.Clamp01(range/hookRange):0f;
             float u=1f-fraction;
             // Correct transverse drift to unwind the bank on final.
-            return side*(Turn*2f)*fraction*u-Mathf.Clamp(2.4f*slip/Mathf.Max(11f,range),-.72f,.72f);
+            return side*((tight?1.98f:Turn)*2f)*fraction*u-Mathf.Clamp(2.4f*slip/Mathf.Max(11f,range),-.72f,.72f);
         }
 
-        internal static float HookAngle(float fraction)
+        internal static float HookAngle(float fraction,bool tight=false)
         {
             float u=1f-fraction;
-            return Turn*u*u;
+            return (tight?1.98f:Turn)*u*u;
         }
     }
 }

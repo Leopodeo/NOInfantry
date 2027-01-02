@@ -163,7 +163,7 @@ namespace NOInfantry.Squads
         {
             if(Open||rosterPointer)CursorManager.SetFlag(Flag,false);
             if(shield){shield.SetActive(false);UnityEngine.Object.Destroy(shield);}
-            if(mark==Mark.Drop||ChoosingInsertion)VcsJourney.StopPlanning();
+            if(mark==Mark.Drop||ChoosingInsertion){zoneRequest=0;VcsJourney.StopPlanning();}
             Open=rosterPointer=awaitUp=false;mark=Mark.None;swallow=-1;
             user=null;team=null;vehicle=null;groups.Clear();items.Clear();goal=pointId=0;
         }
@@ -172,6 +172,7 @@ namespace NOInfantry.Squads
             if(Marking||kind==Mark.None||kind==Mark.Insertion||!DynamicMap.i||!Ready(out var p)||NativeInfantryPage.HasActiveTool)
             {Vcs.Notify("Close the current map tool before placing a mark.");return;}
             Capture(p);
+            zoneRefusal=null;
             Vcs.Roster=false;
             mapTap=default;
             resume=returnAfter??!DynamicMap.mapMaximized;mark=kind;pointId=id;
@@ -189,7 +190,7 @@ namespace NOInfantry.Squads
         static void EndMark(bool done)
         {
             if(!Marking)return;
-            if(mark==Mark.Drop||ChoosingInsertion)VcsJourney.StopPlanning();
+            if(mark==Mark.Drop||ChoosingInsertion){zoneRequest=0;VcsJourney.StopPlanning();}
             mapTap=default;mark=Mark.None;Guard();
             if(DynamicMap.mapMaximized&&resume&&DynamicMap.i)DynamicMap.i.Minimize();
             if(!done)Vcs.Notify("Point selection cancelled");
@@ -203,7 +204,8 @@ namespace NOInfantry.Squads
             {
                 if(!VcsJourney.Aboard){EndMark(false);return;}
                 if(VcsJourney.PlannedDrop==0){ChooseInsertion(at);return;}
-                VcsJourney.Order(at);
+                if(UsablePoint(at))VcsJourney.SendInsertion(at,VcsJourney.PlannedDrop,true);
+                return;
             }
             else
             {
@@ -253,6 +255,11 @@ namespace NOInfantry.Squads
             if(Marking)
             {
                 if(!DynamicMap.mapMaximized||NativeInfantryPage.HasActiveTool||cancel||toggle){EndMark(false);return true;}
+                if(zoneRequest!=0)
+                {
+                    if(Time.unscaledTime>=zoneDeadline)RetryZone("No reply. Check the LZ or pick another point.");
+                    return true;
+                }
                 if(ChoosingInsertion){InsertionInput();return true;}
                 if(!awaitUp&&Time.frameCount>=readyFrame&&(mapTap.Released()||VcsPad.Confirm||VcsPad.PointDown))CommitPoint();
                 return true;
